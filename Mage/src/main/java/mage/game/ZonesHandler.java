@@ -15,9 +15,12 @@ import mage.game.permanent.PermanentMeld;
 import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.target.TargetCard;
+import mage.util.CardUtil;
 import mage.util.FuzzyTestsUtil;
 
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Created by samuelsandeen on 9/6/16.
@@ -300,21 +303,19 @@ public final class ZonesHandler {
             }
         }
 
-        // update zone in main
-        if (targetCard instanceof RoomCardHalf && (toZone == Zone.BATTLEFIELD)) {
-            game.setZone(event.getTargetId(), Zone.OUTSIDE);
-        } else {
-            game.setZone(event.getTargetId(), event.getToZone());
-        }
-
-        // update zone in other parts (meld cards, mdf half cards)
-        cardsToUpdate.entrySet().forEach(entry -> {
-            for (Card card : entry.getValue().getCards(game)) {
-                if (!card.getId().equals(event.getTargetId())) {
-                    game.setZone(card.getId(), entry.getKey());
-                }
-            }
-        });
+        // update zones of the target and all its linked parts
+        Stream.concat(
+                        cardsToUpdate.entrySet().stream()
+                                .flatMap(e -> e.getValue().getCards(game).stream()
+                                        .map(card -> new AbstractMap.SimpleEntry<>(card.getId(), e.getKey()))),
+                        Stream.concat(
+                                CardUtil.getObjectPartsAsObjects(targetCard).stream()
+                                        .map(part -> new AbstractMap.SimpleEntry<>(part.getId(), toZone)),
+                                Stream.of(new AbstractMap.SimpleEntry<>(event.getTargetId(),
+                                        toZone == Zone.BATTLEFIELD ? Zone.OUTSIDE : toZone))))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue,
+                        (existingZone, newZone) -> existingZone, LinkedHashMap::new))
+                .forEach(game::setZone);
 
         // reset meld status
         if (targetCard instanceof MeldCard) {
