@@ -222,7 +222,9 @@ class MadnessTriggeredAbility extends TriggeredAbilityImpl {
 
         UUID mainCardId = CardUtil.getMainCardId(game, getSourceId());
         Card card = game.getCard(mainCardId);
-        if (card == null || game.getState().getZone(card.getId()) != Zone.EXILED) {
+        if (card == null
+                || game.getState().getZone(card.getId()) != Zone.EXILED
+                || card.getZoneChangeCounter(game) != getStackMomentSourceZCC()) {
             return false;
         }
 
@@ -232,7 +234,15 @@ class MadnessTriggeredAbility extends TriggeredAbilityImpl {
         }
 
         // if cast was not successful, the card is moved to graveyard
-        owner.moveCards(card, Zone.GRAVEYARD, this, game);
+        if (owner.moveCards(card, Zone.GRAVEYARD, this, game)
+                && game.getState().getZone(card.getId()) == Zone.GRAVEYARD) {
+            // 702.35c / 400.7k: effects referencing the discarded card can find that card
+            GameEvent event = GameEvent.getEvent(
+                    GameEvent.EventType.MADNESS_CARD_PUT_INTO_GRAVEYARD,
+                    card.getId(), this, owner.getId()
+            );
+            game.fireEvent(event);
+        }
         return false;
     }
 }
@@ -278,7 +288,9 @@ class MadnessCastEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         UUID mainCardId = CardUtil.getMainCardId(game, source.getSourceId());
         Card card = game.getCard(mainCardId);
-        if (card == null || game.getState().getZone(card.getId()) != Zone.EXILED) {
+        if (card == null
+                || game.getState().getZone(card.getId()) != Zone.EXILED
+                || card.getZoneChangeCounter(game) != source.getStackMomentSourceZCC()) {
             return false;
         }
 
