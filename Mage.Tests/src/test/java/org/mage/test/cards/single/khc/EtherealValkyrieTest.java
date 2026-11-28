@@ -2,6 +2,7 @@ package org.mage.test.cards.single.khc;
 
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
+import mage.counters.CounterType;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
@@ -13,7 +14,7 @@ import org.mage.test.serverside.base.CardTestPlayerBase;
  * Its foretell cost is its mana cost reduced by {2}.
  * (On a later turn, you may cast it for its foretell cost, even if this creature has left the battlefield.)
  *
- * @author Alex-Vasile
+ * @author Alex-Vasile, JayDi85
  */
 public class EtherealValkyrieTest extends CardTestPlayerBase {
 
@@ -226,5 +227,62 @@ public class EtherealValkyrieTest extends CardTestPlayerBase {
 
         execute();
         assertPermanentCount(playerA, tamiyo, 1);
+    }
+
+    @Test
+    public void test_XSpell_StonecoilSerpent_ForetellReducesX() {
+        // Whenever Ethereal Valkyrie enters or attacks, draw a card, then exile a card from your hand face down.
+        // It becomes foretold. Its foretell cost is its mana cost reduced by {2}.
+        addCard(Zone.HAND, playerA, "Ethereal Valkyrie"); // {4}{W}{U}
+        addCard(Zone.BATTLEFIELD, playerA, "Tundra", 6);
+        //
+        // Stonecoil Serpent enters with X +1/+1 counters on it.
+        addCard(Zone.HAND, playerA, "Stonecoil Serpent"); // {X}
+
+        // Turn 1: cast Ethereal Valkyrie, exile Stonecoil Serpent as foretold
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Ethereal Valkyrie");
+        addTarget(playerA, "Stonecoil Serpent");
+
+        // Turn 3: cast foretold Stonecoil Serpent with X=2 -> {2} - {2} = {0}
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}");
+        setChoice(playerA, "X=2");
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPermanentCount(playerA, "Stonecoil Serpent", 1);
+        assertPowerToughness(playerA, "Stonecoil Serpent", 2, 2);
+        assertCounterCount(playerA, "Stonecoil Serpent", CounterType.P1P1, 2);
+        assertTappedCount("Tundra", true, 0);
+    }
+
+    @Test
+    public void test_XSpell_Blaze_ForetellReducesX() {
+        // Whenever Ethereal Valkyrie enters or attacks, draw a card, then exile a card from your hand face down.
+        // It becomes foretold. Its foretell cost is its mana cost reduced by {2}.
+        addCard(Zone.HAND, playerA, "Ethereal Valkyrie"); // {4}{W}{U}
+        addCard(Zone.BATTLEFIELD, playerA, "Tundra", 6);
+        //
+        // Blaze deals X damage to any target.
+        addCard(Zone.HAND, playerA, "Blaze"); // {X}{R}
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2); // pays {1}{R} for X=3 ({3}{R} - {2})
+
+        // Turn 1: cast Ethereal Valkyrie, exile Blaze as foretold
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Ethereal Valkyrie");
+        addTarget(playerA, "Blaze");
+
+        // Turn 3: cast foretold Blaze with X=3 -> {3}{R} - {2} = {1}{R}
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}{R}", playerB);
+        setChoice(playerA, "X=3");
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerB, 20 - 3);
+        assertGraveyardCount(playerA, "Blaze", 1);
+        assertTappedCount("Mountain", true, 2);
+        assertTappedCount("Tundra", true, 0);
     }
 }
