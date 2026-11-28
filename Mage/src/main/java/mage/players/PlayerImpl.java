@@ -1873,18 +1873,10 @@ public abstract class PlayerImpl implements Player, Serializable {
                     }
                     return useable;
                 case SPLIT_AFTERMATH:
-                    if (zone == Zone.GRAVEYARD) {
-                        if (((SplitCard) object).getRightHalfCard().getSpellAbility().canChooseTarget(game, playerId)) {
-                            useable.put(((SplitCard) object).getRightHalfCard().getSpellAbility().getId(),
-                                    ((SplitCard) object).getRightHalfCard().getSpellAbility());
-                        }
-                    } else {
-                        if (((SplitCard) object).getLeftHalfCard().getSpellAbility().canChooseTarget(game, playerId)) {
-                            useable.put(((SplitCard) object).getLeftHalfCard().getSpellAbility().getId(),
-                                    ((SplitCard) object).getLeftHalfCard().getSpellAbility());
-                        }
-                    }
-                    return useable;
+                    // TODO: wtf, all splut cases must be reworked to use shared logic
+                    // SplitCard.getAbilities(game) filters out SPLIT_AFTERMATH and exposes SPLIT_LEFT/SPLIT_RIGHT instead
+                    // (handled in default via AftermathSpellAbility.spellCanBeActivatedNow), so this branch is unreachable.
+                    throw new IllegalStateException("Wrong code usage: SPLIT_AFTERMATH must be filtered out by SplitCard.getAbilities and handled per half - " + object.getName());
                 default: {
                     Set<MageIdentifier> allowedToBeCastNow = spellAbility.spellCanBeActivatedNow(playerId, game);
                     if (allowedToBeCastNow.contains(MageIdentifier.Default) || allowedToBeCastNow.contains(spellAbility.getIdentifier())) {

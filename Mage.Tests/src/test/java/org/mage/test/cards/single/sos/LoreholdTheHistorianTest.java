@@ -2,7 +2,6 @@ package org.mage.test.cards.single.sos;
 
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.mage.test.player.TestPlayer;
 import org.mage.test.serverside.base.CardTestPlayerBase;
@@ -192,7 +191,6 @@ public class LoreholdTheHistorianTest extends CardTestPlayerBase {
         assertTappedCount("Forest", true, 2);
     }
 
-    @Ignore("TODO: PlayerImpl.getOtherUseableCastAbilities dead SPLIT_AFTERMATH branch offers Aftermath half from hand")
     @Test
     public void test_FirstDrawAftermathSplitCard_OnlyLeftHalfCastable() {
         skipInitShuffling();
