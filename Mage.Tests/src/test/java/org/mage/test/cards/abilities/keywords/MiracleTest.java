@@ -429,10 +429,9 @@ public class MiracleTest extends CardTestPlayerBase {
 
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {U}", 2);
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Think Twice");
-        // Abundance asks whether to replace the draw in applies(); then chooseReplacementEffect orders Abundance before Miracle
-        // (Miracle is implemented via a DRAW_CARD replacement effect, so the extra ordering choice is expected).
-        setChoice(playerA, true); // use Abundance replacement
+        // chooseReplacementEffect orders Abundance before Miracle (Miracle is implemented via a DRAW_CARD replacement effect).
         setChoice(playerA, "Abundance"); // apply Abundance first -> replaces draw completely, so Miracle never triggers
+        setChoice(playerA, true); // use Abundance replacement
         setChoice(playerA, false); // choose nonland (reveals Terminus and puts into hand without drawing)
 
         setStrictChooseMode(true);

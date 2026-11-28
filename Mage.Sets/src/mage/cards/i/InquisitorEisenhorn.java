@@ -23,7 +23,7 @@ import java.awt.*;
 import java.util.UUID;
 
 /**
- * @author PurpleCrowbar
+ * @author PurpleCrowbar, JayDi85
  */
 public final class InquisitorEisenhorn extends CardImpl {
 
@@ -86,6 +86,18 @@ class InquisitorEisenhornReplacementEffect extends ReplacementEffectImpl {
             return false;
         }
 
+        // ask player to reveal top card
+        String mes = topCard.getName() + ", " + (topCard.isInstantOrSorcery(game)
+                ? HintUtils.prepareText("you will create Cherubael", Color.green)
+                : HintUtils.prepareText("you won't create Cherubael", Color.red));
+        if (!controller.chooseUse(Outcome.Benefit, "Reveal first drawn card (" + mes + ")?", source, game)) {
+            return false;
+        }
+
+        // mark used so nested draws during this draw do not trigger Eisenhorn again
+        String mark = getAppliedMark(game, source);
+        game.getState().setValue(mark, true);
+
         if (topCard.isInstantOrSorcery(game)) {
             new CherubaelToken().putOntoBattlefield(1, game, source);
         }
@@ -113,7 +125,7 @@ class InquisitorEisenhornReplacementEffect extends ReplacementEffectImpl {
 
         Permanent permanent = game.getPermanent(source.getSourceId());
         Player controller = game.getPlayer(source.getControllerId());
-        if (permanent == null && controller == null) {
+        if (permanent == null || controller == null) {
             return false;
         }
 
@@ -131,15 +143,6 @@ class InquisitorEisenhornReplacementEffect extends ReplacementEffectImpl {
 
         // one time use (if multiple cards drawn)
         String mark = getAppliedMark(game, source);
-        if (game.getState().getValue(mark) != null) {
-            return false;
-        }
-        game.getState().setValue(mark, true);
-
-        // ask player to reveal top card
-        String mes = topCard.getName() + ", " + (topCard.isInstantOrSorcery(game)
-                ? HintUtils.prepareText("you will create Cherubael", Color.green)
-                : HintUtils.prepareText("you won't create Cherubael", Color.red));
-        return controller.chooseUse(Outcome.Benefit, "Reveal first drawn card (" + mes + ")?", source, game);
+        return game.getState().getValue(mark) == null;
     }
 }
