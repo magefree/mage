@@ -7,7 +7,6 @@ import mage.abilities.common.EntersBattlefieldOrAttacksSourceTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.costs.common.ExileXFromYourGraveCost;
 import mage.abilities.costs.mana.ManaCostsImpl;
-import mage.abilities.costs.mana.VariableManaCost;
 import mage.abilities.effects.ReplacementEffectImpl;
 import mage.abilities.effects.common.CopyEffect;
 import mage.abilities.effects.common.InfoEffect;
@@ -15,6 +14,7 @@ import mage.abilities.effects.common.MillCardsControllerEffect;
 import mage.abilities.effects.common.TransformSourceEffect;
 import mage.cards.*;
 import mage.constants.*;
+import mage.counters.CounterType;
 import mage.filter.StaticFilters;
 import mage.game.ExileZone;
 import mage.game.Game;
@@ -53,7 +53,7 @@ public final class LudevicNecrogenius extends TransformingDoubleFacedCard {
         );
         ability.addEffect(new InfoEffect("X can't be 0"));
         ability.addCost(new ExileXFromYourGraveCost(StaticFilters.FILTER_CARD_CREATURES_YOUR_GRAVEYARD));
-        CardUtil.castStream(ability.getCosts().stream(), VariableManaCost.class).forEach(cost -> cost.setMinX(1));
+        ability.setVariableCostsMinMax(1, Integer.MAX_VALUE);
         this.getLeftHalfCard().addAbility(ability);
 
         // Olag, Ludevic's Hubris
@@ -90,7 +90,14 @@ class OlagLudevicsHubrisEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        ExileZone exileZone = game.getExile().getExileZone(CardUtil.getExileZoneId(game, source));
+        Permanent permanent = source.getSourcePermanentIfItStillExists(game);
+        if (permanent == null) {
+            return false;
+        }
+
+        // must use object's zcc cause static and activated abilities init in diff time with diff zcc (see #13022)
+        UUID exileId = CardUtil.getExileZoneId(game, source.getSourceId(), permanent.getZoneChangeCounter(game));
+        ExileZone exileZone = game.getExile().getExileZone(exileId);
         if (exileZone == null) {
             return false;
         }
@@ -101,21 +108,23 @@ class OlagLudevicsHubrisEffect extends ReplacementEffectImpl {
             return false;
         }
 
-        Card copyFromCard = getCard(cards, source, game);
+        Card copyFromCard = getCard(cards, exileId, source, game);
         if (copyFromCard == null) {
             return false;
         }
-        Permanent newBluePrint = new PermanentCard(copyFromCard, source.getControllerId(), game);
+        Permanent newBluePrint = new PermanentCard(CardUtil.getDefaultCardSideForBattlefield(game, copyFromCard), source.getControllerId(), game);
         newBluePrint.assignNewId();
         CopyApplier applier = new OlagLudevicsHubrisCopyApplier();
         applier.apply(game, newBluePrint, source, source.getSourceId());
         CopyEffect copyEffect = new CopyEffect(Duration.Custom, newBluePrint, source.getSourceId());
         copyEffect.setApplier(applier);
         game.addEffect(copyEffect, source);
+
+        permanent.addCounters(CounterType.P1P1.createInstance(cards.size()), source.getControllerId(), source, game);
         return false;
     }
 
-    private Card getCard(Cards cards, Ability source, Game game) {
+    private Card getCard(Cards cards, UUID exileId, Ability source, Game game) {
         if (cards.size() == 1) {
             return cards.getRandom(game);
         }
@@ -123,7 +132,7 @@ class OlagLudevicsHubrisEffect extends ReplacementEffectImpl {
         if (player == null) {
             return cards.getRandom(game);
         }
-        TargetCard target = new TargetCardInExile(StaticFilters.FILTER_CARD);
+        TargetCard target = new TargetCardInExile(StaticFilters.FILTER_CARD_CREATURE, exileId);
         player.choose(outcome, target, source, game);
         return cards.get(target.getFirstTarget(), game);
     }
