@@ -372,7 +372,7 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
     @Override
     public SpellAbility getSpellAbility() {
         if (spellAbility == null) {
-            for (Ability ability : abilities.getActivatedAbilities(Zone.HAND)) {
+            for (Ability ability : abilities) {
                 if (ability instanceof SpellAbility
                         && ((SpellAbility) ability).getSpellAbilityType() != SpellAbilityType.BASE_ALTERNATE) {
                     return spellAbility = (SpellAbility) ability;
@@ -597,12 +597,15 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
 
     @Override
     public void applyEnterWithCounters(Permanent permanent, Ability source, Game game) {
-        Counters countersToAdd = game.getEnterWithCounters(permanent.getId());
+        // counters are always stored by the main card's id, even when a double-faced card
+        // enters as a side object with another id
+        UUID mainCardId = this.getMainCard().getId();
+        Counters countersToAdd = game.getEnterWithCounters(mainCardId);
         if (countersToAdd != null) {
             for (Counter counter : countersToAdd.values()) {
                 permanent.addCounters(counter, source.getControllerId(), source, game);
             }
-            game.setEnterWithCounters(permanent.getId(), null);
+            game.setEnterWithCounters(mainCardId, null);
         }
     }
 

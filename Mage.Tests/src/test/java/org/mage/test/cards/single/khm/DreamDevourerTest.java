@@ -2,6 +2,7 @@ package org.mage.test.cards.single.khm;
 
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
+import mage.counters.CounterType;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
@@ -198,5 +199,204 @@ public class DreamDevourerTest extends CardTestPlayerBase {
 
         assertPermanentCount(playerA, "Lonesome Unicorn", 2);
         assertPermanentCount(playerA, "Knight Token", 1);
+    }
+
+    @Test
+    public void test_XSpell_StonecoilSerpent_ForetellReducesX() {
+        // Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}.
+        addCard(Zone.BATTLEFIELD, playerA, "Dream Devourer");
+        addCard(Zone.BATTLEFIELD, playerA, "Wastes", 2); // {2} to foretell
+        //
+        // Stonecoil Serpent enters with X +1/+1 counters on it.
+        addCard(Zone.HAND, playerA, "Stonecoil Serpent"); // {X}
+
+        // Turn 1: foretell Stonecoil Serpent for {2}
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell");
+
+        // Turn 3: cast foretold Stonecoil Serpent with X=3 -> {3} - {2} = {1}
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}");
+        setChoice(playerA, "X=3");
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPermanentCount(playerA, "Stonecoil Serpent", 1);
+        assertPowerToughness(playerA, "Stonecoil Serpent", 3, 3);
+        assertCounterCount(playerA, "Stonecoil Serpent", CounterType.P1P1, 3);
+        assertTappedCount("Wastes", true, 1);
+    }
+
+    @Test
+    public void test_XSpell_StonecoilSerpent_FreeForX2() {
+        // Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}.
+        addCard(Zone.BATTLEFIELD, playerA, "Dream Devourer");
+        addCard(Zone.BATTLEFIELD, playerA, "Wastes", 2); // {2} to foretell
+        //
+        // Stonecoil Serpent enters with X +1/+1 counters on it.
+        addCard(Zone.HAND, playerA, "Stonecoil Serpent"); // {X}
+
+        // Turn 1: foretell Stonecoil Serpent for {2}
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell");
+
+        // Turn 3: cast foretold Stonecoil Serpent with X=2 -> {2} - {2} = {0}
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}");
+        setChoice(playerA, "X=2");
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPermanentCount(playerA, "Stonecoil Serpent", 1);
+        assertPowerToughness(playerA, "Stonecoil Serpent", 2, 2);
+        assertCounterCount(playerA, "Stonecoil Serpent", CounterType.P1P1, 2);
+        assertTappedCount("Wastes", true, 0);
+    }
+
+    @Test
+    public void test_XSpell_Blaze_WithTaxThalia() {
+        // Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}.
+        addCard(Zone.BATTLEFIELD, playerA, "Dream Devourer");
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2); // {2} to foretell, then pays {1}{R} on turn 3
+        //
+        // Blaze deals X damage to any target.
+        addCard(Zone.HAND, playerA, "Blaze"); // {X}{R}
+        // Noncreature spells cost {1} more to cast.
+        addCard(Zone.BATTLEFIELD, playerB, "Thalia, Guardian of Thraben");
+
+        // Turn 1: foretell Blaze for {2}
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell");
+
+        // Turn 3: cast foretold Blaze with X=1 -> foretell cost is {1}{R} reduced by {2} = {R}, plus Thalia {1} = {1}{R}
+        // (leftover -{1} from the foretell cost cannot spill over to reduce Thalia's tax)
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}{R}", playerB);
+        setChoice(playerA, "X=1");
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerB, 20 - 1);
+        assertGraveyardCount(playerA, "Blaze", 1);
+        assertTappedCount("Mountain", true, 2);
+    }
+
+    @Test
+    public void test_DoubleXSpell_ChaliceOfTheVoid_ForetellReducesX() {
+        // Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}.
+        addCard(Zone.BATTLEFIELD, playerA, "Dream Devourer");
+        addCard(Zone.BATTLEFIELD, playerA, "Wastes", 4); // {2} each to foretell 2 copies
+        //
+        // Chalice of the Void enters with X charge counters on it.
+        addCard(Zone.HAND, playerA, "Chalice of the Void", 2); // {X}{X}
+
+        // Turn 1: foretell both Chalice of the Void
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell");
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell");
+
+        // Turn 3: first with X=1 -> {1}{1} - {2} = {0}; second with X=2 -> {2}{2} - {2} = {2}
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}{X}");
+        setChoice(playerA, "X=1");
+        waitStackResolved(3, PhaseStep.PRECOMBAT_MAIN);
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}{X}");
+        setChoice(playerA, "X=2");
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPermanentCount(playerA, "Chalice of the Void", 2);
+        assertTappedCount("Wastes", true, 2);
+    }
+
+    @Test
+    public void test_MinXOneSpell_MindGrind_ForetellReducesX() {
+        skipInitShuffling();
+
+        // Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}.
+        addCard(Zone.BATTLEFIELD, playerA, "Dream Devourer");
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1);
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 1); // {2} to foretell, then only {U}{B} on turn 3
+        //
+        // Each opponent reveals cards from the top of their library until they reveal X land cards,
+        // then puts all cards revealed this way into their graveyard. X can't be 0.
+        addCard(Zone.HAND, playerA, "Mind Grind"); // {X}{U}{B}, minX = 1
+        addCard(Zone.LIBRARY, playerB, "Forest", 2); // revealed and milled on turn 3
+        addCard(Zone.LIBRARY, playerB, "Plains"); // drawn by playerB on turn 2
+
+        // Turn 1: foretell Mind Grind for {2}
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell");
+
+        // Turn 3: only {U}{B} available (not enough without reduction), foretell reduces X=2 to {U}{B}
+        checkPlayableAbility("foretold Mind Grind playable with {U}{B}", 3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}{U}{B}", true);
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}{U}{B}");
+        setChoice(playerA, "X=2"); // {2}{U}{B} - {2} = {U}{B}
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertGraveyardCount(playerA, "Mind Grind", 1);
+        assertGraveyardCount(playerB, "Forest", 2);
+        assertTappedCount("Island", true, 1);
+        assertTappedCount("Swamp", true, 1);
+    }
+
+    @Test
+    public void test_MDFCWithX_ShatterskullSmashing_ForetellReducesX() {
+        // Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}.
+        addCard(Zone.BATTLEFIELD, playerA, "Dream Devourer");
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2); // {2} to foretell, then {R}{R} on turn 3
+        //
+        // Shatterskull Smashing {X}{R}{R} // Shatterskull, the Hammer Pass (Land)
+        // Shatterskull Smashing deals X damage divided as you choose among up to two target creatures and/or planeswalkers.
+        addCard(Zone.HAND, playerA, "Shatterskull Smashing");
+        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears"); // bear 2/2
+
+        // Turn 1: foretell Shatterskull Smashing for {2}
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell");
+
+        // Turn 3: cast foretold Shatterskull Smashing with X=2 -> {2}{R}{R} - {2} = {R}{R}
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}{R}{R}");
+        setChoice(playerA, "X=2");
+        addTargetAmount(playerA, "Grizzly Bears", 2);
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertGraveyardCount(playerA, "Shatterskull Smashing", 1);
+        assertGraveyardCount(playerB, "Grizzly Bears", 1);
+        assertTappedCount("Mountain", true, 2);
+    }
+
+    @Test
+    public void test_SplitCardWithX_ExpansionExplosion_ForetellReducesX() {
+        // Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}.
+        addCard(Zone.BATTLEFIELD, playerA, "Dream Devourer");
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2); // {2} to foretell, then {U}{U}{R}{R} on turn 3
+        //
+        // Expansion {U/R}{U/R} // Explosion {X}{U}{U}{R}{R}
+        // Explosion deals X damage to any target. Target player draws X cards.
+        addCard(Zone.HAND, playerA, "Expansion // Explosion");
+
+        // Turn 1: foretell Expansion // Explosion for {2}
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell");
+
+        // Turn 3: cast foretold Explosion with X=2 -> {2}{U}{U}{R}{R} - {2} = {U}{U}{R}{R}
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}{U}{U}{R}{R}");
+        setChoice(playerA, "X=2");
+        addTarget(playerA, playerB); // damage target
+        addTarget(playerA, playerA); // draw target
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerB, 20 - 2);
+        assertGraveyardCount(playerA, "Expansion // Explosion", 1);
+        assertTappedCount("Island", true, 2);
+        assertTappedCount("Mountain", true, 2);
     }
 }

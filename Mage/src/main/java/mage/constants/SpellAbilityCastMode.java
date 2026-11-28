@@ -14,8 +14,10 @@ import mage.game.stack.Spell;
 public enum SpellAbilityCastMode {
     NORMAL("Normal"),
     MADNESS("Madness"),
+    MIRACLE("Miracle"),
     FLASHBACK("Flashback"),
     HARMONIZE("Harmonize"),
+    BEAM_ME_UP("Beam me up"),
     BESTOW("Bestow"),
     PROTOTYPE("Prototype"),
     MORPH("Morph", false, true), // and megamorph
@@ -92,8 +94,10 @@ public enum SpellAbilityCastMode {
                 break;
             case NORMAL:
             case MADNESS:
+            case MIRACLE:
             case FLASHBACK:
             case HARMONIZE:
+            case BEAM_ME_UP:
             case DISTURB:
             case PLOT:
             case MORE_THAN_MEETS_THE_EYE:

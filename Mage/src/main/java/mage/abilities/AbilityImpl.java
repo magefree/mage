@@ -508,7 +508,9 @@ public abstract class AbilityImpl implements Ability {
             switch (((SpellAbility) this).getSpellAbilityCastMode()) {
                 case FLASHBACK:
                 case HARMONIZE:
+                case BEAM_ME_UP:
                 case MADNESS:
+                case MIRACLE:
                 case TRANSFORMED:
                 case DISTURB:
                 case MORE_THAN_MEETS_THE_EYE:
@@ -840,7 +842,7 @@ public abstract class AbilityImpl implements Ability {
                         "Announce the value for " + variableManaCost.getText(), game, this, true);
             }
 
-            int amountMana = xValue * variableManaCost.getXInstancesCount();
+            int amountMana = Math.max(0, xValue * variableManaCost.getXInstancesCount() - variableManaCost.getReducedBy());
             StringBuilder manaString = threadLocalBuilder.get();
             if (!(variableManaCost instanceof WaterbendXCost)) {
                 if (variableManaCost.getFilter() == null || variableManaCost.getFilter().isGeneric()) {
@@ -1763,6 +1765,9 @@ public abstract class AbilityImpl implements Ability {
         Permanent permanent = getSourcePermanentIfItStillExists(game);
         if (permanent == null) {
             permanent = (Permanent) game.getLastKnownInformation(getSourceId(), Zone.BATTLEFIELD, getStackMomentSourceZCC());
+        } else if (!permanent.isPhasedIn()) {
+            // phased-out permanent is treated as though it doesn't exist, so use its LKI (702.26b)
+            permanent = game.getPermanentOrLKIBattlefield(getSourceId());
         }
         return permanent;
     }
@@ -1862,7 +1867,7 @@ public abstract class AbilityImpl implements Ability {
             throw new IllegalStateException("Target adjuster being added but no targets are set!");
         }
         this.targetAdjuster = targetAdjuster;
-        this.targetAdjuster.addDefaultTargets(this);
+        this.targetAdjuster.addDefaultTargets(this.getTargets().isEmpty() ? null : this.getTargets().get(0));
         return this;
     }
 
