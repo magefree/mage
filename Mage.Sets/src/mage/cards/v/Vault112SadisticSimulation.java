@@ -21,11 +21,15 @@ import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetCardInExile;
 import mage.target.common.TargetCreaturePermanent;
+import mage.util.CardUtil;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * @author Susucr
+ * @author Susucr, JayDi85
  */
 public final class Vault112SadisticSimulation extends CardImpl {
 
@@ -119,14 +123,26 @@ class Vault112SadisticSimulationChapterEffect extends OneShotEffect {
             return true;
         }
         // Since we don't know if the card can be played as a land or cast, we search for both and activate the ability.
-        ActivatedAbility ability = controller.chooseLandOrSpellAbility(card, game, true);
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        if (ability instanceof SpellAbility) {
-            controller.cast((SpellAbility) ability, game, true, new ApprovingObject(source, game));
-        } else if (ability instanceof PlayLandAbility && controller.canPlayLand()) {
-            controller.playLand(card, game, true);
+        Card mainCard = card.getMainCard();
+        List<Card> castableComponents = CardUtil.getCastableComponents(mainCard, null, source, controller, game, null, true);
+        Set<Card> partsToPlay = new LinkedHashSet<>(castableComponents);
+        partsToPlay.add(mainCard);
+        for (Card part : partsToPlay) {
+            game.getState().setValue("PlayFromNotOwnHandZone" + part.getId(), Boolean.TRUE);
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+        try {
+            ActivatedAbility ability = controller.chooseLandOrSpellAbility(mainCard, game, true);
+            if (ability instanceof SpellAbility) {
+                controller.cast((SpellAbility) ability, game, true, new ApprovingObject(source, game));
+            } else if (ability instanceof PlayLandAbility && controller.canPlayLand()) {
+                Card landCard = game.getCard(ability.getSourceId());
+                controller.playLand(landCard != null ? landCard : mainCard, game, true);
+            }
+        } finally {
+            for (Card part : partsToPlay) {
+                game.getState().setValue("PlayFromNotOwnHandZone" + part.getId(), null);
+            }
+        }
         return true;
     }
 

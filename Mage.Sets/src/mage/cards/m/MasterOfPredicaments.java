@@ -1,7 +1,6 @@
 package mage.cards.m;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.DealsCombatDamageToAPlayerTriggeredAbility;
@@ -18,6 +17,7 @@ import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetCardInHand;
+import mage.util.CardUtil;
 
 /**
  *
@@ -110,10 +110,7 @@ class MasterOfPredicamentsEffect extends OneShotEffect {
         }
         if (controller.chooseUse(outcome, "Cast " + cardFromHand.getName()
                 + " without paying its mana cost?", source, game)) {
-            game.getState().setValue("PlayFromNotOwnHandZone" + cardFromHand.getId(), Boolean.TRUE);
-            controller.cast(controller.chooseAbilityForCast(cardFromHand, game, true),
-                    game, true, new ApprovingObject(source, game));
-            game.getState().setValue("PlayFromNotOwnHandZone" + cardFromHand.getId(), null);
+            CardUtil.castSingle(controller, source, game, cardFromHand, true);
         }
         return true;
     }

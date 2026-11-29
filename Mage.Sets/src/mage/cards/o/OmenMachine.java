@@ -2,7 +2,6 @@
 package mage.cards.o;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.triggers.BeginningOfDrawTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
@@ -19,6 +18,7 @@ import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 /**
  *
@@ -95,9 +95,7 @@ class OmenMachineEffect2 extends OneShotEffect {
                 if (card.isLand(game)) {
                     player.moveCards(card, Zone.BATTLEFIELD, source, game);
                 } else {
-                    game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-                    player.cast(player.chooseAbilityForCast(card, game, true), game, true, new ApprovingObject(source, game));
-                    game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+                    CardUtil.castSingle(player, source, game, card, true);
                 }
             }
             return true;

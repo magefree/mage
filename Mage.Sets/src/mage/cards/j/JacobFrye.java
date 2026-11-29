@@ -1,6 +1,5 @@
 package mage.cards.j;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.OneOrMoreCombatDamagePlayerTriggeredAbility;
@@ -18,6 +17,7 @@ import mage.filter.predicate.mageobject.AbilityPredicate;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -92,12 +92,7 @@ class JacobFryeEffect extends OneShotEffect {
         player.moveCards(card, Zone.EXILED, source, game);
         Card copiedCard = game.copyCard(card, source, source.getControllerId());
         copiedCard.setZone(Zone.OUTSIDE, game);
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-        player.cast(
-                player.chooseAbilityForCast(copiedCard, game, false),
-                game, false, new ApprovingObject(source, game)
-        );
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+        CardUtil.castSingle(player, source, game, copiedCard, false);
         return true;
     }
 }

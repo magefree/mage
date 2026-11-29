@@ -1,6 +1,5 @@
 package mage.cards.m;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
@@ -20,6 +19,7 @@ import mage.players.Player;
 import mage.target.common.TargetCardInGraveyard;
 import mage.target.targetadjustment.TargetAdjuster;
 import mage.target.targetpointer.EachTargetPointer;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -115,12 +115,7 @@ class MysteriousStrangerEffect extends OneShotEffect {
                 card.getLogName() + " without paying its mana cost?", source, game)) {
             return true;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-        player.cast(
-                player.chooseAbilityForCast(copiedCard, game, true),
-                game, true, new ApprovingObject(source, game)
-        );
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+        CardUtil.castSingle(player, source, game, copiedCard, true);
         return true;
     }
 }

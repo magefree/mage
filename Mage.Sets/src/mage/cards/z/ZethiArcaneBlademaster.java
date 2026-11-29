@@ -1,6 +1,5 @@
 package mage.cards.z;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.AttacksTriggeredAbility;
@@ -16,6 +15,7 @@ import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
 import mage.target.targetadjustment.TargetsCountAdjuster;
+import mage.util.CardUtil;
 import org.apache.log4j.Logger;
 
 import java.util.UUID;
@@ -136,12 +136,7 @@ class ZethiArcaneBlademasterCastEffect extends OneShotEffect {
                 }
                 alreadyCast.add(copiedCard);
                 if (copiedCard.getSpellAbility() != null) {
-                    game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-                    controller.cast(
-                            controller.chooseAbilityForCast(copiedCard, game, false),
-                            game, false, new ApprovingObject(source, game)
-                    );
-                    game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+                    CardUtil.castSingle(controller, source, game, copiedCard, false);
                 } else {
                     Logger.getLogger(ZethiArcaneBlademasterCastEffect.class).error("Chun Li, Countless Kicks: "
                             + "spell ability == null " + copiedCard.getName());

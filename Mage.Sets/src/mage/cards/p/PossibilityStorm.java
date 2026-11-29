@@ -1,6 +1,5 @@
 package mage.cards.p;
 
-import mage.ApprovingObject;
 import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.TriggeredAbilityImpl;
@@ -19,6 +18,7 @@ import mage.game.stack.Spell;
 import mage.players.Library;
 import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 
 import java.util.List;
 import java.util.UUID;
@@ -142,9 +142,7 @@ class PossibilityStormEffect extends OneShotEffect {
                 && !card.isLand(game)
                 && card.getSpellAbility().canChooseTarget(game, spellController.getId())) {
             if (spellController.chooseUse(Outcome.PlayForFree, "Cast " + card.getLogName() + " without paying cost?", source, game)) {
-                game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-                spellController.cast(spellController.chooseAbilityForCast(card, game, true), game, true, new ApprovingObject(source, game));
-                game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+                CardUtil.castSingle(spellController, source, game, card, true);
             }
         }
 

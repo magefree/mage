@@ -13,9 +13,9 @@ import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.game.Game;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 
 /**
  * @author fireshoes
@@ -75,10 +75,7 @@ class TreasureKeeperEffect extends OneShotEffect {
             controller.revealCards(source, toReveal, game);
             if (nonLandCard != null
                     && controller.chooseUse(Outcome.PlayForFree, "Cast " + nonLandCard.getLogName() + " without paying its mana cost?", source, game)) {
-                game.getState().setValue("PlayFromNotOwnHandZone" + nonLandCard.getId(), Boolean.TRUE);
-                cardWasCast = controller.cast(controller.chooseAbilityForCast(nonLandCard, game, true),
-                        game, true, new ApprovingObject(source, game));
-                game.getState().setValue("PlayFromNotOwnHandZone" + nonLandCard.getId(), null);
+                cardWasCast = CardUtil.castSingle(controller, source, game, nonLandCard, true);
                 if (cardWasCast) {
                     toReveal.remove(nonLandCard);
                 }

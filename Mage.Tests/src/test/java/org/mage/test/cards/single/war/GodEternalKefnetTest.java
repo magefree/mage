@@ -155,4 +155,34 @@ public class GodEternalKefnetTest extends CardTestPlayerBase {
         assertHandCount(playerA, "Precision Bolt", 1);
         assertLife(playerB, 20);
     }
+
+    @Test
+    public void test_Reduce_Adventure() {
+        removeAllCardsFromHand(playerA);
+        removeAllCardsFromLibrary(playerA);
+        skipInitShuffling();
+
+        // You may reveal the first card you draw each turn as you draw it. Whenever you reveal an instant or sorcery
+        // card this way, copy that card and you may cast the copy. That copy costs {2} less to cast.
+        addCard(Zone.BATTLEFIELD, playerA, "God-Eternal Kefnet");
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1); // pays Unlikely Meeting ({2}{U} - {2} = {U})
+        // Legendary Creature — Time Lord Doctor (found by Unlikely Meeting)
+        addCard(Zone.LIBRARY, playerA, "The First Doctor");
+        // Twice Upon a Time {4}{U}{U} Sorcery // Unlikely Meeting {2}{U} Sorcery — Adventure:
+        // Search your library for a Doctor card, reveal it, put it into your hand, then shuffle.
+        addCard(Zone.LIBRARY, playerA, "Twice Upon a Time");
+
+        setChoice(playerA, true); // reveal Twice Upon a Time
+        setChoice(playerA, true); // copy and cast for {2} less
+        setChoice(playerA, "Cast Unlikely Meeting");
+        addTarget(playerA, "The First Doctor");
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertHandCount(playerA, "Twice Upon a Time", 1);
+        assertHandCount(playerA, "The First Doctor", 1);
+        assertExileCount(playerA, "Twice Upon a Time", 0);
+    }
 }

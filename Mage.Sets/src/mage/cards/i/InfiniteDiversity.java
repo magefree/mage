@@ -2,7 +2,6 @@ package mage.cards.i;
 
 import java.util.UUID;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.dynamicvalue.common.FederationCount;
 import mage.abilities.effects.OneShotEffect;
@@ -16,6 +15,7 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetCardInGraveyard;
+import mage.util.CardUtil;
 import org.apache.log4j.Logger;
 
 /**
@@ -85,10 +85,7 @@ class InfiniteDiversityEffect extends OneShotEffect {
                 continue;
             }
             if (copiedCard.getSpellAbility() != null) {
-                game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-                player.cast(player.chooseAbilityForCast(copiedCard, game, true),
-                        game, true, new ApprovingObject(source, game));
-                game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+                CardUtil.castSingle(player, source, game, copiedCard, true);
             } else {
                 Logger.getLogger(InfiniteDiversityEffect.class).error("Infinite Diversity: "
                         + "spell ability == null " + copiedCard.getName());

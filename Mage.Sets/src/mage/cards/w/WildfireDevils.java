@@ -14,9 +14,9 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
 import java.util.UUID;
-import mage.ApprovingObject;
 import mage.players.PlayerList;
 import mage.target.common.TargetCardInGraveyard;
+import mage.util.CardUtil;
 import mage.util.RandomUtil;
 
 /**
@@ -105,10 +105,6 @@ class WildfireDevilsEffect extends OneShotEffect {
         if (!controller.chooseUse(outcome, "Cast the copy of the exiled card?", source, game)) {
             return false;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-        Boolean cardWasCast = controller.cast(controller.chooseAbilityForCast(copiedCard, game, true), game, true,
-                new ApprovingObject(source, game));
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
-        return cardWasCast;
+        return CardUtil.castSingle(controller, source, game, copiedCard, true);
     }
 }

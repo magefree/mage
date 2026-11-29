@@ -1,8 +1,6 @@
 package mage.cards.w;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
-import mage.abilities.SpellAbility;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.costs.mana.ManaCostsImpl;
@@ -27,7 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class WizardsSpellbook extends CardImpl {
 
@@ -114,16 +112,7 @@ class WizardsSpellbookEffect extends OneShotEffect {
             ) {
                 return false;
             }
-            SpellAbility spellAbility = player.chooseAbilityForCast(copiedCard, game, level == 2);
-            if (spellAbility == null) {
-                return false;
-            }
-            game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-            if (level == 2) {
-                player.setCastSourceIdWithAlternateMana(copiedCard.getId(), new ManaCostsImpl<>("{1}"), null);
-            }
-            player.cast(spellAbility, game, false, new ApprovingObject(source, game));
-            game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+            CardUtil.castSingle(player, source, game, copiedCard, level == 2 ? new ManaCostsImpl<>("{1}") : null);
             return true;
         }
         ExileZone exile = game.getExile().getExileZone(exileId);
@@ -142,12 +131,7 @@ class WizardsSpellbookEffect extends OneShotEffect {
                 )) {
                     continue;
                 }
-                game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-                player.cast(
-                        player.chooseAbilityForCast(copiedCard, game, true),
-                        game, true, new ApprovingObject(source, game)
-                );
-                game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+                CardUtil.castSingle(player, source, game, copiedCard, true);
             }
             if (!player.chooseUse(Outcome.Neutral, "Continue casting exiled cards?", source, game)) {
                 break;

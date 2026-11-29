@@ -1,6 +1,5 @@
 package mage.cards.s;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
@@ -17,14 +16,16 @@ import mage.constants.SubType;
 import mage.filter.FilterCard;
 import mage.filter.predicate.Predicates;
 import mage.game.Game;
+import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class ScholarOfTheLostTrove extends CardImpl {
 
@@ -95,11 +96,18 @@ class ScholarOfTheLostTroveEffect extends OneShotEffect {
         if (!controller.chooseUse(Outcome.PlayForFree, "Cast " + card.getLogName() + '?', source, game)) {
             return true;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        boolean cardWasCast = controller.cast(controller.chooseAbilityForCast(card, game, true),
-                game, true, new ApprovingObject(source, game));
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
-        if (!cardWasCast || !card.isInstantOrSorcery(game)) {
+        boolean cardWasCast = CardUtil.castSingle(controller, source, game, card, true);
+        if (!cardWasCast) {
+            return true;
+        }
+        UUID mainCardId = card.getMainCard().getId();
+        boolean isInstantOrSorcerySpell = game.getStack()
+                .stream()
+                .filter(Spell.class::isInstance)
+                .map(Spell.class::cast)
+                .filter(spell -> spell.getMainCard().getId().equals(mainCardId))
+                .anyMatch(spell -> spell.isInstantOrSorcery(game));
+        if (!isInstantOrSorcerySpell) {
             return true;
         }
         ContinuousEffect effect = new ThatSpellGraveyardExileReplacementEffect(true);
