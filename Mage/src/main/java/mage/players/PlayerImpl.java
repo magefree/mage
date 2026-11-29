@@ -1334,9 +1334,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         if (card.isLand(game)) {
             result = playLand(card, game, true);
         } else {
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            result = cast(this.chooseAbilityForCast(card, game, noMana), game, noMana, approvingObject);
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            result = CardUtil.castSingle(this, null, game, card, noMana, null, approvingObject);
         }
 
         if (!result) {
@@ -3151,9 +3149,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             // choice (otherwise you catch infinite freeze on uncastable use case)
             // casting selected card
             // TODO: fix costs (why is Panglacial Wurm automatically accepting payment?)
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            targetPlayer.cast(targetPlayer.chooseAbilityForCast(card, game, false), game, false, null);
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            CardUtil.castSingle(targetPlayer, null, game, card, false, null, null);
             castableCards.remove(card.getId());
             casted = true;
         }
