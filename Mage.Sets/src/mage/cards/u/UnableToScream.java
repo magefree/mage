@@ -33,7 +33,7 @@ public final class UnableToScream extends CardImpl {
         // Enchant creature
         TargetPermanent auraTarget = new TargetCreaturePermanent();
         this.getSpellAbility().addTarget(auraTarget);
-        this.getSpellAbility().addEffect(new AttachEffect(Outcome.Detriment));
+        this.getSpellAbility().addEffect(new UnableToScreamAttachEffect());
         this.addAbility(new EnchantAbility(auraTarget));
 
         // Enchanted creature loses all abilities and is a Toy artifact creature with base power and toughness 0/2 in addition to its other types.
@@ -54,6 +54,32 @@ public final class UnableToScream extends CardImpl {
     @Override
     public UnableToScream copy() {
         return new UnableToScream(this);
+    }
+}
+
+class UnableToScreamAttachEffect extends AttachEffect {
+
+    UnableToScreamAttachEffect() {
+        super(Outcome.Detriment);
+    }
+
+    private UnableToScreamAttachEffect(final UnableToScreamAttachEffect effect) {
+        super(effect);
+    }
+
+    @Override
+    public boolean apply(Game game, Ability source) {
+        boolean attached = super.apply(game, source);
+        if (attached) {
+            // Remove the enchanted creature's abilities before the queued entry event is processed.
+            game.applyEffects();
+        }
+        return attached;
+    }
+
+    @Override
+    public UnableToScreamAttachEffect copy() {
+        return new UnableToScreamAttachEffect(this);
     }
 }
 

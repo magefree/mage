@@ -35,6 +35,21 @@ public class UnableToScreamTest extends CardTestPlayerBase {
     public static final String APPETITE_FOR_THE_UNNATURAL = "Appetite for the Unnatural";
 
 
+    @Test
+    public void enchantedCreatureDoesNotTriggerFromAuraEntering() {
+        setStrictChooseMode(true);
+        addCard(Zone.BATTLEFIELD, playerA, "Island");
+        addCard(Zone.BATTLEFIELD, playerA, "Gremlin Tamer");
+        addCard(Zone.HAND, playerA, UNABLE_TO_SCREAM);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, UNABLE_TO_SCREAM, "Gremlin Tamer");
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPowerToughness(playerA, "Gremlin Tamer", 0, 2);
+        assertPermanentCount(playerA, "Gremlin Token", 0);
+    }
+
     // Cast a spell that would turn the creature face up, but Unable to Scream negates the effect.
     // After removing Unable to Scream, cast the spell again and the effect applies correctly.
     @Test
