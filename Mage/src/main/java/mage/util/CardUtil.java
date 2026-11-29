@@ -57,6 +57,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
@@ -1708,6 +1709,10 @@ public final class CardUtil {
      * If you need to play land then call player.playLand instead
      */
     public static boolean castSingle(Player player, Ability source, Game game, Card card, boolean noMana, ManaCostsImpl<ManaCost> manaCost, ApprovingObject approvingObject) {
+        return castSingle(player, source, game, card, noMana, manaCost, approvingObject, null);
+    }
+
+    public static boolean castSingle(Player player, Ability source, Game game, Card card, boolean noMana, ManaCostsImpl<ManaCost> manaCost, ApprovingObject approvingObject, Consumer<SpellAbility> spellAbilityApplier) {
         if (player == null || card == null) {
             return false;
         }
@@ -1737,6 +1742,10 @@ public final class CardUtil {
         }
         try {
             SpellAbility chosenAbility = player.chooseAbilityForCast(mainCard, game, noMana);
+            if (chosenAbility != null && spellAbilityApplier != null) {
+                chosenAbility = chosenAbility.copy();
+                spellAbilityApplier.accept(chosenAbility);
+            }
             return player.cast(chosenAbility, game, noMana, approvingObject);
         } finally {
             for (Card partCard : partsToCast) {

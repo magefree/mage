@@ -1,6 +1,5 @@
 package mage.cards.t;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.common.SagaAbility;
 import mage.abilities.effects.OneShotEffect;
@@ -11,6 +10,7 @@ import mage.filter.predicate.Predicates;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
+import mage.util.CardUtil;
 
 import java.util.*;
 
@@ -173,12 +173,7 @@ class TheTaleOfTamiyoEffect2 extends OneShotEffect {
         for (Card card : toExile.getCards(game)) {
             if (controller.chooseUse(outcome, "Cast copy of " + card.getName() + "?", source, game)) {
                 Card cardCopy = game.copyCard(card, source, source.getControllerId());
-                game.getState().setValue("PlayFromNotOwnHandZone" + cardCopy.getId(), Boolean.TRUE);
-                controller.cast(
-                        controller.chooseAbilityForCast(cardCopy, game, false),
-                        game, false, new ApprovingObject(source, game)
-                );
-                game.getState().setValue("PlayFromNotOwnHandZone" + cardCopy.getId(), null);
+                CardUtil.castSingle(controller, source, game, cardCopy, false);
             }
         }
         return true;

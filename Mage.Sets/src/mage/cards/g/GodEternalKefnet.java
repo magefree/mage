@@ -1,6 +1,5 @@
 package mage.cards.g;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.GodEternalDiesTriggeredAbility;
@@ -15,6 +14,7 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
+import mage.util.CardUtil;
 import mage.watchers.common.CardsAmountDrawnThisTurnWatcher;
 
 import java.awt.*;
@@ -111,13 +111,14 @@ class GodEternalKefnetDrawCardReplacementEffect extends ReplacementEffectImpl {
             } else if (blueprint instanceof ModalDoubleFacedCard) {
                 ((ModalDoubleFacedCard) blueprint).getLeftHalfCard().addAbility(new SimpleStaticAbility(Zone.ALL, new SpellCostReductionSourceEffect(2)));
                 ((ModalDoubleFacedCard) blueprint).getRightHalfCard().addAbility(new SimpleStaticAbility(Zone.ALL, new SpellCostReductionSourceEffect(2)));
+            } else if (blueprint instanceof CardWithSpellOption) {
+                blueprint.addAbility(new SimpleStaticAbility(Zone.ALL, new SpellCostReductionSourceEffect(2)));
+                ((CardWithSpellOption) blueprint).getSpellCard().addAbility(new SimpleStaticAbility(Zone.ALL, new SpellCostReductionSourceEffect(2)));
             } else {
                 blueprint.addAbility(new SimpleStaticAbility(Zone.ALL, new SpellCostReductionSourceEffect(2)));
             }
             Card copiedCard = game.copyCard(blueprint, source, source.getControllerId());
-            game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-            you.cast(you.chooseAbilityForCast(copiedCard, game, false), game, false, new ApprovingObject(source, game));
-            game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+            CardUtil.castSingle(you, source, game, copiedCard, false);
         }
 
         // draw (return false for default draw)

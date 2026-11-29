@@ -329,4 +329,89 @@ public class CastSpellOptionDuringResolutionTest extends CardTestPlayerBase {
         assertPermanentCount(playerA, "Bramble Familiar", 1);
         assertExileCount(playerA, "Bramble Familiar", 0);
     }
+
+    @Test
+    public void test_CastAdventureDuringResolution_WizardsSpellbook() {
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1); // pays {1} alternate cost for roll 10-19
+        // {T}: Exile target instant or sorcery card from a graveyard. Roll a d20. Activate only as a sorcery.
+        // 10-19 | Copy that card. You may cast the copy by paying {1} rather than paying its mana cost.
+        addCard(Zone.BATTLEFIELD, playerA, "Wizard's Spellbook");
+        // Twice Upon a Time {4}{U}{U} Sorcery // Unlikely Meeting {2}{U} Sorcery — Adventure:
+        // Search your library for a Doctor card, reveal it, put it into your hand, then shuffle.
+        addCard(Zone.GRAVEYARD, playerA, "Twice Upon a Time");
+        // Legendary Creature — Time Lord Doctor
+        addCard(Zone.LIBRARY, playerA, "The First Doctor");
+
+        setDieRollResult(playerA, 15);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Exile target instant or sorcery", "Twice Upon a Time");
+        setChoice(playerA, true); // Cast Twice Upon a Time by paying {1}?
+        setChoice(playerA, "Cast Unlikely Meeting");
+        addTarget(playerA, "The First Doctor");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertHandCount(playerA, "The First Doctor", 1);
+        assertExileCount(playerA, "Twice Upon a Time", 1);
+    }
+
+    @Test
+    public void test_CastAdventureDuringResolution_UvildaDeanOfPerfection() {
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1); // pays Unlikely Meeting ({2}{U} - {4} = {U})
+        // {T}: You may exile an instant or sorcery card from your hand and put three hone counters on it.
+        // It gains "At the beginning of your upkeep, if this card is exiled, remove a hone counter from it"
+        // and "When the last hone counter is removed from this card, if it's exiled, you may cast it. It costs {4} less to cast this way."
+        addCard(Zone.BATTLEFIELD, playerA, "Uvilda, Dean of Perfection");
+        // Twice Upon a Time {4}{U}{U} Sorcery // Unlikely Meeting {2}{U} Sorcery — Adventure:
+        // Search your library for a Doctor card, reveal it, put it into your hand, then shuffle.
+        addCard(Zone.HAND, playerA, "Twice Upon a Time");
+        // Legendary Creature — Time Lord Doctor
+        addCard(Zone.LIBRARY, playerA, "The First Doctor");
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: You may exile");
+        setChoice(playerA, "Twice Upon a Time");
+
+        // Turn 3 upkeep: 3 -> 2; Turn 5 upkeep: 2 -> 1; Turn 7 upkeep: 1 -> 0 -> cast trigger
+        setChoice(playerA, true); // Cast Twice Upon a Time?
+        setChoice(playerA, "Cast Unlikely Meeting");
+        addTarget(playerA, "The First Doctor");
+
+        setStrictChooseMode(true);
+        setStopAt(7, PhaseStep.PRECOMBAT_MAIN);
+        execute();
+
+        assertHandCount(playerA, "The First Doctor", 1);
+        assertExileCount(playerA, "Twice Upon a Time", 1);
+    }
+
+    @Test
+    public void test_CastAdventureDuringResolution_OgreBattlecaster() {
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 3);
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2);
+        // Whenever this creature attacks, you may cast target instant or sorcery card from your graveyard
+        // by paying {R}{R} in addition to its other costs. When you cast that spell, this creature gets +X/+0
+        // until end of turn, where X is that spell's mana value.
+        addCard(Zone.BATTLEFIELD, playerA, "Ogre Battlecaster"); // 3/3
+        // Twice Upon a Time {4}{U}{U} Sorcery // Unlikely Meeting {2}{U} (MV 3) Sorcery — Adventure:
+        // Search your library for a Doctor card, reveal it, put it into your hand, then shuffle.
+        addCard(Zone.GRAVEYARD, playerA, "Twice Upon a Time");
+        // Legendary Creature — Time Lord Doctor
+        addCard(Zone.LIBRARY, playerA, "The First Doctor");
+
+        attack(1, playerA, "Ogre Battlecaster", playerB);
+        addTarget(playerA, "Twice Upon a Time");
+        setChoice(playerA, true); // Cast Twice Upon a Time?
+        setChoice(playerA, "Cast Unlikely Meeting");
+        addTarget(playerA, "The First Doctor");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_COMBAT);
+        execute();
+
+        assertHandCount(playerA, "The First Doctor", 1);
+        assertExileCount(playerA, "Twice Upon a Time", 1);
+        assertPowerToughness(playerA, "Ogre Battlecaster", 3 + 3, 3); // Unlikely Meeting has MV 3
+        assertLife(playerB, 20 - 6);
+    }
 }

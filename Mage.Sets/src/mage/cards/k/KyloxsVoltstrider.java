@@ -2,7 +2,6 @@ package mage.cards.k;
 
 import java.util.UUID;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.AttacksTriggeredAbility;
@@ -105,10 +104,7 @@ class KyloxsVoltstriderEffect extends OneShotEffect {
         controller.chooseTarget(outcome, target, source, game);
         Card card = game.getCard(target.getFirstTarget());
         if (card != null) {
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            controller.cast(controller.chooseAbilityForCast(card, game, false),
-                    game, false, new ApprovingObject(source, game));
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            CardUtil.castSingle(controller, source, game, card, false);
 
             // If that spell would be put into a graveyard, put it on the bottom of its owner's library instead.
             ContinuousEffect effect = new KyloxsVoltstriderReplacementEffect();

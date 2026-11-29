@@ -1,6 +1,5 @@
 package mage.cards.s;
 
-import mage.ApprovingObject;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.DelayedTriggeredAbility;
@@ -19,6 +18,7 @@ import mage.game.events.DamagedEvent;
 import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -147,12 +147,7 @@ class SurgeToVictoryCastEffect extends OneShotEffect {
         if (!player.chooseUse(outcome, "Cast the copy of the exiled card?", source, game)) {
             return false;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-        player.cast(
-                player.chooseAbilityForCast(copiedCard, game, true),
-                game, true, new ApprovingObject(source, game)
-        );
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+        CardUtil.castSingle(player, source, game, copiedCard, true);
         return true;
     }
 }

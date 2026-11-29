@@ -1,6 +1,5 @@
 package mage.cards.k;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.LoyaltyAbility;
 import mage.abilities.common.SimpleStaticAbility;
@@ -21,6 +20,7 @@ import mage.game.permanent.Permanent;
 import mage.game.permanent.token.FractalToken;
 import mage.players.Player;
 import mage.target.common.TargetCardInLibrary;
+import mage.util.CardUtil;
 
 import java.util.List;
 import java.util.UUID;
@@ -145,10 +145,7 @@ class KasminaEnigmaSageSearchEffect extends OneShotEffect {
         )) {
             return true;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        Boolean cardWasCast = controller.cast(controller.chooseAbilityForCast(card, game, true),
-                game, true, new ApprovingObject(source, game));
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+        CardUtil.castSingle(controller, source, game, card, true);
         return true;
     }
 }

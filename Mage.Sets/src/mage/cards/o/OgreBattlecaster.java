@@ -2,6 +2,7 @@ package mage.cards.o;
 
 import mage.ApprovingObject;
 import mage.MageInt;
+import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.common.AttacksTriggeredAbility;
 import mage.abilities.common.delayed.ReflexiveTriggeredAbility;
@@ -18,14 +19,16 @@ import mage.constants.*;
 import mage.filter.FilterCard;
 import mage.filter.common.FilterInstantOrSorceryCard;
 import mage.game.Game;
+import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
 /**
- * @author @stwalsh4118, xenohedron
+ * @author @stwalsh4118, xenohedron, JayDi85
  */
 public final class OgreBattlecaster extends CardImpl {
 
@@ -86,13 +89,22 @@ class OgreBattlecasterEffect extends OneShotEffect {
         }
         if (controller.chooseUse(Outcome.Benefit, "Cast " + card.getLogName() + '?', source, game)) {
             int originalManaValue = card.getManaValue();
-            card.getSpellAbility().addCost(new ManaCostsImpl<>("{R}{R}"));
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            boolean cardWasCast = controller.cast(controller.chooseAbilityForCast(card, game, false),
-                    game, false, new ApprovingObject(source, game));
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            ApprovingObject approvingObject = new ApprovingObject(source, game);
+            boolean cardWasCast = CardUtil.castSingle(
+                    controller, source, game, card, false, null, approvingObject,
+                    spellAbility -> spellAbility.addCost(new ManaCostsImpl<>("{R}{R}"))
+            );
             if (cardWasCast) {
-                ContinuousEffect effect = new BoostTargetEffect(originalManaValue, 0, Duration.EndOfTurn);
+                UUID mainCardId = card.getMainCard().getId();
+                int spellManaValue = game.getStack()
+                        .stream()
+                        .filter(Spell.class::isInstance)
+                        .map(Spell.class::cast)
+                        .filter(spell -> spell.getMainCard().getId().equals(mainCardId))
+                        .mapToInt(MageObject::getManaValue)
+                        .findFirst()
+                        .orElse(originalManaValue);
+                ContinuousEffect effect = new BoostTargetEffect(spellManaValue, 0, Duration.EndOfTurn);
                 effect.setTargetPointer(new FixedTarget(source.getSourceId()));
                 game.fireReflexiveTriggeredAbility(new ReflexiveTriggeredAbility(effect, false,
                         "When you cast that spell, {this} gets +X/+0 until end of turn, where X is that spell's mana value"), source);
