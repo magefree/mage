@@ -1596,25 +1596,28 @@ public final class CardUtil {
             return false;
         }
         partsToCast.forEach(card -> game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE));
-        ActivatedAbility chosenAbility;
-        if (playLand) {
-            chosenAbility = player.chooseLandOrSpellAbility(cardToCast, game, noMana);
-        } else {
-            chosenAbility = player.chooseAbilityForCast(cardToCast, game, noMana);
-        }
         boolean result;
-        if (chosenAbility instanceof SpellAbility) {
-            result = player.cast(
-                    (SpellAbility) chosenAbility,
-                    game, noMana, new ApprovingObject(source, game)
-            );
-        } else if (playLand && chosenAbility instanceof PlayLandAbility) {
-            Card land = game.getCard(chosenAbility.getSourceId());
-            result = player.playLand(land, game, true);
-        } else {
-            result = false;
+        try {
+            ActivatedAbility chosenAbility;
+            if (playLand) {
+                chosenAbility = player.chooseLandOrSpellAbility(cardToCast, game, noMana);
+            } else {
+                chosenAbility = player.chooseAbilityForCast(cardToCast, game, noMana);
+            }
+            if (chosenAbility instanceof SpellAbility) {
+                result = player.cast(
+                        (SpellAbility) chosenAbility,
+                        game, noMana, new ApprovingObject(source, game)
+                );
+            } else if (playLand && chosenAbility instanceof PlayLandAbility) {
+                Card land = game.getCard(chosenAbility.getSourceId());
+                result = player.playLand(land, game, true);
+            } else {
+                result = false;
+            }
+        } finally {
+            partsToCast.forEach(card -> game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null));
         }
-        partsToCast.forEach(card -> game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null));
         if (result && spellCastTracker != null) {
             spellCastTracker.addCard(cardToCast, source, game);
         }
