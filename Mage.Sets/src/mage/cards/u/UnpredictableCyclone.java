@@ -14,9 +14,9 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.stack.StackObject;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 
 /**
  * @author TheElk801
@@ -84,10 +84,7 @@ class UnpredictableCycloneReplacementEffect extends ReplacementEffectImpl {
         }
         player.moveCards(cards, Zone.EXILED, source, game);
         if (toCast != null && player.chooseUse(outcome, "Cast the exiled card?", source, game)) {
-            game.getState().setValue("PlayFromNotOwnHandZone" + toCast.getId(), Boolean.TRUE);
-            Boolean cardWasCast = player.cast(player.chooseAbilityForCast(toCast, game, true),
-                    game, true, new ApprovingObject(source, game));
-            game.getState().setValue("PlayFromNotOwnHandZone" + toCast.getId(), null);
+            boolean cardWasCast = CardUtil.castSingle(player, source, game, toCast, true);
             if (cardWasCast) {
                 cards.remove(toCast);
             }

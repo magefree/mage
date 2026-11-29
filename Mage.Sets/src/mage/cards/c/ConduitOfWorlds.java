@@ -1,6 +1,5 @@
 package mage.cards.c;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.common.ActivateAsSorceryActivatedAbility;
 import mage.abilities.common.SimpleStaticAbility;
@@ -20,6 +19,7 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -80,12 +80,7 @@ class ConduitOfWorldsEffect extends OneShotEffect {
         )) {
             return false;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        boolean wasCast = player.cast(
-                player.chooseAbilityForCast(card, game, false),
-                game, false, new ApprovingObject(source, game)
-        );
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+        boolean wasCast = CardUtil.castSingle(player, source, game, card, false);
         if (!wasCast) {
             return false;
         }

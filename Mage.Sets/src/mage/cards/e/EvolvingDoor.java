@@ -1,6 +1,5 @@
 package mage.cards.e;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.common.ActivateAsSorceryActivatedAbility;
 import mage.abilities.costs.common.SacrificeTargetCost;
@@ -121,12 +120,7 @@ class EvolvingDoorEffect extends OneShotEffect {
         )) {
             return true;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        player.cast(
-                player.chooseAbilityForCast(card, game, false),
-                game, false, new ApprovingObject(source, game)
-        );
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+        CardUtil.castSingle(player, source, game, card, false);
         return true;
     }
 }
