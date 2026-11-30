@@ -23,7 +23,8 @@ public class Pioneer extends Constructed {
             }
         }
 
-        banned.add("Amalia Benavides Aguirre");
+        banned.add("Academic Dispute");
+        banned.add("Badgermole Cub");
         banned.add("Balustrade Spy");
         banned.add("Bloodstained Mire");
         banned.add("Cori-Steel Cutter");
@@ -38,6 +39,7 @@ public class Pioneer extends Constructed {
         banned.add("Kethis, the Hidden Hand");
         banned.add("Leyline of Abundance");
         banned.add("Lurrus of the Dream-Den");
+        banned.add("Monstrous Rage");
         banned.add("Nexus of Fate");
         banned.add("Oko, Thief of Crowns");
         banned.add("Once Upon a Time");
@@ -50,6 +52,7 @@ public class Pioneer extends Constructed {
         banned.add("Veil of Summer");
         banned.add("Walking Ballista");
         banned.add("Wilderness Reclamation");
+        banned.add("Wildgrowth Walker");
         banned.add("Windswept Heath");
         banned.add("Wooded Foothills");
     }
