@@ -28,6 +28,7 @@ public class Pioneer extends Constructed {
         banned.add("Balustrade Spy");
         banned.add("Bloodstained Mire");
         banned.add("Cori-Steel Cutter");
+        banned.add("Expressive Iteration");
         banned.add("Felidar Guardian");
         banned.add("Field of the Dead");
         banned.add("Flooded Strand");
@@ -54,6 +55,7 @@ public class Pioneer extends Constructed {
         banned.add("Wilderness Reclamation");
         banned.add("Wildgrowth Walker");
         banned.add("Windswept Heath");
+        banned.add("Winota, Joiner of Forces");
         banned.add("Wooded Foothills");
     }
 }
