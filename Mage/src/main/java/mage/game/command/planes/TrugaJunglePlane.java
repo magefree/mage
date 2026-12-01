@@ -1,5 +1,6 @@
 package mage.game.command.planes;
 
+import mage.abilities.common.ChaosEnsuesTriggeredAbility;
 import mage.abilities.common.RollPlanarDieSpecialAction;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.condition.common.IsStillOnPlaneCondition;
@@ -15,11 +16,7 @@ import mage.constants.Zone;
 import mage.filter.StaticFilters;
 import mage.filter.common.FilterLandCard;
 import mage.game.command.Plane;
-import mage.target.Target;
 import mage.watchers.common.PlanarRollWatcher;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @author spjspj
@@ -40,17 +37,14 @@ public class TrugaJunglePlane extends Plane {
 
         // Active player can roll the planar die: Whenever you roll {CHAOS}, reveal the top three cards of your libary.  Put all land cards revealed this way into your hand the rest on the bottom of your library in any order.
         Effect chaosEffect = new RevealLibraryPutIntoHandEffect(3, new FilterLandCard(), Zone.LIBRARY);
-        Target chaosTarget = null;
 
-        List<Effect> chaosEffects = new ArrayList<Effect>();
-        chaosEffects.add(chaosEffect);
-        List<Target> chaosTargets = new ArrayList<Target>();
-        chaosTargets.add(chaosTarget);
-
-        RollPlanarDieSpecialAction chaosAbility = new RollPlanarDieSpecialAction(chaosEffects, chaosTargets);
-        chaosAbility.addWatcher(new PlanarRollWatcher());
+        ChaosEnsuesTriggeredAbility chaosAbility = new ChaosEnsuesTriggeredAbility(chaosEffect);
         this.getAbilities().add(chaosAbility);
-        this.getAbilities().add(new SimpleStaticAbility(Zone.ALL, new PlanarDieRollCostIncreasingEffect(chaosAbility.getOriginalId())));
+
+        RollPlanarDieSpecialAction rollAbility = new RollPlanarDieSpecialAction();
+        rollAbility.addWatcher(new PlanarRollWatcher());
+        this.getAbilities().add(rollAbility);
+        this.getAbilities().add(new SimpleStaticAbility(Zone.ALL, new PlanarDieRollCostIncreasingEffect(rollAbility.getOriginalId())));
     }
 
     private TrugaJunglePlane(final TrugaJunglePlane plane) {

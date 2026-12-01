@@ -1,6 +1,7 @@
 package mage.game.command.planes;
 
 import mage.abilities.Ability;
+import mage.abilities.common.ChaosEnsuesTriggeredAbility;
 import mage.abilities.common.RollPlanarDieSpecialAction;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.ContinuousEffectImpl;
@@ -13,11 +14,7 @@ import mage.constants.*;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.command.Plane;
-import mage.target.Target;
 import mage.watchers.common.PlanarRollWatcher;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @author spjspj
@@ -33,21 +30,16 @@ public class TheGreatForestPlane extends Plane {
 
         // Active player can roll the planar die: Whenever you roll {CHAOS}, creatures you control get +0/+2 and gain trample until end of turn
         Effect chaosEffect = new BoostControlledEffect(0, 2, Duration.EndOfTurn);
-        Target chaosTarget = null;
         Effect chaosEffect2 = new GainAbilityControlledEffect(TrampleAbility.getInstance(), Duration.EndOfTurn, StaticFilters.FILTER_PERMANENT_CREATURES);
-        Target chaosTarget2 = null;
 
-        List<Effect> chaosEffects = new ArrayList<>();
-        chaosEffects.add(chaosEffect);
-        chaosEffects.add(chaosEffect2);
-        List<Target> chaosTargets = new ArrayList<>();
-        chaosTargets.add(chaosTarget);
-        chaosTargets.add(chaosTarget2);
-
-        RollPlanarDieSpecialAction chaosAbility = new RollPlanarDieSpecialAction(chaosEffects, chaosTargets);
-        chaosAbility.addWatcher(new PlanarRollWatcher());
+        ChaosEnsuesTriggeredAbility chaosAbility = new ChaosEnsuesTriggeredAbility(chaosEffect);
+        chaosAbility.addEffect(chaosEffect2);
         this.getAbilities().add(chaosAbility);
-        this.getAbilities().add(new SimpleStaticAbility(Zone.ALL, new PlanarDieRollCostIncreasingEffect(chaosAbility.getOriginalId())));
+
+        RollPlanarDieSpecialAction rollAbility = new RollPlanarDieSpecialAction();
+        rollAbility.addWatcher(new PlanarRollWatcher());
+        this.getAbilities().add(rollAbility);
+        this.getAbilities().add(new SimpleStaticAbility(Zone.ALL, new PlanarDieRollCostIncreasingEffect(rollAbility.getOriginalId())));
     }
 
     private TheGreatForestPlane(final TheGreatForestPlane plane) {

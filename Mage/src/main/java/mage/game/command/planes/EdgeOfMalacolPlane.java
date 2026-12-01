@@ -1,6 +1,7 @@
 package mage.game.command.planes;
 
 import mage.abilities.Ability;
+import mage.abilities.common.ChaosEnsuesTriggeredAbility;
 import mage.abilities.common.RollPlanarDieSpecialAction;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.ContinuousRuleModifyingEffectImpl;
@@ -16,12 +17,9 @@ import mage.game.Game;
 import mage.game.command.Plane;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
-import mage.target.Target;
 import mage.target.targetpointer.FixedTarget;
 import mage.watchers.common.PlanarRollWatcher;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -39,17 +37,14 @@ public class EdgeOfMalacolPlane extends Plane {
 
         // Active player can roll the planar die: Whenever you roll {CHAOS}, untap each creature you control
         Effect chaosEffect = new UntapAllControllerEffect(new FilterControlledCreaturePermanent(), "untap each creature you control");
-        Target chaosTarget = null;
 
-        List<Effect> chaosEffects = new ArrayList<Effect>();
-        chaosEffects.add(chaosEffect);
-        List<Target> chaosTargets = new ArrayList<Target>();
-        chaosTargets.add(chaosTarget);
-
-        RollPlanarDieSpecialAction chaosAbility = new RollPlanarDieSpecialAction(chaosEffects, chaosTargets);
-        chaosAbility.addWatcher(new PlanarRollWatcher());
+        ChaosEnsuesTriggeredAbility chaosAbility = new ChaosEnsuesTriggeredAbility(chaosEffect);
         this.getAbilities().add(chaosAbility);
-        this.getAbilities().add(new SimpleStaticAbility(Zone.ALL, new PlanarDieRollCostIncreasingEffect(chaosAbility.getOriginalId())));
+
+        RollPlanarDieSpecialAction rollAbility = new RollPlanarDieSpecialAction();
+        rollAbility.addWatcher(new PlanarRollWatcher());
+        this.getAbilities().add(rollAbility);
+        this.getAbilities().add(new SimpleStaticAbility(Zone.ALL, new PlanarDieRollCostIncreasingEffect(rollAbility.getOriginalId())));
     }
 
     private EdgeOfMalacolPlane(final EdgeOfMalacolPlane plane) {

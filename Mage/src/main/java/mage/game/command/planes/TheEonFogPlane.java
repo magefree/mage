@@ -1,6 +1,7 @@
 package mage.game.command.planes;
 
 import mage.abilities.Ability;
+import mage.abilities.common.ChaosEnsuesTriggeredAbility;
 import mage.abilities.common.RollPlanarDieSpecialAction;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.ContinuousRuleModifyingEffectImpl;
@@ -12,11 +13,7 @@ import mage.filter.common.FilterControlledPermanent;
 import mage.game.Game;
 import mage.game.command.Plane;
 import mage.game.events.GameEvent;
-import mage.target.Target;
 import mage.watchers.common.PlanarRollWatcher;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @author spjspj
@@ -32,18 +29,14 @@ public class TheEonFogPlane extends Plane {
 
         // Active player can roll the planar die: Whenever you roll {CHAOS}, untap all permanents you control
         Effect chaosEffect = new UntapAllControllerEffect(new FilterControlledPermanent());
-        Target chaosTarget = null;
 
-        List<Effect> chaosEffects = new ArrayList<Effect>();
-        chaosEffects.add(chaosEffect);
-
-        List<Target> chaosTargets = new ArrayList<Target>();
-        chaosTargets.add(chaosTarget);
-
-        RollPlanarDieSpecialAction chaosAbility = new RollPlanarDieSpecialAction(chaosEffects, chaosTargets);
-        chaosAbility.addWatcher(new PlanarRollWatcher());
+        ChaosEnsuesTriggeredAbility chaosAbility = new ChaosEnsuesTriggeredAbility(chaosEffect);
         this.getAbilities().add(chaosAbility);
-        this.getAbilities().add(new SimpleStaticAbility(Zone.ALL, new PlanarDieRollCostIncreasingEffect(chaosAbility.getOriginalId())));
+
+        RollPlanarDieSpecialAction rollAbility = new RollPlanarDieSpecialAction();
+        rollAbility.addWatcher(new PlanarRollWatcher());
+        this.getAbilities().add(rollAbility);
+        this.getAbilities().add(new SimpleStaticAbility(Zone.ALL, new PlanarDieRollCostIncreasingEffect(rollAbility.getOriginalId())));
     }
 
     private TheEonFogPlane(final TheEonFogPlane plane) {

@@ -244,6 +244,7 @@ public class RollDiceTest extends CardTestPlayerBaseWithAIHelps {
         // roll planar die and trigger Farideh
         activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{0}: Roll the planar");
         setDieRollResult(playerA, 1); // make chaos
+        setChoice(playerA, "Whenever you roll {CHAOS}"); // order triggers
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
 
         checkAbility("must be fly after", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Farideh, Devil's Chosen", FlyingAbility.class, true);
@@ -274,6 +275,7 @@ public class RollDiceTest extends CardTestPlayerBaseWithAIHelps {
         // roll planar die and trigger event with 0 result
         activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{0}: Roll the planar");
         setDieRollResult(playerA, 1); // make chaos
+        setChoice(playerA, "Whenever you roll {CHAOS}"); // order triggers
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
         checkGraveyardCount("hammer must die", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Hammer Jammer", 1);
 

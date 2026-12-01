@@ -149,4 +149,22 @@ public class PlanarDieTest extends CardTestPlayerBase {
         setStopAt(1, PhaseStep.BEGIN_COMBAT);
         execute();
     }
+
+    @Test
+    public void test_ChaosEnsuesUsesTheStack() {
+        // Whenever you roll {CHAOS}, create a 7/7 colorless Eldrazi creature token with annihilator 1
+        addPlane(playerA, Planes.PLANE_HEDRON_FIELDS_OF_AGADEEM);
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{0}: Roll the planar");
+        setDieRollResult(playerA, 1); // chaos
+        runCode("chaos ensues as a triggered ability, so it waits on the stack", 1, PhaseStep.PRECOMBAT_MAIN, playerA,
+                (info, player, game) -> Assert.assertEquals(info, 1, game.getStack().size()));
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertPermanentCount(playerA, "Eldrazi Token", 1);
+    }
 }
