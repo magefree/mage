@@ -3,12 +3,14 @@ package org.mage.plugins.card.images;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.TransformingDoubleFacedCard;
 import mage.cards.repository.CardInfo;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.remote.XmageURLConnection;
 import mage.client.util.GUISizeHelper;
 import mage.constants.CardType;
 import mage.constants.Rarity;
+import mage.constants.SubType;
 import net.java.truevfs.access.TFile;
 import net.java.truevfs.access.TFileInputStream;
 import net.java.truevfs.access.TFileOutputStream;
@@ -79,7 +81,7 @@ import java.util.zip.ZipFile;
  * - tests read only storage (e.g. Program Files on Windows);
  * - tests archive changed by another program while download runs;
  * - tests images reading by a game while download runs (no errors, no locks, periodic archives save);
- * - TODO: tests double faced cards (second side added two times, need cards database);
+ * - tests back-face collector numbers for double-faced cards;
  * - tests dialog re-open while a cancelled download is finishing (lists reload waits the finish, cancel is not reset);
  * - tests errors on download finish (dialog's controls must be enabled after any errors);
  *
@@ -584,6 +586,20 @@ public class DownloadPicturesServiceTest {
     }
 
     @Test
+    public void test_Check_DoubleFacedBackImagesUseEachPrinting() {
+        List<CardInfo> cards = Arrays.asList(
+                new CardInfo(new TestDoubleFacedCard("1")),
+                new CardInfo(new TestDoubleFacedCard("2a")));
+
+        Set<String> backImages = DownloadPicturesService.prepareMissingCards(cards, false).stream()
+                .filter(CardDownloadData::isSecondSide)
+                .map(card -> String.join(" ", card.getName(), card.getSet(), card.getCollectorId()))
+                .collect(Collectors.toSet());
+
+        Assert.assertEquals(new HashSet<>(Arrays.asList("Test Back TS1 1", "Test Back TS1 2a")), backImages);
+    }
+
+    @Test
     public void test_BrokenArchive_DeletedOnCheck() throws Exception {
         // not a zip file at all
         File brokenZip = new File(imagesDir, "TS1.zip");
@@ -1063,6 +1079,23 @@ public class DownloadPicturesServiceTest {
         @Override
         public List<String> getSupportedSets() {
             return Arrays.asList(SET_CODES);
+        }
+    }
+
+    private static class TestDoubleFacedCard extends TransformingDoubleFacedCard {
+        TestDoubleFacedCard(String cardNumber) {
+            super(UUID.randomUUID(), new CardSetInfo("Test Front", "TS1", cardNumber, Rarity.COMMON),
+                    new CardType[]{CardType.CREATURE}, new SubType[0], "{1}",
+                    "Test Back", new CardType[]{CardType.CREATURE}, new SubType[0], "");
+        }
+
+        private TestDoubleFacedCard(final TestDoubleFacedCard card) {
+            super(card);
+        }
+
+        @Override
+        public TestDoubleFacedCard copy() {
+            return new TestDoubleFacedCard(this);
         }
     }
 

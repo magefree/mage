@@ -628,15 +628,11 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                             throw new IllegalStateException("Second side card can't have empty name.");
                         }
 
-                        CardInfo secondSideCard = CardRepository.instance.findCardWithPreferredSetAndNumber(card.getSecondSideName(), card.getSetCode(), card.getCardNumber());
-                        if (secondSideCard == null) {
-                            throw new IllegalStateException("Can't find second side card in database: " + card.getSecondSideName());
-                        }
-
+                        // Both faces of a double-faced printing share a collector number.
                         CardDownloadData url = new CardDownloadData(
                                 card.getSecondSideName(),
                                 card.getSetCode(),
-                                secondSideCard.getCardNumber(),
+                                card.getCardNumber(),
                                 card.usesVariousArt(),
                                 0
                         );
