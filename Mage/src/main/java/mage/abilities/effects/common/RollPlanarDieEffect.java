@@ -5,7 +5,6 @@ import mage.abilities.Ability;
 import mage.abilities.Mode;
 import mage.abilities.effects.OneShotEffect;
 import mage.constants.Outcome;
-import mage.constants.PlanarDieRollResult;
 import mage.game.Game;
 import mage.players.Player;
 
@@ -29,10 +28,8 @@ public class RollPlanarDieEffect extends OneShotEffect {
         if (controller == null || mageObject == null) {
             return false;
         }
-        // 901.9b. the chaos abilities of the plane trigger on the roll itself
-        if (controller.rollPlanarDie(outcome, source, game) == PlanarDieRollResult.PLANAR_ROLL) {
-            return new PlaneswalkEffect(false).apply(game, source);
-        }
+        // 901.9b and 901.9c. the chaos and planeswalking abilities trigger on the roll itself
+        controller.rollPlanarDie(outcome, source, game);
         return true;
     }
 
@@ -41,7 +38,7 @@ public class RollPlanarDieEffect extends OneShotEffect {
         if (!staticText.isEmpty()) {
             return staticText;
         }
-        return "Roll the planar die. If you roll PW, planeswalk to a new plane";
+        return "Roll the planar die";
     }
 
     @Override

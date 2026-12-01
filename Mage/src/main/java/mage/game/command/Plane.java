@@ -6,6 +6,7 @@ import mage.ObjectColor;
 import mage.abilities.Abilities;
 import mage.abilities.AbilitiesImpl;
 import mage.abilities.Ability;
+import mage.abilities.common.PlaneswalkTriggeredAbility;
 import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.costs.mana.ManaCosts;
 import mage.abilities.costs.mana.ManaCostsImpl;
@@ -47,6 +48,8 @@ public abstract class Plane extends CommandObjectImpl {
     public Plane() {
         super("");
         this.frameStyle = FrameStyle.M15_NORMAL;
+        // 901.8. every plane has the planeswalking ability
+        this.abilites.add(new PlaneswalkTriggeredAbility());
     }
 
     protected Plane(final Plane plane) {

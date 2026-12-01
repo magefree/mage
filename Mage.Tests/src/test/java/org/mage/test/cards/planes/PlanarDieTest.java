@@ -143,6 +143,7 @@ public class PlanarDieTest extends CardTestPlayerBase {
         // playerA has no mana sources, so only a roll that costs {0} is playable
         activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{0}: Roll the planar");
         setDieRollResult(playerA, 8); // planar symbol, so playerA planeswalks to another plane
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
         checkPlayableAbility("the roll after planeswalking still costs {1}", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "{0}: Roll the planar", false);
 
         setStrictChooseMode(true);
@@ -166,5 +167,25 @@ public class PlanarDieTest extends CardTestPlayerBase {
         execute();
 
         assertPermanentCount(playerA, "Eldrazi Token", 1);
+    }
+
+    @Test
+    public void test_PlaneswalkingUsesTheStack() {
+        addPlane(playerA, Planes.PLANE_HEDRON_FIELDS_OF_AGADEEM);
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{0}: Roll the planar");
+        setDieRollResult(playerA, 8); // planar symbol
+        runCode("planeswalking is a triggered ability, so the plane is still there while it waits on the stack", 1, PhaseStep.PRECOMBAT_MAIN, playerA,
+                (info, player, game) -> {
+                    Assert.assertEquals(info, 1, game.getStack().size());
+                    Assert.assertEquals(info, Planes.PLANE_HEDRON_FIELDS_OF_AGADEEM, game.getState().getCurrentPlane().getPlaneType());
+                });
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        runCode("the plane only changes once the trigger resolves", 1, PhaseStep.PRECOMBAT_MAIN, playerA,
+                (info, player, game) -> Assert.assertNotEquals(info, Planes.PLANE_HEDRON_FIELDS_OF_AGADEEM, game.getState().getCurrentPlane().getPlaneType()));
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
     }
 }
