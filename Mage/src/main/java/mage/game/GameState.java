@@ -495,6 +495,11 @@ public class GameState implements Serializable, Copyable<GameState> {
 
     public void setActivePlayerId(UUID activePlayerId) {
         this.activePlayerId = activePlayerId;
+        // 901.6. The controller of a face up plane card is the planar controller, which is normally the active player
+        Plane currentPlane = getCurrentPlane();
+        if (currentPlane != null) {
+            currentPlane.setControllerId(activePlayerId);
+        }
     }
 
     public UUID getPlayerByOrderId() {
