@@ -105,6 +105,8 @@ class GhostVacuumEffect extends OneShotEffect {
                     effect.setTargetPointer(new FixedTarget(permanent, game));
                     game.addEffect(effect, source);
                 });
+        // Apply the 1/1 Spirit effects before entry triggers are checked.
+        game.applyEffects();
         return true;
     }
 
