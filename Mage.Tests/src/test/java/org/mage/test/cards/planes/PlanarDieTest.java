@@ -121,4 +121,32 @@ public class PlanarDieTest extends CardTestPlayerBase {
         setStopAt(3, PhaseStep.END_TURN);
         execute();
     }
+
+    @Test
+    public void test_RollingThePlanarDieDoesNotUseTheStack() {
+        addPlane(playerA, Planes.PLANE_HEDRON_FIELDS_OF_AGADEEM);
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{0}: Roll the planar");
+        setDieRollResult(playerA, 3); // blank
+        runCode("rolling the planar die is a special action, so nothing goes on the stack", 1, PhaseStep.PRECOMBAT_MAIN, playerA,
+                (info, player, game) -> Assert.assertTrue(info, game.getStack().isEmpty()));
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+    }
+
+    @Test
+    public void test_PlanarDieCostDoesNotResetAfterPlaneswalking() {
+        addPlane(playerA, Planes.PLANE_HEDRON_FIELDS_OF_AGADEEM);
+
+        // playerA has no mana sources, so only a roll that costs {0} is playable
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{0}: Roll the planar");
+        setDieRollResult(playerA, 8); // planar symbol, so playerA planeswalks to another plane
+        checkPlayableAbility("the roll after planeswalking still costs {1}", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "{0}: Roll the planar", false);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+    }
 }

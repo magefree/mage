@@ -2,14 +2,11 @@ package mage.game.command.planes;
 
 import mage.abilities.Ability;
 import mage.abilities.TriggeredAbilityImpl;
-import mage.abilities.common.ActivateIfConditionActivatedAbility;
+import mage.abilities.common.RollPlanarDieSpecialAction;
 import mage.abilities.common.SimpleStaticAbility;
-import mage.abilities.condition.common.MainPhaseStackEmptyCondition;
-import mage.abilities.costs.mana.GenericManaCost;
 import mage.abilities.dynamicvalue.common.StaticValue;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.common.DrawCardTargetEffect;
-import mage.abilities.effects.common.RollPlanarDieEffect;
 import mage.abilities.effects.common.continuous.MaximumHandSizeControllerEffect;
 import mage.abilities.effects.common.continuous.MaximumHandSizeControllerEffect.HandSizeModification;
 import mage.abilities.effects.common.cost.PlanarDieRollCostIncreasingEffect;
@@ -55,7 +52,7 @@ public class UndercityReachesPlane extends Plane {
         List<Target> chaosTargets = new ArrayList<Target>();
         chaosTargets.add(chaosTarget);
 
-        ActivateIfConditionActivatedAbility chaosAbility = new ActivateIfConditionActivatedAbility(Zone.COMMAND, new RollPlanarDieEffect(chaosEffects, chaosTargets), new GenericManaCost(0), MainPhaseStackEmptyCondition.instance);
+        RollPlanarDieSpecialAction chaosAbility = new RollPlanarDieSpecialAction(chaosEffects, chaosTargets);
         chaosAbility.addWatcher(new PlanarRollWatcher());
         this.getAbilities().add(chaosAbility);
         this.getAbilities().add(new SimpleStaticAbility(Zone.ALL, new PlanarDieRollCostIncreasingEffect(chaosAbility.getOriginalId())));

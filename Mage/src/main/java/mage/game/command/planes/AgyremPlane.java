@@ -2,18 +2,15 @@ package mage.game.command.planes;
 
 import mage.ObjectColor;
 import mage.abilities.Ability;
-import mage.abilities.common.ActivateIfConditionActivatedAbility;
 import mage.abilities.common.DiesCreatureTriggeredAbility;
+import mage.abilities.common.RollPlanarDieSpecialAction;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.common.delayed.AtTheBeginOfNextEndStepDelayedTriggeredAbility;
-import mage.abilities.condition.common.MainPhaseStackEmptyCondition;
-import mage.abilities.costs.mana.GenericManaCost;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.RestrictionEffect;
 import mage.abilities.effects.common.ReturnFromGraveyardToHandTargetEffect;
 import mage.abilities.effects.common.ReturnToBattlefieldUnderOwnerControlTargetEffect;
-import mage.abilities.effects.common.RollPlanarDieEffect;
 import mage.abilities.effects.common.cost.PlanarDieRollCostIncreasingEffect;
 import mage.cards.Card;
 import mage.constants.*;
@@ -63,7 +60,7 @@ public class AgyremPlane extends Plane {
         List<Target> chaosTargets = new ArrayList<>();
         chaosTargets.add(chaosTarget);
 
-        ActivateIfConditionActivatedAbility chaosAbility = new ActivateIfConditionActivatedAbility(Zone.COMMAND, new RollPlanarDieEffect(chaosEffects, chaosTargets), new GenericManaCost(0), MainPhaseStackEmptyCondition.instance);
+        RollPlanarDieSpecialAction chaosAbility = new RollPlanarDieSpecialAction(chaosEffects, chaosTargets);
         chaosAbility.addWatcher(new PlanarRollWatcher());
         this.getAbilities().add(chaosAbility);
         this.getAbilities().add(new SimpleStaticAbility(Zone.ALL, new PlanarDieRollCostIncreasingEffect(chaosAbility.getOriginalId())));

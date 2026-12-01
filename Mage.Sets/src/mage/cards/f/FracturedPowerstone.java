@@ -12,7 +12,7 @@ import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.game.Game;
 import mage.abilities.Abilities;
-import mage.abilities.common.ActivateIfConditionActivatedAbility;
+import mage.abilities.common.RollPlanarDieSpecialAction;
 import mage.game.command.CommandObject;
 import mage.game.command.Plane;
 import mage.game.stack.StackAbility;
@@ -64,7 +64,7 @@ class FracturedPowerstoneEffect extends OneShotEffect {
             if(commandObject instanceof Plane){
                 Abilities<Ability> abilities = commandObject.getAbilities();
                 for(Ability ability : abilities){
-                    if(ability instanceof ActivateIfConditionActivatedAbility){
+                    if(ability instanceof RollPlanarDieSpecialAction){
                         StackAbility stackAbility = new StackAbility(ability,game.getActivePlayerId());
                         stackAbility.createCopyOnStack(game, source, source.getControllerId(), true);
                         
