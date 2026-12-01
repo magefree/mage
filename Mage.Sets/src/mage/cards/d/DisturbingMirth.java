@@ -40,7 +40,9 @@ public final class DisturbingMirth extends CardImpl {
         ));
 
         // When you sacrifice Disturbing Mirth, manifest dread.
-        this.addAbility(new SacrificeSourceTriggeredAbility(new ManifestDreadEffect()));
+        SacrificeSourceTriggeredAbility sacrificeAbility = new SacrificeSourceTriggeredAbility(new ManifestDreadEffect());
+        sacrificeAbility.setLeavesTheBattlefieldTrigger(true);
+        this.addAbility(sacrificeAbility);
     }
 
     private DisturbingMirth(final DisturbingMirth card) {
