@@ -3,9 +3,9 @@ package mage.cards.t;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
+import mage.abilities.condition.LockedInCondition;
 import mage.abilities.condition.common.MorbidCondition;
-import mage.abilities.decorator.ConditionalOneShotEffect;
-import mage.abilities.effects.common.AddContinuousEffectToGame;
+import mage.abilities.decorator.ConditionalContinuousEffect;
 import mage.abilities.effects.common.continuous.BoostTargetEffect;
 import mage.abilities.hint.common.MorbidHint;
 import mage.cards.CardImpl;
@@ -30,10 +30,10 @@ public final class TragicBanshee extends CardImpl {
         this.toughness = new MageInt(3);
 
         // Morbid -- When this creature enters, target creature an opponent controls gets -1/-1 until end of turn. If a creature died this turn, that creature gets -13/-13 instead.
-        Ability ability = new EntersBattlefieldTriggeredAbility(new ConditionalOneShotEffect(
-                new AddContinuousEffectToGame(new BoostTargetEffect(-13, -13)),
-                new AddContinuousEffectToGame(new BoostTargetEffect(-1, -1)),
-                MorbidCondition.instance, "target creature an opponent controls gets -1/-1 until end of turn. " +
+        Ability ability = new EntersBattlefieldTriggeredAbility(new ConditionalContinuousEffect(
+                new BoostTargetEffect(-13, -13),
+                new BoostTargetEffect(-1, -1),
+                new LockedInCondition(MorbidCondition.instance), "target creature an opponent controls gets -1/-1 until end of turn. " +
                 "If a creature died this turn, that creature gets -13/-13 until end of turn instead"
         ));
         ability.addTarget(new TargetOpponentsCreaturePermanent());
