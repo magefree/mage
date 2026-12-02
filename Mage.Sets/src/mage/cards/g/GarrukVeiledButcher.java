@@ -1,5 +1,7 @@
 package mage.cards.g;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import mage.abilities.Ability;
 import mage.abilities.LoyaltyAbility;
@@ -7,6 +9,7 @@ import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.SacrificeAllEffect;
 import mage.abilities.effects.common.continuous.BoostTargetEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.effects.common.replacement.CreaturesAreExiledOnDeathReplacementEffect;
 import mage.cards.Cards;
 import mage.constants.SubType;
@@ -16,6 +19,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
+import mage.constants.TargetController;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
@@ -23,11 +27,9 @@ import mage.game.permanent.token.Beast44TrampleToken;
 import mage.players.Player;
 import mage.target.common.TargetCreaturePermanent;
 
-import java.util.List;
-
 /**
  *
- * @author muz
+ * @author muz, JayDi85
  */
 public final class GarrukVeiledButcher extends CardImpl {
 
@@ -123,15 +125,12 @@ class GarrukVeiledButcherDiscardEffect extends OneShotEffect {
             return false;
         }
 
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
+                game, source, TargetController.OPPONENT, 2
+        );
         int cardsToDraw = 0;
-        for (UUID opponentId : game.getOpponents(source.getControllerId(), true)) {
-            Player opponent = game.getPlayer(opponentId);
-            if (opponent == null) {
-                continue;
-            }
-
-            Cards discarded = opponent.discard(2, false, false, source, game);
-            if (discarded.count(StaticFilters.FILTER_CARD_NON_LAND, game) < 2) {
+        for (Cards cards : discarded.values()) {
+            if (cards.count(StaticFilters.FILTER_CARD_NON_LAND, game) < 2) {
                 cardsToDraw++;
             }
         }

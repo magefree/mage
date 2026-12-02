@@ -5,11 +5,13 @@ import mage.abilities.assignment.common.CardTypeAssignment;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.CreateTokenEffect;
 import mage.abilities.effects.common.LoseLifeAllPlayersEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.Card;
 import mage.cards.Cards;
 import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.TargetController;
 import mage.filter.StaticFilters;
 import mage.filter.common.FilterControlledPermanent;
 import mage.filter.predicate.Predicates;
@@ -20,13 +22,12 @@ import mage.game.permanent.Permanent;
 import mage.game.permanent.token.TheAtropalToken;
 import mage.players.Player;
 import mage.target.TargetPermanent;
-import mage.target.common.TargetDiscard;
 import mage.target.common.TargetSacrifice;
 
 import java.util.*;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class TombOfAnnihilationDungeon extends Dungeon {
 
@@ -98,25 +99,15 @@ class VeilsOfFearEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Map<UUID, Card> map = new HashMap<>();
-        for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            TargetDiscard target = new TargetDiscard(0, 1, StaticFilters.FILTER_CARD, playerId);
-            player.choose(Outcome.PreventDamage, target, source, game);
-            map.put(playerId, game.getCard(target.getFirstTarget()));
-        }
-        for (Map.Entry<UUID, Card> entry : map.entrySet()) {
-            Player player = game.getPlayer(entry.getKey());
-            if (player == null) {
-                continue;
-            }
-            if (entry.getValue() != null) {
-                player.discard(entry.getValue(), false, source, game);
-            } else {
-                player.loseLife(2, game, source, false);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
+                game, source, TargetController.ANY, 0, 1, false, "Choose a card to discard or lose 2 life"
+        );
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            if (entry.getValue().isEmpty()) {
+                Player player = game.getPlayer(entry.getKey());
+                if (player != null) {
+                    player.loseLife(2, game, source, false);
+                }
             }
         }
         return true;

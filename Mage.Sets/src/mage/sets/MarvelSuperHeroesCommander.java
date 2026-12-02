@@ -343,6 +343,7 @@ public final class MarvelSuperHeroesCommander extends ExpansionSet {
         cards.add(new SetCardInfo("Hulk, Bruce Banner", 850, Rarity.UNCOMMON, mage.cards.h.HulkBruceBanner.class));
         cards.add(new SetCardInfo("Hulk, Brutal Brawler", 833, Rarity.MYTHIC, mage.cards.h.HulkBrutalBrawler.class));
         cards.add(new SetCardInfo("Hulk, Strongest There Is", 724, Rarity.RARE, mage.cards.h.HulkStrongestThereIs.class));
+        cards.add(new SetCardInfo("Hulk's Thunderclap", 725, Rarity.UNCOMMON, mage.cards.h.HulksThunderclap.class));
         cards.add(new SetCardInfo("Hulkbuster Armor", 107, Rarity.RARE, mage.cards.h.HulkbusterArmor.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Hulkbuster Armor", 438, Rarity.RARE, mage.cards.h.HulkbusterArmor.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Hull Breach", 185, Rarity.COMMON, mage.cards.h.HullBreach.class));

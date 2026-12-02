@@ -5,25 +5,24 @@ import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.*;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
+import mage.constants.TargetController;
 import mage.constants.Zone;
-import mage.filter.FilterCard;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
-import mage.target.Target;
 import mage.target.common.TargetCardInLibrary;
-import mage.target.common.TargetDiscard;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author fireshoes
+ * @author fireshoes, JayDi85
  */
 public final class BorderlandExplorer extends CardImpl {
 
@@ -71,40 +70,17 @@ class BorderlandExplorerEffect extends OneShotEffect {
         Player controller = game.getPlayer(source.getControllerId());
         MageObject sourceObject = source.getSourceObject(game);
         if (controller != null && sourceObject != null) {
-            // Store for each player the cards to discard, that's important because all discard shall happen at the same time
-            Map<UUID, Cards> cardsToDiscard = new HashMap<>();
             // Store for each player the lands to reveal, that's important because all reveals shall happen at the same time
             Map<UUID, Cards> cardsToReveal = new HashMap<>();
+            Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
+                    game, source, TargetController.ANY, 0, 1, false, null
+            );
 
-            // choose cards to discard
-            for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-                Player player = game.getPlayer(playerId);
-                if (player != null) {
-                    Target target = new TargetDiscard(0, 1, new FilterCard(), playerId);
-                    player.chooseTarget(outcome, target, source, game);
-                    Cards cards = new CardsImpl(target.getTargets());
-                    cardsToDiscard.put(playerId, cards);
-                }
-            }
-            // discard all chosen cards
-            for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-                Player player = game.getPlayer(playerId);
-                if (player != null) {
-                    Cards cardsPlayer = cardsToDiscard.get(playerId);
-                    if (cardsPlayer != null) {
-                        for (UUID cardId : cardsPlayer) {
-                            Card card = game.getCard(cardId);
-                            player.discard(card, false, source, game);
-
-                        }
-                    }
-                }
-            }
             // search for a land for each player that discarded
             for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
                 Player player = game.getPlayer(playerId);
                 if (player != null) {
-                    Cards cardsPlayer = cardsToDiscard.get(playerId);
+                    Cards cardsPlayer = discarded.get(playerId);
                     if (cardsPlayer != null && !cardsPlayer.isEmpty()) {
                         TargetCardInLibrary target = new TargetCardInLibrary(0, 1, StaticFilters.FILTER_CARD_BASIC_LAND);
                         if (player.searchLibrary(target, source, game)) {

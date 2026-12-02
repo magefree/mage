@@ -30,7 +30,7 @@ public final class WaltzOfRage extends CardImpl {
         // Target creature you control deals damage equal to its power to each other creature. Until end of turn, whenever a creature you control dies, exile the top card of your library. You may play it until the end of your next turn.
         this.getSpellAbility().addEffect(new WaltzOfRageEffect());
         this.getSpellAbility().addTarget(new TargetControlledCreaturePermanent());
-        this.getSpellAbility().addEffect(new CreateDelayedTriggeredAbilityEffect(new WaltzOfRageTriggeredAbility()));
+        this.getSpellAbility().addEffect(new CreateDelayedTriggeredAbilityEffect(new WaltzOfRageTriggeredAbility(), false));
     }
 
     private WaltzOfRage(final WaltzOfRage card) {

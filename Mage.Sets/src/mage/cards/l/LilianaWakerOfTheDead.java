@@ -8,28 +8,25 @@ import mage.abilities.dynamicvalue.common.SignInversionDynamicValue;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.GetEmblemEffect;
 import mage.abilities.effects.common.continuous.BoostTargetEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.hint.Hint;
 import mage.abilities.hint.ValueHint;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.cards.Cards;
-import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.command.emblems.LilianaWakerOfTheDeadEmblem;
 import mage.players.Player;
-import mage.target.Target;
 import mage.target.common.TargetCreaturePermanent;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
  *
- * @author htrajan
+ * @author htrajan, JayDi85
  */
 public final class LilianaWakerOfTheDead extends CardImpl {
 
@@ -86,32 +83,16 @@ class LilianaWakerOfTheDeadDiscardEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Map<UUID, Cards> cardsToDiscard = new HashMap<>();
         if (controller == null) {
             return true;
         }
-        // choose cards to discard
-        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            int numberOfCardsToDiscard = Math.min(1, player.getHand().size());
-            Cards cards = new CardsImpl();
-            Target target = new TargetDiscard(numberOfCardsToDiscard, numberOfCardsToDiscard, StaticFilters.FILTER_CARD, playerId);
-            player.chooseTarget(outcome, target, source, game);
-            cards.addAll(target.getTargets());
-            cardsToDiscard.put(playerId, cards);
-        }
-        // discard all chosen cards
-        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            int amountDiscarded = player.discard(cardsToDiscard.get(playerId), false, source, game).size();
-            if (controller.hasOpponent(playerId, game) && amountDiscarded == 0) {
-                player.loseLife(3, game, source, false);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.ANY, 1);
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            if (controller.hasOpponent(entry.getKey(), game) && entry.getValue().isEmpty()) {
+                Player player = game.getPlayer(entry.getKey());
+                if (player != null) {
+                    player.loseLife(3, game, source, false);
+                }
             }
         }
         return true;
