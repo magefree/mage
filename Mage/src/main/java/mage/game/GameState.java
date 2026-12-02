@@ -1210,7 +1210,9 @@ public class GameState implements Serializable, Copyable<GameState> {
     }
 
     public void addSeenPlane(Plane plane, Game game, UUID controllerId) {
-        if (plane != null) {
+        // a plane must be remembered only once, otherwise the list can reach the number of existing planes
+        // without holding all of them, and planeswalking would never find a plane to move to
+        if (plane != null && !getSeenPlanes().contains(plane.getName())) {
             getSeenPlanes().add(plane.getName());
         }
     }
