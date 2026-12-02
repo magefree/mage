@@ -67,4 +67,19 @@ public class PlanarDieMultiplayerTest extends CardTestMultiPlayerBaseWithRangeAl
         setStopAt(2, PhaseStep.PRECOMBAT_MAIN);
         execute();
     }
+
+    @Test
+    public void test_NewPlanarControllerCantRollOnTheOldActivePlayersTurn() {
+        addPlane(playerA, Planes.PLANE_HEDRON_FIELDS_OF_AGADEEM);
+
+        concede(1, PhaseStep.PRECOMBAT_MAIN, playerA);
+
+        // playerD became the planar controller, but playerA is still the active player of this turn
+        checkPlayableAbility("playerD can't roll on playerA's turn", 1, PhaseStep.POSTCOMBAT_MAIN, playerD, "{0}: Roll the planar", false);
+        checkPlayableAbility("playerD can roll on their own turn", 2, PhaseStep.PRECOMBAT_MAIN, playerD, "{0}: Roll the planar", true);
+
+        setStrictChooseMode(true);
+        setStopAt(2, PhaseStep.END_TURN);
+        execute();
+    }
 }
