@@ -64,6 +64,7 @@ public class WaltzOfRageTest extends CardTestPlayerBase {
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
         addCard(Zone.LIBRARY, playerA, "Llanowar Elves"); // top of library
 
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {R}", 5);
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Waltz of Rage", "Grizzly Bears");
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
 
