@@ -166,4 +166,53 @@ public class UnableToScreamTest extends CardTestPlayerBase {
         setStopAt(2, PhaseStep.BEGIN_COMBAT);
         execute();
     }
+
+    @Test
+    public void copiedAuraAlsoBlanksItsTargetBeforeTheEntryTrigger() {
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 5);
+        addCard(Zone.BATTLEFIELD, playerA, "Gremlin Tamer");
+        addCard(Zone.BATTLEFIELD, playerA, "Lithoform Engine");
+        addCard(Zone.HAND, playerA, UNABLE_TO_SCREAM);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, UNABLE_TO_SCREAM, "Gremlin Tamer");
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{4}, {T}", UNABLE_TO_SCREAM, UNABLE_TO_SCREAM);
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPermanentCount(playerA, UNABLE_TO_SCREAM, 2);
+        assertPowerToughness(playerA, "Gremlin Tamer", 0, 2);
+        assertPermanentCount(playerA, "Gremlin Token", 0);
+    }
+
+    @Test
+    public void auraAttachmentStillTriggersSiona() {
+        addCard(Zone.BATTLEFIELD, playerA, "Island");
+        addCard(Zone.BATTLEFIELD, playerA, "Siona, Captain of the Pyleas");
+        addCard(Zone.BATTLEFIELD, playerA, "Grizzly Bears");
+        addCard(Zone.HAND, playerA, UNABLE_TO_SCREAM);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, UNABLE_TO_SCREAM, "Grizzly Bears");
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertAttachedTo(playerA, UNABLE_TO_SCREAM, "Grizzly Bears", true);
+        assertPermanentCount(playerA, "Human Soldier Token", 1);
+    }
+
+    @Test
+    public void grantingHexproofAfterEntryDoesNotUndoAttachment() {
+        addCard(Zone.BATTLEFIELD, playerA, "Island");
+        addCard(Zone.BATTLEFIELD, playerB, "Padeem, Consul of Innovation");
+        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears");
+        addCard(Zone.HAND, playerA, UNABLE_TO_SCREAM);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, UNABLE_TO_SCREAM, "Grizzly Bears");
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertAttachedTo(playerB, UNABLE_TO_SCREAM, "Grizzly Bears", true);
+        assertPowerToughness(playerB, "Grizzly Bears", 0, 2);
+    }
 }

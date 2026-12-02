@@ -3,6 +3,7 @@ package mage.cards.u;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.ContinuousRuleModifyingEffectImpl;
+import mage.abilities.effects.Effect;
 import mage.abilities.effects.common.AttachEffect;
 import mage.abilities.effects.common.continuous.AddCardSubtypeAttachedEffect;
 import mage.abilities.effects.common.continuous.AddCardTypeAttachedEffect;
@@ -15,6 +16,8 @@ import mage.constants.*;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
+import mage.game.stack.Spell;
+import mage.target.Target;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCreaturePermanent;
 
@@ -33,11 +36,11 @@ public final class UnableToScream extends CardImpl {
         // Enchant creature
         TargetPermanent auraTarget = new TargetCreaturePermanent();
         this.getSpellAbility().addTarget(auraTarget);
-        this.getSpellAbility().addEffect(new UnableToScreamAttachEffect());
+        this.getSpellAbility().addEffect(new AttachEffect(Outcome.Detriment));
         this.addAbility(new EnchantAbility(auraTarget));
 
         // Enchanted creature loses all abilities and is a Toy artifact creature with base power and toughness 0/2 in addition to its other types.
-        Ability ability = new SimpleStaticAbility(new LoseAllAbilitiesAttachedEffect(AttachmentType.AURA));
+        Ability ability = new UnableToScreamEnchantedCreatureAbility(new LoseAllAbilitiesAttachedEffect(AttachmentType.AURA));
         ability.addEffect(new AddCardSubtypeAttachedEffect(SubType.TOY, AttachmentType.AURA).setText(" and is a Toy"));
         ability.addEffect(new AddCardTypeAttachedEffect(CardType.ARTIFACT, AttachmentType.AURA).setText(" artifact creature"));
         ability.addEffect(new SetBasePowerToughnessAttachedEffect(0, 2, AttachmentType.AURA).setText(" with base power and toughness 0/2 in addition to its other types."));
@@ -57,29 +60,45 @@ public final class UnableToScream extends CardImpl {
     }
 }
 
-class UnableToScreamAttachEffect extends AttachEffect {
+class UnableToScreamEnchantedCreatureAbility extends SimpleStaticAbility {
 
-    UnableToScreamAttachEffect() {
-        super(Outcome.Detriment);
-    }
-
-    private UnableToScreamAttachEffect(final UnableToScreamAttachEffect effect) {
+    UnableToScreamEnchantedCreatureAbility(Effect effect) {
         super(effect);
     }
 
-    @Override
-    public boolean apply(Game game, Ability source) {
-        boolean attached = super.apply(game, source);
-        if (attached) {
-            // Remove the enchanted creature's abilities before the queued entry event is processed.
-            game.applyEffects();
-        }
-        return attached;
+    private UnableToScreamEnchantedCreatureAbility(final UnableToScreamEnchantedCreatureAbility ability) {
+        super(ability);
     }
 
     @Override
-    public UnableToScreamAttachEffect copy() {
-        return new UnableToScreamAttachEffect(this);
+    public Permanent getPermanentSourceAttachedToIfItStillExists(Game game) {
+        Permanent attached = super.getPermanentSourceAttachedToIfItStillExists(game);
+        if (attached != null) {
+            return attached;
+        }
+        Permanent aura = getSourcePermanentIfItStillExists(game);
+        if (aura == null || aura.getAttachedTo() != null) {
+            return null;
+        }
+        // The spell has already checked legality. During the initial layer pass,
+        // use its chosen creature without running those checks again.
+        Spell spell = game.getSpellOrLKIStack(aura);
+        if (spell == null || !spell.isResolving()
+                || (game.getSpell(spell.getId()) == null && !game.checkShortLivingLKI(spell.getId(), Zone.STACK))
+                || spell.getStackAbility().getTargets().isEmpty()
+                || aura.getZoneChangeCounter(game) != spell.getStackAbility().getStackMomentSourceZCC() + 1) {
+            return null;
+        }
+        Target target = spell.getStackAbility().getTargets().get(0);
+        UUID targetId = target.getFirstTarget();
+        Permanent creature = game.getPermanent(targetId);
+        return creature != null && creature.isPhasedIn() && !target.hasChangedZones(targetId, game)
+                ? creature : null;
+    }
+
+    @Override
+    public UnableToScreamEnchantedCreatureAbility copy() {
+        return new UnableToScreamEnchantedCreatureAbility(this);
     }
 }
 
