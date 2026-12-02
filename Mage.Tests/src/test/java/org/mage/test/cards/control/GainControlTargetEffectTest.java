@@ -227,38 +227,32 @@ public class GainControlTargetEffectTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void testSacrificeSource() {
-        // Daemogoth Woe-Eater {1}{B}{B/G}{G} 7/6
-        // At the beginning of your upkeep, sacrifice a creature.
-        // When you sacrifice Daemogoth Woe-Eater, each opponent discards a card, you draw a card, and you gain 2 life.
-        addCard(Zone.BATTLEFIELD, playerB, "Daemogoth Woe-Eater");
-
-        // Slave of Bolas {3}{U/R}{B}
+    public void test_SacrificeSource_ControlChanged() {
+        // When you sacrifice this creature, each opponent discards a card, you draw a card, and you gain 2 life.
+        addCard(Zone.BATTLEFIELD, playerB, "Daemogoth Woe-Eater"); // 7/6
+        //
         // Gain control of target creature. Untap that creature. It gains haste until end of turn.
         // Sacrifice it at the beginning of the next end step.
-        addCard(Zone.HAND, playerA, "Slave of Bolas");
-
+        addCard(Zone.HAND, playerA, "Slave of Bolas"); // {3}{U/R}{B}
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 3);
         addCard(Zone.BATTLEFIELD, playerA, "Island", 1);
         addCard(Zone.BATTLEFIELD, playerA, "Swamp", 1);
-
         addCard(Zone.HAND, playerA, "Mountain", 2);
         addCard(Zone.HAND, playerB, "Plains", 2);
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Slave of Bolas", "Daemogoth Woe-Eater");
-
-        addTarget(playerB, "Plains");
+        // at end step playerA sacrifices Daemogoth Woe-Eater; playerA gets the trigger, so playerB discards
+        addTarget(playerB, "Plains"); // playerB discards to Daemogoth Woe-Eater's trigger
 
         setStrictChooseMode(true);
         setStopAt(1, PhaseStep.END_TURN);
         execute();
 
         assertGraveyardCount(playerB, "Daemogoth Woe-Eater", 1);
-
-        assertHandCount(playerA, 3);
-        assertHandCount(playerB, 1);
-
-        assertLife(playerA, 22);
+        assertGraveyardCount(playerB, "Plains", 1);
+        assertHandCount(playerA, 2 + 1); // 2 Mountains + 1 drawn from Daemogoth Woe-Eater
+        assertHandCount(playerB, 2 - 1); // 2 Plains - 1 discarded
+        assertLife(playerA, 20 + 2);
         assertLife(playerB, 20);
     }
 }
