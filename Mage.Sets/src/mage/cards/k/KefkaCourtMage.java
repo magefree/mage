@@ -11,19 +11,18 @@ import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.abilities.effects.common.SacrificeOpponentsEffect;
 import mage.abilities.effects.common.TransformSourceEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.keyword.FlyingAbility;
 import mage.cards.*;
 import mage.constants.*;
 import mage.filter.StaticFilters;
 import mage.game.Controllable;
 import mage.game.Game;
-import mage.players.Player;
-import mage.target.common.TargetDiscard;
 
 import java.util.*;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class KefkaCourtMage extends TransformingDoubleFacedCard {
 
@@ -88,32 +87,9 @@ class KefkaCourtMageEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Map<UUID, Card> map = new HashMap<>();
-        for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            switch (player.getHand().size()) {
-                case 0:
-                    continue;
-                case 1:
-                    map.put(playerId, player.getHand().getRandom(game));
-                    continue;
-                default:
-                    TargetDiscard target = new TargetDiscard(playerId);
-                    player.choose(outcome, player.getHand(), target, source, game);
-                    map.put(playerId, game.getCard(target.getFirstTarget()));
-            }
-        }
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.ANY, 1);
         Cards cards = new CardsImpl();
-        for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
-            Player player = game.getPlayer(playerId);
-            Card card = map.getOrDefault(playerId, null);
-            if (player != null && card != null && player.discard(card, false, source, game)) {
-                cards.add(card);
-            }
-        }
+        discarded.values().forEach(cards::addAll);
         if (cards.isEmpty()) {
             return false;
         }

@@ -4,6 +4,7 @@ import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.cards.Cards;
@@ -11,13 +12,10 @@ import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
-import mage.filter.StaticFilters;
+import mage.constants.TargetController;
 import mage.game.Game;
 import mage.players.Player;
-import mage.target.Target;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -70,50 +68,11 @@ class FanaticOfTheHarrowingEffect extends OneShotEffect {
         if (controller == null) {
             return false;
         }
-
-        // choose first then discard due rules
-        // example:
-        // Each player discards a card.
-        // When Liliana’s first ability resolves, first the player whose turn it is chooses a card in hand without revealing it, then each other player in turn order does the same. Then all the chosen cards are discarded at the same time.
-        // (2022-09-09)
-        Map<UUID, Cards> cardsToDiscard = new HashMap<>();
-        // choose cards to discard
-        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            int numberOfCardsToDiscard = Math.min(1, player.getHand().size());
-            Cards cards = new CardsImpl();
-            if (numberOfCardsToDiscard > 0) {
-                Target target = new TargetDiscard(
-                        numberOfCardsToDiscard, numberOfCardsToDiscard,
-                        StaticFilters.FILTER_CARD, playerId
-                );
-                player.chooseTarget(Outcome.Discard, target, source, game);
-                cards.addAll(target.getTargets());
-            }
-            cardsToDiscard.put(playerId, cards);
-        }
-
-        // discard all chosen cards
-        boolean flag = false;
-        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            if (!player.discard(cardsToDiscard.get(playerId), false, source, game).isEmpty()
-                    && playerId.equals(source.getControllerId())) {
-                flag = true;
-            }
-        }
-
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.ANY, 1);
         game.processAction();
-        if (flag) {
+        if (!discarded.getOrDefault(controller.getId(), new CardsImpl()).isEmpty()) {
             controller.drawCards(1, source, game);
         }
-
         return true;
     }
 }
