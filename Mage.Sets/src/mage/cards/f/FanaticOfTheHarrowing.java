@@ -6,16 +6,23 @@ import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
+import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
+import mage.target.Target;
+import mage.target.common.TargetDiscard;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class FanaticOfTheHarrowing extends CardImpl {
 
@@ -59,24 +66,54 @@ class FanaticOfTheHarrowingEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        boolean flag = false;
-        for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
+        Player controller = game.getPlayer(source.getControllerId());
+        if (controller == null) {
+            return false;
+        }
+
+        // choose first then discard due rules
+        // example:
+        // Each player discards a card.
+        // When Liliana’s first ability resolves, first the player whose turn it is chooses a card in hand without revealing it, then each other player in turn order does the same. Then all the chosen cards are discarded at the same time.
+        // (2022-09-09)
+        Map<UUID, Cards> cardsToDiscard = new HashMap<>();
+        // choose cards to discard
+        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
             Player player = game.getPlayer(playerId);
             if (player == null) {
                 continue;
             }
-            if (!player.discard(1, false, false, source, game).isEmpty()
+            int numberOfCardsToDiscard = Math.min(1, player.getHand().size());
+            Cards cards = new CardsImpl();
+            if (numberOfCardsToDiscard > 0) {
+                Target target = new TargetDiscard(
+                        numberOfCardsToDiscard, numberOfCardsToDiscard,
+                        StaticFilters.FILTER_CARD, playerId
+                );
+                player.chooseTarget(Outcome.Discard, target, source, game);
+                cards.addAll(target.getTargets());
+            }
+            cardsToDiscard.put(playerId, cards);
+        }
+
+        // discard all chosen cards
+        boolean flag = false;
+        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
+            Player player = game.getPlayer(playerId);
+            if (player == null) {
+                continue;
+            }
+            if (!player.discard(cardsToDiscard.get(playerId), false, source, game).isEmpty()
                     && playerId.equals(source.getControllerId())) {
                 flag = true;
             }
         }
+
         game.processAction();
         if (flag) {
-            Player controller = game.getPlayer(source.getControllerId());
-            if (controller != null) {
-                controller.drawCards(1, source, game);
-            }
+            controller.drawCards(1, source, game);
         }
+
         return true;
     }
 }
