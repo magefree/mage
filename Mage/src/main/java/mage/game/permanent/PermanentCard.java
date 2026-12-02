@@ -205,7 +205,8 @@ public class PermanentCard extends PermanentImpl {
         this.flipCard = card.isFlipCard();
         this.flipCardName = card.getFlipCardName();
 
-        if (card instanceof RoomCard) {
+        // TODO: wtf room code doing here? need research
+        if (!this.faceDown && card instanceof RoomCard) {
             RoomCard.addRoomCharacteristics(this, (RoomCard) card, game);
             if (!isReset) {
                 // new copy - apply characteriscits before put to game, e.g. workaround to keep only unlocked abilities
