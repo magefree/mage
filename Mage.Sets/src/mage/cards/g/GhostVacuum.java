@@ -1,19 +1,19 @@
 package mage.cards.g;
 
-import java.util.Objects;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
+import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.common.ActivateAsSorceryActivatedAbility;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.common.SacrificeSourceCost;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.costs.mana.GenericManaCost;
-import mage.abilities.effects.ContinuousEffect;
+import mage.abilities.effects.ContinuousEffectImpl;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.ExileTargetEffect;
-import mage.abilities.effects.common.continuous.AddCreatureTypeAdditionEffect;
-import mage.abilities.effects.common.continuous.SetBasePowerToughnessTargetEffect;
 import mage.cards.*;
 import mage.constants.*;
 import mage.counters.CounterType;
@@ -21,9 +21,9 @@ import mage.counters.Counters;
 import mage.filter.StaticFilters;
 import mage.game.ExileZone;
 import mage.game.Game;
+import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetCardInGraveyard;
-import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
 
 /**
@@ -86,32 +86,80 @@ class GhostVacuumEffect extends OneShotEffect {
         Cards creatureCards = new CardsImpl(exileZone.getCards(StaticFilters.FILTER_CARD_CREATURE, game));
         Counters countersToAdd = new Counters();
         countersToAdd.addCounter(CounterType.FLYING.createInstance());
+        List<MageObjectReference> entering = new ArrayList<>();
         for (Card card : creatureCards.getCards(game)) {
             game.setEnterWithCounters(card.getId(), countersToAdd.copy());
+            Card front = CardUtil.getDefaultCardSideForBattlefield(game, card);
+            entering.add(new MageObjectReference(front, game, 1));
         }
+        game.addEffect(new GhostVacuumSpiritEffect(entering), source);
         player.moveCards(creatureCards, Zone.BATTLEFIELD, source, game);
-
-        creatureCards.getCards(game)
-                .stream()
-                .map(card -> CardUtil.getPermanentFromCardPutToBattlefield(card, game))
-                .filter(Objects::nonNull)
-                .forEach(permanent -> {
-                    // Each of them is a 1/1 Spirit in addition to its other types.
-                    ContinuousEffect effect = new SetBasePowerToughnessTargetEffect(1, 1, Duration.EndOfGame);
-                    effect.setTargetPointer(new FixedTarget(permanent, game));
-                    game.addEffect(effect, source);
-
-                    effect = new AddCreatureTypeAdditionEffect(SubType.SPIRIT, false);
-                    effect.setTargetPointer(new FixedTarget(permanent, game));
-                    game.addEffect(effect, source);
-                });
-        // Apply the 1/1 Spirit effects before entry triggers are checked.
-        game.applyEffects();
         return true;
     }
 
     @Override
     public GhostVacuumEffect copy() {
         return new GhostVacuumEffect(this);
+    }
+}
+
+class GhostVacuumSpiritEffect extends ContinuousEffectImpl {
+
+    private final List<MageObjectReference> entering;
+
+    GhostVacuumSpiritEffect(List<MageObjectReference> entering) {
+        super(Duration.Custom, Outcome.Benefit);
+        this.entering = new ArrayList<>(entering);
+    }
+
+    private GhostVacuumSpiritEffect(final GhostVacuumSpiritEffect effect) {
+        super(effect);
+        this.entering = new ArrayList<>(effect.entering);
+    }
+
+    @Override
+    public boolean hasLayer(Layer layer) {
+        return layer == Layer.TypeChangingEffects_4 || layer == Layer.PTChangingEffects_7;
+    }
+
+    @Override
+    public boolean apply(Layer layer, SubLayer sublayer, Ability source, Game game) {
+        // Only bind to cards that arrive during this resolution.
+        if (game.getStack().getStackObject(source.getId()) != null) {
+            for (MageObjectReference reference : entering) {
+                if (reference.getPermanent(game) != null && !affectedObjectList.contains(reference)) {
+                    affectedObjectList.add(reference);
+                }
+            }
+        }
+        for (MageObjectReference reference : affectedObjectList) {
+            Permanent permanent = reference.getPermanent(game);
+            if (permanent == null) {
+                continue;
+            }
+            if (layer == Layer.TypeChangingEffects_4) {
+                permanent.addSubType(game, SubType.SPIRIT);
+            } else if (layer == Layer.PTChangingEffects_7 && sublayer == SubLayer.SetPT_7b) {
+                permanent.getPower().setModifiedBaseValue(1);
+                permanent.getToughness().setModifiedBaseValue(1);
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean apply(Game game, Ability source) {
+        return false;
+    }
+
+    @Override
+    public boolean isInactive(Ability source, Game game) {
+        return game.getStack().getStackObject(source.getId()) == null
+                && affectedObjectList.stream().noneMatch(reference -> reference.getPermanent(game) != null);
+    }
+
+    @Override
+    public GhostVacuumSpiritEffect copy() {
+        return new GhostVacuumSpiritEffect(this);
     }
 }
