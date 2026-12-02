@@ -2,7 +2,6 @@ package org.mage.test.cards.planes;
 
 import mage.constants.PhaseStep;
 import mage.constants.Planes;
-import mage.constants.Zone;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
