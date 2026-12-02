@@ -27,7 +27,7 @@ public class RollPlanarDieSpecialAction extends SpecialAction {
 
     @Override
     public String getRule() {
-        return super.getRule() + " Take this action only " + condition + '.';
+        return super.getRule() + " Activate only " + condition + '.';
     }
 
     @Override

@@ -5,7 +5,9 @@ import mage.abilities.Ability;
 import mage.abilities.Mode;
 import mage.abilities.effects.OneShotEffect;
 import mage.constants.Outcome;
+import mage.constants.PlanarDieRollResult;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 
 /**
@@ -28,8 +30,12 @@ public class RollPlanarDieEffect extends OneShotEffect {
         if (controller == null || mageObject == null) {
             return false;
         }
-        // 901.9b and 901.9c. the chaos and planeswalking abilities trigger on the roll itself
-        controller.rollPlanarDie(outcome, source, game);
+        // 901.9c. the planeswalking ability triggers on the roll itself
+        if (controller.rollPlanarDie(outcome, source, game) == PlanarDieRollResult.CHAOS_ROLL) {
+            // 901.9b. chaos ensues, which triggers the chaos abilities of the plane
+            game.fireEvent(GameEvent.getEvent(GameEvent.EventType.CHAOS_ENSUED,
+                    source.getControllerId(), source, source.getControllerId()));
+        }
         return true;
     }
 
