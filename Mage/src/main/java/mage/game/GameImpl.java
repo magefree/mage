@@ -1033,16 +1033,16 @@ public abstract class GameImpl implements Game {
 
     private GameState restoreState(int bookmark, String context, boolean keepStack) {
         if (!simulation && !this.hasEnded()) { // if player left or game is over no undo is possible - this could lead to wrong winner
-            if (bookmark != 0) {
-                if (!savedStates.contains(bookmark - 1)) {
+            if (bookmark > 0) {
+                if (bookmark > savedStates.size()) {
                     if (!savedStates.isEmpty()) { // empty if rollback to a turn was requested before, otherwise unclear why
                         logger.error("It was not possible to do the requested undo operation (bookmark " + (bookmark - 1) + " does not exist) context: " + context);
                         logger.info("Saved states: " + savedStates.toString());
                     }
                 } else {
                     int stateNum = savedStates.get(bookmark - 1);
-                    removeBookmark(bookmark);
                     GameState restore = gameStates.rollback(stateNum);
+                    removeBookmark_v2(bookmark);
                     if (restore != null) {
                         state.restore(restore, keepStack);
                         playerList.setCurrent(state.getPlayerByOrderId());
@@ -1057,11 +1057,11 @@ public abstract class GameImpl implements Game {
     @Override
     public void removeBookmark(int bookmark) {
         if (!simulation) {
-            if (bookmark != 0) {
+            if (bookmark > 0) {
                 while (savedStates.size() > bookmark) {
-                    savedStates.pop();
+                    int outdatedIndex = savedStates.pop();
+                    gameStates.remove(outdatedIndex);
                 }
-                gameStates.remove(bookmark);
             }
         }
     }
@@ -1069,12 +1069,10 @@ public abstract class GameImpl implements Game {
     @Override
     public void removeBookmark_v2(int bookmark) {
         if (!simulation) {
-            if (bookmark != 0) {
+            if (bookmark > 0) {
                 while (savedStates.size() >= bookmark) {
                     int outdatedIndex = savedStates.pop();
-                    while (gameStates.getSize() - 1 >= outdatedIndex) {
-                        gameStates.remove(gameStates.getSize() - 1);
-                    }
+                    gameStates.remove(outdatedIndex);
                 }
             }
         }

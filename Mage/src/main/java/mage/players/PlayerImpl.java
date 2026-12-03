@@ -1427,7 +1427,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     if (!game.isSimulation()) {
                         game.informPlayers(getLogName() + spell.getActivatedMessage(game, fromZone));
                     }
-                    game.removeBookmark(bookmark);
+                    game.removeBookmark_v2(bookmark);
                     resetStoredBookmark(game);
                     return true;
                 }
@@ -1622,7 +1622,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                 if (!game.isSimulation()) {
                     game.informPlayers(getLogName() + ability.getGameLogMessage(game));
                 }
-                game.removeBookmark(bookmark);
+                game.removeBookmark_v2(bookmark);
                 resetStoredBookmark(game);
                 return true;
             }
@@ -1631,7 +1631,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             if (ability.activate(game, false)) {
                 fireActivatedAbilityEvent(ability, game);
                 ability.resolve(game);
-                game.removeBookmark(bookmark);
+                game.removeBookmark_v2(bookmark);
                 resetStoredBookmark(game);
                 return true;
             }
@@ -1653,7 +1653,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     game.informPlayers(getLogName() + action.getGameLogMessage(game));
                 }
                 if (action.resolve(game)) {
-                    game.removeBookmark(bookmark);
+                    game.removeBookmark_v2(bookmark);
                     resetStoredBookmark(game);
                     return true;
                 }
@@ -1676,7 +1676,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     game.informPlayers(getLogName() + action.getGameLogMessage(game));
                 }
                 if (action.resolve(game)) {
-                    game.removeBookmark(bookmark);
+                    game.removeBookmark_v2(bookmark);
                     resetStoredBookmark(game);
                     return true;
                 }
