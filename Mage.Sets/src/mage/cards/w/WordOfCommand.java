@@ -133,7 +133,7 @@ class WordOfCommandEffect extends OneShotEffect {
                 manaPool.setForcedToPay(false); // duplicate in case of a new mana pool existing - probably not necessary, but just in case
                 manaPool = targetPlayer.getManaPool(); // a rollback creates a new mana pool for the player, so it's necessary to find it again
                 manaPool.setForcedToPay(false);
-                game.removeBookmark_v2(bookmark);
+                game.removeBookmark(bookmark);
                 targetPlayer.resetStoredBookmark(game);
                 for (RestrictionEffect eff : game.getContinuousEffects().getRestrictionEffects()) {
                     if (eff instanceof WordOfCommandCantActivateEffect) {

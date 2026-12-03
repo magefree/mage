@@ -811,7 +811,7 @@ public final class ManaUtil {
                 player.restoreState(bookmark, restoreContextName, game);
                 game.fireUpdatePlayersEvent();
             } else {
-                game.removeBookmark_v2(bookmark);
+                game.removeBookmark(bookmark);
             }
         }
 

@@ -1427,7 +1427,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     if (!game.isSimulation()) {
                         game.informPlayers(getLogName() + spell.getActivatedMessage(game, fromZone));
                     }
-                    game.removeBookmark_v2(bookmark);
+                    game.removeBookmark(bookmark);
                     resetStoredBookmark(game);
                     return true;
                 }
@@ -1590,6 +1590,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                         setStoredBookmark(bookmark);
                     }
                 } else {
+                    game.removeBookmark(bookmark);
                     resetStoredBookmark(game);
                 }
                 return true;
@@ -1622,7 +1623,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                 if (!game.isSimulation()) {
                     game.informPlayers(getLogName() + ability.getGameLogMessage(game));
                 }
-                game.removeBookmark_v2(bookmark);
+                game.removeBookmark(bookmark);
                 resetStoredBookmark(game);
                 return true;
             }
@@ -1631,7 +1632,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             if (ability.activate(game, false)) {
                 fireActivatedAbilityEvent(ability, game);
                 ability.resolve(game);
-                game.removeBookmark_v2(bookmark);
+                game.removeBookmark(bookmark);
                 resetStoredBookmark(game);
                 return true;
             }
@@ -1653,7 +1654,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     game.informPlayers(getLogName() + action.getGameLogMessage(game));
                 }
                 if (action.resolve(game)) {
-                    game.removeBookmark_v2(bookmark);
+                    game.removeBookmark(bookmark);
                     resetStoredBookmark(game);
                     return true;
                 }
@@ -1676,7 +1677,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     game.informPlayers(getLogName() + action.getGameLogMessage(game));
                 }
                 if (action.resolve(game)) {
-                    game.removeBookmark_v2(bookmark);
+                    game.removeBookmark(bookmark);
                     resetStoredBookmark(game);
                     return true;
                 }
@@ -1799,7 +1800,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                             ability.getId(), ability, ability.getControllerId()
                     ));
                 }
-                game.removeBookmark_v2(bookmark);
+                game.removeBookmark(bookmark);
                 return true;
             }
         }
@@ -4992,9 +4993,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public synchronized void resetStoredBookmark(Game game) {
-        if (this.storedBookmark != -1) {
-            game.removeBookmark(this.storedBookmark);
-        }
+        // Only disables player undo; must not remove game bookmarks because outer engine actions may own newer local bookmarks (#6941)
         setStoredBookmark(-1);
     }
 

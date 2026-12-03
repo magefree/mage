@@ -1,12 +1,23 @@
 package org.mage.test.rollback;
 
+import mage.abilities.Ability;
+import mage.abilities.TriggeredAbilityImpl;
+import mage.abilities.costs.CostImpl;
+import mage.abilities.effects.common.GainLifeEffect;
 import mage.cards.Card;
+import mage.constants.CardType;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
+import mage.game.Game;
 import mage.game.GameState;
+import mage.game.events.GameEvent;
+import mage.game.permanent.Permanent;
+import mage.players.Player;
 import org.junit.Assert;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
+
+import java.util.UUID;
 
 /**
  * Verifies GameImpl bookmark stack invariants (R1 single-use restore & cleanup, R2 bounds, R6 replay separation).
@@ -188,8 +199,8 @@ public class BookmarkLifecycleTest extends CardTestPlayerBase {
                         Assert.assertEquals("restoreState must not modify replay gameStates", replaySize, game.getGameStates().getSize());
 
                         int b2 = game.bookmarkState();
-                        game.removeBookmark_v2(b2);
-                        Assert.assertEquals("removeBookmark_v2 must not modify replay gameStates", replaySize, game.getGameStates().getSize());
+                        game.removeBookmark(b2);
+                        Assert.assertEquals("removeBookmark must not modify replay gameStates", replaySize, game.getGameStates().getSize());
                     } finally {
                         game.setSaveGame(prevSaveGame);
                     }
@@ -224,5 +235,138 @@ public class BookmarkLifecycleTest extends CardTestPlayerBase {
                         + currentGame.getGameStates().getSize(),
                 currentGame.getGameStates().getSize() > 0
         );
+    }
+
+    @Test
+    public void test_ResetStoredBookmark_DoesNotDestroyNewerLocalBookmark() {
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+
+        runCode("resetStoredBookmark must block player undo without destroying newer local engine bookmarks (issue #6941)",
+                1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+                    int b1 = game.bookmarkState();
+                    player.setStoredBookmark(b1);
+                    player.setLife(18, game, null);
+
+                    int b2 = game.bookmarkState();
+                    player.setLife(12, game, null);
+
+                    // Disabling user undo must not destroy the active local bookmark b2
+                    player.resetStoredBookmark(game);
+                    Assert.assertEquals("storedBookmark must be cleared", -1, player.getStoredBookmark());
+
+                    // Player undo is now blocked
+                    game.undo(player.getId());
+                    Assert.assertEquals("undo must be blocked after resetStoredBookmark", 12, player.getLife());
+
+                    // Local engine rollback to b2 must still succeed
+                    GameState restored = player.restoreState(b2, "test #6941 local bookmark", game);
+                    Assert.assertNotNull("local bookmark b2 must survive resetStoredBookmark (issue #6941)", restored);
+                    Assert.assertEquals("life must roll back to b2", 18, player.getLife());
+                });
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerA, 18);
+    }
+
+    @Test
+    public void test_ResetStoredBookmark_BlocksUndoAfterTappingLand() {
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+
+        runCode("tapping a land sets storedBookmark; resetStoredBookmark must prevent subsequent game.undo",
+                1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+                    Permanent mountain = game.getBattlefield().getAllActivePermanents(player.getId()).get(0);
+                    Assert.assertTrue(player.activateAbility(mountain.getAbilities().getActivatedManaAbilities(Zone.BATTLEFIELD).get(0), game));
+                    Assert.assertTrue("Mountain tapped", mountain.isTapped());
+                    Assert.assertTrue("storedBookmark set by undoable mana ability", player.getStoredBookmark() > 0);
+
+                    player.resetStoredBookmark(game);
+                    Assert.assertEquals(-1, player.getStoredBookmark());
+
+                    game.undo(player.getId());
+                    Permanent mountainAfter = game.getPermanent(mountain.getId());
+                    Assert.assertTrue("Mountain must remain tapped after resetStoredBookmark + undo", mountainAfter.isTapped());
+                });
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertTapped("Mountain", true);
+    }
+
+    @Test
+    public void test_TriggerAbility_RollsBackOffStackAfterResetStoredBookmark() {
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+
+        // Custom triggered ability whose cost calls resetStoredBookmark and then fails (issue #6941 repro)
+        TriggeredAbilityImpl failingTrigger = new TriggeredAbilityImpl(Zone.BATTLEFIELD, new GainLifeEffect(5), false) {
+            @Override
+            public TriggeredAbilityImpl copy() {
+                return this;
+            }
+
+            @Override
+            public boolean checkEventType(GameEvent event, Game game) {
+                return false;
+            }
+
+            @Override
+            public boolean checkTrigger(GameEvent event, Game game) {
+                return false;
+            }
+
+            @Override
+            public String getRule() {
+                return "Test trigger that resets storedBookmark and fails payment";
+            }
+        };
+        failingTrigger.addCost(new CostImpl() {
+            @Override
+            public boolean canPay(Ability ability, Ability source, UUID controllerId, Game game) {
+                return true;
+            }
+
+            @Override
+            public boolean pay(Ability ability, Game game, Ability source, UUID controllerId, boolean noMana, mage.abilities.costs.Cost costToPay) {
+                Player controller = game.getPlayer(controllerId);
+                if (controller != null) {
+                    controller.resetStoredBookmark(game);
+                }
+                return false;
+            }
+
+            @Override
+            public CostImpl copy() {
+                return this;
+            }
+        });
+        addCustomCardWithAbility("trigger source", playerA, failingTrigger, null, CardType.ARTIFACT, "", Zone.BATTLEFIELD);
+
+        runCode("failed triggerAbility after prior mana tap + resetStoredBookmark must not remain on stack (issue #6941)",
+                1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+                    // Tap Mountain first so player.storedBookmark points to an earlier bookmark
+                    Permanent mountain = game.getBattlefield().getAllActivePermanents(player.getId()).stream()
+                            .filter(p -> p.getName().equals("Mountain"))
+                            .findFirst().orElseThrow(AssertionError::new);
+                    Assert.assertTrue(player.activateAbility(mountain.getAbilities().getActivatedManaAbilities(Zone.BATTLEFIELD).get(0), game));
+                    Assert.assertTrue(player.getStoredBookmark() > 0);
+
+                    Permanent triggerPerm = game.getBattlefield().getAllActivePermanents(player.getId()).stream()
+                            .filter(p -> p.getName().equals("trigger source"))
+                            .findFirst().orElseThrow(AssertionError::new);
+                    TriggeredAbilityImpl ta = (TriggeredAbilityImpl) triggerPerm.getAbilities().getTriggeredAbilities(Zone.BATTLEFIELD).get(0);
+
+                    Assert.assertFalse("triggerAbility must fail when payment fails", player.triggerAbility(ta, game));
+                    Assert.assertTrue("failed trigger must be rolled back off the stack (issue #6941)", game.getStack().isEmpty());
+                });
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerA, 20);
     }
 }

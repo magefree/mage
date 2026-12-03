@@ -63,7 +63,7 @@ public class DoWhenCostPaid extends OneShotEffect {
                 ability.getEffects().setTargetPointer(this.getTargetPointer().copy());
             }
             game.fireReflexiveTriggeredAbility(ability, source);
-            game.removeBookmark_v2(bookmark);
+            game.removeBookmark(bookmark);
             player.resetStoredBookmark(game);
             return true;
         }

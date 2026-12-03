@@ -1042,7 +1042,7 @@ public abstract class GameImpl implements Game {
                     }
                 } else {
                     GameState restore = bookmarkStates.get(bookmark - 1);
-                    removeBookmark_v2(bookmark);
+                    removeBookmark(bookmark);
                     if (restore != null) {
                         state.restore(restore, keepStack);
                         playerList.setCurrent(state.getPlayerByOrderId());
@@ -1056,13 +1056,6 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void removeBookmark(int bookmark) {
-        if (!simulation && bookmark > 0) {
-            bookmarkStates.remove(bookmark);
-        }
-    }
-
-    @Override
-    public void removeBookmark_v2(int bookmark) {
         if (!simulation && bookmark > 0) {
             bookmarkStates.remove(bookmark - 1);
         }

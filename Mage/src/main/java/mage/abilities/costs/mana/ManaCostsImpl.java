@@ -175,7 +175,7 @@ public class ManaCostsImpl<T extends ManaCost> extends ArrayList<T> implements M
             handlePhyrexianManaCosts(ability, payingPlayer, source, game);
             handleWaterbendingCosts(ability, payingPlayer, source, game);
             if (pay(ability, game, source, payingPlayerId, false, null)) {
-                game.removeBookmark_v2(bookmark);
+                game.removeBookmark(bookmark);
                 return true;
             }
             payingPlayer.restoreState(bookmark, ability.getRule(), game);
