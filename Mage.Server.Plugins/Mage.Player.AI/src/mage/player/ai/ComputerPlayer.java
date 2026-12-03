@@ -93,6 +93,20 @@ public class ComputerPlayer extends PlayerImpl {
         super(player);
     }
 
+    /**
+     * Copy-conversion constructor to wrap any player (including HumanPlayer/TestPlayer) as a simulated ComputerPlayer.
+     */
+    protected ComputerPlayer(final PlayerImpl player) {
+        super(player);
+        this.human = false;
+        this.userData = UserData.getDefaultUserDataView();
+        this.userData.setAvatarId(64);
+        this.userData.setGroupId(UserGroup.COMPUTER.getGroupId());
+        this.userData.setFlagName("computer.png");
+        this.manaPool.setAutoPayment(this.userData.isManaPoolAutomatic());
+        this.manaPool.setAutoPaymentRestricted(this.userData.isManaPoolAutomaticRestricted());
+    }
+
     @Override
     public boolean chooseMulligan(Game game) {
         if (hand.size() < 6
@@ -1184,10 +1198,9 @@ public class ComputerPlayer extends PlayerImpl {
 
     @Override
     public void restore(Player player) {
+        if (!(player instanceof ComputerPlayer)) {
+            throw new IllegalArgumentException("Wrong code usage: can't restore from player class " + player.getClass().getSimpleName());
+        }
         super.restore(player);
-
-        // restore used in AI simulations
-        // all human players converted to computer and analyse
-        this.human = false;
     }
 }

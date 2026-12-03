@@ -218,6 +218,10 @@ public abstract class GameImpl implements Game {
         this.enterWithCounters = CardUtil.deepCopyObject(game.enterWithCounters);
 
         this.state = game.state.copy();
+        // bookmarkStates is not copied to game copies/simulations, so clear any stale storedBookmark pointers
+        for (Player player : this.state.getPlayers().values()) {
+            player.setStoredBookmark(-1);
+        }
         // client-server part, not need on copy/simulations:
         /*
         this.bookmarkStates = game.bookmarkStates;
@@ -859,12 +863,10 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void saveState(boolean bookmark) {
-        if (!simulation) {
-            if (bookmark) {
-                bookmarkStates.save(state);
-            } else if (saveGame && gameStates != null) {
-                gameStates.save(state);
-            }
+        if (bookmark) {
+            bookmarkStates.save(state);
+        } else if (!simulation && saveGame && gameStates != null) {
+            gameStates.save(state);
         }
     }
 
@@ -1005,12 +1007,9 @@ public abstract class GameImpl implements Game {
 
     @Override
     public int bookmarkState() {
-        if (!simulation) {
-            saveState(true);
-            if (logger.isTraceEnabled()) {
-                logger.trace("Bookmarking state: " + bookmarkStates.getSize());
-            }
-            return bookmarkStates.getSize();
+        saveState(true);
+        if (logger.isTraceEnabled()) {
+            logger.trace("Bookmarking state: " + bookmarkStates.getSize());
         }
         return bookmarkStates.getSize();
     }
@@ -1033,7 +1032,7 @@ public abstract class GameImpl implements Game {
     }
 
     private GameState restoreState(int bookmark, String context, boolean keepStack) {
-        if (!simulation && !this.hasEnded()) { // if player left or game is over no undo is possible - this could lead to wrong winner
+        if (!this.hasEnded()) { // if player left or game is over no undo is possible - this could lead to wrong winner
             if (bookmark > 0) {
                 if (bookmark > bookmarkStates.getSize()) {
                     if (bookmarkStates.getSize() > 0) { // empty if rollback to a turn was requested before, otherwise unclear why
@@ -1045,7 +1044,9 @@ public abstract class GameImpl implements Game {
                     removeBookmark(bookmark);
                     if (restore != null) {
                         state.restore(restore, keepStack);
-                        playerList.setCurrent(state.getPlayerByOrderId());
+                        if (playerList != null) {
+                            playerList.setCurrent(state.getPlayerByOrderId());
+                        }
                         return state;
                     }
                 }
@@ -1056,26 +1057,21 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void removeBookmark(int bookmark) {
-        if (!simulation && bookmark > 0) {
+        if (bookmark > 0) {
             bookmarkStates.remove(bookmark - 1);
         }
     }
 
     private void clearAllBookmarks() {
-        if (!simulation) {
-            bookmarkStates.clear();
-            for (Player player : getPlayers().values()) {
-                player.setStoredBookmark(-1);
-            }
+        bookmarkStates.clear();
+        for (Player player : getPlayers().values()) {
+            player.setStoredBookmark(-1);
         }
     }
 
     @Override
     public int getSavedStateSize() {
-        if (!simulation) {
-            return bookmarkStates.getSize();
-        }
-        return 0;
+        return bookmarkStates.getSize();
     }
 
     @Override

@@ -275,6 +275,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.usersAllowedToSeeHandCards.addAll(player.usersAllowedToSeeHandCards);
 
         this.isTestMode = player.isTestMode;
+        this.isFastFailInTestMode = player.isFastFailInTestMode;
 
         this.isGameUnderControl = player.isGameUnderControl;
         this.turnController = player.turnController;
