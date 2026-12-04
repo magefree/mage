@@ -65,7 +65,7 @@ class ProvokeTheTrollsEffect extends OneShotEffect {
             return false;
         }
         if (permanent.isCreature(game)) {
-            game.addEffect(new BoostTargetEffect(3, 0), source);
+            game.addEffect(new BoostTargetEffect(5, 0), source);
         }
         return true;
     }

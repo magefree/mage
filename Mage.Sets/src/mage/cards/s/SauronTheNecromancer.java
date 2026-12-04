@@ -91,6 +91,7 @@ class SauronTheNecromancerEffect extends OneShotEffect {
         );
         effect.setPermanentModifier(((token) -> {
             token.setColor(ObjectColor.BLACK);
+            token.removeAllCreatureTypes();
             token.addSubType(SubType.WRAITH);
             token.setPower(3);
             token.setToughness(3);

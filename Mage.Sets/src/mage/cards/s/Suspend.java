@@ -66,6 +66,6 @@ class SuspendEffect extends OneShotEffect {
         Card card = permanent.getMainCard();
         return controller.moveCards(permanent, Zone.EXILED, source, game)
                 && game.getState().getZone(card.getId()) == Zone.EXILED
-                && SuspendAbility.addTimeCountersAndSuspend(card, 3, source, game);
+                && SuspendAbility.addTimeCountersAndSuspend(card, 2, source, game);
     }
 }

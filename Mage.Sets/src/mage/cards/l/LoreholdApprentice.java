@@ -36,7 +36,7 @@ public final class LoreholdApprentice extends CardImpl {
         this.addAbility(new MagecraftAbility(new GainAbilityControlledEffect(
                 new SimpleActivatedAbility(new DamagePlayersEffect(
                         1, TargetController.OPPONENT, "this creature"
-                ), new TapSourceCost()), Duration.WhileOnBattlefield, filter
+                ), new TapSourceCost()), Duration.EndOfTurn, filter
         ).setText("until end of turn, Spirit creatures you control gain \"{T}: This creature deals 1 damage to each opponent.\"")));
     }
 

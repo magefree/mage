@@ -131,7 +131,7 @@ class StormHeraldEffect extends OneShotEffect {
                 Effect exileEffect = new ExileTargetEffect("exile those Auras");
                 exileEffect.setTargetPointer(new FixedTargets(toExile, game));
                 game.addDelayedTriggeredAbility(
-                        new AtTheBeginOfNextEndStepDelayedTriggeredAbility(exileEffect), source);
+                        new AtTheBeginOfNextEndStepDelayedTriggeredAbility(exileEffect, TargetController.YOU), source);
             }
             return true;
         }
@@ -141,8 +141,9 @@ class StormHeraldEffect extends OneShotEffect {
 
 class StormHeraldReplacementEffect extends ReplacementEffectImpl {
 
+    // Lasts until the Auras are exiled, which can be a later turn. Once they leave, the targets no longer match.
     StormHeraldReplacementEffect() {
-        super(Duration.EndOfTurn, Outcome.Exile);
+        super(Duration.Custom, Outcome.Exile);
         staticText = "If those Auras would leave the battlefield, exile them instead of putting them anywhere else";
     }
 
