@@ -1,16 +1,20 @@
 package mage.cards;
 
+import mage.MageIdentifier;
 import mage.abilities.Ability;
+import mage.abilities.SpellAbility;
 import mage.constants.CardType;
 import mage.constants.SpellAbilityType;
 import mage.constants.Zone;
 import mage.game.Game;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * @author LevelX2
+ * @author LevelX2, JayDi85
  */
 public class SplitCardHalfImpl extends CardImpl implements SplitCardHalf {
 
@@ -19,6 +23,15 @@ public class SplitCardHalfImpl extends CardImpl implements SplitCardHalf {
     public SplitCardHalfImpl(UUID ownerId, CardSetInfo setInfo, CardType[] cardTypes, String costs, SplitCard splitCardParent, SpellAbilityType spellAbilityType) {
         super(ownerId, setInfo, cardTypes, costs, spellAbilityType);
         this.splitCardParent = splitCardParent;
+
+        // split aftermath support
+        if (spellAbilityType == SpellAbilityType.SPLIT_RIGHT
+                && splitCardParent.getSpellAbility() != null
+                && splitCardParent.getSpellAbility().getSpellAbilityType() == SpellAbilityType.SPLIT_AFTERMATH) {
+            SpellAbility aftermathSpellAbility = new AftermathSpellAbility(this.getSpellAbility());
+            this.replaceSpellAbility(aftermathSpellAbility);
+            this.spellAbility = aftermathSpellAbility;
+        }
     }
 
     protected SplitCardHalfImpl(final SplitCardHalfImpl card) {
@@ -81,5 +94,35 @@ public class SplitCardHalfImpl extends CardImpl implements SplitCardHalf {
     @Override
     public SplitCard getParentCard() {
         return this.splitCardParent;
+    }
+}
+
+class AftermathSpellAbility extends SpellAbility {
+
+    AftermathSpellAbility(SpellAbility baseSpellAbility) {
+        super(baseSpellAbility);
+    }
+
+    private AftermathSpellAbility(final AftermathSpellAbility ability) {
+        super(ability);
+    }
+
+    @Override
+    public Set<MageIdentifier> spellCanBeActivatedNow(UUID playerId, Game game) {
+        // 702.127a: "This half of this split card can't be cast from any zone other than a graveyard."
+        // (common check for all cast ways, including effects like Miracle, Cascade, Mindclaw Shaman, Mizzix's Mastery)
+        Card spellCard = game.getCard(this.getSourceId());
+        if (spellCard instanceof SplitCardHalf) {
+            Card card = ((SplitCardHalf) spellCard).getParentCard();
+            if (card != null && game.getState().getZone(card.getId()) != Zone.GRAVEYARD) {
+                return Collections.emptySet();
+            }
+        }
+        return super.spellCanBeActivatedNow(playerId, game);
+    }
+
+    @Override
+    public AftermathSpellAbility copy() {
+        return new AftermathSpellAbility(this);
     }
 }

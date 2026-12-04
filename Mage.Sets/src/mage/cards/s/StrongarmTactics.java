@@ -1,27 +1,24 @@
 
 package mage.cards.s;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
-import mage.cards.Card;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.cards.Cards;
-import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
-import mage.filter.FilterCard;
+import mage.constants.TargetController;
+import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
-import mage.target.Target;
-import mage.target.common.TargetDiscard;
 
 /**
  *
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class StrongarmTactics extends CardImpl {
 
@@ -60,37 +57,12 @@ class StrongarmTacticsEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        // Store for each player the cards to discard, that's important because all discard shall happen at the same time
-        Map<UUID, Cards> cardsToDiscard = new HashMap<>();
-        if (controller != null) {
-            // choose cards to discard
-            for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-                Player player = game.getPlayer(playerId);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.ANY, 1);
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            if (entry.getValue().count(StaticFilters.FILTER_CARD_CREATURE, game) == 0) {
+                Player player = game.getPlayer(entry.getKey());
                 if (player != null) {
-                    int numberOfCardsToDiscard = Math.min(1, player.getHand().size());
-                    Target target = new TargetDiscard(numberOfCardsToDiscard, numberOfCardsToDiscard, new FilterCard(), playerId);
-                    player.chooseTarget(outcome, target, source, game);
-                    Cards cards = new CardsImpl();
-                    cards.addAll(target.getTargets());
-                    cardsToDiscard.put(playerId, cards);
-                }
-            }
-            // discard all chosen cards
-            for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-                Player player = game.getPlayer(playerId);
-                if (player != null) {
-                    Cards cardsPlayer = cardsToDiscard.get(playerId);
-                    if (cardsPlayer != null) {
-                        for (UUID cardId : cardsPlayer) {
-                            Card card = game.getCard(cardId);
-                            if (card != null) {
-                                if (!(player.discard(card, false, source, game) && card.isCreature(game))) {
-                                    player.loseLife(4, game, source, false);
-                                }
-                            }
-                        }
-                    }
+                    player.loseLife(4, game, source, false);
                 }
             }
         }

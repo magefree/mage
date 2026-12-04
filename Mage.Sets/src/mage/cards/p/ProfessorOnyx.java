@@ -11,9 +11,10 @@ import mage.abilities.effects.common.LookLibraryAndPickControllerEffect;
 import mage.abilities.effects.common.LoseLifeOpponentsEffect;
 import mage.abilities.effects.common.LoseLifeSourceControllerEffect;
 import mage.abilities.effects.common.SacrificeOpponentsEffect;
-import mage.cards.Card;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.StaticFilters;
@@ -22,15 +23,13 @@ import mage.filter.predicate.Predicate;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class ProfessorOnyx extends CardImpl {
 
@@ -117,26 +116,15 @@ class ProfessorOnyxEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         for (int i = 0; i < 6; i++) {
-            Map<UUID, Card> playerMap = new HashMap<>();
-            for (UUID playerId : game.getOpponents(source.getControllerId())) {
-                Player player = game.getPlayer(playerId);
-                if (player == null) {
-                    continue;
-                }
-                TargetDiscard target = new TargetDiscard(
-                        0, 1, StaticFilters.FILTER_CARD, playerId
-                );
-                player.choose(Outcome.Discard, target, source, game);
-                playerMap.put(playerId, game.getCard(target.getFirstTarget()));
-            }
-            for (UUID playerId : game.getOpponents(source.getControllerId())) {
-                Player player = game.getPlayer(playerId);
-                if (player == null) {
-                    continue;
-                }
-                if (playerMap.get(playerId) == null
-                        || !player.discard(playerMap.get(playerId), false, source, game)) {
-                    player.loseLife(3, game, source, false);
+            Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
+                    game, source, TargetController.OPPONENT, 0, 1, false, null
+            );
+            for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+                if (entry.getValue().isEmpty()) {
+                    Player player = game.getPlayer(entry.getKey());
+                    if (player != null) {
+                        player.loseLife(3, game, source, false);
+                    }
                 }
             }
         }

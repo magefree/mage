@@ -5,29 +5,26 @@ import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldOrAttacksSourceTriggeredAbility;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.keyword.EscapeAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.cards.Cards;
-import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.SuperType;
+import mage.constants.TargetController;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.target.TargetCard;
-import mage.target.common.TargetCardInHand;
 
-import java.util.HashSet;
-import java.util.Objects;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class KroxaTitanOfDeathsHunger extends CardImpl {
 
@@ -108,37 +105,15 @@ class KroxaTitanOfDeathsHungerDiscardEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Cards cards = new CardsImpl();
-        game.getOpponents(source.getControllerId(), true)
-                .stream()
-                .map(game::getPlayer)
-                .filter(Objects::nonNull)
-                .forEachOrdered(player -> {
-                    if (player.getHand().size() == 0) {
-                        return;
-                    }
-                    TargetCard target = new TargetCardInHand(1, StaticFilters.FILTER_CARD);
-                    player.choose(Outcome.Discard, player.getHand(), target, source, game);
-                    cards.add(target.getFirstTarget());
-                });
-        Set<UUID> playerSet = new HashSet();
-        cards.getCards(game)
-                .stream()
-                .forEachOrdered(card -> {
-                    Player player = game.getPlayer(card.getOwnerId());
-                    if (player == null
-                            || !player.discard(card, false, source, game)
-                            || card.isLand(game)) {
-                        return;
-                    }
-                    playerSet.add(player.getId());
-                });
-        game.getOpponents(source.getControllerId(), true)
-                .stream()
-                .filter(uuid -> !playerSet.contains(uuid))
-                .map(game::getPlayer)
-                .filter(Objects::nonNull)
-                .forEachOrdered(player -> player.loseLife(3, game, source, false));
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.OPPONENT, 1);
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            if (entry.getValue().count(StaticFilters.FILTER_CARD_NON_LAND, game) == 0) {
+                Player player = game.getPlayer(entry.getKey());
+                if (player != null) {
+                    player.loseLife(3, game, source, false);
+                }
+            }
+        }
         return true;
     }
 }

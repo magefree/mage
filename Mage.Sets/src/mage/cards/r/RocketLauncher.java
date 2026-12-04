@@ -31,7 +31,7 @@ public final class RocketLauncher extends CardImpl {
         );
         ability.addTarget(new TargetAnyTarget());
         ability.addEffect(new CreateDelayedTriggeredAbilityEffect(
-                new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new DestroySourceEffect())
+                new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new DestroySourceEffect()), false
         ).setText("destroy {this} at the beginning of the next end step"));
         this.addAbility(ability);
     }

@@ -1,6 +1,5 @@
 package mage.cards.a;
 
-import mage.ApprovingObject;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.common.SpellCastControllerTriggeredAbility;
@@ -123,9 +122,7 @@ class ArcaneBombardmentEffect extends OneShotEffect {
             for (UUID targetId : targets) {
                 Card copiedCard = game.getCard(targetId);
                 if (copiedCard != null && copiedCard.getSpellAbility() != null) {
-                    game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-                    player.cast(player.chooseAbilityForCast(copiedCard, game, true), game, true, new ApprovingObject(source, game));
-                    game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+                    CardUtil.castSingle(player, source, game, copiedCard, true);
                 }
             }
         }

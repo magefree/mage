@@ -1,10 +1,8 @@
 package mage.cards.k;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.ObjectColor;
 import mage.abilities.Ability;
-import mage.abilities.SpellAbility;
 import mage.abilities.common.CommittedCrimeTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
@@ -16,6 +14,7 @@ import mage.filter.predicate.mageobject.ColorPredicate;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -82,15 +81,12 @@ class KaervekThePunisherEffect extends OneShotEffect {
         // exile the card
         card.moveToExile(null, "", source, game);
         Card copiedCard = game.copyCard(card, source, source.getControllerId());
-        
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
+
         // You may cast the copy.
-        SpellAbility spellAbility = controller.chooseAbilityForCast(copiedCard, game, false);
-        if (controller.cast(spellAbility, game, false, new ApprovingObject(source, game))) {
+        if (CardUtil.castSingle(controller, source, game, copiedCard, false)) {
             // If cast, you lose 2 life
             controller.loseLife(2, game, source, false);
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
         return true;
     }
 

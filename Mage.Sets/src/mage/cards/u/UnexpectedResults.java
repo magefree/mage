@@ -1,7 +1,6 @@
 package mage.cards.u;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
@@ -13,6 +12,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 /**
  * Gatecrash FAQ 01/2013
@@ -107,11 +107,7 @@ class UnexpectedResultEffect extends OneShotEffect {
             } else {
                 if (controller.chooseUse(outcome, "Cast " + card.getName() 
                         + " without paying its mana cost?", source, game)) {
-                    game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-                    Boolean cardWasCast = controller.cast(controller.chooseAbilityForCast(card, game, true),
-                            game, true, new ApprovingObject(source, game));
-                    game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
-                    return cardWasCast;
+                    return CardUtil.castSingle(controller, source, game, card, true);
                 }
             }
             return true;

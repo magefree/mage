@@ -12,6 +12,7 @@ import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.CreateTokenEffect;
 import mage.abilities.effects.common.TransformSourceEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.hint.ConditionHint;
 import mage.abilities.hint.Hint;
 import mage.abilities.keyword.FlyingAbility;
@@ -24,15 +25,12 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.permanent.token.BatToken;
 import mage.players.Player;
-import mage.target.Target;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author Susucr
+ * @author Susucr, JayDi85
  */
 public final class AclazotzDeepestBetrayal extends TransformingDoubleFacedCard {
     private static final Condition condition = new CardsInHandCondition(ComparisonType.FEWER_THAN, 2, TargetController.ANY);
@@ -103,31 +101,11 @@ class AclazotzDeepestBetrayalEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Map<UUID, Cards> cardsToDiscard = new HashMap<>();
-
-        // choose cards to discard
-        for (UUID playerId : game.getOpponents(source.getControllerId(), true)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            int numberOfCardsToDiscard = Math.min(1, player.getHand().size());
-            Cards cards = new CardsImpl();
-            Target target = new TargetDiscard(numberOfCardsToDiscard, numberOfCardsToDiscard, StaticFilters.FILTER_CARD, playerId);
-            player.chooseTarget(outcome, target, source, game);
-            cards.addAll(target.getTargets());
-            cardsToDiscard.put(playerId, cards);
-        }
-
-        // discard all chosen cards
-        for (UUID playerId : game.getOpponents(source.getControllerId(), true)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            int amountDiscarded = player.discard(cardsToDiscard.get(playerId), false, source, game).size();
-            if (amountDiscarded == 0 && controller != null) {
-                controller.drawCards(1, source, game);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.OPPONENT, 1);
+        if (controller != null) {
+            int toDraw = (int) discarded.values().stream().filter(Cards::isEmpty).count();
+            if (toDraw > 0) {
+                controller.drawCards(toDraw, source, game);
             }
         }
         return true;

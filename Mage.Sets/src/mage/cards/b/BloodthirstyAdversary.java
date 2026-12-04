@@ -4,7 +4,6 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
@@ -24,6 +23,7 @@ import mage.filter.predicate.mageobject.ManaValuePredicate;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
+import mage.util.CardUtil;
 
 /**
  *
@@ -134,16 +134,10 @@ class BloodthirstyAdversaryCopyEffect extends OneShotEffect {
             return false;
         }
         controller.moveCards(cardsToExile, Zone.EXILED, source, game);
-        ApprovingObject approvingObject = new ApprovingObject(source, game);
         for (Card card : cardsToExile) {
             Card copiedCard = game.copyCard(card, source, controller.getId());
             if (copiedCard != null && controller.chooseUse(outcome, "Cast " + copiedCard.getName() + " for free?", source, game)) {
-                game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-                controller.cast(
-                        controller.chooseAbilityForCast(copiedCard, game, true),
-                        game, true, approvingObject
-                );
-                game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+                CardUtil.castSingle(controller, source, game, copiedCard, true);
             }
         }
         return true;

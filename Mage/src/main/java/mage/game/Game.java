@@ -635,13 +635,6 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      */
     void removeBookmark(int bookmark);
 
-    /**
-     * TODO: remove logic changed, must research each usage of removeBookmark and replace it with new code
-     *
-     * @param bookmark
-     */
-    void removeBookmark_v2(int bookmark);
-
     int getSavedStateSize();
 
     boolean isSaveGame();

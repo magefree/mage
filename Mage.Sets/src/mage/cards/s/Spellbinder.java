@@ -1,7 +1,6 @@
 package mage.cards.s;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.TriggeredAbilityImpl;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
@@ -177,10 +176,7 @@ class SpellbinderCopyEffect extends OneShotEffect {
                         if (copiedCard != null) {
                             if (controller.chooseUse(outcome, "Cast the copied card without paying mana cost?", source, game)) {
                                 if (copiedCard.getSpellAbility() != null) {
-                                    game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-                                    controller.cast(controller.chooseAbilityForCast(copiedCard, game, true),
-                                            game, true, new ApprovingObject(source, game));
-                                    game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+                                    CardUtil.castSingle(controller, source, game, copiedCard, true);
                                 } else {
                                     Logger.getLogger(SpellbinderCopyEffect.class).error(
                                             "Spellbinder: spell ability == null " + copiedCard.getName());

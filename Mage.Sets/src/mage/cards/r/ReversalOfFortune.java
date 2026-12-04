@@ -1,7 +1,6 @@
 package mage.cards.r;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
@@ -17,6 +16,7 @@ import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetOpponent;
+import mage.util.CardUtil;
 
 /**
  *
@@ -81,10 +81,7 @@ class ReversalOfFortuneEffect extends OneShotEffect {
                 if (card != null) {
                     Card copiedCard = game.copyCard(card, source, source.getControllerId());
                     if (controller.chooseUse(Outcome.PlayForFree, "Cast the copied card without paying mana cost?", source, game)) {
-                        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-                        controller.cast(controller.chooseAbilityForCast(copiedCard, game, true),
-                                game, true, new ApprovingObject(source, game));
-                        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+                        CardUtil.castSingle(controller, source, game, copiedCard, true);
                     }
                 } else {
                     return false;

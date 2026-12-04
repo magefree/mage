@@ -4,27 +4,23 @@ import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.cards.Cards;
-import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
+import mage.constants.TargetController;
 import mage.counters.CounterType;
-import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
-import mage.players.Player;
-import mage.target.Target;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author PurpleCrowbar
+ * @author PurpleCrowbar, JayDi85
  */
 public final class SkullslitherWorm extends CardImpl {
 
@@ -68,31 +64,12 @@ class SkullslitherWormEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Permanent permanent = game.getPermanent(source.getSourceId());
-        Map<UUID, Cards> cardsToDiscard = new HashMap<>();
-
-        // choose cards to discard
-        for (UUID playerId : game.getOpponents(source.getControllerId(), true)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            int numberOfCardsToDiscard = Math.min(1, player.getHand().size());
-            Cards cards = new CardsImpl();
-            Target target = new TargetDiscard(numberOfCardsToDiscard, numberOfCardsToDiscard, StaticFilters.FILTER_CARD, playerId);
-            player.chooseTarget(outcome, target, source, game);
-            cards.addAll(target.getTargets());
-            cardsToDiscard.put(playerId, cards);
-        }
-
-        // discard all chosen cards
-        for (UUID playerId : game.getOpponents(source.getControllerId(), true)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            int amountDiscarded = player.discard(cardsToDiscard.get(playerId), false, source, game).size();
-            if (amountDiscarded == 0 && permanent != null) {
-                permanent.addCounters(CounterType.P1P1.createInstance(2), source, game);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.OPPONENT, 1);
+        if (permanent != null) {
+            for (Cards cards : discarded.values()) {
+                if (cards.isEmpty()) {
+                    permanent.addCounters(CounterType.P1P1.createInstance(2), source, game);
+                }
             }
         }
         return true;

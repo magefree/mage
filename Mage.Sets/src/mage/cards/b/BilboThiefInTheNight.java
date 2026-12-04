@@ -117,9 +117,6 @@ class BilboThiefInTheNightEffect extends OneShotEffect {
             exileEffect.setTargetPointer(new FixedTarget(card, game));
             game.addEffect(exileEffect, source);
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        boolean result = CardUtil.castSingle(controller, source, game, card, false, null);
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
-        return result;
+        return CardUtil.castSingle(controller, source, game, card, false);
     }
 }

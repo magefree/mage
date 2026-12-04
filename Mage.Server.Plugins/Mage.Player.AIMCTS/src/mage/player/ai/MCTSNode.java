@@ -247,9 +247,7 @@ public class MCTSNode {
         Game sim = game.createSimulationForAI();
 
         for (Player oldPlayer: sim.getState().getPlayers().values()) {
-            Player origPlayer = game.getState().getPlayers().get(oldPlayer.getId()).copy();
             SimulatedPlayerMCTS newPlayer = new SimulatedPlayerMCTS(oldPlayer, true);
-            newPlayer.restore(origPlayer);
             sim.getState().getPlayers().put(oldPlayer.getId(), newPlayer);
         }
         randomizePlayers(sim, playerId);

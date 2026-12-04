@@ -237,7 +237,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.sideboard = player.sideboard.copy();
         this.hand = player.hand.copy();
         this.graveyard = player.graveyard.copy();
-        this.commandersIds = player.commandersIds;
+        this.commandersIds.addAll(player.commandersIds);
         this.abilities = player.abilities.copy();
         this.counters = player.counters.copy();
 
@@ -267,7 +267,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.userData = player.userData;
         this.matchPlayer = player.matchPlayer;
 
-        this.payLifeCostRestrictions = player.payLifeCostRestrictions;
+        this.payLifeCostRestrictions.addAll(player.payLifeCostRestrictions);
         this.alternativeSourceCosts = CardUtil.deepCopyObject(player.alternativeSourceCosts);
         this.storedBookmark = player.storedBookmark;
 
@@ -275,6 +275,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.usersAllowedToSeeHandCards.addAll(player.usersAllowedToSeeHandCards);
 
         this.isTestMode = player.isTestMode;
+        this.isFastFailInTestMode = player.isFastFailInTestMode;
 
         this.isGameUnderControl = player.isGameUnderControl;
         this.turnController = player.turnController;
@@ -366,7 +367,8 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         this.inRange.clear();
         this.inRange.addAll(((PlayerImpl) player).inRange);
-        this.payLifeCostRestrictions = player.getPayLifeCostRestrictions();
+        this.payLifeCostRestrictions.clear();
+        this.payLifeCostRestrictions.addAll(player.getPayLifeCostRestrictions());
         this.loseByZeroOrLessLife = player.canLoseByZeroOrLessLife();
         this.canPlotFromTopOfLibrary = player.canPlotFromTopOfLibrary();
         this.drawsFromBottom = player.isDrawsFromBottom();
@@ -1334,9 +1336,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         if (card.isLand(game)) {
             result = playLand(card, game, true);
         } else {
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            result = cast(this.chooseAbilityForCast(card, game, noMana), game, noMana, approvingObject);
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            result = CardUtil.castSingle(this, null, game, card, noMana, null, approvingObject);
         }
 
         if (!result) {
@@ -1592,6 +1592,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                         setStoredBookmark(bookmark);
                     }
                 } else {
+                    game.removeBookmark(bookmark);
                     resetStoredBookmark(game);
                 }
                 return true;
@@ -1801,7 +1802,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                             ability.getId(), ability, ability.getControllerId()
                     ));
                 }
-                game.removeBookmark_v2(bookmark);
+                game.removeBookmark(bookmark);
                 return true;
             }
         }
@@ -1873,18 +1874,10 @@ public abstract class PlayerImpl implements Player, Serializable {
                     }
                     return useable;
                 case SPLIT_AFTERMATH:
-                    if (zone == Zone.GRAVEYARD) {
-                        if (((SplitCard) object).getRightHalfCard().getSpellAbility().canChooseTarget(game, playerId)) {
-                            useable.put(((SplitCard) object).getRightHalfCard().getSpellAbility().getId(),
-                                    ((SplitCard) object).getRightHalfCard().getSpellAbility());
-                        }
-                    } else {
-                        if (((SplitCard) object).getLeftHalfCard().getSpellAbility().canChooseTarget(game, playerId)) {
-                            useable.put(((SplitCard) object).getLeftHalfCard().getSpellAbility().getId(),
-                                    ((SplitCard) object).getLeftHalfCard().getSpellAbility());
-                        }
-                    }
-                    return useable;
+                    // TODO: wtf, all splut cases must be reworked to use shared logic
+                    // SplitCard.getAbilities(game) filters out SPLIT_AFTERMATH and exposes SPLIT_LEFT/SPLIT_RIGHT instead
+                    // (handled in default via AftermathSpellAbility.spellCanBeActivatedNow), so this branch is unreachable.
+                    throw new IllegalStateException("Wrong code usage: SPLIT_AFTERMATH must be filtered out by SplitCard.getAbilities and handled per half - " + object.getName());
                 default: {
                     Set<MageIdentifier> allowedToBeCastNow = spellAbility.spellCanBeActivatedNow(playerId, game);
                     if (allowedToBeCastNow.contains(MageIdentifier.Default) || allowedToBeCastNow.contains(spellAbility.getIdentifier())) {
@@ -3159,9 +3152,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             // choice (otherwise you catch infinite freeze on uncastable use case)
             // casting selected card
             // TODO: fix costs (why is Panglacial Wurm automatically accepting payment?)
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            targetPlayer.cast(targetPlayer.chooseAbilityForCast(card, game, false), game, false, null);
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            CardUtil.castSingle(targetPlayer, null, game, card, false, null, null);
             castableCards.remove(card.getId());
             casted = true;
         }
@@ -5166,9 +5157,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public synchronized void resetStoredBookmark(Game game) {
-        if (this.storedBookmark != -1) {
-            game.removeBookmark(this.storedBookmark);
-        }
+        // Only disables player undo; must not remove game bookmarks because outer engine actions may own newer local bookmarks (#6941)
         setStoredBookmark(-1);
     }
 

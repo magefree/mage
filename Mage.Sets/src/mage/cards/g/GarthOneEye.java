@@ -1,6 +1,5 @@
 package mage.cards.g;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -19,6 +18,7 @@ import mage.choices.ChoiceImpl;
 import mage.constants.*;
 import mage.game.Game;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -118,12 +118,7 @@ class GarthOneEyeEffect extends OneShotEffect {
         }
         Card copiedCard = game.copyCard(card, source, source.getControllerId());
         copiedCard.setZone(Zone.OUTSIDE, game);
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-        player.cast(
-                player.chooseAbilityForCast(copiedCard, game, false),
-                game, false, new ApprovingObject(source, game)
-        );
-        game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+        CardUtil.castSingle(player, source, game, copiedCard, false);
         return true;
     }
 

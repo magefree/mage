@@ -1,6 +1,5 @@
 package mage.cards.s;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.common.OneOrMoreCombatDamagePlayerTriggeredAbility;
 import mage.abilities.common.SpellCastControllerTriggeredAbility;
@@ -29,6 +28,7 @@ import mage.target.Target;
 import mage.target.common.TargetCardInGraveyard;
 import mage.target.targetadjustment.GenericTargetAdjuster;
 import mage.target.targetpointer.FirstTargetPointer;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -144,11 +144,7 @@ class SoundwaveSonicSpyEffect extends OneShotEffect {
         if (!controller.chooseUse(outcome, "Cast copy of " + card.getName() + " without paying its mana cost?", source, game)) {
             return true;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + cardCopy.getId(), Boolean.TRUE);
-        boolean cast = controller.cast(
-                controller.chooseAbilityForCast(cardCopy, game, true),
-                game, true, new ApprovingObject(source, game));
-        game.getState().setValue("PlayFromNotOwnHandZone" + cardCopy.getId(), null);
+        boolean cast = CardUtil.castSingle(controller, source, game, cardCopy, true);
         if (cast) {
             new TransformSourceEffect().apply(game, source);
         }

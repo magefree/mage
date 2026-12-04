@@ -3,6 +3,7 @@ package mage.cards.m;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.keyword.LifelinkAbility;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.cards.*;
@@ -10,6 +11,7 @@ import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.SuperType;
+import mage.constants.TargetController;
 import mage.counters.CounterType;
 import mage.filter.FilterPermanent;
 import mage.filter.StaticFilters;
@@ -18,14 +20,12 @@ import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.MoogleToken;
 import mage.players.Player;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class MogMoogleWarrior extends CardImpl {
 
@@ -77,26 +77,17 @@ class MogMoogleWarriorEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Map<UUID, Card> map = new HashMap<>();
-        for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            TargetDiscard target = new TargetDiscard(0, 1, StaticFilters.FILTER_CARD, playerId);
-            player.choose(outcome, player.getHand(), target, source, game);
-            Card card = game.getCard(target.getFirstTarget());
-            if (card != null) {
-                map.put(playerId, card);
-            }
-        }
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
+                game, source, TargetController.ANY, 0, 1, false, null
+        );
         Cards cards = new CardsImpl();
-        for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
-            Player player = game.getPlayer(playerId);
-            Card card = map.getOrDefault(playerId, null);
-            if (player != null && card != null && player.discard(card, false, source, game)) {
-                cards.add(card);
-                player.drawCards(1, source, game);
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            if (!entry.getValue().isEmpty()) {
+                cards.addAll(entry.getValue());
+                Player player = game.getPlayer(entry.getKey());
+                if (player != null) {
+                    player.drawCards(1, source, game);
+                }
             }
         }
         if (cards.count(StaticFilters.FILTER_CARD_CREATURE, game) > 0) {
