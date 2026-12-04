@@ -153,7 +153,7 @@ class CemeteryGatekeeperTriggeredAbility extends TriggeredAbilityImpl {
         UUID exileId = (UUID) effect.getValue("exileId");
         if (targetId != null && eventType != null && exileId != null) {
             if (eventType == GameEvent.EventType.LAND_PLAYED) {
-                Permanent permanent = game.getPermanent(targetId);
+                Permanent permanent = game.getPermanentOrLKIBattlefield(targetId);
                 return permanent != null && checkCardTypes(permanent.getCardType(game), exileId, game);
             } else if (eventType == GameEvent.EventType.SPELL_CAST) {
                 Spell spell = game.getSpellOrLKIStack(targetId);

@@ -139,7 +139,7 @@ class VesselOfTheAllConsumingWatcher extends Watcher {
             return false;
         }
         AbstractMap.SimpleImmutableEntry<MageObjectReference, UUID> key = new AbstractMap.SimpleImmutableEntry<>(
-                new MageObjectReference(game.getPermanent(source.getSourceId()), game),
+                new MageObjectReference(source.getSourcePermanentOrLKI(game), game),
                 source.getEffects().get(0).getTargetPointer().getFirst(game, source));
         return watcher.morMap.getOrDefault(key, 0) >= 10;
     }

@@ -75,9 +75,13 @@ class BindTheMonsterEffect extends OneShotEffect {
     public boolean apply (Game game, Ability source) {
         Permanent attachment = source.getSourcePermanentOrLKI(game);
         if (attachment != null) {
-            Permanent creature = game.getPermanent(attachment.getAttachedTo());
+            // The creature deals damage even if it has left the battlefield, using its last known power.
+            Permanent creature = game.getPermanentOrLKIBattlefield(attachment.getAttachedTo());
             if (creature != null) {
-                creature.tap(source, game);
+                Permanent onBattlefield = game.getPermanent(creature.getId());
+                if (onBattlefield != null) {
+                    onBattlefield.tap(source, game);
+                }
                 Player player = game.getPlayer(source.getControllerId());
                 if (player != null) {
                     player.damage(creature.getPower().getValue(), creature.getId(), source, game);
