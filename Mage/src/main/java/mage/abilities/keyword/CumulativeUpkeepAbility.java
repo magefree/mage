@@ -103,6 +103,7 @@ class CumulativeUpkeepEffect extends OneShotEffect {
                     totalCost.clearPaid();
                     int bookmark = game.bookmarkState();
                     if (totalCost.pay(source, game, source, source.getControllerId(), false, null)) {
+                        game.removeBookmark(bookmark);
                         game.fireEvent(new GameEvent(GameEvent.EventType.PAID_CUMULATIVE_UPKEEP, permanent.getId(), source, player.getId(), ageCounter, false));
                         return true;
                     } else {

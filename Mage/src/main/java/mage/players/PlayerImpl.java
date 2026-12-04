@@ -275,6 +275,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.usersAllowedToSeeHandCards.addAll(player.usersAllowedToSeeHandCards);
 
         this.isTestMode = player.isTestMode;
+        this.isFastFailInTestMode = player.isFastFailInTestMode;
 
         this.isGameUnderControl = player.isGameUnderControl;
         this.turnController = player.turnController;
@@ -1590,6 +1591,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                         setStoredBookmark(bookmark);
                     }
                 } else {
+                    game.removeBookmark(bookmark);
                     resetStoredBookmark(game);
                 }
                 return true;
@@ -1799,7 +1801,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                             ability.getId(), ability, ability.getControllerId()
                     ));
                 }
-                game.removeBookmark_v2(bookmark);
+                game.removeBookmark(bookmark);
                 return true;
             }
         }
@@ -4992,9 +4994,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public synchronized void resetStoredBookmark(Game game) {
-        if (this.storedBookmark != -1) {
-            game.removeBookmark(this.storedBookmark);
-        }
+        // Only disables player undo; must not remove game bookmarks because outer engine actions may own newer local bookmarks (#6941)
         setStoredBookmark(-1);
     }
 

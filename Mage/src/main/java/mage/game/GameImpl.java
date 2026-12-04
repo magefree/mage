@@ -134,8 +134,8 @@ public abstract class GameImpl implements Game {
     protected Map<UUID, Counters> enterWithCounters = new HashMap<>();
 
     protected GameState state;
-    private transient Stack<Integer> savedStates = new Stack<>(); // bookmarks - 0-base refs to gameStates
-    protected transient GameStates gameStates = new GameStates();
+    private transient GameStates bookmarkStates = new GameStates(); // undo/rollback bookmarks, separate from replay gameStates
+    protected transient GameStates gameStates = new GameStates(); // replay history when saveGame is enabled
 
     // game states to allow player rollback
     protected transient Map<Integer, GameState> gameStatesRollBack = new HashMap<>();
@@ -218,9 +218,13 @@ public abstract class GameImpl implements Game {
         this.enterWithCounters = CardUtil.deepCopyObject(game.enterWithCounters);
 
         this.state = game.state.copy();
+        // bookmarkStates is not copied to game copies/simulations, so clear any stale storedBookmark pointers
+        for (Player player : this.state.getPlayers().values()) {
+            player.setStoredBookmark(-1);
+        }
         // client-server part, not need on copy/simulations:
         /*
-        this.savedStates = game.savedStates;
+        this.bookmarkStates = game.bookmarkStates;
         this.gameStates = game.gameStates;
         this.gameStatesRollBack = game.gameStatesRollBack;
         this.executingRollback = game.executingRollback;
@@ -859,10 +863,10 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void saveState(boolean bookmark) {
-        if (!simulation && gameStates != null) {
-            if (bookmark || saveGame) {
-                gameStates.save(state);
-            }
+        if (bookmark) {
+            bookmarkStates.save(state);
+        } else if (!simulation && saveGame && gameStates != null) {
+            gameStates.save(state);
         }
     }
 
@@ -1003,15 +1007,11 @@ public abstract class GameImpl implements Game {
 
     @Override
     public int bookmarkState() {
-        if (!simulation) {
-            saveState(true);
-            if (logger.isTraceEnabled()) {
-                logger.trace("Bookmarking state: " + gameStates.getSize());
-            }
-            savedStates.push(gameStates.getSize() - 1);
-            return savedStates.size();
+        saveState(true);
+        if (logger.isTraceEnabled()) {
+            logger.trace("Bookmarking state: " + bookmarkStates.getSize());
         }
-        return savedStates.size();
+        return bookmarkStates.getSize();
     }
 
     /**
@@ -1032,20 +1032,21 @@ public abstract class GameImpl implements Game {
     }
 
     private GameState restoreState(int bookmark, String context, boolean keepStack) {
-        if (!simulation && !this.hasEnded()) { // if player left or game is over no undo is possible - this could lead to wrong winner
-            if (bookmark != 0) {
-                if (!savedStates.contains(bookmark - 1)) {
-                    if (!savedStates.isEmpty()) { // empty if rollback to a turn was requested before, otherwise unclear why
+        if (!this.hasEnded()) { // if player left or game is over no undo is possible - this could lead to wrong winner
+            if (bookmark > 0) {
+                if (bookmark > bookmarkStates.getSize()) {
+                    if (bookmarkStates.getSize() > 0) { // empty if rollback to a turn was requested before, otherwise unclear why
                         logger.error("It was not possible to do the requested undo operation (bookmark " + (bookmark - 1) + " does not exist) context: " + context);
-                        logger.info("Saved states: " + savedStates.toString());
+                        logger.info("Saved states size: " + bookmarkStates.getSize());
                     }
                 } else {
-                    int stateNum = savedStates.get(bookmark - 1);
+                    GameState restore = bookmarkStates.get(bookmark - 1);
                     removeBookmark(bookmark);
-                    GameState restore = gameStates.rollback(stateNum);
                     if (restore != null) {
                         state.restore(restore, keepStack);
-                        playerList.setCurrent(state.getPlayerByOrderId());
+                        if (playerList != null) {
+                            playerList.setCurrent(state.getPlayerByOrderId());
+                        }
                         return state;
                     }
                 }
@@ -1056,48 +1057,21 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void removeBookmark(int bookmark) {
-        if (!simulation) {
-            if (bookmark != 0) {
-                while (savedStates.size() > bookmark) {
-                    savedStates.pop();
-                }
-                gameStates.remove(bookmark);
-            }
-        }
-    }
-
-    @Override
-    public void removeBookmark_v2(int bookmark) {
-        if (!simulation) {
-            if (bookmark != 0) {
-                while (savedStates.size() >= bookmark) {
-                    int outdatedIndex = savedStates.pop();
-                    while (gameStates.getSize() - 1 >= outdatedIndex) {
-                        gameStates.remove(gameStates.getSize() - 1);
-                    }
-                }
-            }
+        if (bookmark > 0) {
+            bookmarkStates.remove(bookmark - 1);
         }
     }
 
     private void clearAllBookmarks() {
-        if (!simulation) {
-            while (!savedStates.isEmpty()) {
-                savedStates.pop();
-            }
-            gameStates.remove(0);
-            for (Player player : getPlayers().values()) {
-                player.setStoredBookmark(-1);
-            }
+        bookmarkStates.clear();
+        for (Player player : getPlayers().values()) {
+            player.setStoredBookmark(-1);
         }
     }
 
     @Override
     public int getSavedStateSize() {
-        if (!simulation) {
-            return savedStates.size();
-        }
-        return 0;
+        return bookmarkStates.getSize();
     }
 
     @Override
@@ -3728,7 +3702,7 @@ public abstract class GameImpl implements Game {
     private void readObject(java.io.ObjectInputStream in) throws IOException, ClassNotFoundException {
         //initialize transient objects during deserialization
         in.defaultReadObject();
-        savedStates = new Stack<>();
+        bookmarkStates = new GameStates();
         tableEventSource = new TableEventSource();
         playerQueryEventSource = new PlayerQueryEventSource();
         gameStates = new GameStates();
@@ -4196,8 +4170,7 @@ public abstract class GameImpl implements Game {
             state.restoreForRollBack(restore);
             playerList.setCurrent(state.getPlayerByOrderId());
             // Reset temporary created bookmarks because no longer valid after rollback
-            savedStates.clear();
-            gameStates.clear();
+            clearAllBookmarks();
             // because restore uses the objects without copy each copy the state again
             gameStatesRollBack.put(getTurnNum(), state.copy());
 
