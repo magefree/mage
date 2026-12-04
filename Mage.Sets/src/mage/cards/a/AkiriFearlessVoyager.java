@@ -2,7 +2,7 @@ package mage.cards.a;
 
 import mage.MageInt;
 import mage.abilities.Ability;
-import mage.abilities.TriggeredAbilityImpl;
+import mage.abilities.common.AttacksPlayerWithCreaturesTriggeredAbility;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.mana.ColoredManaCost;
 import mage.abilities.effects.OneShotEffect;
@@ -14,23 +14,28 @@ import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.StaticFilters;
+import mage.filter.common.FilterControlledCreaturePermanent;
 import mage.filter.predicate.permanent.AttachedToPredicate;
+import mage.filter.predicate.permanent.EquippedPredicate;
 import mage.game.Game;
-import mage.game.events.DefenderAttackedEvent;
-import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
 import mage.target.targetpointer.FixedTarget;
 
-import java.util.Collection;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
  * @author TheElk801
  */
 public final class AkiriFearlessVoyager extends CardImpl {
+
+    private static final FilterControlledCreaturePermanent filter
+            = new FilterControlledCreaturePermanent("equipped creatures");
+
+    static {
+        filter.add(EquippedPredicate.instance);
+    }
 
     public AkiriFearlessVoyager(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.CREATURE}, "{1}{R}{W}");
@@ -42,7 +47,9 @@ public final class AkiriFearlessVoyager extends CardImpl {
         this.toughness = new MageInt(3);
 
         // Whenever you attack a player with one or more equipped creatures, draw a card.
-        this.addAbility(new AkiriFearlessVoyagerTriggeredAbility());
+        this.addAbility(new AttacksPlayerWithCreaturesTriggeredAbility(
+                new DrawCardSourceControllerEffect(1), filter, SetTargetPointer.NONE
+        ).setTriggerPhrase("Whenever you attack a player with one or more equipped creatures, "));
 
         // {W}: You may unattach an Equipment from a creature you control. If you do, tap that creature and it gains indestructible until end of turn.
         this.addAbility(new SimpleActivatedAbility(
@@ -57,46 +64,6 @@ public final class AkiriFearlessVoyager extends CardImpl {
     @Override
     public AkiriFearlessVoyager copy() {
         return new AkiriFearlessVoyager(this);
-    }
-}
-
-class AkiriFearlessVoyagerTriggeredAbility extends TriggeredAbilityImpl {
-
-    AkiriFearlessVoyagerTriggeredAbility() {
-        super(Zone.BATTLEFIELD, new DrawCardSourceControllerEffect(1), false);
-    }
-
-    private AkiriFearlessVoyagerTriggeredAbility(final AkiriFearlessVoyagerTriggeredAbility ability) {
-        super(ability);
-    }
-
-    @Override
-    public AkiriFearlessVoyagerTriggeredAbility copy() {
-        return new AkiriFearlessVoyagerTriggeredAbility(this);
-    }
-
-    @Override
-    public boolean checkEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.DEFENDER_ATTACKED;
-    }
-
-    @Override
-    public boolean checkTrigger(GameEvent event, Game game) {
-        return isControlledBy(event.getPlayerId())
-                && game.getPlayer(event.getTargetId()) != null
-                && ((DefenderAttackedEvent) event)
-                .getAttackers(game)
-                .stream()
-                .map(Permanent::getAttachments)
-                .flatMap(Collection::stream)
-                .map(game::getPermanent)
-                .filter(Objects::nonNull)
-                .anyMatch(permanent -> permanent.hasSubtype(SubType.EQUIPMENT, game));
-    }
-
-    @Override
-    public String getRule() {
-        return "Whenever you attack a player with one or more equipped creatures, draw a card.";
     }
 }
 

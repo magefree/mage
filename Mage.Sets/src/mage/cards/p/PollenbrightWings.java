@@ -3,9 +3,9 @@ package mage.cards.p;
 
 import java.util.UUID;
 import mage.abilities.Ability;
-import mage.abilities.TriggeredAbilityImpl;
+import mage.abilities.common.DealsDamageToAPlayerAttachedTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.dynamicvalue.common.SavedDamageValue;
 import mage.abilities.effects.common.AttachEffect;
 import mage.abilities.effects.common.CreateTokenEffect;
 import mage.abilities.effects.common.continuous.GainAbilityAttachedEffect;
@@ -18,12 +18,6 @@ import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.SubType;
-import mage.constants.Zone;
-import mage.game.Game;
-import mage.game.events.DamagedPlayerEvent;
-import mage.game.events.GameEvent;
-import mage.game.events.GameEvent.EventType;
-import mage.game.permanent.Permanent;
 import mage.game.permanent.token.SaprolingToken;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCreaturePermanent;
@@ -48,7 +42,9 @@ public final class PollenbrightWings extends CardImpl {
         this.addAbility(new SimpleStaticAbility(
                 new GainAbilityAttachedEffect(FlyingAbility.getInstance(), AttachmentType.AURA, Duration.WhileOnBattlefield)));
         // Whenever enchanted creature deals combat damage to a player, create that many 1/1 green Saproling creature tokens.
-        this.addAbility(new PollenbrightWingsAbility());
+        this.addAbility(new DealsDamageToAPlayerAttachedTriggeredAbility(
+                new CreateTokenEffect(new SaprolingToken(), SavedDamageValue.MANY), "enchanted creature", false
+        ));
     }
 
     private PollenbrightWings(final PollenbrightWings card) {
@@ -58,68 +54,5 @@ public final class PollenbrightWings extends CardImpl {
     @Override
     public PollenbrightWings copy() {
         return new PollenbrightWings(this);
-    }
-}
-
-class PollenbrightWingsAbility extends TriggeredAbilityImpl {
-
-    public PollenbrightWingsAbility() {
-        super(Zone.BATTLEFIELD, new PollenbrightWingsEffect());
-    }
-
-    private PollenbrightWingsAbility(final PollenbrightWingsAbility ability) {
-        super(ability);
-    }
-
-    @Override
-    public PollenbrightWingsAbility copy() {
-        return new PollenbrightWingsAbility(this);
-    }
-
-    @Override
-    public boolean checkEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.DAMAGED_PLAYER;
-    }
-
-    @Override
-    public boolean checkTrigger(GameEvent event, Game game) {
-        DamagedPlayerEvent damageEvent = (DamagedPlayerEvent) event;
-        Permanent damageSource = game.getPermanent(event.getSourceId());
-        if (damageEvent.isCombatDamage() && damageSource != null && damageSource.getAttachments().contains(this.getSourceId())) {
-            game.getState().setValue("Damage_" + getSourceId(), damageEvent.getAmount());
-            return true;
-        }
-        return false;
-    }
-
-    @Override
-    public String getRule() {
-        return "Whenever enchanted creature deals combat damage to a player, create that many 1/1 green Saproling creature tokens.";
-    }
-}
-
-class PollenbrightWingsEffect extends OneShotEffect {
-
-    PollenbrightWingsEffect() {
-        super(Outcome.Benefit);
-        this.staticText = "create that many 1/1 green Saproling creature tokens";
-    }
-
-    private PollenbrightWingsEffect(final PollenbrightWingsEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public PollenbrightWingsEffect copy() {
-        return new PollenbrightWingsEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Integer damage = (Integer) game.getState().getValue("Damage_" + source.getSourceId());
-        if (damage != null) {
-            return (new CreateTokenEffect(new SaprolingToken(), damage).apply(game, source));
-        }
-        return false;
     }
 }

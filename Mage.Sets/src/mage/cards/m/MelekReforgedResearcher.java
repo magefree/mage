@@ -1,7 +1,5 @@
 package mage.cards.m;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import mage.MageInt;
 import mage.abilities.common.SimpleStaticAbility;
@@ -15,18 +13,14 @@ import mage.constants.SuperType;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.WatcherScope;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.filter.StaticFilters;
 import mage.filter.common.FilterInstantOrSorceryCard;
 import mage.filter.predicate.ObjectSourcePlayer;
 import mage.filter.predicate.ObjectSourcePlayerPredicate;
-import mage.game.Controllable;
 import mage.game.Game;
-import mage.game.events.GameEvent;
-import mage.game.stack.Spell;
-import mage.watchers.Watcher;
+import mage.watchers.common.SpellsCastWatcher;
 
 /**
  *
@@ -57,8 +51,7 @@ public final class MelekReforgedResearcher extends CardImpl {
 
         // The first instant or sorcery spell you cast each turn costs {3} less to cast.
         Effect effect = new SpellsCostReductionControllerEffect(filter, 3);
-        this.addAbility(new SimpleStaticAbility(effect),
-                new MelekReforgedResearcherWatcher());
+        this.addAbility(new SimpleStaticAbility(effect));
     }
 
     private MelekReforgedResearcher(final MelekReforgedResearcher card) {
@@ -78,9 +71,10 @@ enum MelekReforgedResearcherPredicate implements ObjectSourcePlayerPredicate<Car
     public boolean apply(ObjectSourcePlayer<Card> input, Game game) {
         if (input.getObject() != null &&
                 input.getObject().isInstantOrSorcery(game)) {
-            MelekReforgedResearcherWatcher watcher = game.getState().getWatcher(MelekReforgedResearcherWatcher.class);
-            return watcher != null &&
-                    watcher.getInstantOrSorcerySpellsCastThisTurn(input.getPlayerId()) == 0;
+            return game.getState().getWatcher(SpellsCastWatcher.class)
+                    .getSpellsCastThisTurn(input.getPlayerId())
+                    .stream()
+                    .noneMatch(spell -> spell.isInstantOrSorcery(game));
         }
         return false;
     }
@@ -88,38 +82,5 @@ enum MelekReforgedResearcherPredicate implements ObjectSourcePlayerPredicate<Car
     @Override
     public String toString() {
         return "The first instant or sorcery spell you cast each turn";
-    }
-}
-
-class MelekReforgedResearcherWatcher extends Watcher {
-
-    private final Map<UUID, Integer> playerInstantOrSorcerySpells = new HashMap<>();
-
-    MelekReforgedResearcherWatcher() {
-        super(WatcherScope.GAME);
-    }
-
-    @Override
-    public void watch (GameEvent event, Game game) {
-        if (event.getType() != GameEvent.EventType.SPELL_CAST) {
-            return;
-        }
-
-        Spell spell = game.getSpell(event.getTargetId());
-        if (spell == null || !spell.isInstantOrSorcery(game)) {
-            return;
-        }
-        playerInstantOrSorcerySpells.put(event.getPlayerId(),
-                getInstantOrSorcerySpellsCastThisTurn(event.getPlayerId()) + 1);
-    }
-
-    @Override
-    public void reset() {
-        playerInstantOrSorcerySpells.clear();
-        super.reset();
-    }
-
-    public int getInstantOrSorcerySpellsCastThisTurn(UUID playerId) {
-        return playerInstantOrSorcerySpells.getOrDefault(playerId, 0);
     }
 }

@@ -1,12 +1,10 @@
 
 package mage.cards.c;
 
-import java.util.List;
 import java.util.UUID;
 import mage.MageInt;
-import mage.abilities.Ability;
 import mage.abilities.common.SimpleStaticAbility;
-import mage.abilities.condition.Condition;
+import mage.abilities.condition.common.PermanentsOnTheBattlefieldCondition;
 import mage.abilities.decorator.ConditionalContinuousEffect;
 import mage.abilities.effects.common.continuous.BoostSourceEffect;
 import mage.cards.CardImpl;
@@ -14,10 +12,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
 import mage.constants.Duration;
-import mage.constants.Zone;
-import mage.filter.common.FilterArtifactPermanent;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
+import mage.filter.StaticFilters;
 
 /**
  *
@@ -35,7 +30,7 @@ public final class CourtHomunculus extends CardImpl {
         // Court Homunculus gets +1/+1 as long as you control another artifact.
         this.addAbility(new SimpleStaticAbility(
                 new ConditionalContinuousEffect(new BoostSourceEffect(1, 1, Duration.WhileOnBattlefield),
-                new ControlsAnotherArtifactCondition(), "{this} gets +1/+1 as long as you control another artifact")));
+                new PermanentsOnTheBattlefieldCondition(StaticFilters.FILTER_CONTROLLED_ANOTHER_ARTIFACT), "{this} gets +1/+1 as long as you control another artifact")));
     }
 
     private CourtHomunculus(final CourtHomunculus card) {
@@ -45,19 +40,5 @@ public final class CourtHomunculus extends CardImpl {
     @Override
     public CourtHomunculus copy() {
         return new CourtHomunculus(this);
-    }
-}
-
-class ControlsAnotherArtifactCondition implements Condition {
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        List<Permanent> controlledArtifacts = game.getBattlefield().getAllActivePermanents(new FilterArtifactPermanent(), source.getControllerId(), game);
-        for (Permanent permanent : controlledArtifacts) {
-            if (!permanent.getId().equals(game.getObject(source).getId())) {
-                return true;
-            }
-        }
-        return false;
     }
 }

@@ -2,18 +2,15 @@ package mage.cards.s;
 
 import java.util.UUID;
 import mage.MageInt;
-import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
-import mage.abilities.effects.OneShotEffect;
-import mage.constants.Outcome;
+import mage.abilities.dynamicvalue.common.PermanentsOnBattlefieldCount;
+import mage.abilities.effects.common.GainLifeEffect;
 import mage.constants.SubType;
 import mage.abilities.keyword.FlyingAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.filter.StaticFilters;
-import mage.game.Game;
-import mage.players.Player;
 
 /**
  *
@@ -33,7 +30,10 @@ public final class SpeakeasyServer extends CardImpl {
         this.addAbility(FlyingAbility.getInstance());
 
         // When Speakeasy Server enters the battlefield, you gain 1 life for each other creature you control.
-        this.addAbility(new EntersBattlefieldTriggeredAbility(new SpeakeasyServerEffect()));
+        this.addAbility(new EntersBattlefieldTriggeredAbility(
+                new GainLifeEffect(new PermanentsOnBattlefieldCount(StaticFilters.FILTER_CONTROLLED_ANOTHER_CREATURE))
+                        .setText("you gain 1 life for each other creature you control")
+        ));
     }
 
     private SpeakeasyServer(final SpeakeasyServer card) {
@@ -43,33 +43,5 @@ public final class SpeakeasyServer extends CardImpl {
     @Override
     public SpeakeasyServer copy() {
         return new SpeakeasyServer(this);
-    }
-}
-
-class SpeakeasyServerEffect extends OneShotEffect {
-
-    SpeakeasyServerEffect() {
-        super(Outcome.GainLife);
-        this.staticText = "you gain 1 life for each other creature you control";
-    }
-
-    private SpeakeasyServerEffect(final SpeakeasyServerEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public SpeakeasyServerEffect copy() {
-        return new SpeakeasyServerEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        UUID controllerId = source.getControllerId();
-        Player controller = game.getPlayer(controllerId);
-        if (controller == null) {
-            return false;
-        }
-        controller.gainLife(game.getBattlefield().count(StaticFilters.FILTER_CONTROLLED_ANOTHER_CREATURE, controllerId, source, game), game, source);
-        return true;
     }
 }

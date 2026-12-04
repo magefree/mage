@@ -3,27 +3,26 @@ package mage.cards.a;
 import java.util.UUID;
 import mage.MageInt;
 import mage.ObjectColor;
-import mage.abilities.Ability;
-import mage.abilities.SpellAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.common.SpellCastControllerTriggeredAbility;
-import mage.abilities.effects.common.cost.CostModificationEffectImpl;
+import mage.abilities.dynamicvalue.common.CountersSourceCount;
+import mage.abilities.effects.common.cost.SpellsCostReductionControllerEffect;
 import mage.abilities.effects.common.counter.AddCountersSourceEffect;
 import mage.abilities.keyword.ProtectionAbility;
-import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.counters.CounterType;
+import mage.filter.FilterCard;
 import mage.filter.StaticFilters;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
-import mage.util.CardUtil;
+import mage.filter.common.FilterCreatureCard;
 
 /**
  * @author LevelX2
  */
 public final class AnimarSoulOfElements extends CardImpl {
+
+    private static final FilterCard filter = new FilterCreatureCard("creature spells");
 
     public AnimarSoulOfElements(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.CREATURE}, "{G}{U}{R}");
@@ -40,7 +39,9 @@ public final class AnimarSoulOfElements extends CardImpl {
         this.addAbility(new SpellCastControllerTriggeredAbility(new AddCountersSourceEffect(CounterType.P1P1.createInstance()), StaticFilters.FILTER_SPELL_A_CREATURE, false));
 
         // Creature spells you cast cost {1} less to cast for each +1/+1 counter on Animar.
-        this.addAbility(new SimpleStaticAbility(new AnimarCostReductionEffect()));
+        this.addAbility(new SimpleStaticAbility(
+                new SpellsCostReductionControllerEffect(filter, new CountersSourceCount(CounterType.P1P1))
+        ));
 
     }
 
@@ -52,47 +53,4 @@ public final class AnimarSoulOfElements extends CardImpl {
     public AnimarSoulOfElements copy() {
         return new AnimarSoulOfElements(this);
     }
-}
-
-class AnimarCostReductionEffect extends CostModificationEffectImpl {
-
-    AnimarCostReductionEffect() {
-        super(Duration.WhileOnBattlefield, Outcome.Benefit, CostModificationType.REDUCE_COST);
-        staticText = "Creature spells you cast cost {1} less to cast for each +1/+1 counter on Animar";
-    }
-
-    private AnimarCostReductionEffect(final AnimarCostReductionEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source, Ability abilityToModify) {
-        Ability spellAbility = abilityToModify;
-        Permanent sourcePermanent = game.getPermanent(source.getSourceId());
-        if (sourcePermanent != null && spellAbility != null) {
-            int amount = sourcePermanent.getCounters(game).getCount(CounterType.P1P1);
-            CardUtil.reduceCost(spellAbility, amount);
-            return true;
-        }
-        return false;
-    }
-
-    @Override
-    public boolean applies(Ability abilityToModify, Ability source, Game game) {
-        if (abilityToModify instanceof SpellAbility) {
-            if (abilityToModify.isControlledBy(source.getControllerId())) {
-                Card spellCard = ((SpellAbility) abilityToModify).getCharacteristics(game);
-                if (spellCard != null) {
-                    return spellCard.isCreature(game);
-                }
-            }
-        }
-        return false;
-    }
-
-    @Override
-    public AnimarCostReductionEffect copy() {
-        return new AnimarCostReductionEffect(this);
-    }
-
 }

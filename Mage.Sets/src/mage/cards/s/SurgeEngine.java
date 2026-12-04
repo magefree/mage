@@ -3,10 +3,11 @@ package mage.cards.s;
 import mage.MageInt;
 import mage.ObjectColor;
 import mage.abilities.Ability;
-import mage.abilities.ActivatedAbilityImpl;
 import mage.abilities.common.ActivateIfConditionActivatedAbility;
+import mage.abilities.common.ActivateOncePerGameActivatedAbility;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.condition.Condition;
+import mage.abilities.condition.common.SourceMatchesFilterCondition;
 import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.abilities.effects.common.continuous.BecomesColorSourceEffect;
@@ -20,7 +21,8 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.SubType;
-import mage.constants.Zone;
+import mage.filter.FilterPermanent;
+import mage.filter.predicate.mageobject.ColorPredicate;
 import mage.game.Game;
 
 import java.util.Optional;
@@ -30,6 +32,14 @@ import java.util.UUID;
  * @author TheElk801
  */
 public final class SurgeEngine extends CardImpl {
+
+    private static final FilterPermanent filter = new FilterPermanent();
+
+    static {
+        filter.add(new ColorPredicate(ObjectColor.BLUE));
+    }
+
+    private static final Condition condition = new SourceMatchesFilterCondition("{this} is blue", filter);
 
     public SurgeEngine(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.ARTIFACT, CardType.CREATURE}, "{2}");
@@ -61,7 +71,9 @@ public final class SurgeEngine extends CardImpl {
         this.addAbility(ability);
 
         // {4}{U}{U}: Draw three cards. Activate only if Surge Engine is blue and only once.
-        this.addAbility(new SurgeEngineAbility());
+        this.addAbility(new ActivateOncePerGameActivatedAbility(
+                new DrawCardSourceControllerEffect(3), new ManaCostsImpl<>("{4}{U}{U}"), condition
+        ));
     }
 
     private SurgeEngine(final SurgeEngine card) {
@@ -88,34 +100,5 @@ enum SurgeEngineCondition implements Condition {
     @Override
     public String toString() {
         return "{this} doesn't have defender";
-    }
-}
-
-class SurgeEngineAbility extends ActivatedAbilityImpl {
-
-    private static final Condition staticCondition = (game, source) -> Optional
-            .ofNullable(source.getSourcePermanentIfItStillExists(game))
-            .map(permanent -> permanent.getColor(game))
-            .map(ObjectColor::isBlue)
-            .orElse(false);
-
-    SurgeEngineAbility() {
-        super(Zone.BATTLEFIELD, new DrawCardSourceControllerEffect(3), new ManaCostsImpl<>("{4}{U}{U}"));
-        this.condition = staticCondition;
-        this.maxActivationsPerGame = 1;
-    }
-
-    private SurgeEngineAbility(final SurgeEngineAbility ability) {
-        super(ability);
-    }
-
-    @Override
-    public SurgeEngineAbility copy() {
-        return new SurgeEngineAbility(this);
-    }
-
-    @Override
-    public String getRule() {
-        return "{4}{U}{U}: Draw three cards. Activate only if {this} is blue and only once.";
     }
 }
