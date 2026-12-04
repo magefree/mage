@@ -41,7 +41,7 @@ public class FearAbility extends EvasionAbility implements MageSingleton {
 
 }
 
-class FearEffect extends RestrictionEffect implements MageSingleton {
+class FearEffect extends RestrictionEffect {
 
     public FearEffect() {
         super(Duration.EndOfGame);

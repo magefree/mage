@@ -157,19 +157,21 @@ public abstract class AbilityImpl implements Ability {
     public void newId() {
         if (!(this instanceof MageSingleton)) {
             this.id = UUID.randomUUID();
-        }
-        getEffects().newId();
+            getEffects().newId();
 
-        for (Ability sub : getSubAbilities()) {
-            sub.newId();
+            for (Ability sub : getSubAbilities()) {
+                sub.newId();
+            }
         }
     }
 
     @Override
     public void newOriginalId() {
-        this.id = UUID.randomUUID();
-        this.originalId = id;
-        getEffects().newId();
+        if (!(this instanceof MageSingleton)) {
+            this.id = UUID.randomUUID();
+            this.originalId = id;
+            getEffects().newId();
+        }
     }
 
     @Override

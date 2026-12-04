@@ -44,7 +44,7 @@ public class ShadowAbility extends EvasionAbility implements MageSingleton {
 
 }
 
-class ShadowEffect extends RestrictionEffect implements MageSingleton {
+class ShadowEffect extends RestrictionEffect {
 
     public ShadowEffect() {
         super(Duration.EndOfGame);

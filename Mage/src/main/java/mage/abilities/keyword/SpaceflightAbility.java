@@ -41,7 +41,7 @@ public class SpaceflightAbility extends EvasionAbility implements MageSingleton 
 
 }
 
-class SpaceFlightEffect extends RestrictionEffect implements MageSingleton {
+class SpaceFlightEffect extends RestrictionEffect {
 
     public SpaceFlightEffect() {
         super(Duration.EndOfGame);

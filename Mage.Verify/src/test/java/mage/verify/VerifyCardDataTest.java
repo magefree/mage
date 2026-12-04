@@ -2726,6 +2726,14 @@ public class VerifyCardDataTest {
             });
         });
 
+        // special check: effects must not implement MageSingleton (reason: it's uses target pointer and other data modifications)
+        card.getAbilities().stream()
+                .flatMap(ability -> Stream.concat(Stream.of(ability), ability.getSubAbilities().stream()))
+                .flatMap(ability -> ability.getModes().values().stream())
+                .flatMap(mode -> mode.getEffects().stream())
+                .filter(MageSingleton.class::isInstance)
+                .forEach(effect -> fail(card, "abilities", "Effect must not implement MageSingleton: " + effect.getClass().getSimpleName()));
+
         // spells have only 1 ability
         if (card.isInstantOrSorcery()) {
             return;
