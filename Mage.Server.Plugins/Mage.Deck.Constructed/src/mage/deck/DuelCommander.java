@@ -7,6 +7,7 @@ public class DuelCommander extends Commander {
 
     public DuelCommander() {
         super("Duel Commander");
+        banned.add("\"Name Sticker\" Goblin");
         banned.add("Ancestral Recall");
         banned.add("Ancient Tomb");
         banned.add("Back to Basics");

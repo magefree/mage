@@ -41,6 +41,8 @@ public abstract class ExpansionSet implements Serializable {
     public static final CardGraphicInfo NON_FULL_USE_VARIOUS = new CardGraphicInfo(null, true); // TODO: rename to NORMAL_ART_USE_VARIOUS
     public static final CardGraphicInfo RETRO_ART = new CardGraphicInfo(FrameStyle.RETRO, false);
     public static final CardGraphicInfo RETRO_ART_USE_VARIOUS = new CardGraphicInfo(FrameStyle.RETRO, true);
+    public static final CardGraphicInfo FUTURE_ART = new CardGraphicInfo(FrameStyle.FUTURE, false);
+    public static final CardGraphicInfo FUTURE_ART_USE_VARIOUS = new CardGraphicInfo(FrameStyle.FUTURE, true);
     public static final CardGraphicInfo FULL_ART = new CardGraphicInfo(FrameStyle.MPOP_FULL_ART_BASIC, false);
     public static final CardGraphicInfo FULL_ART_USE_VARIOUS = new CardGraphicInfo(FrameStyle.MPOP_FULL_ART_BASIC, true);
 
@@ -112,6 +114,10 @@ public abstract class ExpansionSet implements Serializable {
                     && (this.graphicInfo.getFrameStyle() == FrameStyle.RETRO
                     || this.graphicInfo.getFrameStyle() == FrameStyle.LEA_ORIGINAL_DUAL_LAND_ART_BASIC
                     || this.graphicInfo.getFrameStyle() == FrameStyle.UGL_FULL_ART_BASIC);
+        }
+
+        public boolean isFutureFrame() {
+            return this.graphicInfo != null && this.graphicInfo.getFrameStyle() == FrameStyle.FUTURE;
         }
     }
 
@@ -432,17 +438,7 @@ public abstract class ExpansionSet implements Serializable {
             return booster;
         }
 
-        if (numBoosterLands > 0) {
-            List<CardInfo> specialLands = getSpecialCardsByRarity(Rarity.LAND);
-            List<CardInfo> basicLands = getCardsByRarity(Rarity.LAND);
-            for (int i = 0; i < numBoosterLands; i++) {
-                if (ratioBoosterSpecialLand > 0 && RandomUtil.nextInt(ratioBoosterSpecialLand) < ratioBoosterSpecialLandNumerator) {
-                    addToBooster(booster, specialLands);
-                } else {
-                    addToBooster(booster, basicLands);
-                }
-            }
-        }
+        // cards order like in real boosters and collators: commons, uncommons, rares, special and lands at the end
 
         int numCommonsToGenerate = numBoosterCommon;
         int numSpecialToGenerate = numBoosterSpecial;
@@ -488,6 +484,18 @@ public abstract class ExpansionSet implements Serializable {
 
         if (numSpecialToGenerate > 0) {
             addSpecialCards(booster, numSpecialToGenerate);
+        }
+
+        if (numBoosterLands > 0) {
+            List<CardInfo> specialLands = getSpecialCardsByRarity(Rarity.LAND);
+            List<CardInfo> basicLands = getCardsByRarity(Rarity.LAND);
+            for (int i = 0; i < numBoosterLands; i++) {
+                if (ratioBoosterSpecialLand > 0 && RandomUtil.nextInt(ratioBoosterSpecialLand) < ratioBoosterSpecialLandNumerator) {
+                    addToBooster(booster, specialLands);
+                } else {
+                    addToBooster(booster, basicLands);
+                }
+            }
         }
 
         return booster;

@@ -1,6 +1,5 @@
 package mage.cards.t;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.common.OneOrMoreCombatDamagePlayerTriggeredAbility;
 import mage.abilities.condition.common.SourceInGraveyardCondition;
@@ -19,6 +18,7 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetAnyTarget;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -76,11 +76,7 @@ class ThunderbladeChargeCastEffect extends OneShotEffect {
         if (controller != null
                 && sourceCard != null
                 && Zone.GRAVEYARD == game.getState().getZone(sourceCard.getId())) {
-            game.getState().setValue("PlayFromNotOwnHandZone" + sourceCard.getId(), Boolean.TRUE);
-            boolean cardWasCast = controller.cast(controller.chooseAbilityForCast(sourceCard, game, true),
-                    game, true, new ApprovingObject(source, game));
-            game.getState().setValue("PlayFromNotOwnHandZone" + sourceCard.getId(), null);
-            return cardWasCast;
+            return CardUtil.castSingle(controller, source, game, sourceCard, true);
         }
         return false;
     }

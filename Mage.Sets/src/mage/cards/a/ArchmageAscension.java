@@ -21,7 +21,7 @@ import mage.watchers.common.CardsAmountDrawnThisTurnWatcher;
 import java.util.UUID;
 
 /**
- * @author jeffwadsworth
+ * @author jeffwadsworth, JayDi85
  */
 public final class ArchmageAscension extends CardImpl {
 
@@ -87,6 +87,9 @@ class ArchmageAscensionReplacementEffect extends ReplacementEffectImpl {
         if (player == null) {
             return false;
         }
+        if (!player.chooseUse(Outcome.Benefit, "Search your library instead of drawing a card?", source, game)) {
+            return false;
+        }
         TargetCardInLibrary target = new TargetCardInLibrary();
         player.searchLibrary(target, source, game);
         Card card = player.getLibrary().getCard(target.getFirstTarget(), game);
@@ -104,12 +107,11 @@ class ArchmageAscensionReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
+        if (!event.getPlayerId().equals(source.getControllerId())) {
+            return false;
+        }
         Permanent archmage = game.getPermanent(source.getSourceId());
-        Player you = game.getPlayer(source.getControllerId());
-        return event.getPlayerId().equals(source.getControllerId())
-                && archmage != null
-                && archmage.getCounters(game).getCount(CounterType.QUEST) >= 6
-                && you != null
-                && you.chooseUse(Outcome.Benefit, "Search your library instead of drawing a card?", source, game);
+        return archmage != null
+                && archmage.getCounters(game).getCount(CounterType.QUEST) >= 6;
     }
 }

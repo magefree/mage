@@ -12,6 +12,7 @@ import mage.game.combat.Combat;
 import mage.game.combat.CombatGroup;
 import mage.player.ai.MCTSPlayer.NextAction;
 import mage.players.Player;
+import mage.players.PlayerImpl;
 import mage.util.ThreadUtils;
 import mage.util.XmageThreadFactory;
 import org.apache.log4j.Logger;
@@ -299,10 +300,8 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
         Game mcts = game.createSimulationForAI();
 
         for (Player copyPlayer : mcts.getState().getPlayers().values()) {
-            Player origPlayer = game.getState().getPlayers().get(copyPlayer.getId());
-            MCTSPlayer newPlayer = new MCTSPlayer(copyPlayer.getId());
-            newPlayer.restore(origPlayer);
-            newPlayer.setMatchPlayer(origPlayer.getMatchPlayer());
+            MCTSPlayer newPlayer = new MCTSPlayer((PlayerImpl) copyPlayer.getRealPlayer());
+            newPlayer.setMatchPlayer(copyPlayer.getMatchPlayer());
             if (!newPlayer.getId().equals(playerId)) {
                 int handSize = newPlayer.getHand().size();
                 newPlayer.getLibrary().addAll(newPlayer.getHand().getCards(mcts), mcts);

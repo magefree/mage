@@ -1,7 +1,6 @@
 package mage.cards.c;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 import mage.MageObject;
 import mage.Mana;
 import mage.abilities.Ability;
@@ -26,6 +25,7 @@ import mage.game.command.emblems.ChandraTorchOfDefianceEmblem;
 import mage.players.Library;
 import mage.players.Player;
 import mage.target.common.TargetCreaturePermanent;
+import mage.util.CardUtil;
 
 /**
  * @author fireshoes
@@ -95,10 +95,7 @@ class ChandraTorchOfDefianceEffect extends OneShotEffect {
                         || !card.isLand(game)) {
                     if (controller.chooseUse(Outcome.Benefit, "Cast " + card.getName() + "? (You still pay the costs)", source, game)
                             && (game.getState().getZone(card.getId()) == Zone.EXILED)) { // card must be in the exile zone
-                        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);  // enable the card to be cast from the exile zone
-                        cardWasCast = controller.cast(controller.chooseAbilityForCast(card, game, false),
-                                game, false, new ApprovingObject(source, game));
-                        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);  // reset to null
+                        cardWasCast = CardUtil.castSingle(controller, source, game, card, false);
                     }
                 }
                 if (!cardWasCast) {

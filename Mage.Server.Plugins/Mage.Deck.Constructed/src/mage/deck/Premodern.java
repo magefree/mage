@@ -48,7 +48,7 @@ public class Premodern extends Constructed {
         // official premodern list: https://premodernmagic.com/banned-watched#ban-list
         // official api list: https://premodernmagic.com/_serverside/get-banned-cards.php
         // scryfall search: https://scryfall.com/search?q=banned%3Apremodern&as=checklist
-        // last updated: 2024-03-07
+        // last updated: 2026-11-30
 
         banned.add("Amulet of Quoz");
         banned.add("Balance");
@@ -70,6 +70,7 @@ public class Premodern extends Constructed {
         banned.add("Mind's Desire");
         banned.add("Mystical Tutor");
         banned.add("Necropotence");
+        banned.add("Parallax Tide");
         banned.add("Rebirth");
         banned.add("Strip Mine");
         banned.add("Tempest Efreet");

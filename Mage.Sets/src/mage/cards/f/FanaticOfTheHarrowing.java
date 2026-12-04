@@ -4,18 +4,23 @@ import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
+import mage.constants.TargetController;
 import mage.game.Game;
 import mage.players.Player;
 
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class FanaticOfTheHarrowing extends CardImpl {
 
@@ -59,23 +64,14 @@ class FanaticOfTheHarrowingEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        boolean flag = false;
-        for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            if (!player.discard(1, false, false, source, game).isEmpty()
-                    && playerId.equals(source.getControllerId())) {
-                flag = true;
-            }
+        Player controller = game.getPlayer(source.getControllerId());
+        if (controller == null) {
+            return false;
         }
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.ANY, 1);
         game.processAction();
-        if (flag) {
-            Player controller = game.getPlayer(source.getControllerId());
-            if (controller != null) {
-                controller.drawCards(1, source, game);
-            }
+        if (!discarded.getOrDefault(controller.getId(), new CardsImpl()).isEmpty()) {
+            controller.drawCards(1, source, game);
         }
         return true;
     }

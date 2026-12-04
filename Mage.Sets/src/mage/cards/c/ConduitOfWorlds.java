@@ -1,6 +1,5 @@
 package mage.cards.c;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.common.ActivateAsSorceryActivatedAbility;
 import mage.abilities.common.SimpleStaticAbility;
@@ -15,13 +14,12 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
-import mage.filter.FilterCard;
-import mage.filter.common.FilterNonlandCard;
-import mage.filter.predicate.mageobject.PermanentPredicate;
+import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -29,12 +27,6 @@ import java.util.UUID;
  * @author TheElk801
  */
 public final class ConduitOfWorlds extends CardImpl {
-
-    private static final FilterCard filter = new FilterNonlandCard("nonland permanent card");
-
-    static {
-        filter.add(PermanentPredicate.instance);
-    }
 
     public ConduitOfWorlds(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.ARTIFACT}, "{2}{G}{G}");
@@ -44,7 +36,7 @@ public final class ConduitOfWorlds extends CardImpl {
 
         // {T}: Choose target nonland permanent card in your graveyard. If you haven't cast a spell this turn, you may cast that card. If you do, you can't cast additional spells this turn. Activate only as a sorcery.
         Ability ability = new ActivateAsSorceryActivatedAbility(new ConduitOfWorldsEffect(), new TapSourceCost());
-        ability.addTarget(new TargetCardInYourGraveyard(filter));
+        ability.addTarget(new TargetCardInYourGraveyard(StaticFilters.FILTER_CARD_NON_LAND_PERMANENT));
         this.addAbility(ability);
     }
 
@@ -88,12 +80,7 @@ class ConduitOfWorldsEffect extends OneShotEffect {
         )) {
             return false;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        boolean wasCast = player.cast(
-                player.chooseAbilityForCast(card, game, false),
-                game, false, new ApprovingObject(source, game)
-        );
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+        boolean wasCast = CardUtil.castSingle(player, source, game, card, false);
         if (!wasCast) {
             return false;
         }

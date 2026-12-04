@@ -320,5 +320,28 @@ public class ForetellTest extends CardTestPlayerBase {
         assertHandCount(playerA, 2);
     }
 
+    @Test
+    public void test_BohnBeguilingBalladeer_XSpell_ForetellReducesX() {
+        // Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}.
+        addCard(Zone.BATTLEFIELD, playerA, "Bohn, Beguiling Balladeer");
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2); // {2} to foretell, then {1}{R} on turn 3
+        //
+        // Blaze deals X damage to any target.
+        addCard(Zone.HAND, playerA, "Blaze"); // {X}{R}
 
+        // Turn 1: foretell Blaze for {2}
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell");
+
+        // Turn 3: cast foretold Blaze with X=3 -> {3}{R} - {2} = {1}{R}
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Foretell {X}{R}", playerB);
+        setChoice(playerA, "X=3");
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerB, 20 - 3);
+        assertGraveyardCount(playerA, "Blaze", 1);
+        assertTappedCount("Mountain", true, 2);
+    }
 }

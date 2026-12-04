@@ -8,6 +8,7 @@ import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.costs.mana.ManaCosts;
 import mage.abilities.keyword.BestowAbility;
 import mage.abilities.keyword.PrototypeAbility;
+import mage.abilities.keyword.SneakAbility;
 import mage.cards.*;
 import mage.constants.*;
 import mage.counters.Counter;
@@ -145,7 +146,7 @@ public class Spell extends StackObjectImpl implements Card {
         this.fromZone = spell.fromZone;
         this.manaCost = spell.getManaCost().copy();
         this.color = spell.color.copy();
-        this.frameColor = spell.color.copy();
+        this.frameColor = spell.frameColor.copy();
         this.frameStyle = spell.frameStyle;
 
         this.controllerId = spell.controllerId;
@@ -346,8 +347,13 @@ public class Spell extends StackObjectImpl implements Card {
                 boolean permanentCreated;
                 if (isCopy()) {
                     Token token = CopyTokenFunction.createTokenCopy(card, game, this);
+                    // TODO: if more sneak style mechanics arrive then combine to shared logic and methods like CardUtil.getForcedAttackingDefenders(Game game, Ability source)
+                    Set<UUID> sneakDefenders = SneakAbility.getSneakDefenders(this, game);
+                    boolean needTapped = sneakDefenders != null;
+                    boolean needAttacking = sneakDefenders != null;
+                    Set<UUID> needAttackingDefenders = sneakDefenders;
                     // The token that a resolving copy of a spell becomes isn’t said to have been “created.” (2020-09-25)
-                    if (token.putOntoBattlefield(1, game, ability, getControllerId(), false, false, null, null, false)) {
+                    if (token.putOntoBattlefield(1, game, ability, getControllerId(), needTapped, needAttacking, needAttackingDefenders, null, false)) {
                         permId = token.getLastAddedTokenIds().stream().findFirst().orElse(null);
                         permanentCreated = true;
                     } else {
@@ -411,8 +417,13 @@ public class Spell extends StackObjectImpl implements Card {
             }
             if (isCopy()) {
                 Token token = CopyTokenFunction.createTokenCopy(card, game, this);
+                // TODO: if more sneak style mechanics arrive then combine to shared logic and methods like CardUtil.getForcedAttackingDefenders(Game game, Ability source)
+                Set<UUID> sneakDefenders = SneakAbility.getSneakDefenders(this, game);
+                boolean needTapped = sneakDefenders != null;
+                boolean needAttacking = sneakDefenders != null;
+                Set<UUID> needAttackingDefenders = sneakDefenders;
                 // The token that a resolving copy of a spell becomes isn’t said to have been “created.” (2020-09-25)
-                token.putOntoBattlefield(1, game, ability, getControllerId(), false, false, null, null, false);
+                token.putOntoBattlefield(1, game, ability, getControllerId(), needTapped, needAttacking, needAttackingDefenders, null, false);
                 return true;
             } else {
                 MageObjectReference mor = new MageObjectReference(getSpellAbility());
@@ -1201,7 +1212,12 @@ public class Spell extends StackObjectImpl implements Card {
     }
 
     @Override
-    public List<UUID> getAttachments() {
+    public List<UUID> getAttachments(Game game) {
+        throw new UnsupportedOperationException("Not supported.");
+    }
+
+    @Override
+    public List<UUID> getAttachments(GameState state) {
         throw new UnsupportedOperationException("Not supported.");
     }
 

@@ -3,7 +3,6 @@ package mage.cards.s;
 
 import java.util.Set;
 import java.util.UUID;
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.MageObject;
 import mage.abilities.Ability;
@@ -141,9 +140,7 @@ class SpellQuellerLeavesEffect extends OneShotEffect {
                         Player cardOwner = game.getPlayer(card.getOwnerId());
                         if (cardOwner != null) {
                             if (cardOwner.chooseUse(Outcome.PlayForFree, "Cast " + card.getLogName() + " without paying cost?", source, game)) {
-                                game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-                                cardOwner.cast(cardOwner.chooseAbilityForCast(card, game, true), game, true, new ApprovingObject(source, game));
-                                game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+                                CardUtil.castSingle(cardOwner, source, game, card, true);
                             }
                         }
                     }

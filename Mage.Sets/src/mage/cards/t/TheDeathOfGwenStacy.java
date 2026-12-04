@@ -6,24 +6,20 @@ import mage.abilities.common.SagaAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DestroyTargetEffect;
 import mage.abilities.effects.common.ExileGraveyardAllTargetPlayerEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.*;
 import mage.constants.*;
-import mage.filter.FilterCard;
 import mage.game.Game;
 import mage.players.Player;
-import mage.players.PlayerList;
-import mage.target.Target;
 import mage.target.TargetPlayer;
 import mage.target.common.TargetCreaturePermanent;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
  *
- * @author Jmlundeen
+ * @author Jmlundeen, JayDi85
  */
 public final class TheDeathOfGwenStacy extends CardImpl {
 
@@ -81,32 +77,13 @@ class TheDeathOfGwenStacyEffect extends OneShotEffect {
         if (controller == null || sourceObject == null) {
             return false;
         }
-        // Store for each player the cards to discard, that's important because all discard shall happen at the same time
-        Map<UUID, Cards> cardsToDiscard = new HashMap<>();
-        PlayerList playersInRange = game.getState().getPlayersInRange(controller.getId(), game);
-
-        // choose cards to discard
-        for (UUID playerId : playersInRange) {
-            Player player = game.getPlayer(playerId);
-            if (player != null) {
-                Target target = new TargetDiscard(0, 1, new FilterCard(), playerId)
-                        .withChooseHint("Choose a card to discard or lose 3 life");
-                player.chooseTarget(outcome, target, source, game);
-                Cards cards = new CardsImpl(target.getTargets());
-                cardsToDiscard.put(playerId, cards);
-            }
-        }
-        // discard all chosen cards
-        for (UUID playerId : playersInRange) {
-            Player player = game.getPlayer(playerId);
-            if (player != null) {
-                Cards cardsPlayer = cardsToDiscard.get(playerId);
-                if (cardsPlayer != null && !cardsPlayer.isEmpty()) {
-                    for (UUID cardId : cardsPlayer) {
-                        Card card = game.getCard(cardId);
-                        player.discard(card, false, source, game);
-                    }
-                } else {
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
+                game, source, TargetController.ANY, 0, 1, false, "Choose a card to discard or lose 3 life"
+        );
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            if (entry.getValue().isEmpty()) {
+                Player player = game.getPlayer(entry.getKey());
+                if (player != null) {
                     player.loseLife(3, game, source, false);
                 }
             }

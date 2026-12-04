@@ -118,6 +118,7 @@ public class DoIfCostPaid extends OneShotEffect {
                 game.informPlayers(player.getLogName() + " paid for " + mageObject.getLogName() + " - " + message);
                 applyEffects(game, source, executingEffects);
                 TriggeredAbility.setDidThisTurn(source, game);
+                game.removeBookmark(bookmark);
                 player.resetStoredBookmark(game); // otherwise you can e.g. undo card drawn with Mentor of the Meek
             } else {
                 // Paying cost was cancels so try to undo payment so far

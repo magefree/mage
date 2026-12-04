@@ -1,6 +1,5 @@
 package mage.cards.m;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.abilities.effects.OneShotEffect;
@@ -16,6 +15,7 @@ import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetCardInYourGraveyard;
+import mage.util.CardUtil;
 
 import java.util.Set;
 import java.util.UUID;
@@ -90,10 +90,7 @@ class MizzixsMasteryOverloadEffect extends OneShotEffect {
                             Card selectedCard = game.getCard(targetCard.getFirstTarget());
                             if (selectedCard != null
                                     && selectedCard.getSpellAbility().canChooseTarget(game, controller.getId())) {
-                                game.getState().setValue("PlayFromNotOwnHandZone" + selectedCard.getId(), Boolean.TRUE);
-                                controller.cast(controller.chooseAbilityForCast(selectedCard, game, true),
-                                        game, true, new ApprovingObject(source, game));
-                                game.getState().setValue("PlayFromNotOwnHandZone" + selectedCard.getId(), null);
+                                CardUtil.castSingle(controller, source, game, selectedCard, true);
                             }
                             copiedCards.remove(selectedCard);
                         }

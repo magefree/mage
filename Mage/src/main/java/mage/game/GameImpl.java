@@ -134,8 +134,8 @@ public abstract class GameImpl implements Game {
     protected Map<UUID, Counters> enterWithCounters = new HashMap<>();
 
     protected GameState state;
-    private transient Stack<Integer> savedStates = new Stack<>(); // bookmarks - 0-base refs to gameStates
-    protected transient GameStates gameStates = new GameStates();
+    private transient GameStates bookmarkStates = new GameStates(); // undo/rollback bookmarks, separate from replay gameStates
+    protected transient GameStates gameStates = new GameStates(); // replay history when saveGame is enabled
 
     // game states to allow player rollback
     protected transient Map<Integer, GameState> gameStatesRollBack = new HashMap<>();
@@ -218,9 +218,13 @@ public abstract class GameImpl implements Game {
         this.enterWithCounters = CardUtil.deepCopyObject(game.enterWithCounters);
 
         this.state = game.state.copy();
+        // bookmarkStates is not copied to game copies/simulations, so clear any stale storedBookmark pointers
+        for (Player player : this.state.getPlayers().values()) {
+            player.setStoredBookmark(-1);
+        }
         // client-server part, not need on copy/simulations:
         /*
-        this.savedStates = game.savedStates;
+        this.bookmarkStates = game.bookmarkStates;
         this.gameStates = game.gameStates;
         this.gameStatesRollBack = game.gameStatesRollBack;
         this.executingRollback = game.executingRollback;
@@ -774,8 +778,20 @@ public abstract class GameImpl implements Game {
         Permanent permanent = state.getPermanent(permanentId);
         if (permanent == null) {
             permanent = (Permanent) this.getLastKnownInformation(permanentId, Zone.BATTLEFIELD);
+        } else if (!permanent.isPhasedIn()) {
+            permanent = getPhasedOutLKI(permanent);
         }
         return permanent;
+    }
+
+    /**
+     * 702.26b A phased-out permanent is treated as though it does not exist, so effects that look for it
+     * must use its last known information, as for a permanent that is no longer on the battlefield.
+     * The information is kept on phase out until the stack is empty (see resetLKI).
+     */
+    private Permanent getPhasedOutLKI(Permanent phasedOutPermanent) {
+        MageObject object = this.getLastKnownInformation(phasedOutPermanent.getId(), Zone.BATTLEFIELD);
+        return object instanceof Permanent ? (Permanent) object : phasedOutPermanent;
     }
 
     @Override
@@ -784,6 +800,8 @@ public abstract class GameImpl implements Game {
         Permanent permanent = state.getPermanent(id);
         if (permanent == null || state.getZoneChangeCounter(id) != permanentRef.getZoneChangeCounter()) {
             permanent = (Permanent) this.getLastKnownInformation(id, Zone.BATTLEFIELD, permanentRef.getZoneChangeCounter());
+        } else if (!permanent.isPhasedIn()) {
+            permanent = getPhasedOutLKI(permanent);
         }
         return permanent;
     }
@@ -845,10 +863,10 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void saveState(boolean bookmark) {
-        if (!simulation && gameStates != null) {
-            if (bookmark || saveGame) {
-                gameStates.save(state);
-            }
+        if (bookmark) {
+            bookmarkStates.save(state);
+        } else if (!simulation && saveGame && gameStates != null) {
+            gameStates.save(state);
         }
     }
 
@@ -989,15 +1007,11 @@ public abstract class GameImpl implements Game {
 
     @Override
     public int bookmarkState() {
-        if (!simulation) {
-            saveState(true);
-            if (logger.isTraceEnabled()) {
-                logger.trace("Bookmarking state: " + gameStates.getSize());
-            }
-            savedStates.push(gameStates.getSize() - 1);
-            return savedStates.size();
+        saveState(true);
+        if (logger.isTraceEnabled()) {
+            logger.trace("Bookmarking state: " + bookmarkStates.getSize());
         }
-        return savedStates.size();
+        return bookmarkStates.getSize();
     }
 
     /**
@@ -1009,20 +1023,30 @@ public abstract class GameImpl implements Game {
      */
     @Override
     public GameState restoreState(int bookmark, String context) {
-        if (!simulation && !this.hasEnded()) { // if player left or game is over no undo is possible - this could lead to wrong winner
-            if (bookmark != 0) {
-                if (!savedStates.contains(bookmark - 1)) {
-                    if (!savedStates.isEmpty()) { // empty if rollback to a turn was requested before, otherwise unclear why
+        return restoreState(bookmark, context, false);
+    }
+
+    @Override
+    public GameState restoreStateKeepingStack(int bookmark, String context) {
+        return restoreState(bookmark, context, true);
+    }
+
+    private GameState restoreState(int bookmark, String context, boolean keepStack) {
+        if (!this.hasEnded()) { // if player left or game is over no undo is possible - this could lead to wrong winner
+            if (bookmark > 0) {
+                if (bookmark > bookmarkStates.getSize()) {
+                    if (bookmarkStates.getSize() > 0) { // empty if rollback to a turn was requested before, otherwise unclear why
                         logger.error("It was not possible to do the requested undo operation (bookmark " + (bookmark - 1) + " does not exist) context: " + context);
-                        logger.info("Saved states: " + savedStates.toString());
+                        logger.info("Saved states size: " + bookmarkStates.getSize());
                     }
                 } else {
-                    int stateNum = savedStates.get(bookmark - 1);
+                    GameState restore = bookmarkStates.get(bookmark - 1);
                     removeBookmark(bookmark);
-                    GameState restore = gameStates.rollback(stateNum);
                     if (restore != null) {
-                        state.restore(restore);
-                        playerList.setCurrent(state.getPlayerByOrderId());
+                        state.restore(restore, keepStack);
+                        if (playerList != null) {
+                            playerList.setCurrent(state.getPlayerByOrderId());
+                        }
                         return state;
                     }
                 }
@@ -1033,48 +1057,21 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void removeBookmark(int bookmark) {
-        if (!simulation) {
-            if (bookmark != 0) {
-                while (savedStates.size() > bookmark) {
-                    savedStates.pop();
-                }
-                gameStates.remove(bookmark);
-            }
-        }
-    }
-
-    @Override
-    public void removeBookmark_v2(int bookmark) {
-        if (!simulation) {
-            if (bookmark != 0) {
-                while (savedStates.size() >= bookmark) {
-                    int outdatedIndex = savedStates.pop();
-                    while (gameStates.getSize() - 1 >= outdatedIndex) {
-                        gameStates.remove(gameStates.getSize() - 1);
-                    }
-                }
-            }
+        if (bookmark > 0) {
+            bookmarkStates.remove(bookmark - 1);
         }
     }
 
     private void clearAllBookmarks() {
-        if (!simulation) {
-            while (!savedStates.isEmpty()) {
-                savedStates.pop();
-            }
-            gameStates.remove(0);
-            for (Player player : getPlayers().values()) {
-                player.setStoredBookmark(-1);
-            }
+        bookmarkStates.clear();
+        for (Player player : getPlayers().values()) {
+            player.setStoredBookmark(-1);
         }
     }
 
     @Override
     public int getSavedStateSize() {
-        if (!simulation) {
-            return savedStates.size();
-        }
-        return 0;
+        return bookmarkStates.getSize();
     }
 
     @Override
@@ -2212,6 +2209,10 @@ public abstract class GameImpl implements Game {
 
         // if it was no copy of copy take the target itself
         if (newBluePrint == null) {
+            if (copyFromPermanent.isCopy() && copyFromPermanent.getCopyFrom() instanceof Permanent) {
+                // copy effect is no longer active (e.g. source is LKI), use the original copy link
+                copyFromPermanent = (Permanent) copyFromPermanent.getCopyFrom();
+            }
             newBluePrint = copyFromPermanent.copy();
 
             // reset to original characteristics
@@ -2585,14 +2586,12 @@ public abstract class GameImpl implements Game {
         );
         Set<Card> copiedCardsToRemove = new HashSet<>();
         for (Card copiedCard : allCopiedCards) {
-            UUID copiedCardId = copiedCard.getMainCard().getId();
-            UUID persistentCopySource = state.getPersistentCardCopySource(copiedCardId);
-            if (persistentCopySource != null) {
-                // Persistent copies opt out of 704.5e only while their registered source remains.
-                if (getPermanent(persistentCopySource) != null) {
-                    continue;
-                }
-                state.stopKeepingCardCopy(copiedCardId);
+            // 722.3c
+            // This copy remains in exile for as long as the prepared permanent remains on the battlefield and has
+            // the prepared designation. This is an exception to rule 704.5e.
+            if (copiedCard instanceof PreparedSpellCopy
+                    && ((PreparedSpellCopy) copiedCard).getPreparedPermanent(this) != null) {
+                continue;
             }
             // 1. Zone must be checked from main card only cause mdf parts can have different zones
             //    (one side on battlefield, another side on outside)
@@ -2748,7 +2747,8 @@ public abstract class GameImpl implements Game {
             }
             if (perm.isPlaneswalker(this)) {
                 //20091005 - 704.5i
-                if (perm.getCounters(this).getCount(CounterType.LOYALTY) == 0) {
+                if (perm.getCounters(this).getCount(CounterType.LOYALTY) == 0
+                        && perm.zeroLoyaltyRuleApplies()) {
                     if (movePermanentToGraveyardWithInfo(perm, "SBA: planeswalker has loyalty 0")) {
                         somethingHappened = true;
                         continue;
@@ -2840,6 +2840,7 @@ public abstract class GameImpl implements Game {
                         } else if (target instanceof TargetCard) {
                             Card attachedTo = getCard(perm.getAttachedTo());
                             if (attachedTo == null
+                                    || !attachedTo.getAttachments(this).contains(perm.getId())
                                     || !(spellAbility.getTargets().get(0)).canTarget(perm.getControllerId(), perm.getAttachedTo(), spellAbility, this)) {
                                 if (movePermanentToGraveyardWithInfo(perm, "SBA: aura can't be attached to that card")) {
                                     if (attachedTo != null) {
@@ -3481,6 +3482,11 @@ public abstract class GameImpl implements Game {
                         Player attachedToPlayer = getPlayer(perm.getAttachedTo());
                         if (attachedToPlayer != null) {
                             attachedToPlayer.removeAttachment(perm, null, this);
+                        } else {
+                            Card attachedToCard = getCard(perm.getAttachedTo());
+                            if (attachedToCard != null) {
+                                attachedToCard.removeAttachment(perm.getId(), null, this);
+                            }
                         }
                     }
                 }
@@ -3702,7 +3708,7 @@ public abstract class GameImpl implements Game {
     private void readObject(java.io.ObjectInputStream in) throws IOException, ClassNotFoundException {
         //initialize transient objects during deserialization
         in.defaultReadObject();
-        savedStates = new Stack<>();
+        bookmarkStates = new GameStates();
         tableEventSource = new TableEventSource();
         playerQueryEventSource = new PlayerQueryEventSource();
         gameStates = new GameStates();
@@ -3830,6 +3836,13 @@ public abstract class GameImpl implements Game {
     public void resetShortLivingLKI() {
         lkiShortLiving.clear();
         targetedMap.clear();
+
+        // etb counters can be setup by enterWithCounters, but it must be cleanup after good/bad move
+        // TODO: remove after etb with counter rework and combined for cards/tokens inside ZoneChangeInfo.Battlefield, see #10786
+        if (getPermanentsEntering().isEmpty()) {
+            // make sure not inside a batch entering, e.g. Devour
+            enterWithCounters.clear();
+        }
     }
 
     @Override
@@ -4163,8 +4176,7 @@ public abstract class GameImpl implements Game {
             state.restoreForRollBack(restore);
             playerList.setCurrent(state.getPlayerByOrderId());
             // Reset temporary created bookmarks because no longer valid after rollback
-            savedStates.clear();
-            gameStates.clear();
+            clearAllBookmarks();
             // because restore uses the objects without copy each copy the state again
             gameStatesRollBack.put(getTurnNum(), state.copy());
 
@@ -4209,16 +4221,17 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void setEnterWithCounters(UUID sourceId, Counters counters) {
+        UUID key = CardUtil.getMainCardId(this, sourceId);
         if (counters == null) {
-            enterWithCounters.remove(sourceId);
+            enterWithCounters.remove(key);
             return;
         }
-        enterWithCounters.put(sourceId, counters);
+        enterWithCounters.put(key, counters);
     }
 
     @Override
     public Counters getEnterWithCounters(UUID sourceId) {
-        return enterWithCounters.get(sourceId);
+        return enterWithCounters.get(CardUtil.getMainCardId(this, sourceId));
     }
 
     private Map<String, Serializable> addMessageToOptions(MessageToClient message, Map<String, Serializable> options) {

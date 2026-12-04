@@ -2,19 +2,21 @@ package mage.cards.s;
 
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
-import mage.cards.Card;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.TargetController;
 import mage.game.Game;
 import mage.players.Player;
-import mage.target.common.TargetCardInHand;
 
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author jeffwadsworth
+ * @author jeffwadsworth, JayDi85
  */
 public final class SyphonMind extends CardImpl {
 
@@ -54,30 +56,15 @@ class SyphonMindEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        int amount = 0;
-        boolean result = false;
-        Player you = game.getPlayer(source.getControllerId());
-        if (you != null) {
-            for (UUID playerId : game.getState().getPlayersInRange(you.getId(), game)) {
-                if (!playerId.equals(you.getId())) {
-                    Player otherPlayer = game.getPlayer(playerId);
-                    if (otherPlayer != null && !otherPlayer.getHand().isEmpty()) {
-                        TargetCardInHand target = new TargetCardInHand();
-                        if (otherPlayer.choose(Outcome.Discard, target, source, game)) {
-                            Card card = game.getCard(target.getFirstTarget());
-                            if (card != null) {
-                                if (otherPlayer.discard(card, false, source, game)) {
-                                    amount += 1;
-                                    result = true;
-                                    target.clearChosen();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            you.drawCards(amount, source, game);
+        Player controller = game.getPlayer(source.getControllerId());
+        if (controller == null) {
+            return false;
         }
-        return result;
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.NOT_YOU, 1);
+        int amount = discarded.values().stream().mapToInt(Cards::size).sum();
+        if (amount > 0) {
+            controller.drawCards(amount, source, game);
+        }
+        return true;
     }
 }

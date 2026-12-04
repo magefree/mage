@@ -1,6 +1,5 @@
 package mage.cards.k;
 
-import mage.ApprovingObject;
 import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.TriggeredAbilityImpl;
@@ -192,9 +191,7 @@ class KnowledgePoolExileAndPlayEffect extends OneShotEffect {
         Card card = game.getCard(target.getFirstTarget());
         if (card == null || card.getId().equals(spell.getSourceId())) { return true; }
 
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        spellController.cast(spellController.chooseAbilityForCast(card, game, true), game, true, new ApprovingObject(source, game));
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+        CardUtil.castSingle(spellController, source, game, card, true);
 
         return true;
     }
