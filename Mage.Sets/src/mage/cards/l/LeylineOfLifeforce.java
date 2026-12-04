@@ -27,7 +27,7 @@ public final class LeylineOfLifeforce extends CardImpl {
 
 
         // If Leyline of Lifeforce is in your opening hand, you may begin the game with it on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
         
         // Creature spells can't be countered.
         this.addAbility(new SimpleStaticAbility(new LeylineOfLifeforceEffect()));

@@ -21,7 +21,7 @@ public final class LeylineOfTheMeek extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{2}{W}{W}");
 
         // If Leyline of the Meek is in your opening hand, you may begin the game with it on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
 
         // Creature tokens get +1/+1.
         this.addAbility(new SimpleStaticAbility(
