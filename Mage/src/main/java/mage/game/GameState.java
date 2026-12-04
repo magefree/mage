@@ -140,7 +140,7 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.playerList = state.playerList.copy();
         this.choosingPlayerId = state.choosingPlayerId;
         this.revealed = state.revealed.copy();
-        this.lookedAt.putAll(state.lookedAt);
+        state.lookedAt.forEach((uuid, looked) -> this.lookedAt.put(uuid, looked.copy()));
         this.companion = state.companion.copy();
         this.gameOver = state.gameOver;
         this.paused = state.paused;
@@ -241,6 +241,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         // no needs in copy here cause GameState already copied on save and it will be used only one time here
         this.activePlayerId = state.activePlayerId;
         this.playerList.setCurrent(state.activePlayerId);
+        this.lookedAt.clear();
+        this.lookedAt.putAll(state.lookedAt);
         this.playerByOrderId = state.playerByOrderId;
         this.priorityPlayerId = state.priorityPlayerId;
         this.monarchId = state.monarchId;

@@ -146,7 +146,7 @@ public class Spell extends StackObjectImpl implements Card {
         this.fromZone = spell.fromZone;
         this.manaCost = spell.getManaCost().copy();
         this.color = spell.color.copy();
-        this.frameColor = spell.color.copy();
+        this.frameColor = spell.frameColor.copy();
         this.frameStyle = spell.frameStyle;
 
         this.controllerId = spell.controllerId;

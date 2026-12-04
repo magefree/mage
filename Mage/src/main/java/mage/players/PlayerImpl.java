@@ -237,7 +237,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.sideboard = player.sideboard.copy();
         this.hand = player.hand.copy();
         this.graveyard = player.graveyard.copy();
-        this.commandersIds = player.commandersIds;
+        this.commandersIds.addAll(player.commandersIds);
         this.abilities = player.abilities.copy();
         this.counters = player.counters.copy();
 
@@ -267,7 +267,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.userData = player.userData;
         this.matchPlayer = player.matchPlayer;
 
-        this.payLifeCostRestrictions = player.payLifeCostRestrictions;
+        this.payLifeCostRestrictions.addAll(player.payLifeCostRestrictions);
         this.alternativeSourceCosts = CardUtil.deepCopyObject(player.alternativeSourceCosts);
         this.storedBookmark = player.storedBookmark;
 
@@ -367,7 +367,8 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         this.inRange.clear();
         this.inRange.addAll(((PlayerImpl) player).inRange);
-        this.payLifeCostRestrictions = player.getPayLifeCostRestrictions();
+        this.payLifeCostRestrictions.clear();
+        this.payLifeCostRestrictions.addAll(player.getPayLifeCostRestrictions());
         this.loseByZeroOrLessLife = player.canLoseByZeroOrLessLife();
         this.canPlotFromTopOfLibrary = player.canPlotFromTopOfLibrary();
         this.drawsFromBottom = player.isDrawsFromBottom();
