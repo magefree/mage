@@ -2840,6 +2840,7 @@ public abstract class GameImpl implements Game {
                         } else if (target instanceof TargetCard) {
                             Card attachedTo = getCard(perm.getAttachedTo());
                             if (attachedTo == null
+                                    || !attachedTo.getAttachments(this).contains(perm.getId())
                                     || !(spellAbility.getTargets().get(0)).canTarget(perm.getControllerId(), perm.getAttachedTo(), spellAbility, this)) {
                                 if (movePermanentToGraveyardWithInfo(perm, "SBA: aura can't be attached to that card")) {
                                     if (attachedTo != null) {
@@ -3481,6 +3482,11 @@ public abstract class GameImpl implements Game {
                         Player attachedToPlayer = getPlayer(perm.getAttachedTo());
                         if (attachedToPlayer != null) {
                             attachedToPlayer.removeAttachment(perm, null, this);
+                        } else {
+                            Card attachedToCard = getCard(perm.getAttachedTo());
+                            if (attachedToCard != null) {
+                                attachedToCard.removeAttachment(perm.getId(), null, this);
+                            }
                         }
                     }
                 }

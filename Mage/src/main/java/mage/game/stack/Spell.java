@@ -1212,7 +1212,12 @@ public class Spell extends StackObjectImpl implements Card {
     }
 
     @Override
-    public List<UUID> getAttachments() {
+    public List<UUID> getAttachments(Game game) {
+        throw new UnsupportedOperationException("Not supported.");
+    }
+
+    @Override
+    public List<UUID> getAttachments(GameState state) {
         throw new UnsupportedOperationException("Not supported.");
     }
 

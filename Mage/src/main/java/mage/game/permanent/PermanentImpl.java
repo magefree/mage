@@ -47,7 +47,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * @author BetaSteward_at_googlemail.com
+ * @author BetaSteward_at_googlemail.com, JayDi85
  */
 public abstract class PermanentImpl extends CardImpl implements Permanent {
 
@@ -113,6 +113,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     protected boolean rightHalfUnlocked = false;
     protected Map<String, List<UUID>> connectedCards = new HashMap<>();
     protected Set<MageObjectReference> dealtDamageByThisTurn;
+    protected List<UUID> attachments = new ArrayList<>();
     protected UUID attachedTo;
     protected int attachedToZoneChangeCounter;
     protected MageObjectReference pairedPermanent;
@@ -185,6 +186,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
         }
         this.info.putAll(permanent.info);
         this.counters = permanent.counters.copy();
+        this.attachments.addAll(permanent.attachments);
         this.attachedTo = permanent.attachedTo;
         this.attachedToZoneChangeCounter = permanent.attachedToZoneChangeCounter;
         this.minBlockedBy = permanent.minBlockedBy;
@@ -539,6 +541,31 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     @Override
     public Counters getCounters(GameState state) {
         return counters;
+    }
+
+    @Override
+    public List<UUID> getAttachments() {
+        return attachments;
+    }
+
+    @Override
+    public List<UUID> getAttachments(Game game) {
+        return attachments;
+    }
+
+    @Override
+    public List<UUID> getAttachments(GameState state) {
+        return attachments;
+    }
+
+    @Override
+    protected void addAttachmentId(UUID permanentId, Game game) {
+        this.attachments.add(permanentId);
+    }
+
+    @Override
+    protected void removeAttachmentId(UUID permanentId, Game game) {
+        this.attachments.remove(permanentId);
     }
 
     @Override
