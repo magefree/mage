@@ -39,7 +39,7 @@ public final class Necrosynthesis extends CardImpl {
 
         // Enchanted creature has "Whenever another creature dies, put a +1/+1 counter on this creature."
         Effect effect = new GainAbilityAttachedEffect(new DiesCreatureTriggeredAbility(
-                new AddCountersSourceEffect(CounterType.P1P1.createInstance()), false), AttachmentType.AURA);
+                new AddCountersSourceEffect(CounterType.P1P1.createInstance()), false, true), AttachmentType.AURA);
         effect.setText("Enchanted creature has \"Whenever another creature dies, put a +1/+1 counter on this creature.\"");
         this.addAbility(new SimpleStaticAbility(effect));
 

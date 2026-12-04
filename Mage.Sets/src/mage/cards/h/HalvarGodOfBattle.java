@@ -143,7 +143,7 @@ enum HalvarGodOfBattlePredicate implements ObjectSourcePlayerPredicate<Permanent
                 .map(ObjectSourcePlayer::getObject)
                 .map(Permanent::getAttachedTo)
                 .map(game::getPermanent)
-                .map(permanent -> permanent.isControlledBy(input.getPlayerId()))
+                .map(permanent -> permanent.isCreature(game) && permanent.isControlledBy(input.getPlayerId()))
                 .orElse(false);
     }
 }

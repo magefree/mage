@@ -15,8 +15,10 @@ import mage.cards.*;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.StaticFilters;
+import mage.filter.common.FilterControlledPermanent;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.permanent.ControllerIdPredicate;
+import mage.filter.predicate.permanent.TokenPredicate;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeBatchEvent;
@@ -42,6 +44,12 @@ import java.util.UUID;
  */
 public final class KayaSpiritsJustice extends CardImpl {
 
+    private static final FilterPermanent filter = new FilterControlledPermanent("token you control");
+
+    static {
+        filter.add(TokenPredicate.TRUE);
+    }
+
     public KayaSpiritsJustice(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.PLANESWALKER}, "{2}{W}{B}");
 
@@ -52,7 +60,7 @@ public final class KayaSpiritsJustice extends CardImpl {
         // Whenever one or more creatures you control and/or creature cards in your graveyard are put into exile, you may choose a creature card from among them.
         // Until end of turn, target token you control becomes a copy of it, except it has flying.
         Ability ability = new KayaSpiritsJusticeTriggeredAbility();
-        ability.addTarget(new TargetPermanent(StaticFilters.FILTER_PERMANENT_TOKEN));
+        ability.addTarget(new TargetPermanent(filter));
         this.addAbility(ability);
 
         // +2: Surveil 2, then exile a card from a graveyard.

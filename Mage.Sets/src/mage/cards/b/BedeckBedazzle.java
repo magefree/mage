@@ -14,7 +14,7 @@ import mage.constants.SpellAbilityType;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.target.common.TargetCreaturePermanent;
-import mage.target.common.TargetLandPermanent;
+import mage.target.common.TargetNonBasicLandPermanent;
 import mage.target.common.TargetOpponentOrPlaneswalker;
 import mage.target.targetpointer.FixedTarget;
 
@@ -38,7 +38,7 @@ public final class BedeckBedazzle extends SplitCard {
         // Bedazzle
         // Destroy target nonbasic land. Bedazzle deals 2 damage to target opponent or planeswalker.
         this.getRightHalfCard().getSpellAbility().addEffect(new BedazzleEffect());
-        this.getRightHalfCard().getSpellAbility().addTarget(new TargetLandPermanent());
+        this.getRightHalfCard().getSpellAbility().addTarget(new TargetNonBasicLandPermanent());
         this.getRightHalfCard().getSpellAbility().addTarget(new TargetOpponentOrPlaneswalker());
     }
 

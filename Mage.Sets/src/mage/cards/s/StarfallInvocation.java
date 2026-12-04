@@ -75,7 +75,7 @@ class StarfallInvocationEffect extends OneShotEffect {
 
         if (controller != null && GiftWasPromisedCondition.TRUE.apply(game, source)) {
             game.processAction();
-            TargetCard target = new TargetCardInYourGraveyard();
+            TargetCard target = new TargetCardInYourGraveyard(StaticFilters.FILTER_CARD_CREATURE);
             controller.choose(Outcome.PutCreatureInPlay, yourCreatureCards, target, source, game);
             Card targetCard = game.getCard(target.getFirstTarget());
             if (targetCard != null) {

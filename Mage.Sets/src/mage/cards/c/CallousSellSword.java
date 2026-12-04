@@ -17,6 +17,7 @@ import mage.constants.SubType;
 import mage.counters.CounterType;
 import mage.filter.common.FilterAnyTarget;
 import mage.filter.common.FilterPermanentOrPlayer;
+import mage.filter.predicate.other.AnotherTargetPredicate;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.target.common.TargetControlledCreaturePermanent;
@@ -30,6 +31,10 @@ import java.util.UUID;
 public final class CallousSellSword extends AdventureCard {
 
     private static final FilterPermanentOrPlayer filterSecondTarget = new FilterAnyTarget("any other target");
+
+    static {
+        filterSecondTarget.getPermanentFilter().add(new AnotherTargetPredicate(2));
+    }
 
     private static final Hint hint = new ValueHint(
             "Creatures that died under your control this turn", CreaturesYouControlDiedCount.instance
