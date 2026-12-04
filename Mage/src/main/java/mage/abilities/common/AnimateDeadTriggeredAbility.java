@@ -78,8 +78,8 @@ class AnimateDeadReplaceAbilityEffect extends ContinuousEffectImpl {
     private AnimateDeadReplaceAbilityEffect(final AnimateDeadReplaceAbilityEffect effect) {
         super(effect);
         this.becomesAura = effect.becomesAura;
-        this.newAbility = effect.newAbility;
-        this.newTarget = effect.newTarget;
+        this.newAbility = effect.newAbility == null ? null : effect.newAbility.copy();
+        this.newTarget = effect.newTarget == null ? null : effect.newTarget.copy();
     }
 
     @Override
@@ -124,7 +124,7 @@ class AnimateDeadReplaceAbilityEffect extends ContinuousEffectImpl {
                 }
                 permanent.addAbility(newAbility, source.getSourceId(), game);
                 permanent.getSpellAbility().getTargets().clear();
-                permanent.getSpellAbility().getTargets().add(newTarget);
+                permanent.getSpellAbility().getTargets().add(newTarget.copy());
         }
         return true;
     }
