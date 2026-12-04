@@ -31,7 +31,7 @@ public final class BeaconOfCreation extends CardImpl {
         // Create a 1/1 green Insect creature token for each Forest you control.
         this.getSpellAbility().addEffect(new CreateTokenEffect(new InsectToken(), new PermanentsOnBattlefieldCount(filter)));
         // Shuffle Beacon of Creation into its owner's library.
-        this.getSpellAbility().addEffect(ShuffleSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ShuffleSpellEffect());
     }
 
     private BeaconOfCreation(final BeaconOfCreation card) {

@@ -21,7 +21,7 @@ public final class WhiteSunsZenith extends CardImpl {
 
         // create X 2/2 white Cat creature tokens. Shuffle White Sun's Zenith into its owner's library.
         this.getSpellAbility().addEffect(new CreateTokenEffect(new CatToken(), GetXValue.instance));
-        this.getSpellAbility().addEffect(ShuffleSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ShuffleSpellEffect());
     }
 
     private WhiteSunsZenith(final WhiteSunsZenith card) {

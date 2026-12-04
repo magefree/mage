@@ -1,7 +1,6 @@
 package mage.abilities.effects.common;
 
 import mage.abilities.Ability;
-import mage.abilities.MageSingleton;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
 import mage.constants.Outcome;
@@ -13,17 +12,15 @@ import mage.players.Player;
  *
  * @author Loki
  */
-public class ReturnToHandSpellEffect extends OneShotEffect implements MageSingleton {
+public class ReturnToHandSpellEffect extends OneShotEffect {
 
-    private static final ReturnToHandSpellEffect instance = new ReturnToHandSpellEffect();
-
-    public static ReturnToHandSpellEffect getInstance() {
-        return instance;
-    }
-
-    private ReturnToHandSpellEffect() {
+    public ReturnToHandSpellEffect() {
         super(Outcome.Benefit);
         staticText = "return {this} to its owner's hand";
+    }
+
+    private ReturnToHandSpellEffect(final ReturnToHandSpellEffect effect) {
+        super(effect);
     }
 
     @Override
@@ -39,6 +36,6 @@ public class ReturnToHandSpellEffect extends OneShotEffect implements MageSingle
 
     @Override
     public ReturnToHandSpellEffect copy() {
-        return instance;
+        return new ReturnToHandSpellEffect(this);
     }
 }

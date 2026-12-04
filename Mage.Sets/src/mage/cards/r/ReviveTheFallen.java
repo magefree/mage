@@ -26,7 +26,7 @@ public final class ReviveTheFallen extends CardImpl {
          this.getSpellAbility().addEffect(new ReturnToHandTargetEffect());
          this.getSpellAbility().addTarget(new TargetCardInGraveyard(StaticFilters.FILTER_CARD_CREATURE_A_GRAVEYARD));
         // Clash with an opponent. If you win, return Revive the Fallen to its owner's hand.
-        this.getSpellAbility().addEffect(new DoIfClashWonEffect(ReturnToHandSpellEffect.getInstance()));
+        this.getSpellAbility().addEffect(new DoIfClashWonEffect(new ReturnToHandSpellEffect()));
     }
 
     private ReviveTheFallen(final ReviveTheFallen card) {

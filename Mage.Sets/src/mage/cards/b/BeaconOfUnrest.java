@@ -31,7 +31,7 @@ public final class BeaconOfUnrest extends CardImpl {
 
         // Put target artifact or creature card from a graveyard onto the battlefield under your control. Shuffle Beacon of Unrest into its owner's library.
         this.getSpellAbility().addEffect(new ReturnFromGraveyardToBattlefieldTargetEffect());
-        this.getSpellAbility().addEffect(ShuffleSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ShuffleSpellEffect());
         Target target = new TargetCardInGraveyard(filter);
         this.getSpellAbility().addTarget(target);
     }

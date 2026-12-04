@@ -27,7 +27,7 @@ public final class BeaconOfTomorrows extends CardImpl {
         this.getSpellAbility().addEffect(new BeaconOfTomorrowsEffect());
 
         // Shuffle Beacon of Tomorrows into its owner's library.
-        this.getSpellAbility().addEffect(ShuffleSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ShuffleSpellEffect());
     }
 
     private BeaconOfTomorrows(final BeaconOfTomorrows card) {
