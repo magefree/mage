@@ -12,6 +12,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
+import mage.constants.TimingRule;
 import mage.constants.Zone;
 import mage.filter.StaticFilters;
 import mage.game.ExileZone;
@@ -39,7 +40,8 @@ public final class WizardsSpellbook extends CardImpl {
                 20, "exile target instant or sorcery card " +
                 "from a graveyard. Roll a d20. Activate only as a sorcery"
         );
-        Ability ability = new SimpleActivatedAbility(effect, new TapSourceCost());
+        // The sorcery restriction is in the effect's text, so it stays above the d20 table.
+        Ability ability = new SimpleActivatedAbility(effect, new TapSourceCost()).setTiming(TimingRule.SORCERY);
         ability.addTarget(new TargetCardInGraveyard(StaticFilters.FILTER_CARD_INSTANT_OR_SORCERY));
         this.addAbility(ability);
 

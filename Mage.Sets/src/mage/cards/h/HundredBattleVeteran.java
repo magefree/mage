@@ -77,11 +77,11 @@ enum CounterTypeCount implements DynamicValue {
 
     @Override
     public int calculate(Game game, Ability sourceAbility, Effect effect) {
-        return game.getBattlefield().getAllActivePermanents(StaticFilters.FILTER_CONTROLLED_CREATURE, sourceAbility.getControllerId(), game)
+        return (int) game.getBattlefield().getAllActivePermanents(StaticFilters.FILTER_CONTROLLED_CREATURE, sourceAbility.getControllerId(), game)
                 .stream()
-                .filter(permanent -> !permanent.getCounters(game).isEmpty())
-                .mapToInt(permanent -> permanent.getCounters(game).size())
-                .sum();
+                .flatMap(permanent -> permanent.getCounters(game).keySet().stream())
+                .distinct()
+                .count();
     }
 
     @Override
