@@ -10,7 +10,7 @@ import mage.cards.CardSetInfo;
 import mage.cards.Cards;
 import mage.cards.CardsImpl;
 import mage.constants.*;
-import mage.filter.common.FilterControlledPermanent;
+import mage.filter.FilterPermanent;
 import mage.filter.predicate.card.OwnerIdPredicate;
 import mage.game.Game;
 import mage.game.events.GameEvent;
@@ -61,7 +61,7 @@ class LichsMirrorEffect extends ReplacementEffectImpl {
         Player player = game.getPlayer(event.getPlayerId());
         if (player != null) {
             Cards toLib = new CardsImpl();
-            FilterControlledPermanent filter = new FilterControlledPermanent();
+            FilterPermanent filter = new FilterPermanent();
             filter.add(new OwnerIdPredicate(player.getId()));
             toLib.addAll(player.getHand());
             toLib.addAll(player.getGraveyard());

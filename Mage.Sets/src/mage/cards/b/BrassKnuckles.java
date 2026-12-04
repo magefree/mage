@@ -31,7 +31,7 @@ public final class BrassKnuckles extends CardImpl {
         filter.add(AttachedToAttachedPredicate.instance);
     }
 
-    private static final Condition twoEquipmentAttachedToAttached = new PermanentsOnTheBattlefieldCondition(filter, ComparisonType.OR_GREATER, 2);
+    private static final Condition twoEquipmentAttachedToAttached = new PermanentsOnTheBattlefieldCondition(filter, ComparisonType.OR_GREATER, 2, false);
 
     public BrassKnuckles(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.ARTIFACT}, "{4}");

@@ -87,7 +87,7 @@ class DevastatingMasteryAlternativeCostEffect extends OneShotEffect {
             return false;
         }
         TargetPermanent target = new TargetPermanent(
-                0, 2, StaticFilters.FILTER_PERMANENTS_NON_LAND, true
+                0, 2, StaticFilters.FILTER_CONTROLLED_PERMANENT_NON_LAND, true
         );
         opponent.choose(Outcome.ReturnToHand, target, source, game);
         return opponent.moveCards(new CardsImpl(target.getTargets()), Zone.HAND, source, game);

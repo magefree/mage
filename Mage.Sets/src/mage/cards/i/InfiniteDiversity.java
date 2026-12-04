@@ -14,7 +14,7 @@ import mage.constants.Zone;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
-import mage.target.common.TargetCardInGraveyard;
+import mage.target.common.TargetCardInYourGraveyard;
 import mage.util.CardUtil;
 import org.apache.log4j.Logger;
 
@@ -33,7 +33,7 @@ public final class InfiniteDiversity extends CardImpl {
         // their mana costs. Exile Infinite Diversity.
         this.getSpellAbility().addEffect(new InfiniteDiversityEffect());
         this.getSpellAbility().addEffect(new ExileSpellEffect());
-        this.getSpellAbility().addTarget(new TargetCardInGraveyard(StaticFilters.FILTER_CARD_INSTANT_OR_SORCERY));
+        this.getSpellAbility().addTarget(new TargetCardInYourGraveyard(StaticFilters.FILTER_CARD_INSTANT_OR_SORCERY));
         this.getSpellAbility().setAbilityWord(AbilityWord.FEDERATION);
         this.getSpellAbility().addHint(FederationCount.instance.getHint());
     }
@@ -52,7 +52,7 @@ class InfiniteDiversityEffect extends OneShotEffect {
 
     InfiniteDiversityEffect() {
         super(Outcome.Benefit);
-        staticText = "Exile target instant or sorcery card from a graveyard. " +
+        staticText = "Exile target instant or sorcery card from your graveyard. " +
                 "Copy that card X times, where X is the number of creature types among non-Borg creatures you control. " +
                 "You may cast the copies without paying their mana costs.";
     }

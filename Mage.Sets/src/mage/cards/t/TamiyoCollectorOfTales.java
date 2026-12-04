@@ -86,6 +86,11 @@ class TamiyoCollectorOfTalesRuleEffect extends ContinuousRuleModifyingEffectImpl
             return game.getOpponents(source.getControllerId()).contains(eventSourceControllerId);
         }
 
+        // Only discards look at the card: game.getCard also finds the card behind a permanent you own
+        // but don't control, which Tamiyo doesn't protect.
+        if (event.getType() != GameEvent.EventType.DISCARD_CARD) {
+            return false;
+        }
         Card cardInHand = game.getCard(event.getTargetId());
         if (controller != null && cardInHand != null && Objects.equals(cardInHand.getOwnerId(), source.getControllerId())) {
             return game.getOpponents(source.getControllerId()).contains(eventSourceControllerId);

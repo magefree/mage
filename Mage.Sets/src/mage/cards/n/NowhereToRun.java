@@ -71,13 +71,11 @@ class NowhereToRunHexproofEffect extends AsThoughEffectImpl {
 
     @Override
     public boolean applies(UUID sourceId, Ability source, UUID affectedControllerId, Game game) {
-        if (affectedControllerId.equals(source.getControllerId())) {
-            Permanent creature = game.getPermanent(sourceId);
-            return creature != null
-                    && creature.isCreature(game)
-                    && game.getOpponents(source.getControllerId()).contains(creature.getControllerId());
-        }
-        return false;
+        // Applies to every player's spells and abilities, not only yours.
+        Permanent creature = game.getPermanent(sourceId);
+        return creature != null
+                && creature.isCreature(game)
+                && game.getOpponents(source.getControllerId()).contains(creature.getControllerId());
     }
 
     @Override
