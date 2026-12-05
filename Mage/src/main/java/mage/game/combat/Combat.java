@@ -89,18 +89,21 @@ public class Combat implements Serializable, Copyable<Combat> {
         }
         defenders.addAll(combat.defenders);
         for (Map.Entry<UUID, CombatGroup> group : combat.blockingGroups.entrySet()) {
-            blockingGroups.put(group.getKey(), group.getValue());
+            blockingGroups.put(group.getKey(), group.getValue().copy());
         }
         this.useToughnessForDamage = combat.useToughnessForDamage;
+        for (FilterCreaturePermanent filter : combat.useToughnessForDamageFilters) {
+            this.useToughnessForDamageFilters.add(filter.copy());
+        }
         for (Map.Entry<UUID, Set<UUID>> group : combat.numberCreaturesDefenderAttackedBy.entrySet()) {
-            this.numberCreaturesDefenderAttackedBy.put(group.getKey(), group.getValue());
+            this.numberCreaturesDefenderAttackedBy.put(group.getKey(), new HashSet<>(group.getValue()));
         }
 
         for (Map.Entry<UUID, Set<UUID>> group : combat.creatureMustBlockAttackers.entrySet()) {
-            this.creatureMustBlockAttackers.put(group.getKey(), group.getValue());
+            this.creatureMustBlockAttackers.put(group.getKey(), new HashSet<>(group.getValue()));
         }
         for (Map.Entry<UUID, Set<UUID>> group : combat.creaturesForcedToAttack.entrySet()) {
-            this.creaturesForcedToAttack.put(group.getKey(), group.getValue());
+            this.creaturesForcedToAttack.put(group.getKey(), new HashSet<>(group.getValue()));
         }
         this.maxAttackers = combat.maxAttackers;
         this.attackersTappedByAttack.addAll(combat.attackersTappedByAttack);
