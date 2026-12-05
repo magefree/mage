@@ -6,6 +6,8 @@ import mage.choices.TwoChoiceVote;
 import mage.constants.AbilityWord;
 import mage.constants.Outcome;
 import mage.game.Game;
+import mage.game.command.Plane;
+import mage.game.events.GameEvent;
 
 /**
  * @author TheElk801
@@ -35,12 +37,16 @@ public class WillOfThePlaneswalkersEffect extends OneShotEffect {
         vote.doVotes(source, game);
         int planeswalkCount = vote.getVoteCount(true);
         int chaosCount = vote.getVoteCount(false);
-        // TODO: Implement when planes have been refactored
         if (planeswalkCount > chaosCount) {
-            // planeswalk to next plane
-        } else {
-            // chaos ensues
+            return new PlaneswalkEffect(false).apply(game, source);
         }
+        // 311.7. a chaos ability is controlled by the current planar controller
+        Plane currentPlane = game.getState().getCurrentPlane();
+        if (currentPlane == null) {
+            return true;
+        }
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.CHAOS_ENSUED,
+                currentPlane.getControllerId(), source, currentPlane.getControllerId()));
         return true;
     }
 }

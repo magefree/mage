@@ -472,6 +472,11 @@ public class GameState implements Serializable, Copyable<GameState> {
 
     public void setActivePlayerId(UUID activePlayerId) {
         this.activePlayerId = activePlayerId;
+        // 901.6. The controller of a face up plane card is the planar controller, which is normally the active player
+        Plane currentPlane = getCurrentPlane();
+        if (currentPlane != null) {
+            currentPlane.setControllerId(activePlayerId);
+        }
     }
 
     public UUID getPlayerByOrderId() {
@@ -1212,7 +1217,9 @@ public class GameState implements Serializable, Copyable<GameState> {
     }
 
     public void addSeenPlane(Plane plane, Game game, UUID controllerId) {
-        if (plane != null) {
+        // a plane must be remembered only once, otherwise the list can reach the number of existing planes
+        // without holding all of them, and planeswalking would never find a plane to move to
+        if (plane != null && !getSeenPlanes().contains(plane.getName())) {
             getSeenPlanes().add(plane.getName());
         }
     }

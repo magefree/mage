@@ -2150,6 +2150,8 @@ public abstract class GameImpl implements Game {
             ability.setSourceId(newPlane.getId());
         }
         state.addCommandObject(newPlane);
+        // remember it, so planeswalking doesn't send the players to a plane they have already visited
+        state.addSeenPlane(newPlane, this, toPlayerId);
 
         informPlayers("You have planeswalked to " + newPlane.getLogName());
 
@@ -3445,6 +3447,20 @@ public abstract class GameImpl implements Game {
     }
 
     /**
+     * 800.4p. In a Planechase game, if the player designated as the planar controller would leave the game,
+     * instead the next player in turn order that wouldn't leave the game becomes the planar controller
+     */
+    private UUID findNextPlanarControllerId(UUID leavingPlayerId) {
+        for (UUID nextPlayerId : state.getPlayerList(leavingPlayerId)) {
+            Player nextPlayer = getPlayer(nextPlayerId);
+            if (nextPlayer != null && !nextPlayerId.equals(leavingPlayerId) && !nextPlayer.hasLeft()) {
+                return nextPlayerId;
+            }
+        }
+        return leavingPlayerId;
+    }
+
+    /**
      * 800.4a When a player leaves the game, all objects (see rule 109) owned by
      * that player leave the game and any effects which give that player control
      * of any objects or players end. Then, if that player controlled any
@@ -3555,32 +3571,20 @@ public abstract class GameImpl implements Game {
             }
         }
 
-        //Remove all commander/emblems/plane the player controls
-        boolean addPlaneAgain = false;
+        //Remove all commander/emblems the player controls
         for (Iterator<CommandObject> it = this.getState().getCommand().iterator(); it.hasNext(); ) {
             CommandObject obj = it.next();
             if (obj.isControlledBy(playerId)) {
+                if (obj instanceof Plane) {
+                    // 800.4p. the plane stays in the game, the next player in turn order that wouldn't leave
+                    // becomes the planar controller
+                    ((Plane) obj).setControllerId(findNextPlanarControllerId(playerId));
+                    continue;
+                }
                 if (obj instanceof Emblem) {
                     ((Emblem) obj).discardEffects();// This may not be the best fix but it works
                 }
-                if (obj instanceof Plane) {
-                    ((Plane) obj).discardEffects();
-                    // Readd a new one
-                    addPlaneAgain = true;
-                }
                 it.remove();
-            }
-        }
-
-        if (addPlaneAgain) {
-            boolean addedAgain = false;
-            for (Player aplayer : state.getPlayers().values()) {
-                if (!aplayer.hasLeft() && !addedAgain) {
-                    addedAgain = true;
-                    Plane plane = Plane.createRandomPlane();
-                    plane.setControllerId(aplayer.getId());
-                    addPlane(plane, aplayer.getId());
-                }
             }
         }
         Iterator<Entry<UUID, Card>> it = gameCards.entrySet().iterator();

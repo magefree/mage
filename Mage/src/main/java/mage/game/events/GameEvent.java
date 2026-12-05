@@ -434,6 +434,7 @@ public class GameEvent implements Serializable {
         ROLL_DIE, DIE_ROLLED,
         ROLL_DICE, DICE_ROLLED,
         PLANESWALK, PLANESWALKED,
+        CHAOS_ENSUED,
         PAID_CUMULATIVE_UPKEEP,
         DIDNT_PAY_CUMULATIVE_UPKEEP,
         PAY_LIFE, LIFE_PAID,
