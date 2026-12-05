@@ -24,7 +24,7 @@ public final class LeylineOfLightning extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{2}{R}{R}");
 
         // If Leyline of Lightning is in your opening hand, you may begin the game with it on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
 
         // Whenever you cast a spell, you may pay {1}. If you do, Leyline of Lightning deals 1 damage to target player.
         Ability ability = new SpellCastControllerTriggeredAbility(new LeylineOfLightningEffect(), true);

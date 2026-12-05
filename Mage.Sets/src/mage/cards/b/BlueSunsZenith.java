@@ -22,7 +22,7 @@ public final class BlueSunsZenith extends CardImpl {
 
         // Target player draws X cards. Shuffle Blue Sun's Zenith into its owner's library.
         this.getSpellAbility().addEffect(new DrawCardTargetEffect(GetXValue.instance));
-        this.getSpellAbility().addEffect(ShuffleSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ShuffleSpellEffect());
         this.getSpellAbility().addTarget(new TargetPlayer());
     }
 

@@ -38,7 +38,7 @@ public class ManaPoolItem implements Serializable, Emptiable {
         this.white = white;
         this.black = black;
         this.colorless = colorless;
-        this.sourceObject = sourceObject;
+        this.sourceObject = sourceObject != null ? sourceObject.copy() : null;
         this.originalId = originalId;
         this.flag = flag;
         this.duration = Duration.EndOfStep;
@@ -46,9 +46,11 @@ public class ManaPoolItem implements Serializable, Emptiable {
 
     public ManaPoolItem(ConditionalMana conditionalMana, MageObject sourceObject, UUID originalId) {
         this.conditionalMana = conditionalMana;
-        this.sourceObject = sourceObject;
+        this.sourceObject = sourceObject != null ? sourceObject.copy() : null;
         this.originalId = originalId;
-        this.conditionalMana.setManaProducerId(sourceObject.getId());
+        if (this.sourceObject != null) {
+            this.conditionalMana.setManaProducerId(this.sourceObject.getId());
+        }
         this.conditionalMana.setManaProducerOriginalId(originalId);
         this.flag = conditionalMana.getFlag();
         this.duration = Duration.EndOfStep;
@@ -64,7 +66,7 @@ public class ManaPoolItem implements Serializable, Emptiable {
         if (item.conditionalMana != null) {
             this.conditionalMana = item.conditionalMana.copy();
         }
-        this.sourceObject = item.sourceObject;
+        this.sourceObject = item.sourceObject != null ? item.sourceObject.copy() : null;
         this.originalId = item.originalId;
         this.flag = item.flag;
         this.duration = item.duration;

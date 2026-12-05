@@ -30,7 +30,7 @@ public final class LeylineOfAbundance extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{2}{G}{G}");
 
         // If Leyline of Abundance is in your opening hand, you may begin the game with it on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
 
         // Whenever you tap a creature for mana, add an additional {G}.
         this.addAbility(new TapForManaAllTriggeredManaAbility(

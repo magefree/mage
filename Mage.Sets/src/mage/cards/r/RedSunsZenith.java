@@ -28,7 +28,7 @@ public final class RedSunsZenith extends CardImpl {
         this.getSpellAbility().addTarget(new TargetAnyTarget());
         this.getSpellAbility().addEffect(new DamageTargetEffect(GetXValue.instance));
         this.getSpellAbility().addEffect(new DealtDamageToCreatureBySourceDies(this, Duration.EndOfTurn));
-        this.getSpellAbility().addEffect(ShuffleSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ShuffleSpellEffect());
         this.getSpellAbility().addWatcher(new DamagedByWatcher(false));
     }
 

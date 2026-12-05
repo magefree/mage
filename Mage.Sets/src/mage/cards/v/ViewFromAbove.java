@@ -36,7 +36,7 @@ public final class ViewFromAbove extends CardImpl {
         this.getSpellAbility().addTarget(new TargetCreaturePermanent());
         // If you control a white permanent, return View from Above to its owner's hand.
         this.getSpellAbility().addEffect(new ConditionalOneShotEffect(
-                ReturnToHandSpellEffect.getInstance(), 
+                new ReturnToHandSpellEffect(),
                 new PermanentsOnTheBattlefieldCondition(filter), 
                 "If you control a white permanent, return {this} to its owner's hand"));
     }

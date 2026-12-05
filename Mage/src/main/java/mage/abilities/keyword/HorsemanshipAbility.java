@@ -41,7 +41,7 @@ public class HorsemanshipAbility extends EvasionAbility implements MageSingleton
 
 }
 
-class Horsemanship extends RestrictionEffect implements MageSingleton {
+class Horsemanship extends RestrictionEffect {
 
     public Horsemanship() {
         super(Duration.EndOfGame);

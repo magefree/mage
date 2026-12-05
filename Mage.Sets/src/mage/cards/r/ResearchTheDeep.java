@@ -22,7 +22,7 @@ public final class ResearchTheDeep extends CardImpl {
         // Draw a card.
         this.getSpellAbility().addEffect(new DrawCardSourceControllerEffect(1));
         // Clash with an opponent. If you win, return Research the Deep to its owner's hand.
-        this.getSpellAbility().addEffect(new DoIfClashWonEffect(ReturnToHandSpellEffect.getInstance()));
+        this.getSpellAbility().addEffect(new DoIfClashWonEffect(new ReturnToHandSpellEffect()));
     }
 
     private ResearchTheDeep(final ResearchTheDeep card) {

@@ -1,7 +1,6 @@
 package mage.abilities.effects.common;
 
 import mage.abilities.Ability;
-import mage.abilities.MageSingleton;
 import mage.abilities.effects.AsThoughEffectImpl;
 import mage.abilities.effects.ContinuousEffect;
 import mage.abilities.effects.OneShotEffect;
@@ -22,26 +21,24 @@ import java.util.UUID;
 /**
  * @author phulin
  */
-public class ExileAdventureSpellEffect extends OneShotEffect implements MageSingleton {
-
-    private static final ExileAdventureSpellEffect instance = new ExileAdventureSpellEffect();
-
-    public static ExileAdventureSpellEffect getInstance() {
-        return instance;
-    }
+public class ExileAdventureSpellEffect extends OneShotEffect {
 
     public static UUID adventureExileId(UUID controllerId, Game game) {
         return CardUtil.getExileZoneId(controllerId.toString() + "- On an Adventure", game);
     }
 
-    private ExileAdventureSpellEffect() {
+    public ExileAdventureSpellEffect() {
         super(Outcome.Exile);
         staticText = "";
     }
 
+    private ExileAdventureSpellEffect(final ExileAdventureSpellEffect effect) {
+        super(effect);
+    }
+
     @Override
     public ExileAdventureSpellEffect copy() {
-        return instance;
+        return new ExileAdventureSpellEffect(this);
     }
 
     @Override

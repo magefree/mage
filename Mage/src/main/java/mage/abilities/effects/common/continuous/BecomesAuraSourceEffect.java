@@ -30,8 +30,8 @@ public class BecomesAuraSourceEffect extends ContinuousEffectImpl {
 
     protected BecomesAuraSourceEffect(final BecomesAuraSourceEffect effect) {
         super(effect);
-        this.target = effect.target;
-        this.newAbility = effect.newAbility;
+        this.target = effect.target.copy();
+        this.newAbility = effect.newAbility.copy();
     }
 
     @Override
@@ -59,7 +59,7 @@ public class BecomesAuraSourceEffect extends ContinuousEffectImpl {
                     if (sublayer == SubLayer.NA) {
                         permanent.addAbility(newAbility, source.getSourceId(), game);
                         permanent.getSpellAbility().getTargets().clear();
-                        permanent.getSpellAbility().getTargets().add(target);
+                        permanent.getSpellAbility().getTargets().add(target.copy());
                     }
             }
             return true;

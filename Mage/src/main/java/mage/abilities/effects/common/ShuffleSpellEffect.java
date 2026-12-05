@@ -1,7 +1,6 @@
 package mage.abilities.effects.common;
 
 import mage.abilities.Ability;
-import mage.abilities.MageSingleton;
 import mage.abilities.effects.OneShotEffect;
 import mage.constants.Outcome;
 import mage.constants.Zone;
@@ -12,17 +11,15 @@ import mage.players.Player;
 /**
  * @author nantuko
  */
-public class ShuffleSpellEffect extends OneShotEffect implements MageSingleton {
+public class ShuffleSpellEffect extends OneShotEffect {
 
-    private static final ShuffleSpellEffect instance = new ShuffleSpellEffect();
-
-    public static ShuffleSpellEffect getInstance() {
-        return instance;
-    }
-
-    private ShuffleSpellEffect() {
+    public ShuffleSpellEffect() {
         super(Outcome.Neutral);
         staticText = "Shuffle {this} into its owner's library";
+    }
+
+    private ShuffleSpellEffect(final ShuffleSpellEffect effect) {
+        super(effect);
     }
 
     @Override
@@ -47,6 +44,6 @@ public class ShuffleSpellEffect extends OneShotEffect implements MageSingleton {
 
     @Override
     public ShuffleSpellEffect copy() {
-        return instance;
+        return new ShuffleSpellEffect(this);
     }
 }

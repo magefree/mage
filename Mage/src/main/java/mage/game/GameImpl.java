@@ -165,10 +165,17 @@ public abstract class GameImpl implements Game {
     protected transient PlayerList playerList; // auto-generated from state, don't copy
 
     // infinite loop check (temporary data, do not copy)
+    // two loops lookup:
+    // - infinite stack objects without life loosing
+    // - inifinite mana triggers without player priority (without stack)
+    private static final int MAX_STACK_OBJECTS_LOOP_COUNT = 15;
+    private static final int MAX_TRIGGERED_MANA_LOOP_COUNT = 20;
     private transient int infiniteLoopCounter; // used to check if the game is in an infinite loop
     private transient int lastNumberOfAbilitiesOnTheStack; // used to check how long no new ability was put to stack
     private transient List<Integer> lastPlayersLifes = null; // if life is going down, it's no infinite loop
     private transient final LinkedList<UUID> stackObjectsCheck = new LinkedList<>(); // used to check if different sources used the stack
+    private transient final Deque<TriggeredAbility> triggeredManaAbilitiesQueue = new ArrayDeque<>(); // queued triggered mana abilities to resolve iteratively
+    private transient boolean resolvingTriggeredManaAbilities = false;
 
     // temporary store for income concede commands, don't copy
     private final LinkedList<UUID> concedingPlayers = new LinkedList<>();
@@ -259,6 +266,8 @@ public abstract class GameImpl implements Game {
         this.lastNumberOfAbilitiesOnTheStack = game.lastNumberOfAbilitiesOnTheStack;
         this.lastPlayersLifes = game.lastPlayersLifes;
         this.stackObjectsCheck = game.stackObjectsCheck;
+        this.triggeredManaAbilitiesQueue = game.triggeredManaAbilitiesQueue;
+        this.resolvingTriggeredManaAbilities = game.resolvingTriggeredManaAbilities;
          */
     }
 
@@ -2028,7 +2037,7 @@ public abstract class GameImpl implements Game {
                 lastPlayersLifes = newLastPlayersLifes;
             }
             infiniteLoopCounter++;
-            if (infiniteLoopCounter > 15) {
+            if (infiniteLoopCounter > MAX_STACK_OBJECTS_LOOP_COUNT) {
                 Player controller = getPlayer(getControllerId(removedStackObjectSourceId));
                 if (controller != null) {
                     for (UUID playerId : getState().getPlayersInRange(controller.getId(), this)) {
@@ -2288,15 +2297,24 @@ public abstract class GameImpl implements Game {
             return;
         }
         if (ability instanceof TriggeredManaAbility || ability instanceof DelayedTriggeredManaAbility) {
+            if (hasEnded()) {
+                return; // fast exit from infinite loop
+            }
+            Player controller = getPlayer(ability.getControllerId());
+            if (controller == null || !controller.isInGame()) {
+                return;
+            }
             // 20110715 - 605.4
             // 605.4a  A triggered mana ability doesn’t go on the stack, so it can’t be targeted,
             // countered, or otherwise responded to. Rather, it resolves immediately after the mana
             // ability that triggered it, without waiting for priority.
-            Ability manaAbility = ability.copy();
+            TriggeredAbility manaAbility = ability.copy();
             manaAbility.initSourceObjectZoneChangeCounter(this, false);
-            if (manaAbility.activate(this, false)) {
-                manaAbility.resolve(this);
+            triggeredManaAbilitiesQueue.addLast(manaAbility);
+            if (resolvingTriggeredManaAbilities) {
+                return;
             }
+            resolveTriggeredManaAbilities();
         } else {
             TriggeredAbility newAbility = ability.copy();
             newAbility.newId();
@@ -2346,6 +2364,74 @@ public abstract class GameImpl implements Game {
 
             // original code
             state.addTriggeredAbility(newAbility);
+        }
+    }
+
+    private void resolveTriggeredManaAbilities() {
+        resolvingTriggeredManaAbilities = true;
+        try {
+            // resolve next trigger
+            TriggeredAbility firstAbility = triggeredManaAbilitiesQueue.pollFirst();
+            if (firstAbility == null) {
+                return;
+            }
+            if (firstAbility.activate(this, false)) {
+                firstAbility.resolve(this);
+            }
+            if (triggeredManaAbilitiesQueue.isEmpty()) {
+                return;
+            }
+
+            // infinite loop checking with mana triggers
+            Map<String, Integer> triggerCounts = new HashMap<>();
+            Set<UUID> loopingControllers = new LinkedHashSet<>();
+            boolean hasOptionalRepeatingAbility = false;
+            triggerCounts.put(firstAbility.getSourceId() + ":" + firstAbility.getOriginalId(), 1);
+            while (!triggeredManaAbilitiesQueue.isEmpty()) {
+                if (hasEnded()) {
+                    break;
+                }
+                TriggeredAbility manaAbility = triggeredManaAbilitiesQueue.pollFirst();
+                Player controller = getPlayer(manaAbility.getControllerId());
+                if (controller == null || !controller.isInGame()) {
+                    continue; // ignore triggers from leaved players
+                }
+                String triggerKey = manaAbility.getSourceId() + ":" + manaAbility.getOriginalId();
+                int count = triggerCounts.merge(triggerKey, 1, Integer::sum);
+                if (count > 1) {
+                    loopingControllers.add(manaAbility.getControllerId());
+                    if (manaAbility.isOptional()) {
+                        hasOptionalRepeatingAbility = true; // optional trigger is not infinite, so do not stop with it
+                    }
+                    if (!hasOptionalRepeatingAbility && count > MAX_TRIGGERED_MANA_LOOP_COUNT) {
+                        // 104.4b
+                        // If a game that’s not using the limited range of influence option (including a two-player game)
+                        // somehow enters a “loop” of mandatory actions, repeating a sequence of events with no way to stop,
+                        // the game is a draw. Loops that contain an optional action don’t result in a draw.
+                        //
+                        // 104.4f
+                        // In a multiplayer game using the limited range of influence option, if the game somehow enters a
+                        // “loop” of mandatory actions, repeating a sequence of events with no way to stop, the game is a
+                        // draw for each player who controls an object that’s involved in that loop, as well as for each
+                        // player within the range of influence of any of those players. Only those players leave the game;
+                        // the game continues for all other players.
+                        //
+                        // 733.4.
+                        // If a loop contains only mandatory actions, the game is a draw. (See rules 104.4b and 104.4f.)
+                        informPlayers("Infinite loop of mandatory triggered mana abilities detected. The game is a draw.");
+                        for (UUID loopControllerId : loopingControllers) {
+                            setDraw(loopControllerId);
+                        }
+                        break;
+                    }
+                }
+                if (manaAbility.activate(this, false)) {
+                    manaAbility.resolve(this);
+                }
+            }
+        } finally {
+            triggeredManaAbilitiesQueue.clear();
+            resolvingTriggeredManaAbilities = false;
         }
     }
 

@@ -18,7 +18,7 @@ public final class LeylineOfMutation extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{2}{G}{G}");
 
         // If Leyline of Mutation is in your opening hand, you may begin the game with it on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
 
         // You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells that you cast.
         this.addAbility(new SimpleStaticAbility(new WUBRGInsteadEffect()));

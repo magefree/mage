@@ -108,6 +108,8 @@ public class GameState implements Serializable, Copyable<GameState> {
     private int permanentOrderNumber;
     private final Map<UUID, FilterCreaturePermanent> usePowerInsteadOfToughnessForDamageLethalityFilters = new HashMap<>();
     private Set<MageObjectReference> commandersToStay = new HashSet<>(); // commanders that do not go back to command zone
+    // 605.3c Once a player begins to activate a mana ability, that ability can't be activated again until it has resolved.
+    private Set<String> activatingManaAbilities = new HashSet<>();
     private boolean manaBurn = false;
     private boolean hasDayNight = false;
     private boolean isDaytime = true;
@@ -184,6 +186,7 @@ public class GameState implements Serializable, Copyable<GameState> {
         state.usePowerInsteadOfToughnessForDamageLethalityFilters.forEach((uuid, filter)
                 -> this.usePowerInsteadOfToughnessForDamageLethalityFilters.put(uuid, filter.copy()));
         this.commandersToStay.addAll(state.commandersToStay);
+        this.activatingManaAbilities.addAll(state.activatingManaAbilities);
         this.hasDayNight = state.hasDayNight;
         this.isDaytime = state.isDaytime;
         this.reverseTurnOrder = state.reverseTurnOrder;
@@ -226,6 +229,7 @@ public class GameState implements Serializable, Copyable<GameState> {
         simultaneousEvents.clear();
         copiedCards.clear();
         usePowerInsteadOfToughnessForDamageLethalityFilters.clear();
+        activatingManaAbilities.clear();
         permanentOrderNumber = 0;
     }
 
@@ -285,6 +289,7 @@ public class GameState implements Serializable, Copyable<GameState> {
         state.usePowerInsteadOfToughnessForDamageLethalityFilters.forEach((uuid, filter)
                 -> this.usePowerInsteadOfToughnessForDamageLethalityFilters.put(uuid, filter.copy()));
         this.commandersToStay = state.commandersToStay;
+        this.activatingManaAbilities = state.activatingManaAbilities;
         this.hasDayNight = state.hasDayNight;
         this.isDaytime = state.isDaytime;
         this.reverseTurnOrder = state.reverseTurnOrder;
@@ -1715,5 +1720,28 @@ public class GameState implements Serializable, Copyable<GameState> {
 
     public boolean getReverseTurnOrder() {
         return this.reverseTurnOrder;
+    }
+
+    private String getActivatingManaAbilityKey(Ability ability) {
+        // Use sourceId + ZCC + originalId because granted abilities (e.g. Marvin, Murderous Mimic)
+        // get a new id on each applyEffects() while keeping the same originalId on the permanent.
+        return ability.getSourceId() + ":" + getZoneChangeCounter(ability.getSourceId()) + ":" + ability.getOriginalId();
+    }
+
+    public String startActivatingManaAbility(Ability ability) {
+        String key = getActivatingManaAbilityKey(ability);
+        activatingManaAbilities.add(key);
+        return key;
+    }
+
+    public void finishActivatingManaAbility(String key) {
+        activatingManaAbilities.remove(key);
+    }
+
+    public boolean isActivatingManaAbility(Ability ability) {
+        if (activatingManaAbilities.isEmpty()) {
+            return false;
+        }
+        return activatingManaAbilities.contains(getActivatingManaAbilityKey(ability));
     }
 }
