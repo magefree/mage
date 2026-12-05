@@ -353,6 +353,7 @@ public class VerifyCardDataTest {
         }
         System.out.printf("verify cards done%n");
 
+        checkMeldSetsConsistency(allCards);
         checkWrongAbilitiesTextEnd();
 
         printMessages(outputMessages);
@@ -1976,6 +1977,7 @@ public class VerifyCardDataTest {
             checkTypes(card, ref);
             checkColors(card, ref);
             checkRarityAndBasicLands(card, ref);
+            checkMeldCard(card, ref);
             checkMissingAbilities(card, ref);
             checkWrongSymbolsInRules(card);
             if (CHECK_FILTER_FIELDS) {
@@ -2436,6 +2438,108 @@ public class VerifyCardDataTest {
         return card instanceof CardWithSpellOption
                 ? ((CardWithSpellOption) card).getSharedRules(null)
                 : card.getRules();
+    }
+
+    private void checkMeldCard(Card card, MtgJsonCard ref) {
+        if ("meld".equals(ref.layout)) {
+
+            // check back side
+            if ("b".equals(ref.side)) {
+                if (!(card instanceof MeldCard)) {
+                    fail(card, "meld", "melded back card must extend MeldCard");
+                }
+                if (!card.isNightCard()) {
+                    fail(card, "meld", "melded back card must be nightCard = true");
+                }
+                return;
+            }
+
+            // check front side
+            if (card instanceof MeldCard) {
+                fail(card, "meld", "meld front half must not extend MeldCard");
+            }
+            if (card.getMeldsToClazz() == null) {
+                fail(card, "meld", "meld front half is missing meldsToClazz");
+                return;
+            }
+
+            // check settings
+            MeldCard meldToCard = card.getMeldsToCard();
+            if (meldToCard == null) {
+                fail(card, "meld", "meld front half failed to init meldsToCard for " + card.getMeldsToClazz().getSimpleName());
+                return;
+            }
+            if (!card.getMeldsToClazz().equals(meldToCard.getClass())) {
+                fail(card, "meld", "meldsToCard class mismatch: " + meldToCard.getClass().getSimpleName()
+                        + " != " + card.getMeldsToClazz().getSimpleName());
+            }
+            String fullName = ref.getNameAsASCII();
+            if (fullName != null && fullName.contains(" // ")) {
+                String expectedMeldedName = fullName.substring(fullName.indexOf(" // ") + 4);
+                if (!expectedMeldedName.equals(meldToCard.getName())) {
+                    fail(card, "meld", "wrong meldsToClazz: got " + meldToCard.getName()
+                            + ", expected " + expectedMeldedName);
+                }
+            }
+            return;
+        }
+
+        // check wrong usage
+        if (card instanceof MeldCard) {
+            fail(card, "meld", "non-meld card must not extend MeldCard");
+        }
+        if (card.getMeldsToClazz() != null) {
+            fail(card, "meld", "non-meld card must not set meldsToClazz: " + card.getMeldsToClazz().getSimpleName());
+        }
+    }
+
+    private void checkMeldSetsConsistency(List<Card> allCards) {
+        // make sure set contains all cards and parts
+        Map<String, List<Card>> meldCardsBySet = new LinkedHashMap<>();
+        for (Card card : allCards) {
+            if (card instanceof MeldCard || card.getMeldsToClazz() != null) {
+                meldCardsBySet.computeIfAbsent(card.getExpansionSetCode(), k -> new ArrayList<>()).add(card);
+            }
+        }
+
+        for (List<Card> setCards : meldCardsBySet.values()) {
+            for (Card card : setCards) {
+                if (card.getMeldsToClazz() != null) {
+                    boolean hasMeldedCardInSet = setCards.stream()
+                            .anyMatch(other -> other.getClass().equals(card.getMeldsToClazz()));
+                    if (!hasMeldedCardInSet) {
+                        fail(card, "meld", "meldsToClazz " + card.getMeldsToClazz().getSimpleName() + " is not registered in the same set");
+                    }
+
+                    List<Card> partners = setCards.stream()
+                            .filter(other -> other != card && card.meldsWith(other))
+                            .collect(Collectors.toList());
+                    if (partners.isEmpty()) {
+                        fail(card, "meld", "no meld partner found in the same set (check meldsWithClazz)");
+                    }
+                    for (Card partner : partners) {
+                        if (!partner.meldsWith(card)) {
+                            fail(card, "meld", "asymmetric meldsWithClazz with " + partner.getName());
+                        }
+                        if (!Objects.equals(partner.getMeldsToClazz(), card.getMeldsToClazz())) {
+                            fail(card, "meld", "meldsToClazz mismatch with partner " + partner.getName()
+                                    + ": " + card.getMeldsToClazz().getSimpleName()
+                                    + " != " + (partner.getMeldsToClazz() == null ? "null" : partner.getMeldsToClazz().getSimpleName()));
+                        }
+                    }
+                } else if (card instanceof MeldCard) {
+                    long frontHalfClasses = setCards.stream()
+                            .filter(other -> card.getClass().equals(other.getMeldsToClazz()))
+                            .map(Object::getClass)
+                            .distinct()
+                            .count();
+                    if (frontHalfClasses != 2) {
+                        fail(card, "meld", "expected 2 front-half card classes melding into " + card.getName()
+                                + " in the same set, found " + frontHalfClasses);
+                    }
+                }
+            }
+        }
     }
 
     private void checkMissingAbilities(Card card, MtgJsonCard ref) {
