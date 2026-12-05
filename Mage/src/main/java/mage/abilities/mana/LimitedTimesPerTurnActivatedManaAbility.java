@@ -1,7 +1,6 @@
 
 package mage.abilities.mana;
 
-import mage.MageIdentifier;
 import mage.Mana;
 import mage.abilities.costs.Cost;
 import mage.abilities.effects.mana.AddManaFromColorChoicesEffect;
@@ -9,12 +8,10 @@ import mage.abilities.effects.mana.AddManaOfAnyColorEffect;
 import mage.abilities.effects.mana.BasicManaEffect;
 import mage.abilities.effects.mana.ManaEffect;
 import mage.constants.Zone;
-import mage.game.Game;
 import mage.util.CardUtil;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 
 /**
  * @author LevelX2, Susucr
@@ -58,14 +55,6 @@ public class LimitedTimesPerTurnActivatedManaAbility extends ActivatedManaAbilit
 
     private LimitedTimesPerTurnActivatedManaAbility(final LimitedTimesPerTurnActivatedManaAbility ability) {
         super(ability);
-    }
-
-    @Override
-    public boolean activate(Game game, Set<MageIdentifier> allowedIdentifiers, boolean noMana) {
-        if (canActivate(this.controllerId, game).canActivate()) {
-            return super.activate(game, allowedIdentifiers, noMana);
-        }
-        return false;
     }
 
     @Override

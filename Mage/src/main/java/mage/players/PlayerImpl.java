@@ -1578,29 +1578,38 @@ public abstract class PlayerImpl implements Player, Serializable {
     }
 
     protected boolean playManaAbility(ActivatedManaAbilityImpl ability, Game game) {
-        int bookmark = game.bookmarkState();
-        // 20260116 - 109.4a
-        // The controller of a mana ability is determined as though it were on the stack.
-        // Don't generate a new id because it's not necessary and breaks mana events, see #14822
-        // ability.newId();
-        ability.setControllerId(playerId);
-        if (ability.activate(game, false)) {
-            fireActivatedAbilityEvent(ability, game);
-            if (ability.resolve(game)) {
-                if (ability.isUndoPossible()) {
-                    if (storedBookmark == -1 || storedBookmark > bookmark) { // e.g. useful for undo Nykthos, Shrine to Nyx
-                        setStoredBookmark(bookmark);
-                    }
-                } else {
-                    game.removeBookmark(bookmark);
-                    resetStoredBookmark(game);
-                }
-                return true;
-            }
+        // 605.3c Once a player begins to activate a mana ability, that ability can't be activated again until it has resolved.
+        if (game.getState().isActivatingManaAbility(ability)) {
+            return false;
         }
-        // 605.3b "An activated mana ability doesn't go on the stack"
-        restoreStateKeepingStack(bookmark, ability.getRule(), game);
-        return false;
+        int bookmark = game.bookmarkState();
+        String activatingKey = game.getState().startActivatingManaAbility(ability);
+        try {
+            // 20260116 - 109.4a
+            // The controller of a mana ability is determined as though it were on the stack.
+            // Don't generate a new id because it's not necessary and breaks mana events, see #14822
+            // ability.newId();
+            ability.setControllerId(playerId);
+            if (ability.activate(game, false)) {
+                fireActivatedAbilityEvent(ability, game);
+                if (ability.resolve(game)) {
+                    if (ability.isUndoPossible()) {
+                        if (storedBookmark == -1 || storedBookmark > bookmark) { // e.g. useful for undo Nykthos, Shrine to Nyx
+                            setStoredBookmark(bookmark);
+                        }
+                    } else {
+                        game.removeBookmark(bookmark);
+                        resetStoredBookmark(game);
+                    }
+                    return true;
+                }
+            }
+            // 605.3b "An activated mana ability doesn't go on the stack"
+            restoreStateKeepingStack(bookmark, ability.getRule(), game);
+            return false;
+        } finally {
+            game.getState().finishActivatingManaAbility(activatingKey);
+        }
     }
 
     /**
