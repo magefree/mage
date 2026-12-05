@@ -155,23 +155,25 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void newId() {
-        if (!(this instanceof MageSingleton)) {
-            this.id = UUID.randomUUID();
-            getEffects().newId();
+        if (this instanceof MageSingleton) {
+            return;
+        }
+        this.id = UUID.randomUUID();
+        getEffects().newId();
 
-            for (Ability sub : getSubAbilities()) {
-                sub.newId();
-            }
+        for (Ability sub : getSubAbilities()) {
+            sub.newId();
         }
     }
 
     @Override
     public void newOriginalId() {
-        if (!(this instanceof MageSingleton)) {
-            this.id = UUID.randomUUID();
-            this.originalId = id;
-            getEffects().newId();
+        if (this instanceof MageSingleton) {
+            return;
         }
+        this.id = UUID.randomUUID();
+        this.originalId = id;
+        getEffects().newId();
     }
 
     @Override
@@ -206,6 +208,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public boolean resolve(Game game) {
+        this.makeSureNonSingletonClass();
         boolean result = true;
         //20100716 - 117.12
         if (checkIfClause(game)) {
@@ -283,6 +286,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public boolean activate(Game game, Set<MageIdentifier> allowedIdentifiers, boolean noMana) {
+        this.makeSureNonSingletonClass();
         Player controller = game.getPlayer(this.getControllerId());
         if (controller == null) {
             return false;
@@ -904,8 +908,17 @@ public abstract class AbilityImpl implements Ability {
         return getControllerId();
     }
 
+    protected void makeSureNonSingletonClass() {
+        if (this instanceof MageSingleton) {
+            throw new IllegalStateException("Wrong code usage: can't modify MageSingleton ability - " + this.getClass().getName());
+        }
+    }
+
     @Override
     public void setControllerId(UUID controllerId) {
+        if (this instanceof MageSingleton) {
+            return;
+        }
         this.controllerId = controllerId;
         for (Watcher watcher : getWatchers()) {
             watcher.setControllerId(controllerId);
@@ -925,11 +938,15 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void setSourceId(UUID sourceId) {
-        if (this.sourceId == null) {
-            this.sourceId = sourceId;
-        } else if (!(this instanceof MageSingleton)) {
-            this.sourceId = sourceId;
+        if (this instanceof MageSingleton) {
+            // singleton abilities still need a non-null sourceId for ContinuousEffectsList.addEffect
+            // and ContinuousEffects.setControllerForEffect
+            if (this.sourceId == null) {
+                this.sourceId = sourceId;
+            }
+            return;
         }
+        this.sourceId = sourceId;
         if (subAbilities != null) {
             for (Ability subAbility : subAbilities) {
                 subAbility.setSourceId(sourceId);
@@ -938,7 +955,6 @@ public abstract class AbilityImpl implements Ability {
         for (Watcher watcher : getWatchers()) {
             watcher.setSourceId(sourceId);
         }
-
     }
 
     @Override
@@ -969,6 +985,7 @@ public abstract class AbilityImpl implements Ability {
     }
 
     public void setCostsTag(String tag, Object value) {
+        this.makeSureNonSingletonClass();
         if (costsTagMap == null) {
             costsTagMap = new HashMap<>();
         }
@@ -1012,6 +1029,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public Ability addWatcher(Watcher watcher) {
+        this.makeSureNonSingletonClass();
         watcher.setSourceId(this.sourceId);
         watcher.setControllerId(this.controllerId);
         getWatchers().add(watcher);
@@ -1029,6 +1047,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void addSubAbility(Ability ability) {
+        this.makeSureNonSingletonClass();
         if (subAbilities == null) {
             subAbilities = new ArrayList<>();
         }
@@ -1043,6 +1062,7 @@ public abstract class AbilityImpl implements Ability {
     }
 
     public void appendToRule(String appendToRule) {
+        this.makeSureNonSingletonClass();
         this.appendToRule = appendToRule;
     }
 
@@ -1114,6 +1134,7 @@ public abstract class AbilityImpl implements Ability {
     }
 
     public void addCost(Cost cost, int index) {
+        this.makeSureNonSingletonClass();
         if (cost == null) {
             return;
         }
@@ -1140,6 +1161,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void addManaCostsToPay(ManaCost manaCost) {
+        this.makeSureNonSingletonClass();
         if (manaCost == null) {
             return;
         }
@@ -1213,6 +1235,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void addTarget(Target target) {
+        this.makeSureNonSingletonClass();
         // verify check
         if (target instanceof TargetCardInLibrary
                 || (target instanceof TargetCard && target.getZone().equals(Zone.LIBRARY))) {
@@ -1256,6 +1279,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void addMode(Mode mode) {
+        this.makeSureNonSingletonClass();
         getModes().addMode(mode);
 
         // runtime check: modes must have good settings
@@ -1496,9 +1520,8 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public Ability setRuleAtTheTop(boolean ruleAtTheTop) {
-        if (!(this instanceof MageSingleton)) {
-            this.ruleAtTheTop = ruleAtTheTop;
-        }
+        this.makeSureNonSingletonClass();
+        this.ruleAtTheTop = ruleAtTheTop;
         return this;
     }
 
@@ -1509,9 +1532,10 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public Ability setRuleVisible(boolean ruleVisible) {
-        if (!(this instanceof MageSingleton)) { // prevent to change singletons
-            this.ruleVisible = ruleVisible;
+        if (this instanceof MageSingleton) {
+            return this;
         }
+        this.ruleVisible = ruleVisible;
         return this;
     }
 
@@ -1522,6 +1546,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void setAdditionalCostsRuleVisible(boolean ruleAdditionalCostsVisible) {
+        this.makeSureNonSingletonClass();
         this.ruleAdditionalCostsVisible = ruleAdditionalCostsVisible;
     }
 
@@ -1532,12 +1557,14 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public Ability setAbilityWord(AbilityWord abilityWord) {
+        this.makeSureNonSingletonClass();
         this.abilityWord = abilityWord;
         return this;
     }
 
     @Override
     public Ability withFlavorWord(String flavorWord) {
+        this.makeSureNonSingletonClass();
         this.flavorWord = flavorWord;
         return this;
     }
@@ -1555,12 +1582,14 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public Ability withFirstModeFlavorWord(String flavorWord) {
+        this.makeSureNonSingletonClass();
         this.modes.getMode().withFlavorWord(flavorWord);
         return this;
     }
 
     @Override
     public Ability withFirstModeCost(Cost cost) {
+        this.makeSureNonSingletonClass();
         this.modes.getMode().withCost(cost);
         return this;
     }
@@ -1716,6 +1745,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void setWorksFaceDown(boolean worksFaceDown) {
+        this.makeSureNonSingletonClass();
         this.worksFaceDown = worksFaceDown;
     }
 
@@ -1726,6 +1756,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void setWorksPhasedOut(boolean worksPhasedOut) {
+        this.makeSureNonSingletonClass();
         this.worksPhasedOut = worksPhasedOut;
     }
 
@@ -1789,12 +1820,16 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void setSourceObjectZoneChangeCounter(int sourceObjectZoneChangeCounter) {
+        this.makeSureNonSingletonClass();
         this.sourceObjectZoneChangeCounter = sourceObjectZoneChangeCounter;
     }
 
     @Override
     public void initSourceObjectZoneChangeCounter(Game game, boolean force) {
-        if (!(this instanceof MageSingleton) && (force || sourceObjectZoneChangeCounter == 0)) {
+        if (this instanceof MageSingleton) {
+            return;
+        }
+        if (force || sourceObjectZoneChangeCounter == 0) {
             setSourceObjectZoneChangeCounter(getCurrentSourceObjectZoneChangeCounter(game));
         }
     }
@@ -1822,6 +1857,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void setSourcePermanentTransformCount(Game game) {
+        this.makeSureNonSingletonClass();
         Permanent permanent = getSourcePermanentOrLKI(game);
         if (permanent != null) {
             this.sourcePermanentTransformCount = permanent.getTransformCount();
@@ -1845,6 +1881,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public void setCanFizzle(boolean canFizzle) {
+        this.makeSureNonSingletonClass();
         this.canFizzle = canFizzle;
     }
 
@@ -1855,12 +1892,14 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public Ability withCanBeCopied(boolean canBeCopied) {
+        this.makeSureNonSingletonClass();
         this.canBeCopied = canBeCopied;
         return this;
     }
 
     @Override
     public AbilityImpl setTargetAdjuster(TargetAdjuster targetAdjuster) {
+        this.makeSureNonSingletonClass();
         if (targetAdjuster == null) {
             this.targetAdjuster = null;
             return this;
@@ -1887,6 +1926,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public AbilityImpl setCostAdjuster(CostAdjuster costAdjuster) {
+        this.makeSureNonSingletonClass();
         this.costAdjuster = costAdjuster;
         return this;
     }
@@ -1924,6 +1964,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public Ability addHint(Hint hint) {
+        this.makeSureNonSingletonClass();
         this.hints.add(hint);
         return this;
     }
@@ -1933,6 +1974,7 @@ public abstract class AbilityImpl implements Ability {
      */
     @Override
     public void setModeTag(String tag) {
+        this.makeSureNonSingletonClass();
         if (getModes().getMode() != null) {
             getModes().getMode().setModeTag(tag);
         }
@@ -1956,6 +1998,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public Ability addCustomOutcome(Outcome customOutcome) {
+        this.makeSureNonSingletonClass();
         this.customOutcome = customOutcome;
         return this;
     }
@@ -1985,6 +2028,7 @@ public abstract class AbilityImpl implements Ability {
 
     @Override
     public AbilityImpl setIdentifier(MageIdentifier identifier) {
+        this.makeSureNonSingletonClass();
         this.identifier = identifier;
         return this;
     }
