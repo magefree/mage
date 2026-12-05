@@ -1,14 +1,19 @@
 package org.mage.plugins.card.images;
 
 import mage.cards.Card;
+import mage.cards.CardGraphicInfo;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.MeldCard;
+import mage.cards.ModalDoubleFacedCard;
+import mage.cards.TransformingDoubleFacedCard;
 import mage.cards.repository.CardInfo;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.remote.XmageURLConnection;
 import mage.client.util.GUISizeHelper;
 import mage.constants.CardType;
 import mage.constants.Rarity;
+import mage.constants.SubType;
 import net.java.truevfs.access.TFile;
 import net.java.truevfs.access.TFileInputStream;
 import net.java.truevfs.access.TFileOutputStream;
@@ -79,7 +84,7 @@ import java.util.zip.ZipFile;
  * - tests read only storage (e.g. Program Files on Windows);
  * - tests archive changed by another program while download runs;
  * - tests images reading by a game while download runs (no errors, no locks, periodic archives save);
- * - TODO: tests double faced cards (second side added two times, need cards database);
+ * - tests double faced (transforming and modal) and meld cards (single entry per side, exact collector numbers, various art);
  * - tests dialog re-open while a cancelled download is finishing (lists reload waits the finish, cancel is not reset);
  * - tests errors on download finish (dialog's controls must be enabled after any errors);
  *
@@ -584,6 +589,111 @@ public class DownloadPicturesServiceTest {
     }
 
     @Test
+    public void test_Check_DoubleFacedCards_BothSidesQueuedOnce() throws Exception {
+        // transforming DFCs (single art + multiple printings with various art) and modal DFCs (permanent//permanent + spell//land)
+        // must queue each side once with the card's exact collector number and without database lookups
+        List<CardInfo> cards = Arrays.asList(
+                new CardInfo(new TestTransformingCard("Day Card", "Night Card", "TS1", "1", true)),
+                new CardInfo(new TestTransformingCard("Day Card", "Night Card", "TS1", "2a", true)),
+                new CardInfo(new TestTransformingCard("Single Day", "Single Night", "TS1", "3", false)),
+                new CardInfo(new TestModalCard("Modal Perm Front", CardType.CREATURE, "{1}{W}", "Modal Perm Back", CardType.LAND, "", "TS1", "10", false)),
+                new CardInfo(new TestModalCard("Modal Spell Front", CardType.INSTANT, "{U}", "Modal Spell Back", CardType.LAND, "", "TS1", "11", false))
+        );
+        // front side already saved: must be skipped while its missing back side is still queued once
+        writeImageFile("TS1", "Single Day", IMAGE_SIZE_BYTES);
+
+        List<CardDownloadData> missingCards = nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, false));
+        Assert.assertEquals("each missing face must appear exactly once", Arrays.asList(
+                "TS1/1/Day Card/second=false/variousArt=true",
+                "TS1/1/Night Card/second=true/variousArt=true",
+                "TS1/10/Modal Perm Back/second=true/variousArt=false",
+                "TS1/10/Modal Perm Front/second=false/variousArt=false",
+                "TS1/11/Modal Spell Back/second=true/variousArt=false",
+                "TS1/11/Modal Spell Front/second=false/variousArt=false",
+                "TS1/2a/Day Card/second=false/variousArt=true",
+                "TS1/2a/Night Card/second=true/variousArt=true",
+                "TS1/3/Single Night/second=true/variousArt=false"
+        ), formatCards(missingCards));
+
+        TestDownloadService service = runDownload(missingCards, 0);
+        Assert.assertEquals("all front and back images must be saved in TS1.zip", 10, countZipEntries(new File(imagesDir, "TS1.zip"), "TS1/"));
+        assertNoTempFiles();
+        assertMissing(service, 0);
+
+        Assert.assertTrue("no missing images after download",
+                nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, false)).isEmpty());
+
+        List<CardDownloadData> redownloadCards = nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, true));
+        Assert.assertEquals("forced re-download must include every face once", Arrays.asList(
+                "TS1/1/Day Card/second=false/variousArt=true",
+                "TS1/1/Night Card/second=true/variousArt=true",
+                "TS1/10/Modal Perm Back/second=true/variousArt=false",
+                "TS1/10/Modal Perm Front/second=false/variousArt=false",
+                "TS1/11/Modal Spell Back/second=true/variousArt=false",
+                "TS1/11/Modal Spell Front/second=false/variousArt=false",
+                "TS1/2a/Day Card/second=false/variousArt=true",
+                "TS1/2a/Night Card/second=true/variousArt=true",
+                "TS1/3/Single Day/second=false/variousArt=false",
+                "TS1/3/Single Night/second=true/variousArt=false"
+        ), formatCards(redownloadCards));
+    }
+
+    @Test
+    public void test_Check_MeldCards_FrontHalvesAndMeldedCardQueuedOnce() throws Exception {
+        // meld cards are loaded directly alongside their front halves (CardCriteria.nightCard(null));
+        // both front halves and the melded card itself must each be queued once with their own collector numbers
+        TestMeldCard meldedSingle = new TestMeldCard("Melded Creature", "TS1", "15b", false);
+        TestMeldCard meldedArt1 = new TestMeldCard("Variant Melded", "TS1", "101b", true);
+        TestMeldCard meldedArt2 = new TestMeldCard("Variant Melded", "TS1", "201b", true);
+        List<CardInfo> cards = Arrays.asList(
+                new CardInfo(new TestMeldFrontCard("Meld Half A", "TS1", "15a", false, meldedSingle)),
+                new CardInfo(new TestMeldFrontCard("Meld Half B", "TS1", "28", false, meldedSingle)),
+                new CardInfo(meldedSingle),
+                new CardInfo(new TestMeldFrontCard("Variant Half A", "TS1", "101a", true, meldedArt1)),
+                new CardInfo(new TestMeldFrontCard("Variant Half B", "TS1", "102", true, meldedArt1)),
+                new CardInfo(meldedArt1),
+                new CardInfo(new TestMeldFrontCard("Variant Half A", "TS1", "201a", true, meldedArt2)),
+                new CardInfo(new TestMeldFrontCard("Variant Half B", "TS1", "202", true, meldedArt2)),
+                new CardInfo(meldedArt2)
+        );
+        // one front half already saved: must be skipped while its partner and melded card are still queued
+        writeImageFile("TS1", "Meld Half A", IMAGE_SIZE_BYTES);
+
+        List<CardDownloadData> missingCards = nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, false));
+        Assert.assertEquals("each missing front half and melded card must appear exactly once", Arrays.asList(
+                "TS1/101a/Variant Half A/second=false/variousArt=true",
+                "TS1/101b/Variant Melded/second=false/variousArt=true",
+                "TS1/102/Variant Half B/second=false/variousArt=true",
+                "TS1/15b/Melded Creature/second=false/variousArt=false",
+                "TS1/201a/Variant Half A/second=false/variousArt=true",
+                "TS1/201b/Variant Melded/second=false/variousArt=true",
+                "TS1/202/Variant Half B/second=false/variousArt=true",
+                "TS1/28/Meld Half B/second=false/variousArt=false"
+        ), formatCards(missingCards));
+
+        TestDownloadService service = runDownload(missingCards, 0);
+        Assert.assertEquals("all front halves and melded cards must be saved in TS1.zip", 9, countZipEntries(new File(imagesDir, "TS1.zip"), "TS1/"));
+        assertNoTempFiles();
+        assertMissing(service, 0);
+
+        Assert.assertTrue("no missing images after download",
+                nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, false)).isEmpty());
+
+        List<CardDownloadData> redownloadCards = nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, true));
+        Assert.assertEquals("forced re-download must include every front half and melded card once", Arrays.asList(
+                "TS1/101a/Variant Half A/second=false/variousArt=true",
+                "TS1/101b/Variant Melded/second=false/variousArt=true",
+                "TS1/102/Variant Half B/second=false/variousArt=true",
+                "TS1/15a/Meld Half A/second=false/variousArt=false",
+                "TS1/15b/Melded Creature/second=false/variousArt=false",
+                "TS1/201a/Variant Half A/second=false/variousArt=true",
+                "TS1/201b/Variant Melded/second=false/variousArt=true",
+                "TS1/202/Variant Half B/second=false/variousArt=true",
+                "TS1/28/Meld Half B/second=false/variousArt=false"
+        ), formatCards(redownloadCards));
+    }
+
+    @Test
     public void test_BrokenArchive_DeletedOnCheck() throws Exception {
         // not a zip file at all
         File brokenZip = new File(imagesDir, "TS1.zip");
@@ -1066,6 +1176,18 @@ public class DownloadPicturesServiceTest {
         }
     }
 
+    private static List<CardDownloadData> nonTokenCards(List<CardDownloadData> cards) {
+        return cards.stream().filter(card -> !card.isToken()).collect(Collectors.toList());
+    }
+
+    private static List<String> formatCards(List<CardDownloadData> cards) {
+        return cards.stream()
+                .map(card -> String.format("%s/%s/%s/second=%s/variousArt=%s",
+                        card.getSet(), card.getCollectorId(), card.getName(), card.isSecondSide(), card.getUsesVariousArt()))
+                .sorted()
+                .collect(Collectors.toList());
+    }
+
     private static class TestCard extends CardImpl {
 
         TestCard(String name, String setCode, String cardNumber) {
@@ -1079,6 +1201,85 @@ public class DownloadPicturesServiceTest {
         @Override
         public Card copy() {
             return new TestCard(this);
+        }
+    }
+
+    private static class TestTransformingCard extends TransformingDoubleFacedCard {
+
+        TestTransformingCard(String frontName, String backName, String setCode, String cardNumber, boolean usesVariousArt) {
+            super(UUID.randomUUID(),
+                    new CardSetInfo(frontName, setCode, cardNumber, Rarity.RARE, new CardGraphicInfo(null, usesVariousArt)),
+                    new CardType[]{CardType.CREATURE}, new SubType[]{}, "{1}",
+                    backName,
+                    new CardType[]{CardType.CREATURE}, new SubType[]{}, "B");
+        }
+
+        private TestTransformingCard(final TestTransformingCard card) {
+            super(card);
+        }
+
+        @Override
+        public TestTransformingCard copy() {
+            return new TestTransformingCard(this);
+        }
+    }
+
+    private static class TestModalCard extends ModalDoubleFacedCard {
+
+        TestModalCard(String frontName, CardType frontType, String frontCost,
+                      String backName, CardType backType, String backCost,
+                      String setCode, String cardNumber, boolean usesVariousArt) {
+            super(UUID.randomUUID(),
+                    new CardSetInfo(frontName, setCode, cardNumber, Rarity.RARE, new CardGraphicInfo(null, usesVariousArt)),
+                    new CardType[]{frontType}, new SubType[]{}, frontCost,
+                    backName,
+                    new CardType[]{backType}, new SubType[]{}, backCost);
+        }
+
+        private TestModalCard(final TestModalCard card) {
+            super(card);
+        }
+
+        @Override
+        public TestModalCard copy() {
+            return new TestModalCard(this);
+        }
+    }
+
+    private static class TestMeldCard extends MeldCard {
+
+        TestMeldCard(String name, String setCode, String cardNumber, boolean usesVariousArt) {
+            super(UUID.randomUUID(),
+                    new CardSetInfo(name, setCode, cardNumber, Rarity.MYTHIC, new CardGraphicInfo(null, usesVariousArt)),
+                    new CardType[]{CardType.CREATURE}, "");
+        }
+
+        private TestMeldCard(final TestMeldCard card) {
+            super(card);
+        }
+
+        @Override
+        public TestMeldCard copy() {
+            return new TestMeldCard(this);
+        }
+    }
+
+    private static class TestMeldFrontCard extends CardImpl {
+
+        TestMeldFrontCard(String name, String setCode, String cardNumber, boolean usesVariousArt, MeldCard meldsToCard) {
+            super(UUID.randomUUID(),
+                    new CardSetInfo(name, setCode, cardNumber, Rarity.RARE, new CardGraphicInfo(null, usesVariousArt)),
+                    new CardType[]{CardType.CREATURE}, "{2}");
+            this.meldsToCard = meldsToCard;
+        }
+
+        private TestMeldFrontCard(final TestMeldFrontCard card) {
+            super(card);
+        }
+
+        @Override
+        public Card copy() {
+            return new TestMeldFrontCard(this);
         }
     }
 }
