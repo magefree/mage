@@ -1,6 +1,7 @@
 
 package mage.cards.e;
 
+import java.util.Collections;
 import java.util.UUID;
 import mage.MageInt;
 import mage.abilities.TriggeredAbilityImpl;
@@ -37,6 +38,7 @@ public final class ErayoSoratamiAscendant extends CardImpl {
 
         this.flipCard = true;
         this.flipCardName = "Erayo's Essence";
+        this.flipCardTypes = Collections.singletonList(CardType.ENCHANTMENT);
 
         // Flying
         this.addAbility(FlyingAbility.getInstance());

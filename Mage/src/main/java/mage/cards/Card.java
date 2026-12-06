@@ -67,6 +67,10 @@ public interface Card extends MageObject, Ownerable {
 
     String getFlipCardName();
 
+    default List<CardType> getFlipCardTypes() {
+        return getCardType();
+    }
+
     boolean isTransformable();
 
     Card getSecondCardFace();

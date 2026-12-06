@@ -112,11 +112,15 @@ public class CardInfo {
     @DatabaseField
     protected String doubleFacedSecondSideName;
     @DatabaseField
+    protected String alternativeTypes;
+    @DatabaseField
+    protected String alternativeSupertypes;
+    @DatabaseField
     protected String meldsToCardName;
     @DatabaseField
     protected boolean isExtraDeckCard;
 
-    // if you add new field with card side name then update CardRepository.addNewNames too
+    // if you add new field with card side name then update CardInfo.getAlternativeName and CardRepository.NAME_QUERY_COLUMNS too
 
     public enum ManaCostSide {
         LEFT, RIGHT, ALL
@@ -141,6 +145,12 @@ public class CardInfo {
 
         this.flipCard = card.isFlipCard();
         this.flipCardName = card.getFlipCardName();
+        this.alternativeTypes = "";
+        this.alternativeSupertypes = "";
+        if (card.isFlipCard() && card.getFlipCardName() != null && !card.getFlipCardName().isEmpty()) {
+            this.setAlternativeTypes(card.getFlipCardTypes());
+            this.setAlternativeSuperTypes(card.getSuperType());
+        }
 
         Card meldToCard = card.getMeldsToCard();
         if (meldToCard != null) {
@@ -152,13 +162,19 @@ public class CardInfo {
 
         if (card instanceof CardWithSpellOption) {
             this.cardWithSpellOption = true;
-            this.spellOptionCardName = ((CardWithSpellOption) card).getSpellCard().getName();
+            SpellOptionCard spellCard = ((CardWithSpellOption) card).getSpellCard();
+            this.spellOptionCardName = spellCard.getName();
+            this.setAlternativeTypes(spellCard.getCardType());
+            this.setAlternativeSuperTypes(spellCard.getSuperType());
         }
 
         if (card instanceof DoubleFacedCard) {
             this.doubleFacedCard = true;
             this.modalDoubleFacedCard = card instanceof ModalDoubleFacedCard;
-            this.doubleFacedSecondSideName = ((DoubleFacedCard) card).getRightHalfCard().getName();
+            DoubleFacedCardHalf rightHalf = ((DoubleFacedCard) card).getRightHalfCard();
+            this.doubleFacedSecondSideName = rightHalf.getName();
+            this.setAlternativeTypes(rightHalf.getCardType());
+            this.setAlternativeSuperTypes(rightHalf.getSuperType());
         }
 
         if (card.getFrameStyle() != null) {
@@ -479,6 +495,87 @@ public class CardInfo {
 
     public String getDoubleFacedSecondSideName() {
         return doubleFacedSecondSideName;
+    }
+
+    public String getAlternativeName() {
+        if (doubleFacedSecondSideName != null && !doubleFacedSecondSideName.isEmpty()) {
+            return doubleFacedSecondSideName;
+        }
+        if (spellOptionCardName != null && !spellOptionCardName.isEmpty()) {
+            return spellOptionCardName;
+        }
+        if (flipCardName != null && !flipCardName.isEmpty()) {
+            return flipCardName;
+        }
+        return null;
+    }
+
+    public final List<CardType> getAlternativeTypes() {
+        if (this.alternativeTypes == null || this.alternativeTypes.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<CardType> list = new ArrayList<>();
+        for (String type : this.alternativeTypes.split(SEPARATOR)) {
+            try {
+                list.add(CardType.valueOf(type));
+            } catch (IllegalArgumentException e) {
+            }
+        }
+        return list;
+    }
+
+    public final void setAlternativeTypes(List<CardType> types) {
+        StringBuilder sb = new StringBuilder();
+        for (CardType item : types) {
+            sb.append(item.name()).append(SEPARATOR);
+        }
+        this.alternativeTypes = sb.toString();
+    }
+
+    public final List<SuperType> getAlternativeSupertypes() {
+        if (this.alternativeSupertypes == null || this.alternativeSupertypes.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<SuperType> list = new ArrayList<>();
+        for (String type : this.alternativeSupertypes.split(SEPARATOR)) {
+            try {
+                list.add(SuperType.valueOf(type));
+            } catch (IllegalArgumentException e) {
+            }
+        }
+        return list;
+    }
+
+    public final void setAlternativeSuperTypes(List<SuperType> superTypes) {
+        StringBuilder sb = new StringBuilder();
+        for (SuperType item : superTypes) {
+            sb.append(item.name()).append(SEPARATOR);
+        }
+        this.alternativeSupertypes = sb.toString();
+    }
+
+    boolean hasType(CardType type) {
+        return hasSerializedToken(this.types, type.name());
+    }
+
+    boolean hasSupertype(SuperType superType) {
+        return hasSerializedToken(this.supertypes, superType.name());
+    }
+
+    boolean hasAlternativeType(CardType type) {
+        return hasSerializedToken(this.alternativeTypes, type.name());
+    }
+
+    boolean hasAlternativeSupertype(SuperType superType) {
+        return hasSerializedToken(this.alternativeSupertypes, superType.name());
+    }
+
+    private static boolean hasSerializedToken(String serialized, String token) {
+        if (serialized == null || serialized.isEmpty()) {
+            return false;
+        }
+        String withSep = token + SEPARATOR;
+        return serialized.startsWith(withSep) || serialized.contains(SEPARATOR + withSep);
     }
 
     @Override
