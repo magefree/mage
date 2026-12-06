@@ -50,7 +50,7 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
     protected SpellAbility spellAbility;
     protected boolean flipCard;
     protected String flipCardName;
-    protected List<CardType> flipCardTypes;
+    protected List<CardType> flipCardTypes = new ArrayList<>();
     protected boolean morphCard;
     protected boolean extraDeckCard = false;
 
@@ -137,9 +137,7 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
         spellAbility = null; // will be set on first getSpellAbility call if card has one
         flipCard = card.flipCard;
         flipCardName = card.flipCardName;
-        if (card.flipCardTypes != null) {
-            flipCardTypes = new ArrayList<>(card.flipCardTypes);
-        }
+        this.flipCardTypes.addAll(card.flipCardTypes);
         morphCard = card.morphCard;
         extraDeckCard = card.extraDeckCard;
     }
@@ -735,7 +733,7 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
 
     @Override
     public List<CardType> getFlipCardTypes() {
-        return flipCardTypes != null ? flipCardTypes : getCardType();
+        return !flipCardTypes.isEmpty() ? flipCardTypes : getCardType();
     }
 
     @Override

@@ -1,7 +1,6 @@
 
 package mage.cards.k;
 
-import java.util.Arrays;
 import java.util.UUID;
 import mage.MageInt;
 import mage.abilities.Ability;
@@ -38,7 +37,7 @@ public final class KuonOgreAscendant extends CardImpl {
 
         this.flipCard = true;
         this.flipCardName = "Kuon's Essence";
-        this.flipCardTypes = Arrays.asList(CardType.ENCHANTMENT);
+        this.flipCardTypes.add(CardType.ENCHANTMENT);
 
         // At the beginning of the end step, if three or more creatures died this turn, flip Kuon, Ogre Ascendant.
         this.addAbility(new BeginningOfEndStepTriggeredAbility(

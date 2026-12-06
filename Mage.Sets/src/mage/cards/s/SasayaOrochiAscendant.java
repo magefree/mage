@@ -45,7 +45,7 @@ public final class SasayaOrochiAscendant extends CardImpl {
 
         this.flipCard = true;
         this.flipCardName = "Sasaya's Essence";
-        this.flipCardTypes = Arrays.asList(CardType.ENCHANTMENT);
+        this.flipCardTypes.add(CardType.ENCHANTMENT);
 
         // Reveal your hand: If you have seven or more land cards in your hand, flip Sasaya, Orochi Ascendant.
         Effect effect = new SasayaOrochiAscendantFlipEffect();

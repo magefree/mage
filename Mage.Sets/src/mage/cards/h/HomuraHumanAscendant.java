@@ -1,7 +1,7 @@
 
 package mage.cards.h;
 
-import java.util.*;
+import java.util.UUID;
 
 import mage.MageInt;
 import mage.abilities.Ability;
@@ -47,7 +47,7 @@ public final class HomuraHumanAscendant extends CardImpl {
         this.toughness = new MageInt(4);
         this.flipCard = true;
         this.flipCardName = "Homura's Essence";
-        this.flipCardTypes = Arrays.asList(CardType.ENCHANTMENT);
+        this.flipCardTypes.add(CardType.ENCHANTMENT);
 
         // Homura, Human Ascendant can't block.
         this.addAbility(new CantBlockAbility());
