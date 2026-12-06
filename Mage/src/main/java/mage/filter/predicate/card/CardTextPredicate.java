@@ -2,7 +2,7 @@ package mage.filter.predicate.card;
 
 import mage.cards.Card;
 import mage.cards.CardWithSpellOption;
-import mage.cards.ModalDoubleFacedCard;
+import mage.cards.DoubleFacedCard;
 import mage.cards.SplitCard;
 import mage.cards.mock.MockCard;
 import mage.constants.SubType;
@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * Special predicate to search cards in deck editor
@@ -69,33 +68,58 @@ public class CardTextPredicate implements Predicate<Card> {
 
         // name: need all tokens
         if (inNames) {
-            String fullName = input.getName();
+            List<String> fullNames = new ArrayList<>();
+
+            // from main
             if (input instanceof MockCard) {
-                fullName = ((MockCard) input).getFullName(true);
-            } else if (input instanceof ModalDoubleFacedCard) {
-                fullName = input.getName() + MockCard.MODAL_DOUBLE_FACES_NAME_SEPARATOR + ((ModalDoubleFacedCard) input).getRightHalfCard().getName();
+                fullNames.add(((MockCard) input).getFullName(true));
+            } else if (input instanceof DoubleFacedCard) {
+                fullNames.add(input.getName() + MockCard.MODAL_DOUBLE_FACES_NAME_SEPARATOR + ((DoubleFacedCard) input).getRightHalfCard().getName());
             } else if (input instanceof CardWithSpellOption) {
-                fullName = input.getName() + MockCard.CARD_WITH_SPELL_OPTION_NAME_SEPARATOR + ((CardWithSpellOption) input).getSpellCard().getName();
+                fullNames.add(input.getName() + MockCard.CARD_WITH_SPELL_OPTION_NAME_SEPARATOR + ((CardWithSpellOption) input).getSpellCard().getName());
+            } else {
+                fullNames.add(input.getName());
             }
-            if (textHasTokens(fullName, true)) {
+
+            // from parts
+            if (input.getSecondCardFace() != null) {
+                fullNames.add(input.getSecondCardFace().getName());
+            }
+            if (input.getFlipCardName() != null) {
+                fullNames.add(input.getFlipCardName());
+            }
+            if (input.getMeldsToCard() != null) {
+                fullNames.add(input.getMeldsToCard().getName());
+            }
+
+            // result
+            if (textHasTokens(String.join("@", fullNames), true)) {
                 return saveAndReturnUniqueFind(input);
             }
         }
 
         // rules: need all tokens
         if (inRules) {
+            // from main
             List<String> fullRules = new ArrayList<>(input.getRules(game));
+
+            // from parts
             if (input instanceof SplitCard) {
                 fullRules.addAll(((SplitCard) input).getLeftHalfCard().getRules(game));
                 fullRules.addAll(((SplitCard) input).getRightHalfCard().getRules(game));
-            }
-            if (input instanceof ModalDoubleFacedCard) {
-                fullRules.addAll(((ModalDoubleFacedCard) input).getLeftHalfCard().getRules(game));
-                fullRules.addAll(((ModalDoubleFacedCard) input).getRightHalfCard().getRules(game));
-            }
-            if (input instanceof CardWithSpellOption) {
+            } else if (input instanceof DoubleFacedCard) {
+                fullRules.addAll(((DoubleFacedCard) input).getLeftHalfCard().getRules(game));
+                fullRules.addAll(((DoubleFacedCard) input).getRightHalfCard().getRules(game));
+            } else if (input instanceof CardWithSpellOption) {
                 fullRules.addAll(((CardWithSpellOption) input).getSpellCard().getRules(game));
+            } else if (input.getSecondCardFace() != null) {
+                fullRules.addAll(input.getSecondCardFace().getRules(game));
             }
+            if (input.getMeldsToCard() != null) {
+                fullRules.addAll(input.getMeldsToCard().getRules(game));
+            }
+
+            // result
             if (textHasTokens(String.join("@", fullRules), true)) {
                 return saveAndReturnUniqueFind(input);
             }
@@ -104,8 +128,27 @@ public class CardTextPredicate implements Predicate<Card> {
         // types: need all tokens
         if (inTypes) {
             List<String> fullTypes = new ArrayList<>();
-            fullTypes.addAll(input.getSubtype(game).stream().map(SubType::toString).collect(Collectors.toList()));
-            fullTypes.addAll(input.getSuperType(game).stream().map(SuperType::toString).collect(Collectors.toList()));
+
+            // from main
+            addTypes(input, game, fullTypes);
+
+            // from parts
+            if (input instanceof SplitCard) {
+                addTypes(((SplitCard) input).getLeftHalfCard(), game, fullTypes);
+                addTypes(((SplitCard) input).getRightHalfCard(), game, fullTypes);
+            } else if (input instanceof DoubleFacedCard) {
+                addTypes(((DoubleFacedCard) input).getLeftHalfCard(), game, fullTypes);
+                addTypes(((DoubleFacedCard) input).getRightHalfCard(), game, fullTypes);
+            } else if (input instanceof CardWithSpellOption) {
+                addTypes(((CardWithSpellOption) input).getSpellCard(), game, fullTypes);
+            } else if (input.getSecondCardFace() != null) {
+                addTypes(input.getSecondCardFace(), game, fullTypes);
+            }
+            if (input.getMeldsToCard() != null) {
+                addTypes(input.getMeldsToCard(), game, fullTypes);
+            }
+
+            // result
             if (textHasTokens(String.join("@", fullTypes), true)) {
                 return saveAndReturnUniqueFind(input);
             }
@@ -113,6 +156,15 @@ public class CardTextPredicate implements Predicate<Card> {
 
         // not found
         return false;
+    }
+
+    private static void addTypes(Card card, Game game, List<String> target) {
+        for (SubType subType : card.getSubtype(game)) {
+            target.add(subType.toString());
+        }
+        for (SuperType superType : card.getSuperType(game)) {
+            target.add(superType.toString());
+        }
     }
 
     private boolean saveAndReturnUniqueFind(Card card) {
