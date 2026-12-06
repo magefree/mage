@@ -134,9 +134,11 @@ public class DownloadPicturesServiceTest {
         List<String> readErrors = Collections.synchronizedList(new ArrayList<>());
         AtomicInteger foundNewImages = new AtomicInteger();
         AtomicInteger zipSaves = new AtomicInteger();
+        // stop via flag instead of Thread.interrupt() so TrueVFS NIO reads do not fail with ClosedByInterruptException
+        AtomicBoolean stopReading = new AtomicBoolean(false);
         Thread reader = new Thread(() -> {
             long lastSize = zipSizeBefore;
-            while (!Thread.currentThread().isInterrupted()) {
+            while (!stopReading.get()) {
                 try {
                     Assert.assertEquals("old image must be readable", IMAGE_SIZE_BYTES, readImageFile("OLD", "Old card"));
                     Assert.assertEquals("missing image must be missing", -1, readImageFile("TS1", "Unknown card"));
@@ -158,7 +160,7 @@ public class DownloadPicturesServiceTest {
         try {
             service = runDownload(cards(imagesPerSet), 1000);
         } finally {
-            reader.interrupt();
+            stopReading.set(true);
             reader.join();
         }
 
