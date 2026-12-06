@@ -835,4 +835,122 @@ public class RowanScionOfWarTest extends CardTestPlayerBase {
         assertLife(playerB, 20 - 3);
         assertExileCount(playerA, "Cut // Ribbons", 1);
     }
+
+    @Test
+    public void test_LifeLostAfterActivationDoesNotIncreaseDiscount() {
+        // Rowan, Scion of War:
+        // The value of X is determined only once, at the time Rowan, Scion of War's activated ability
+        // resolves.
+        // (2023-09-01)
+
+        // {T}: Spells you cast this turn that are black and/or red cost {X} less to cast, where X is the amount
+        // of life you lost this turn. Activate only as a sorcery.
+        addCard(Zone.BATTLEFIELD, playerA, "Rowan, Scion of War");
+        // Shock deals 2 damage to any target.
+        addCard(Zone.HAND, playerA, "Shock"); // {R}, 2 life lost before Rowan resolves
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        // Lightning Bolt deals 3 damage to any target.
+        addCard(Zone.HAND, playerA, "Lightning Bolt"); // {R}, 3 more life lost after Rowan resolves
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        //
+        addCard(Zone.HAND, playerA, "Hill Giant"); // {3}{R}, reduced only by {2} to {1}{R}
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        addCard(Zone.HAND, playerA, "Wastes"); // remaining {1}, played after playable check
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Shock", playerA);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Spells you cast this turn");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerA);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        checkPlayableAbility(
+                "life lost after Rowan resolves must not increase discount beyond {2}",
+                1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cast Hill Giant", false
+        );
+        playLand(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Wastes");
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Hill Giant");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerA, 20 - 2 - 3);
+        assertPermanentCount(playerA, "Hill Giant", 1);
+        assertTapped("Wastes", true);
+    }
+
+    @Test
+    public void test_ZeroLifeLostAtActivation_LaterLifeLossGivesNoDiscount() {
+        // {T}: Spells you cast this turn that are black and/or red cost {X} less to cast, where X is the amount
+        // of life you lost this turn. Activate only as a sorcery.
+        addCard(Zone.BATTLEFIELD, playerA, "Rowan, Scion of War");
+        // Lightning Bolt deals 3 damage to any target.
+        addCard(Zone.HAND, playerA, "Lightning Bolt"); // {R}, cast after Rowan resolves
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        //
+        addCard(Zone.HAND, playerA, "Hill Giant"); // {3}{R}, no reduction (X was 0 on resolution)
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Spells you cast this turn");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerA);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        checkPlayableAbility(
+                "Rowan resolved with 0 life lost, so later life loss gives no discount",
+                1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cast Hill Giant", false
+        );
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerA, 20 - 3);
+        assertHandCount(playerA, "Hill Giant", 1);
+    }
+
+    @Test
+    public void test_MultipleActivations_EachLocksLifeLostAtResolution() {
+        // {T}: Spells you cast this turn that are black and/or red cost {X} less to cast, where X is the amount
+        // of life you lost this turn. Activate only as a sorcery.
+        addCard(Zone.BATTLEFIELD, playerA, "Rowan, Scion of War");
+        // Shock deals 2 damage to any target.
+        addCard(Zone.HAND, playerA, "Shock"); // {R}, 2 life lost before 1st activation
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        // Lightning Bolt deals 3 damage to any target.
+        addCard(Zone.HAND, playerA, "Lightning Bolt"); // {R}, 3 more life lost before 2nd activation (5 total)
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        // Untap target permanent.
+        addCard(Zone.HAND, playerA, "Burst of Energy"); // {W}
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 1);
+        //
+        // Searing Wind deals 10 damage to any target.
+        addCard(Zone.HAND, playerA, "Searing Wind"); // {8}{R}, reduced by {2} + {5} = {7} to {1}{R}
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        addCard(Zone.HAND, playerA, "Wastes"); // remaining {1}, played after playable check
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Shock", playerA);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Spells you cast this turn");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerA);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Burst of Energy", "Rowan, Scion of War");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Spells you cast this turn");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        checkPlayableAbility(
+                "total discount must be {2} + {5} = {7}, not {5} + {5} = {10}",
+                1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cast Searing Wind", false
+        );
+        playLand(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Wastes");
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Searing Wind", playerB);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerA, 20 - 2 - 3);
+        assertLife(playerB, 20 - 10);
+        assertTapped("Wastes", true);
+    }
 }

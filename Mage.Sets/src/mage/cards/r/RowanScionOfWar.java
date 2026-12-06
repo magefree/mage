@@ -14,7 +14,6 @@ import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.game.Game;
 import mage.util.CardUtil;
-import mage.watchers.common.PlayerLostLifeWatcher;
 
 import java.util.UUID;
 
@@ -57,6 +56,8 @@ public final class RowanScionOfWar extends CardImpl {
 
 class RowanScionOfWarEffect extends CostModificationEffectImpl {
 
+    private int reduction = 0;
+
     RowanScionOfWarEffect() {
         super(Duration.EndOfTurn, Outcome.Benefit, CostModificationType.REDUCE_COST);
         staticText = "Spells you cast this turn that are black and/or red cost {X} less to cast, where X is the amount of life you lost this turn.";
@@ -64,11 +65,25 @@ class RowanScionOfWarEffect extends CostModificationEffectImpl {
 
     private RowanScionOfWarEffect(final RowanScionOfWarEffect effect) {
         super(effect);
+        this.reduction = effect.reduction;
+    }
+
+    @Override
+    public void init(Ability source, Game game) {
+        super.init(source, game);
+
+        // The value of X is determined only once, at the time Rowan, Scion of War's activated ability
+        // resolves.
+        // (2023-09-01)
+        this.reduction = Math.max(0, ControllerLostLifeCount.instance.calculate(game, source, this));
+        if (this.reduction == 0) {
+            discard();
+        }
     }
 
     @Override
     public boolean apply(Game game, Ability source, Ability abilityToModify) {
-        CardUtil.reduceCost(abilityToModify, Math.max(0, ControllerLostLifeCount.instance.calculate(game, source, this)));
+        CardUtil.reduceCost(abilityToModify, reduction);
         return true;
     }
 
