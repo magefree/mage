@@ -368,6 +368,8 @@ public class CastSpellOptionDuringResolutionTest extends CardTestPlayerBase {
         addCard(Zone.HAND, playerA, "Twice Upon a Time");
         // Legendary Creature — Time Lord Doctor
         addCard(Zone.LIBRARY, playerA, "The First Doctor");
+        addCard(Zone.LIBRARY, playerA, "Mountain", 2); // drawn on turns 3 and 5 so The First Doctor stays in library
+        skipInitShuffling();
 
         activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: You may exile");
         setChoice(playerA, "Twice Upon a Time");
