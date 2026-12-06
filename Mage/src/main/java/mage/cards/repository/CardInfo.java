@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 /**
  * Auto-generated table on each release, so no need SQL-updates on structure changes.
  *
- * @author North
+ * @author North, JayDi85
  */
 @DatabaseTable(tableName = "card")
 public class CardInfo {
@@ -95,8 +95,6 @@ public class CardInfo {
     protected boolean splitCardHalf;
     @DatabaseField
     protected boolean flipCard;
-    @DatabaseField
-    protected boolean doubleFaced;
     @DatabaseField(indexName = "nightCard_index")
     protected boolean nightCard;
     @DatabaseField
@@ -104,13 +102,13 @@ public class CardInfo {
     @DatabaseField
     protected String flipCardName;
     @DatabaseField
-    protected String secondSideName;
-    @DatabaseField
     protected boolean cardWithSpellOption;
     @DatabaseField
     protected String spellOptionCardName;
     @DatabaseField
     protected boolean doubleFacedCard;
+    @DatabaseField
+    protected boolean modalDoubleFacedCard;
     @DatabaseField
     protected String doubleFacedSecondSideName;
     @DatabaseField
@@ -149,13 +147,8 @@ public class CardInfo {
             this.meldsToCardName = meldToCard.getName();
         }
 
-        this.doubleFaced = card.isTransformable() && card.getSecondCardFace() != null;
         this.nightCard = card.isNightCard();
         this.meldCard = card instanceof MeldCard;
-        Card secondSide = card.getSecondCardFace();
-        if (secondSide != null) {
-            this.secondSideName = secondSide.getName();
-        }
 
         if (card instanceof CardWithSpellOption) {
             this.cardWithSpellOption = true;
@@ -164,6 +157,7 @@ public class CardInfo {
 
         if (card instanceof DoubleFacedCard) {
             this.doubleFacedCard = true;
+            this.modalDoubleFacedCard = card instanceof ModalDoubleFacedCard;
             this.doubleFacedSecondSideName = ((DoubleFacedCard) card).getRightHalfCard().getName();
         }
 
@@ -455,20 +449,12 @@ public class CardInfo {
         return meldsToCardName;
     }
 
-    public boolean isDoubleFaced() {
-        return doubleFaced;
-    }
-
     public boolean isNightCard() {
         return nightCard;
     }
 
     public boolean isMeldCard() {
         return meldCard;
-    }
-
-    public String getSecondSideName() {
-        return secondSideName;
     }
 
     public boolean isCardWithSpellOption() {
@@ -485,6 +471,10 @@ public class CardInfo {
 
     public boolean isDoubleFacedCard() {
         return doubleFacedCard;
+    }
+
+    public boolean isModalDoubleFacedCard() {
+        return modalDoubleFacedCard;
     }
 
     public String getDoubleFacedSecondSideName() {

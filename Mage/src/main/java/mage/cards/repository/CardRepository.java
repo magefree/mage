@@ -38,7 +38,7 @@ public enum CardRepository {
 
     // TODO: delete db version from cards and expansions due un-used (cause dbs re-created on each update now)
     private static final String VERSION_ENTITY_NAME = "card";
-    private static final long CARD_DB_VERSION = 55; // raise this if db structure was changed
+    private static final long CARD_DB_VERSION = 56; // raise this if db structure was changed
     private static final long CARD_CONTENT_VERSION = 241; // raise this if new cards were added to the server
 
     private Dao<CardInfo, Object> cardsDao;
@@ -138,9 +138,6 @@ public enum CardRepository {
         }
 
         // additional names from double side cards
-        if (card.getSecondSideName() != null && !card.getSecondSideName().isEmpty()) {
-            namesList.add(card.getSecondSideName());
-        }
         if (card.getDoubleFacedSecondSideName() != null && !card.getDoubleFacedSecondSideName().isEmpty()) {
             namesList.add(card.getDoubleFacedSecondSideName());
         }
@@ -166,7 +163,7 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName");
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
                 addNewNames(card, names);
@@ -185,7 +182,7 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName");
             qb.where().like("types", new SelectArg('%' + CardType.LAND.name() + '%'));
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
@@ -205,7 +202,7 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName");
             qb.where().not().like("types", new SelectArg('%' + CardType.LAND.name() + '%'));
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
@@ -225,7 +222,7 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName");
             Where<CardInfo, Object> where = qb.where();
             where.and(
                     where.not().like("supertypes", '%' + SuperType.BASIC.name() + '%'),
@@ -249,7 +246,7 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName");
             qb.where().not().like("supertypes", new SelectArg('%' + SuperType.BASIC.name() + '%'));
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
@@ -269,7 +266,7 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName");
             qb.where().like("types", new SelectArg('%' + CardType.CREATURE.name() + '%'));
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
@@ -289,7 +286,7 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName");
             qb.where().like("types", new SelectArg('%' + CardType.ARTIFACT.name() + '%'));
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
@@ -309,7 +306,7 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName");
             Where<CardInfo, Object> where = qb.where();
             where.and(
                     where.not().like("types", '%' + CardType.CREATURE.name() + '%'),
@@ -333,7 +330,7 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName");
             Where<CardInfo, Object> where = qb.where();
             where.and(
                     where.not().like("types", '%' + CardType.ARTIFACT.name() + '%'),
@@ -557,7 +554,6 @@ public enum CardRepository {
                     // Nothing found when looking for main name, try looking under the other names
                     queryBuilder.where()
                             .eq("flipCardName", new SelectArg(name)).or()
-                            .eq("secondSideName", new SelectArg(name)).or()
                             .eq("spellOptionCardName", new SelectArg(name)).or()
                             .eq("doubleFacedSecondSideName", new SelectArg(name));
                     results = cardsDao.query(queryBuilder.prepare());
