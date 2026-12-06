@@ -1,7 +1,7 @@
 
 package mage.cards.e;
 
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.UUID;
 import mage.MageInt;
 import mage.abilities.TriggeredAbilityImpl;
@@ -17,7 +17,6 @@ import mage.constants.SuperType;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
-import mage.game.events.GameEvent.EventType;
 import mage.game.permanent.token.TokenImpl;
 import mage.target.targetpointer.FixedTarget;
 import mage.watchers.common.CastSpellLastTurnWatcher;
@@ -38,7 +37,7 @@ public final class ErayoSoratamiAscendant extends CardImpl {
 
         this.flipCard = true;
         this.flipCardName = "Erayo's Essence";
-        this.flipCardTypes = Collections.singletonList(CardType.ENCHANTMENT);
+        this.flipCardTypes = Arrays.asList(CardType.ENCHANTMENT);
 
         // Flying
         this.addAbility(FlyingAbility.getInstance());
