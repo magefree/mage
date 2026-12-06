@@ -549,18 +549,21 @@ public class CardView extends SimpleCardView {
                 Card secondSideCard = (Card) ((PermanentCard) card).getOtherFace();
                 this.secondCardFace = new CardView(secondSideCard, game);
                 this.alternateName = secondSideCard.getName();
+            } else if (card instanceof DoubleFacedCard) {
+                this.transformable = true; // enable GUI day/night button
+                DoubleFacedCard doubleFacedCard = (DoubleFacedCard) card;
+                this.secondCardFace = new CardView(doubleFacedCard.getRightHalfCard(), game);
+                this.alternateName = doubleFacedCard.getRightHalfCard().getName();
+            } else if (card.getSecondCardFace() != null) {
+                this.transformable = card.isTransformable();
+                Card secondSideCard = card.getSecondCardFace();
+                this.secondCardFace = new CardView(secondSideCard, game);
+                this.alternateName = secondSideCard.getName();
             }
 
             this.flipCard = card.isFlipCard();
             if (card.isFlipCard() && card.getFlipCardName() != null) {
                 this.alternateName = card.getFlipCardName();
-            }
-
-            if (card instanceof DoubleFacedCard) {
-                this.transformable = true; // enable GUI day/night button
-                DoubleFacedCard doubleFacedCard = (DoubleFacedCard) card;
-                this.secondCardFace = new CardView(doubleFacedCard.getRightHalfCard(), game);
-                this.alternateName = doubleFacedCard.getRightHalfCard().getName();
             }
 
             Card meldsToCard = card.getMeldsToCard();
