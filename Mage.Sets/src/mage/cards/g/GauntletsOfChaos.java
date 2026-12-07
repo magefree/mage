@@ -22,7 +22,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-/**
+/** x
  * @author LevelX2 & L_J
  */
 public final class GauntletsOfChaos extends CardImpl {
