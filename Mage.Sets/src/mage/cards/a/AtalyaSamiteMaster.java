@@ -48,7 +48,7 @@ public final class AtalyaSamiteMaster extends CardImpl {
 
         VariableCost variableCost = ability.getManaCostsToPay().getVariableCosts().get(0);
         if (variableCost instanceof VariableManaCost) {
-            ((VariableManaCost) variableCost).setFilter(filterWhiteMana);
+            ((VariableManaCost) variableCost).setColorFilter(filterWhiteMana);
         }
 
         ability.addTarget(new TargetCreaturePermanent());

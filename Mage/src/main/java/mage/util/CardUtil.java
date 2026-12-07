@@ -182,7 +182,17 @@ public final class CardUtil {
             int restToReduce = reduceCount;
 
             // first run - priority for single option costs (generic)
-            for (ManaCost manaCost : manaCosts) {
+            // filtered generic costs (e.g. "Spend only black mana on X") go before unfiltered generic costs
+            //
+            // from Drain Life:
+            // Cost reducers can be used to reduce the X part of the mana cost.
+            // (2004-10-04)
+            // TODO: xmage doesn't ask player how to split a generic cost reduction between fixed generic mana
+            //  and filtered {X}, so this prioritizes filtered {X} first (for Soul Burn, a partial reduction
+            //  reduces X instead of {2}, leaving fewer {B} spendable on X for life gain)
+            List<ManaCost> singleOptionCosts = new ArrayList<>(manaCosts);
+            singleOptionCosts.sort(Comparator.comparing(manaCost -> !manaCost.hasColorFilter()));
+            for (ManaCost manaCost : singleOptionCosts) {
 
                 // ignore snow mana
                 if (manaCost instanceof SnowManaCost) {
@@ -206,7 +216,7 @@ public final class CardUtil {
                     if ((colorless - restToReduce) > 0) {
                         // partly reduce
                         int newColorless = colorless - restToReduce;
-                        changedCost.put(manaCost, new GenericManaCost(newColorless));
+                        changedCost.put(manaCost, new GenericManaCost(newColorless, manaCost.getColorFilter()));
                         restToReduce = 0;
                     } else {
                         // full reduce - ignore cost
@@ -283,14 +293,14 @@ public final class CardUtil {
                     continue;
                 }
 
-                // add to existing cost
-                if (reduceCount != 0 && manaCost instanceof GenericManaCost) {
+                // add to existing unfiltered generic cost (cost increases are not restricted by {X} mana filters)
+                if (reduceCount != 0 && manaCost instanceof GenericManaCost && !manaCost.hasColorFilter()) {
                     GenericManaCost gen = (GenericManaCost) manaCost;
                     changedCost.put(manaCost, new GenericManaCost(gen.getOptions().getAtIndex(0).getGeneric() + -reduceCount));
                     reduceCount = 0;
                     added = true;
                 } else {
-                    // non-generic mana
+                    // non-generic or filtered generic mana
                 }
             }
 
@@ -467,6 +477,7 @@ public final class CardUtil {
             reduceAmount = reduceMana.getGeneric();
         }
         if (reduceAmount > 0) {
+            manaCostToCheckForGeneric.sort(Comparator.comparing(manaCost -> !manaCost.hasColorFilter()));
             for (ManaCost newManaCost : manaCostToCheckForGeneric) {
                 Mana mana = newManaCost.getMana();
                 if (mana.getGeneric() == 0 || reduceAmount == 0) {
@@ -490,7 +501,7 @@ public final class CardUtil {
                     }
                 }
                 if (mana.count() > 0) {
-                    adjustedCost.add(0, new GenericManaCost(mana.count()));
+                    adjustedCost.add(0, new GenericManaCost(mana.count(), newManaCost.getColorFilter()));
                 }
             }
         } else {

@@ -59,7 +59,8 @@ public class ManaSymbols extends ArrayList<ManaSymbol> {
             ManaCostsImpl manaCosts = (ManaCostsImpl)manaCost;
             for (int i = 0; i < manaCosts.size(); i++) {
                 ManaCost mc = (ManaCost) manaCosts.get(i);
-                if (mc instanceof ColoredManaCost) {
+                if (mc instanceof ColoredManaCost
+                        || (mc.hasColorFilter() && mc.getColorFilter().getColorCount() == 1)) {
                     for (Map.Entry<ColoredManaSymbol, ManaSymbol> entry : coloredManaMap.entrySet()) {
                         if (mc.containsColor(entry.getKey())) {
                             manaSymbols.add(entry.getValue());
@@ -69,6 +70,14 @@ public class ManaSymbols extends ArrayList<ManaSymbol> {
                 } else if (mc instanceof HybridManaCost) {
                     for (Map.Entry<ManaSymbol, HybridManaCost> entry : hybridManaMap.entrySet()) {
                         if (compareHybridCosts((HybridManaCost) mc, entry.getValue())) {
+                            manaSymbols.add(entry.getKey());
+                            break;
+                        }
+                    }
+                } else if (mc.hasColorFilter() && mc.getColorFilter().getColorCount() == 2) {
+                    for (Map.Entry<ManaSymbol, HybridManaCost> entry : hybridManaMap.entrySet()) {
+                        if (mc.containsColor(entry.getValue().getMana1())
+                                && mc.containsColor(entry.getValue().getMana2())) {
                             manaSymbols.add(entry.getKey());
                             break;
                         }

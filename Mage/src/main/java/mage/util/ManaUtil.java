@@ -81,7 +81,15 @@ public final class ManaUtil {
 
         if (unpaid != null) {
             ManaSymbols symbols = ManaSymbols.buildFromManaCost(unpaid);
-            Mana unpaidMana = unpaid.getMana();
+
+            // must exclude color-restricted generic cost from generic auto-pay fallback (its colors are handled by symbols above)
+            // example: click on Stomping Ground with black-only {X} cost must not auto-choose stomping's {R}
+            Mana unpaidMana = unpaid.getMana().copy();
+            for (ManaCost part : getUnpaidParts(unpaid)) {
+                if (part.hasColorFilter()) {
+                    unpaidMana.setGeneric(Math.max(0, unpaidMana.getGeneric() - part.getMana().getGeneric()));
+                }
+            }
 
             if (!symbols.isEmpty()) {
                 return getManaAbilitiesUsingManaSymbols(useableAbilities, symbols, unpaidMana);
@@ -132,7 +140,12 @@ public final class ManaUtil {
             colorToAutoPay = "Black";
         }
         // only colorless to pay so take first choice
-        if (unpaid.getMana().getDifferentColors() == 0) {
+        if (unpaid.getMana().getDifferentColors() == 0
+                && !unpaid.containsColor(ColoredManaSymbol.W)
+                && !unpaid.containsColor(ColoredManaSymbol.U)
+                && !unpaid.containsColor(ColoredManaSymbol.B)
+                && !unpaid.containsColor(ColoredManaSymbol.R)
+                && !unpaid.containsColor(ColoredManaSymbol.G)) {
             colorToAutoPay = choice.getChoices().iterator().next();
         }
         // one possible useful option found

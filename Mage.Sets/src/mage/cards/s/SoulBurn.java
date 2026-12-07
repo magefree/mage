@@ -1,8 +1,12 @@
 package mage.cards.s;
 
+import mage.Mana;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.costs.VariableCost;
+import mage.abilities.costs.mana.ColoredManaCost;
+import mage.abilities.costs.mana.GenericManaCost;
+import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.costs.mana.VariableManaCost;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.InfoEffect;
@@ -17,11 +21,12 @@ import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetAnyTarget;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
 /**
- * @author Johnny E. Hastings
+ * @author Johnny E. Hastings, JayDi85
  */
 public final class SoulBurn extends CardImpl {
 
@@ -45,7 +50,7 @@ public final class SoulBurn extends CardImpl {
         this.getSpellAbility().addEffect(new SoulBurnEffect());
         VariableCost variableCost = this.getSpellAbility().getManaCostsToPay().getVariableCosts().get(0);
         if (variableCost instanceof VariableManaCost) {
-            ((VariableManaCost) variableCost).setFilter(filterBlackOrRed);
+            ((VariableManaCost) variableCost).setColorFilter(filterBlackOrRed);
         }
     }
 
@@ -72,69 +77,31 @@ class SoulBurnEffect extends OneShotEffect {
         super(effect);
     }
 
-    /***
-     * @param game
-     * @param source
-     * @return
-     */
     @Override
     public boolean apply(Game game, Ability source) {
+        int totalXAmount = CardUtil.getSourceCostsTag(game, source, "X", 0);
+        if (totalXAmount <= 0) {
+            return true;
+        }
 
-        // Get the colors we care about. (This isn't racist, honestly.)
-        int amountBlack = source.getManaCostsToPay().getUsedManaToPay().getBlack();
-        int amountRed = source.getManaCostsToPay().getUsedManaToPay().getRed();
-
-        // Get the colors we don't really care about. (See note above.)
-        int amountWhite = source.getManaCostsToPay().getUsedManaToPay().getWhite();
-        int amountGreen = source.getManaCostsToPay().getUsedManaToPay().getGreen();
-        int amountBlue = source.getManaCostsToPay().getUsedManaToPay().getBlue();
-        int amountColorless = source.getManaCostsToPay().getUsedManaToPay().getColorless();
-
-        // Figure out what was spent on the spell in total, determine proper values for 
-        // black and red, minus initial casting cost. 
-        int totalColorlessForCastingCost = amountWhite + amountGreen + amountBlue + amountColorless;
-        int amountOffsetByColorless = 0;
-        if (totalColorlessForCastingCost > 0) {
-            amountOffsetByColorless = totalColorlessForCastingCost;
-            if (amountOffsetByColorless > 2) {
-                // The game should never let this happen, but I'll check anyway since I don't know
-                // the guts of the game [yet]. 
-                amountOffsetByColorless = 2;
+        // Track actual mana spent on the restricted X portion vs fixed costs so cost reductions/increases
+        // never distort X damage or grant life for unspent black mana.
+        int paidOnX = 0;
+        int blackPaidOnColored = 0;
+        for (ManaCost manaCost : source.getManaCostsToPay()) {
+            if (manaCost instanceof GenericManaCost && manaCost.hasColorFilter()) {
+                paidOnX += manaCost.getUsedManaToPay().count();
+            } else if (manaCost instanceof ColoredManaCost) {
+                blackPaidOnColored += manaCost.getUsedManaToPay().getBlack();
             }
         }
-
-        // Remove 1 black to account for casting cost. 
-        amountBlack--;
-
-        // Determine if we need to offset the red or black values any further due to the 
-        // amount of non-red and non-black paid. 
-        if (amountOffsetByColorless < 2) {
-            int amountToOffsetBy = 2 - amountOffsetByColorless;
-
-            if (amountRed > 0) {
-                if (amountRed >= amountToOffsetBy) {
-                    // Pay all additional unpaid casting cost with red.
-                    amountRed = amountRed - amountToOffsetBy;
-                } else {
-                    // Red paid doesn't cover the 2 default required by the spell.
-                    // Pay some in red, and some in black. 
-                    // If we're here, red is 1, and amountToOffetBy is 2. 
-                    // That means we can subtract 1 from both red and black.
-                    amountRed--;
-                    amountBlack--;
-                }
-            } else {
-                // Pay all additional unpaid casting cost with black.
-                amountBlack = amountBlack - amountToOffsetBy;
-            }
-        }
-
-        int totalXAmount = amountBlack + amountRed;
-
-        int lifetogain = amountBlack;
-        if (totalXAmount == 0) {
-            return false;
-        }
+        Mana totalUsed = source.getManaCostsToPay().getUsedManaToPay();
+        int totalPaid = totalUsed.count();
+        int blackRemaining = Math.max(0, totalUsed.getBlack() - blackPaidOnColored);
+        int nonBlackRemaining = Math.max(0, totalPaid - totalUsed.getBlack());
+        int nonXGenericPaid = Math.max(0, totalPaid - blackPaidOnColored - paidOnX);
+        int blackRequiredForNonX = Math.max(0, nonXGenericPaid - nonBlackRemaining);
+        int lifetogain = Math.min(paidOnX, Math.max(0, blackRemaining - blackRequiredForNonX));
         Permanent permanent = game.getPermanent(getTargetPointer().getFirst(game, source));
         if (permanent != null) {
             if (permanent.isCreature(game)) {
