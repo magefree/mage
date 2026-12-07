@@ -82,7 +82,7 @@ public final class ManaUtil {
         if (unpaid != null) {
             ManaSymbols symbols = ManaSymbols.buildFromManaCost(unpaid);
 
-            // must ignore color restricted cost in auto-pay, so remove it from total unpaid cost
+            // must exclude color-restricted generic cost from generic auto-pay fallback (its colors are handled by symbols above)
             // example: click on Stomping Ground with black-only {X} cost must not auto-choose stomping's {R}
             Mana unpaidMana = unpaid.getMana().copy();
             for (ManaCost part : getUnpaidParts(unpaid)) {
