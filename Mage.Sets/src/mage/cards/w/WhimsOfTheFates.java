@@ -19,7 +19,7 @@ import mage.target.TargetPermanent;
 import mage.util.RandomUtil;
 
 /**
- *
+ * t
  * @author LevelX2
  */
 public final class WhimsOfTheFates extends CardImpl {
