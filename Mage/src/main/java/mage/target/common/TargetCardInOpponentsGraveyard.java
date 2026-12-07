@@ -40,7 +40,8 @@ public class TargetCardInOpponentsGraveyard extends TargetCard {
     public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         Card card = game.getCard(id);
         if (card != null && zone.match(game.getState().getZone(id))) {
-            if (game.getPlayer(source.getControllerId()).hasOpponent(card.getOwnerId(), game)) {
+            Player player = game.getPlayer(playerId);
+            if (player != null && player.hasOpponent(card.getOwnerId(), game)) {
                 if (allFromOneOpponent && !targets.isEmpty()) {
                     Card firstCard = game.getCard(targets.keySet().iterator().next());
                     if (firstCard != null && !card.isOwnedBy(firstCard.getOwnerId())) {
@@ -48,23 +49,6 @@ public class TargetCardInOpponentsGraveyard extends TargetCard {
                     }
                 }
                 return filter.match(card, playerId, source, game);
-            }
-        }
-        return false;
-    }
-
-    @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        Card card = game.getCard(id);
-        if (card != null && game.getState().getZone(card.getId()) == Zone.GRAVEYARD) {
-            if (game.getPlayer(source.getControllerId()).hasOpponent(card.getOwnerId(), game)) {
-                if (allFromOneOpponent && !targets.isEmpty()) {
-                    Card firstCard = game.getCard(targets.keySet().iterator().next());
-                    if (firstCard != null && !card.isOwnedBy(firstCard.getOwnerId())) {
-                        return false;
-                    }
-                }
-                return filter.match(card, game);
             }
         }
         return false;

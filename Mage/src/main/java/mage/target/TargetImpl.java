@@ -715,6 +715,11 @@ public abstract class TargetImpl implements Target {
     }
 
     @Override
+    public final boolean canTarget(UUID id, Ability source, Game game) {
+        return canTarget(source == null ? null : source.getControllerId(), id, source, game);
+    }
+
+    @Override
     public boolean stillLegalTarget(UUID controllerId, UUID id, Ability source, Game game) {
         return canTarget(controllerId, id, source, game);
     }

@@ -5,6 +5,7 @@ import mage.cards.Card;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -29,12 +30,43 @@ public class TargetCardInTargetPlayersGraveyard extends TargetCardInGraveyard {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        if (!super.canTarget(id, source, game)) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
+        if (!super.canTarget(playerId, id, source, game)) {
             return false;
         }
-        Card card = game.getCard(id);
-        return card != null && card.isOwnedBy(source.getTargets().get(targetPlayerIndex).getFirstTarget());
+        UUID targetPlayerId = source == null || source.getTargets().size() <= targetPlayerIndex
+                ? null
+                : source.getTargets().get(targetPlayerIndex).getFirstTarget();
+        if (targetPlayerId == null) {
+            // playable or first target not yet selected
+            // use all
+            return true;
+        } else {
+            // real
+            // filter by owner
+            Card card = game.getCard(id);
+            return card != null && card.isOwnedBy(targetPlayerId);
+        }
+    }
+
+    @Override
+    public Set<UUID> possibleTargets(UUID sourceControllerId, Ability source, Game game) {
+        Set<UUID> possibleTargets = super.possibleTargets(sourceControllerId, source, game);
+        UUID targetPlayerId = source == null || source.getTargets().size() <= targetPlayerIndex
+                ? null
+                : source.getTargets().get(targetPlayerIndex).getFirstTarget();
+        if (targetPlayerId == null) {
+            // playable or first target not yet selected
+            // use all
+        } else {
+            // real
+            // filter by owner
+            possibleTargets.removeIf(id -> {
+                Card card = game.getCard(id);
+                return card == null || !card.isOwnedBy(targetPlayerId);
+            });
+        }
+        return possibleTargets;
     }
 
     @Override
