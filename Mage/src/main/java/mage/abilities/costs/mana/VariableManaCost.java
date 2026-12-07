@@ -203,12 +203,14 @@ public class VariableManaCost extends ManaCostImpl implements MinMaxVariableCost
         throw new UnsupportedOperationException("Not supported.");
     }
 
-    public FilterMana getFilter() {
+    @Override
+    public FilterMana getColorFilter() {
         return filter;
     }
 
-    public void setFilter(FilterMana filter) {
-        this.filter = filter;
+    @Override
+    public void setColorFilter(FilterMana filter) {
+        this.filter = GenericManaCost.copyValidatedColorFilter(filter);
     }
 
     @Override

@@ -6,6 +6,7 @@ import mage.abilities.costs.Cost;
 import mage.abilities.mana.ManaOptions;
 import mage.constants.ColoredManaSymbol;
 import mage.filter.Filter;
+import mage.filter.FilterMana;
 import mage.game.Game;
 import mage.players.ManaPool;
 
@@ -51,6 +52,14 @@ public interface ManaCost extends Cost {
     Filter getSourceFilter();
 
     void setSourceFilter(Filter filter);
+
+    FilterMana getColorFilter();
+
+    void setColorFilter(FilterMana filter);
+
+    default boolean hasColorFilter() {
+        return getColorFilter() != null;
+    }
 
     boolean containsColor(ColoredManaSymbol coloredManaSymbol);
 

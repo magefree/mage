@@ -849,34 +849,12 @@ public abstract class AbilityImpl implements Ability {
             }
 
             int amountMana = Math.max(0, xValue * variableManaCost.getXInstancesCount() - variableManaCost.getReducedBy());
-            StringBuilder manaString = threadLocalBuilder.get();
             if (!(variableManaCost instanceof WaterbendXCost)) {
-                if (variableManaCost.getFilter() == null || variableManaCost.getFilter().isGeneric()) {
-                    manaString.append('{').append(amountMana).append('}');
-                } else {
-                    String manaSymbol;
-                    if (variableManaCost.getFilter().isBlack()) {
-                        if (variableManaCost.getFilter().isRed()) {
-                            manaSymbol = "B/R";
-                        } else {
-                            manaSymbol = "B";
-                        }
-                    } else if (variableManaCost.getFilter().isRed()) {
-                        manaSymbol = "R";
-                    } else if (variableManaCost.getFilter().isBlue()) {
-                        manaSymbol = "U";
-                    } else if (variableManaCost.getFilter().isGreen()) {
-                        manaSymbol = "G";
-                    } else if (variableManaCost.getFilter().isWhite()) {
-                        manaSymbol = "W";
-                    } else {
-                        throw new UnsupportedOperationException("ManaFilter is not supported: " + this);
-                    }
-                    for (int i = 0; i < amountMana; i++) {
-                        manaString.append('{').append(manaSymbol).append('}');
-                    }
+                if (!variableManaCost.hasColorFilter() || variableManaCost.getColorFilter().isGeneric()) {
+                    addManaCostsToPay(new GenericManaCost(amountMana));
+                } else if (amountMana > 0) {
+                    addManaCostsToPay(new GenericManaCost(amountMana, variableManaCost.getColorFilter()));
                 }
-                addManaCostsToPay(new ManaCostsImpl<>(manaString.toString()));
             } else {
                 addManaCostsToPay(new WaterbendCost(amountMana));
             }
