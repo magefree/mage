@@ -78,22 +78,19 @@ public class TargetPlayer extends TargetImpl {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         Player player = game.getPlayer(id);
         if (player != null) {
             if (source != null) {
-                return (isNotTarget() || player.canBeTargetedBy(game.getObject(source), source.getControllerId(), source, game))
-                        && filter.match(player, source.getControllerId(), source, game);
+                return (isNotTarget() || player.canBeTargetedBy(game.getObject(source), playerId, source, game))
+                        && filter.match(player, playerId, source, game);
+            } else if (playerId != null) {
+                return filter.match(player, playerId, null, game);
             } else {
                 return filter.match(player, game);
             }
         }
         return false;
-    }
-
-    @Override
-    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
-        return canTarget(id, source, game);
     }
 
     @Override

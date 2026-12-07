@@ -92,17 +92,23 @@ class SearingBlazeTarget extends TargetPermanent {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        Player player = game.getPlayerOrPlaneswalkerController(source.getFirstTarget());
-        if (player == null) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
+        if (!super.canTarget(playerId, id, source, game)) {
             return false;
         }
-        UUID firstTarget = player.getId();
-        Permanent permanent = game.getPermanent(id);
-        if (firstTarget != null && permanent != null && permanent.isControlledBy(firstTarget)) {
-            return super.canTarget(id, source, game);
+        Player needPlayer = source == null ? null : game.getPlayerOrPlaneswalkerController(source.getFirstTarget());
+        if (needPlayer == null) {
+            // playable or first target not yet selected
+            // use all
+            return true;
+        } else {
+            // real
+            // filter by controller
+            Permanent permanent = game.getPermanent(id);
+            return permanent != null
+                    && !permanent.getId().equals(source.getFirstTarget())
+                    && permanent.isControlledBy(needPlayer.getId());
         }
-        return false;
     }
 
     @Override

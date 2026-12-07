@@ -135,13 +135,23 @@ class DaringThiefSecondTarget extends TargetPermanent {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        Permanent ownPermanent = game.getPermanent(source.getFirstTarget());
-        Permanent possiblePermanent = game.getPermanent(id);
-        if (ownPermanent == null || possiblePermanent == null) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
+        if (!super.canTarget(playerId, id, source, game)) {
             return false;
         }
-        return super.canTarget(id, source, game) && ownPermanent.shareTypes(possiblePermanent, game);
+        Permanent ownPermanent = source == null ? null : game.getPermanent(source.getFirstTarget());
+        if (ownPermanent == null) {
+            // playable or first target not yet selected
+            // use all
+            return true;
+        } else {
+            // real
+            // filter by shared type
+            Permanent possiblePermanent = game.getPermanent(id);
+            return possiblePermanent != null
+                    && !ownPermanent.getId().equals(id)
+                    && ownPermanent.shareTypes(possiblePermanent, game);
+        }
     }
 
     @Override

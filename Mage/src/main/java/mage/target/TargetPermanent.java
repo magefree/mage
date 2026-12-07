@@ -50,11 +50,6 @@ public class TargetPermanent extends TargetObject {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        return canTarget(source == null ? null : source.getControllerId(), id, source, game);
-    }
-
-    @Override
     public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         Permanent permanent = game.getPermanent(id);
         if (permanent == null) {

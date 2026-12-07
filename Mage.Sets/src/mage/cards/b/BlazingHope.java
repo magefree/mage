@@ -58,7 +58,7 @@ class BlazingHopeTarget extends TargetPermanent {
                     return false;
                 }
             }
-            Player controller = game.getPlayer(source.getControllerId());
+            Player controller = game.getPlayer(playerId);
             if (controller != null && permanent.getPower().getValue() >= controller.getLife()) {
                 return filter.match(permanent, playerId, source, game);
             }

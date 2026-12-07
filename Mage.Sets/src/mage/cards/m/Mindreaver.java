@@ -76,10 +76,10 @@ class MindreaverTarget extends TargetSpell {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         Spell spell = game.getSpell(id);
         ExileZone exileZone = game.getExile().getExileZone(CardUtil.getExileZoneId(game, source));
-        return super.canTarget(id, source, game)
+        return super.canTarget(playerId, id, source, game)
                 && spell != null
                 && exileZone != null
                 && !exileZone.isEmpty()

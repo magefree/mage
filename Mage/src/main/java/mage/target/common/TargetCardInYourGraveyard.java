@@ -54,22 +54,12 @@ public class TargetCardInYourGraveyard extends TargetCard {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        Card card = game.getCard(id);
-        if (card != null && game.getState().getZone(card.getId()) == Zone.GRAVEYARD) {
-            if (game.getPlayer(source.getControllerId()).getGraveyard().contains(id)) {
-                return filter.match(card, source.getControllerId(), source, game);
-            }
-        }
-        return false;
-    }
-
-    @Override
     public boolean canTarget(UUID playerId, UUID id, Ability ability, Game game) {
         Card card = game.getCard(id);
         if (card != null && game.getState().getZone(card.getId()) == Zone.GRAVEYARD) {
-            if (game.getPlayer(playerId).getGraveyard().contains(id)) {
-                return filter.match(card, game);
+            Player player = game.getPlayer(playerId);
+            if (player != null && player.getGraveyard().contains(id)) {
+                return filter.match(card, playerId, ability, game);
             }
         }
         return false;

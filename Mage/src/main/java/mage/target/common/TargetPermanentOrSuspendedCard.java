@@ -61,7 +61,7 @@ public class TargetPermanentOrSuspendedCard extends TargetImpl {
     @Override
     public Set<UUID> possibleTargets(UUID sourceControllerId, Ability source, Game game) {
         Set<UUID> possibleTargets = new HashSet<>();
-        for (Permanent permanent : game.getBattlefield().getActivePermanents(filter.getPermanentFilter(), sourceControllerId, game)) {
+        for (Permanent permanent : game.getBattlefield().getActivePermanents(filter.getPermanentFilter(), sourceControllerId, source, game)) {
             if (filter.match(permanent, sourceControllerId, source, game)) {
                 possibleTargets.add(permanent.getId());
             }
@@ -75,23 +75,26 @@ public class TargetPermanentOrSuspendedCard extends TargetImpl {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         Permanent permanent = game.getPermanent(id);
         if (permanent != null) {
             if (source != null) {
-                return (isNotTarget() || permanent.canBeTargetedBy(game.getObject(source), source.getControllerId(), source, game))
-                        && filter.match(permanent, source.getControllerId(), source, game);
+                return (isNotTarget() || permanent.canBeTargetedBy(game.getObject(source), playerId, source, game))
+                        && filter.match(permanent, playerId, source, game);
+            } else if (playerId != null) {
+                return filter.match(permanent, playerId, null, game);
             } else {
                 return filter.match(permanent, game);
             }
         }
         Card card = game.getExile().getCard(id, game);
-        return filter.match(card, game);
-    }
-
-    @Override
-    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
-        return this.canTarget(id, source, game);
+        if (card == null) {
+            return false;
+        }
+        if (source != null) {
+            return filter.match(card, playerId, source, game);
+        }
+        return playerId != null ? filter.match(card, playerId, null, game) : filter.match(card, game);
     }
 
     @Override
