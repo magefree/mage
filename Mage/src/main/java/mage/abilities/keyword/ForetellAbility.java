@@ -87,8 +87,8 @@ public class ForetellAbility extends SpecialAction {
     @Override
     public ActivationStatus canActivate(UUID playerId, Game game) {
         // activate only during the controller's turn
-        if (game.getState().getContinuousEffects().getApplicableAsThoughEffects(AsThoughEffectType.ALLOW_FORETELL_ANYTIME, game).isEmpty()
-                && !game.isActivePlayer(this.getControllerId())) {
+        if (game.getContinuousEffects().asThough(getSourceId(), AsThoughEffectType.ALLOW_FORETELL_ANYTIME, null, playerId, game).isEmpty()
+                && !game.isActivePlayer(playerId)) {
             return ActivationStatus.getFalse();
         }
         return super.canActivate(playerId, game);

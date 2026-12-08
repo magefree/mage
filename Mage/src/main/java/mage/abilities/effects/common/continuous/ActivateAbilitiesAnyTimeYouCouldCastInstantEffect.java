@@ -39,7 +39,7 @@ public class ActivateAbilitiesAnyTimeYouCouldCastInstantEffect extends AsThoughE
 
     @Override
     public boolean applies(UUID objectId, Ability affectedAbility, Ability source, Game game, UUID playerId) {
-        return affectedAbility.isControlledBy(source.getControllerId())
+        return source.isControlledBy(playerId)
                 && activatedAbility.isAssignableFrom(affectedAbility.getClass());
     }
 

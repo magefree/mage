@@ -68,12 +68,12 @@ public class EmergeAbility extends SpellAbility {
     @Override
     public ActivationStatus canActivate(UUID playerId, Game game) {
         if (super.canActivate(playerId, game).canActivate()) {
-            Player controller = game.getPlayer(this.getControllerId());
+            Player controller = game.getPlayer(playerId);
             if (controller != null) {
                 for (Permanent creature : game.getBattlefield().getActivePermanents(
-                        filter, this.getControllerId(), this, game)) {
+                        filter, playerId, this, game)) {
                     ManaCost costToPay = CardUtil.reduceCost(emergeCost.copy(), creature.getManaValue());
-                    if (costToPay.canPay(this, this, this.getControllerId(), game)) {
+                    if (costToPay.canPay(this, this, playerId, game)) {
                         return new ActivationStatus(new ApprovingObject(this, game));
                     }
                 }
