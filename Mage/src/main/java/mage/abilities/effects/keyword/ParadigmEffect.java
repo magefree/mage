@@ -53,10 +53,8 @@ public class ParadigmEffect extends OneShotEffect {
         if (controller == null || spell == null) {
             return false;
         }
-        // copied spells have no card to exile, they just leave the stack
-        if (!spell.isCopy()) {
-            controller.moveCards(spell.getCard(), Zone.EXILED, source, game);
-        }
+        // a copied spell ceases to exist once it leaves the stack (704.5e)
+        controller.moveCards(spell.getCard(), Zone.EXILED, source, game);
         String resolvedKey = "paradigmResolved|" + controller.getId() + '|' + spell.getName();
         if (game.getState().getValue(resolvedKey) == null) {
             game.getState().setValue(resolvedKey, Boolean.TRUE);
