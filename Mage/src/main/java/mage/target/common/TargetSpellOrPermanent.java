@@ -128,7 +128,8 @@ public class TargetSpellOrPermanent extends TargetImpl {
             }
         }
         for (Permanent permanent : game.getBattlefield().getActivePermanents(filter.getPermanentFilter(), sourceControllerId, source, game)) {
-            if (permanent.canBeTargetedBy(targetSource, sourceControllerId, source, game) && filter.match(permanent, sourceControllerId, source, game)) {
+            if ((isNotTarget() || permanent.canBeTargetedBy(targetSource, sourceControllerId, source, game))
+                    && filter.match(permanent, sourceControllerId, source, game)) {
                 count++;
                 if (count >= this.minNumberOfTargets) {
                     return true;
