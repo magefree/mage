@@ -197,11 +197,11 @@ public abstract class TargetAmount extends TargetImpl {
     }
 
     @Override
-    final public List<? extends TargetAmount> getTargetOptions(Ability source, Game game) {
+    final public List<? extends TargetAmount> getTargetOptions(UUID abilityControllerId, Ability source, Game game) {
         prepareAmount(source, game);
 
         List<TargetAmount> options = new ArrayList<>();
-        Set<UUID> possibleTargets = possibleTargets(source.getControllerId(), source, game);
+        Set<UUID> possibleTargets = possibleTargets(abilityControllerId, source, game);
 
         // optimizations for less memory/cpu consumptions
         TargetOptimization.printTargetsVariationsForTargetAmount("target amount - before optimize", game, possibleTargets, options, false);

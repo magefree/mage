@@ -4684,7 +4684,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         List<Mode> availableModes = modes.getAvailableModes(option, game).stream()
                 .filter(mode -> !option.getModes().getSelectedModes().contains(mode.getId()) || option.getModes().isMayChooseSameModeMoreThanOnce())
-                .filter(mode -> mode.getTargets().canChoose(option.getControllerId(), option, game))
+                .filter(mode -> mode.getTargets().canChoose(this.playerId, option, game))
                 .collect(Collectors.toList());
         if (availableModes.isEmpty()) {
             // all modes selected, nothing to do here
@@ -4747,7 +4747,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         }
 
         // analyse all possible use cases
-        for (Target targetOption : currentTarget.getTargetOptions(option, game)) {
+        for (Target targetOption : currentTarget.getTargetOptions(this.playerId, option, game)) {
             // fill target
             Ability newOption = option.copy();
             if (targetOption instanceof TargetAmount) {

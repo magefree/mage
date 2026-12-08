@@ -200,7 +200,7 @@ public interface Target extends Copyable<Target>, Serializable {
     /**
      * AI related code. Returns all possible different target combinations
      */
-    List<? extends Target> getTargetOptions(Ability source, Game game);
+    List<? extends Target> getTargetOptions(UUID abilityControllerId, Ability source, Game game);
 
     default boolean canChoose(UUID sourceControllerId, Game game) {
         return canChoose(sourceControllerId, null, game);
