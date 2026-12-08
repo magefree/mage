@@ -1520,12 +1520,30 @@ public final class CardUtil {
         if (cardToCast == null) {
             return cards;
         }
-        if (cardToCast instanceof CardWithHalves) {
-            cards.add(((CardWithHalves) cardToCast).getLeftHalfCard());
-            cards.add(((CardWithHalves) cardToCast).getRightHalfCard());
+
+        // basic class CardWithHalves used by different card type implementations and rules, so can't be used here
+        if (cardToCast instanceof SplitCard) {
+            cards.add(((SplitCard) cardToCast).getLeftHalfCard());
+            cards.add(((SplitCard) cardToCast).getRightHalfCard());
+        } else if (cardToCast instanceof ModalDoubleFacedCard) {
+            cards.add(((ModalDoubleFacedCard) cardToCast).getLeftHalfCard());
+            cards.add(((ModalDoubleFacedCard) cardToCast).getRightHalfCard());
+        } else if (cardToCast instanceof TransformingDoubleFacedCard) {
+            // allow just the front face
+            // 712.8. A double-faced spell is cast with its front face up by default. See rule 601, “Casting Spells.”
+            cards.add(((TransformingDoubleFacedCard) cardToCast).getLeftHalfCard());
         } else if (cardToCast instanceof CardWithSpellOption) {
             cards.add(cardToCast);
-            cards.add(((CardWithSpellOption) cardToCast).getSpellCard());
+            if (cardToCast instanceof PrepareCard) {
+                // 723.3. Preparation cards can't be cast using the alternative characteristics found within their inset frames.
+            } else if (cardToCast instanceof VengeanceCard) {
+                // Cast only from your graveyard (matches VengeanceCardSpellAbility.spellCanBeActivatedNow)
+                if (cardToCast.isOwnedBy(playerId) && game.getState().getZone(cardToCast.getId()) == Zone.GRAVEYARD) {
+                    cards.add(((CardWithSpellOption) cardToCast).getSpellCard());
+                }
+            } else {
+                cards.add(((CardWithSpellOption) cardToCast).getSpellCard());
+            }
         } else {
             cards.add(cardToCast);
         }
@@ -1606,7 +1624,11 @@ public final class CardUtil {
         )) {
             return false;
         }
-        partsToCast.forEach(card -> game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE));
+
+        // allow to cast only filtered parts, but restrict a non-filtered
+        List<Card> allParts = getCastableComponents(cardToCast, null, source, player, game, null, true);
+        allParts.forEach(card -> game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), partsToCast.contains(card)));
+
         boolean result;
         try {
             ActivatedAbility chosenAbility;
@@ -1627,7 +1649,7 @@ public final class CardUtil {
                 result = false;
             }
         } finally {
-            partsToCast.forEach(card -> game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null));
+            allParts.forEach(card -> game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null));
         }
         if (result && spellCastTracker != null) {
             spellCastTracker.addCard(cardToCast, source, game);

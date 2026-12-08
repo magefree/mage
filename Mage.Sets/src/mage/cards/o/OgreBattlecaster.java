@@ -108,10 +108,10 @@ class OgreBattlecasterEffect extends OneShotEffect {
                 effect.setTargetPointer(new FixedTarget(source.getSourceId()));
                 game.fireReflexiveTriggeredAbility(new ReflexiveTriggeredAbility(effect, false,
                         "When you cast that spell, {this} gets +X/+0 until end of turn, where X is that spell's mana value"), source);
+                ContinuousEffect exileEffect = new ThatSpellGraveyardExileReplacementEffect(false);
+                exileEffect.setTargetPointer(new FixedTarget(card, game));
+                game.addEffect(exileEffect, source);
             }
-            ContinuousEffect effect = new ThatSpellGraveyardExileReplacementEffect(false);
-            effect.setTargetPointer(new FixedTarget(card, game));
-            game.addEffect(effect, source);
         }
         return true;
     }

@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.effects.ContinuousEffect;
 import mage.abilities.effects.OneShotEffect;
@@ -102,7 +103,7 @@ class JetsamEffect extends OneShotEffect {
                     .stream()
                     .map(game::getCard)
                     .filter(Objects::nonNull)
-                    .map(card -> new FixedTarget(card, game))
+                    .map(card -> new FixedTarget(new MageObjectReference(card, game, 1)))
                     .forEach(target -> {
                         ContinuousEffect effect = new ThatSpellGraveyardExileReplacementEffect(false);
                         effect.setTargetPointer(target);

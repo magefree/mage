@@ -1,6 +1,7 @@
 package mage.cards.d;
 
 import mage.MageInt;
+import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.effects.ContinuousEffect;
@@ -95,7 +96,7 @@ class DireFleetDaredevilEffect extends OneShotEffect {
                 CardUtil.makeCardPlayable(game, source, card, true, Duration.EndOfTurn, true);
                 // exile from graveyard
                 ContinuousEffect effect = new ThatSpellGraveyardExileReplacementEffect(false);
-                effect.setTargetPointer(new FixedTarget(card, game));
+                effect.setTargetPointer(new FixedTarget(new MageObjectReference(card, game, 1)));
                 game.addEffect(effect, source);
                 return true;
             }

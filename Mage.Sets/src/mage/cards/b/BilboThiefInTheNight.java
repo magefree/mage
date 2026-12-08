@@ -5,13 +5,13 @@ import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.AttacksTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
-import mage.abilities.effects.ContinuousEffect;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.cost.SpellsCostReductionControllerEffect;
 import mage.abilities.effects.common.replacement.ThatSpellGraveyardExileReplacementEffect;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
@@ -20,14 +20,14 @@ import mage.filter.FilterCard;
 import mage.filter.predicate.Predicates;
 import mage.filter.predicate.other.SpellCastFromAnywhereOtherThanHand;
 import mage.game.Game;
+import mage.game.stack.Spell;
 import mage.players.Player;
-import mage.target.common.TargetCardInYourGraveyard;
 import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
 
 /**
  *
- * @author muz
+ * @author muz, JayDi85
  */
 public final class BilboThiefInTheNight extends CardImpl {
 
@@ -96,27 +96,33 @@ class BilboThiefInTheNightEffect extends OneShotEffect {
         if (controller == null) {
             return false;
         }
-        if (controller.getGraveyard().getCards(filter, source.getControllerId(), source, game).isEmpty()) {
-            return false;
+        return CardUtil.castSpellWithAttributes(
+                controller, source, game, new CardsImpl(controller.getGraveyard()),
+                filter, BilboThiefInTheNightTracker.instance, false, false
+        );
+    }
+}
+
+enum BilboThiefInTheNightTracker implements CardUtil.SpellCastTracker {
+    instance;
+
+    @Override
+    public boolean checkCard(Card card, Game game) {
+        return true;
+    }
+
+    @Override
+    public void addCard(Card card, Ability source, Game game) {
+        UUID mainCardId = card.getMainCard().getId();
+        boolean isInstantOrSorcerySpell = game.getStack()
+                .stream()
+                .filter(Spell.class::isInstance)
+                .map(Spell.class::cast)
+                .filter(spell -> spell.getMainCard().getId().equals(mainCardId))
+                .anyMatch(spell -> spell.isInstantOrSorcery(game));
+        if (isInstantOrSorcerySpell) {
+            game.addEffect(new ThatSpellGraveyardExileReplacementEffect(true)
+                    .setTargetPointer(new FixedTarget(card, game)), source);
         }
-        if (!controller.chooseUse(Outcome.Benefit,
-                "Cast an artifact, instant, or sorcery spell from your graveyard?", source, game)) {
-            return true;
-        }
-        TargetCardInYourGraveyard target = new TargetCardInYourGraveyard(filter);
-        target.withNotTarget(true);
-        if (!controller.choose(Outcome.Benefit, target, source, game)) {
-            return false;
-        }
-        Card card = game.getCard(target.getFirstTarget());
-        if (card == null) {
-            return false;
-        }
-        if (card.isInstantOrSorcery(game)) {
-            ContinuousEffect exileEffect = new ThatSpellGraveyardExileReplacementEffect(true);
-            exileEffect.setTargetPointer(new FixedTarget(card, game));
-            game.addEffect(exileEffect, source);
-        }
-        return CardUtil.castSingle(controller, source, game, card, false);
     }
 }
