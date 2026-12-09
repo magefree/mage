@@ -59,7 +59,7 @@ public class DelveAbility extends SimpleStaticAbility implements AlternateManaPa
 
     private static final DynamicValue cardsInGraveyard = new CardsInControllerGraveyardCount();
 
-    private boolean useSourceExileZone;
+    private final boolean useSourceExileZone;
 
     /**
      * @param useSourceExileZone - keep exiled cards in linked source zone, so next ability can find it
@@ -73,6 +73,7 @@ public class DelveAbility extends SimpleStaticAbility implements AlternateManaPa
 
     protected DelveAbility(final DelveAbility ability) {
         super(ability);
+        this.useSourceExileZone = ability.useSourceExileZone;
     }
 
     @Override

@@ -2,6 +2,8 @@ package org.mage.test.cards.abilities.keywords;
 
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
+import mage.game.ExileZone;
+import org.junit.Assert;
 import org.junit.Test;
 import org.mage.test.player.TestPlayer;
 import org.mage.test.serverside.base.CardTestPlayerBaseWithAIHelps;
@@ -106,5 +108,74 @@ public class DelveTest extends CardTestPlayerBaseWithAIHelps {
         execute();
 
         assertHandCount(playerA, 1); // no resolve, so no draw cards (if rollback bug active then it shows 3 cards)
+    }
+
+    @Test
+    public void test_DelveExileZone_CopiedCardPreservesSourceExileZone_Soulflayer() {
+        // {4}{B}{B}
+        // Delve
+        // If a creature card with flying was exiled with Soulflayer's delve ability, Soulflayer has flying...
+        addCard(Zone.GRAVEYARD, playerA, "Soulflayer", 1);
+        addCard(Zone.GRAVEYARD, playerA, "Balduvian Bears", 4);
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        //
+        // Whenever you commit a crime, exile up to one target black card from your graveyard and copy it. You may cast the copy. If you do, you lose 2 life.
+        addCard(Zone.BATTLEFIELD, playerA, "Kaervek, the Punisher");
+        // {R}: Lightning Bolt deals 3 damage to any target.
+        addCard(Zone.HAND, playerA, "Lightning Bolt");
+
+        disableManaAutoPayment(playerA);
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {R}");
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {B}", 2);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+        setChoice(playerA, "Red"); // pay for Lightning Bolt
+        addTarget(playerA, "Soulflayer"); // Kaervek trigger target
+        setChoice(playerA, "Black"); // pay {B}
+        setChoice(playerA, "Black"); // pay {B}
+        setChoice(playerA, "Exile up to"); // delve
+        setChoice(playerA, "Balduvian Bears", 4);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertPermanentCount(playerA, "Soulflayer", 1);
+        assertExileCount(playerA, "Balduvian Bears", 4);
+        ExileZone sourceZone = currentGame.getExile().getExileZones().stream()
+                .filter(z -> z.getName().contains("Soulflayer"))
+                .findFirst()
+                .orElse(null);
+        Assert.assertNotNull("Delved cards for copied Soulflayer must be placed in its source exile zone", sourceZone);
+        Assert.assertEquals(4, sourceZone.size());
+        Assert.assertEquals(1, currentGame.getExile().getPermanentExile().size());
+    }
+
+    @Test
+    public void test_DelveExileZone_UsesGlobalExileZoneForUnlinkedCard() {
+        // {6}{B}
+        // Delve
+        addCard(Zone.HAND, playerA, "Gurmag Angler", 1);
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 1);
+        //
+        addCard(Zone.GRAVEYARD, playerA, "Balduvian Bears", 6);
+
+        disableManaAutoPayment(playerA);
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {B}");
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Gurmag Angler");
+        setChoice(playerA, "Black");
+        setChoice(playerA, "Exile up to");
+        setChoice(playerA, "Balduvian Bears", 6);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertPermanentCount(playerA, "Gurmag Angler", 1);
+        assertExileCount(playerA, "Balduvian Bears", 6);
+        boolean hasNamedZone = currentGame.getExile().getExileZones().stream()
+                .anyMatch(z -> z.getName().contains("Gurmag Angler"));
+        Assert.assertFalse("Delved cards for Gurmag Angler must not create a dedicated source exile zone", hasNamedZone);
+        Assert.assertEquals(6, currentGame.getExile().getPermanentExile().size());
     }
 }
