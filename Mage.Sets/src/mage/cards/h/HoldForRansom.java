@@ -1,13 +1,15 @@
 package mage.cards.h;
 
+import mage.MageObject;
 import mage.abilities.Ability;
-import mage.abilities.common.ActivateAsSorceryActivatedAbility;
+import mage.abilities.Mode;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.costs.mana.GenericManaCost;
+import mage.abilities.effects.Effects;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.AttachEffect;
 import mage.abilities.effects.common.combat.CantAttackBlockAttachedEffect;
-import mage.abilities.effects.common.continuous.GainAbilityAttachedEffect;
+import mage.abilities.effects.common.continuous.GainAbilityWithAttachmentEffect;
 import mage.abilities.keyword.EnchantAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
@@ -15,13 +17,15 @@ import mage.constants.AttachmentType;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
+import mage.constants.TimingRule;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
+import mage.target.Targets;
 import mage.target.common.TargetCreaturePermanent;
-import mage.target.targetpointer.FixedTarget;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -43,7 +47,12 @@ public final class HoldForRansom extends CardImpl {
 
         // Enchanted creature can't attack or block and has "{7}: Hold for Ransom's controller sacrifices it and draws a card. Activate only as a sorcery."
         Ability ability = new SimpleStaticAbility(new CantAttackBlockAttachedEffect(AttachmentType.AURA));
-        ability.addEffect(new HoldForRansomGainEffect());
+        ability.addEffect(new GainAbilityWithAttachmentEffect(
+                "and has \"{7}: {this}'s controller sacrifices it and draws a card. Activate only as a sorcery.\"",
+                new Effects(new HoldForRansomSacrificeEffect()), new Targets(), null,
+                activatedAbility -> activatedAbility.setTiming(TimingRule.SORCERY),
+                new GenericManaCost(7)
+        ));
         this.addAbility(ability);
     }
 
@@ -57,34 +66,10 @@ public final class HoldForRansom extends CardImpl {
     }
 }
 
-class HoldForRansomGainEffect extends GainAbilityAttachedEffect {
-
-    HoldForRansomGainEffect() {
-        super(new ActivateAsSorceryActivatedAbility(new HoldForRansomSacrificeEffect(), new GenericManaCost(7)), AttachmentType.AURA);
-        this.staticText = "and has \"" + ability.getRule() + '"';
-    }
-
-    private HoldForRansomGainEffect(final HoldForRansomGainEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public HoldForRansomGainEffect copy() {
-        return new HoldForRansomGainEffect(this);
-    }
-
-    @Override
-    public void afterGain(Game game, Ability source, Permanent permanent, Ability addedAbility) {
-        Permanent aura = game.getPermanent(source.getSourceId());
-        addedAbility.getEffects().setTargetPointer(new FixedTarget(aura == null ? null : aura.getId(), game));
-    }
-}
-
 class HoldForRansomSacrificeEffect extends OneShotEffect {
 
     HoldForRansomSacrificeEffect() {
         super(Outcome.Sacrifice);
-        this.staticText = "{this}'s controller sacrifices it and draws a card";
     }
 
     private HoldForRansomSacrificeEffect(final HoldForRansomSacrificeEffect effect) {
@@ -98,7 +83,7 @@ class HoldForRansomSacrificeEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Permanent aura = game.getPermanent(getTargetPointer().getFirst(game, source));
+        Permanent aura = (Permanent) getValue("attachedPermanent");
         if (aura == null) {
             return false;
         }
@@ -108,5 +93,13 @@ class HoldForRansomSacrificeEffect extends OneShotEffect {
             auraController.drawCards(1, source, game);
         }
         return true;
+    }
+
+    @Override
+    public String getText(Mode mode) {
+        return Optional.ofNullable((Permanent) getValue("attachedPermanent"))
+                .map(MageObject::getName)
+                .orElse("Hold for Ransom") +
+                "'s controller sacrifices it and draws a card";
     }
 }
