@@ -4343,7 +4343,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             }
 
             // from non hand mode (with affected controller)
-            if (!approvingObjects.isEmpty() && ability.getControllerId() != this.getId()) {
+            if (!approvingObjects.isEmpty() && !Objects.equals(ability.getControllerId(), this.getId())) {
                 UUID savedControllerId = ability.getControllerId();
                 ability.setControllerId(this.getId());
                 try {
@@ -4587,7 +4587,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
                 // main card - must be marked playable in GUI
                 Card card = game.getCard(ability.getSourceId());
-                if (card != null && card.getMainCard().getId() != card.getId()) {
+                if (card != null && !Objects.equals(card.getMainCard().getId(), card.getId())) {
                     putToPlayableObjects(playableObjects, card.getMainCard().getId(), ability);
                 }
 
@@ -5841,7 +5841,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             }
         }
 
-        if (currentBearerId != null && currentBearerId == newBearerId) {
+        if (currentBearerId != null && Objects.equals(currentBearerId, newBearerId)) {
             // Oracle Ruling for Call of the Ring
             //
             // If the creature you choose as your Ring-bearer was already your Ring-bearer,

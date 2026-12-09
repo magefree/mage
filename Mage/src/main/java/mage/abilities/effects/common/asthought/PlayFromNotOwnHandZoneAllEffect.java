@@ -8,6 +8,7 @@ import mage.constants.*;
 import mage.filter.FilterCard;
 import mage.game.Game;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -60,7 +61,7 @@ public class PlayFromNotOwnHandZoneAllEffect extends AsThoughEffectImpl {
             }
             switch (allowedCaster) {
                 case YOU:
-                    if (playerId != source.getControllerId()) {
+                    if (!Objects.equals(playerId, source.getControllerId())) {
                         return false;
                     }
                     break;

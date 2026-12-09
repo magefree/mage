@@ -1008,7 +1008,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
         }
 
         // For each control change compared to last controller send a GAIN_CONTROL replace event to be able to prevent the gain control (e.g. Guardian Beast)
-        if (beforeResetControllerId != newControllerId) {
+        if (!Objects.equals(beforeResetControllerId, newControllerId)) {
             GameEvent gainControlEvent = GameEvent.getEvent(GameEvent.EventType.GAIN_CONTROL, this.getId(), null, newControllerId);
             if (game.replaceEvent(gainControlEvent)) {
                 return false;
@@ -1995,7 +1995,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
             if (player != null) {
                 playername = player.getLogName();
                 Permanent existingRingbearer = player.getRingBearer(game);
-                if (existingRingbearer != null && existingRingbearer.getId() != this.getId()) {
+                if (existingRingbearer != null && !Objects.equals(existingRingbearer.getId(), this.getId())) {
                     existingRingbearer.setRingBearer(game, false);
                 }
             }

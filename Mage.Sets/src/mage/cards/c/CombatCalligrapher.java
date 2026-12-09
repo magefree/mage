@@ -22,6 +22,7 @@ import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
 
 import java.util.Collections;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -89,7 +90,7 @@ class CombatCalligrapherTriggeredAbility extends TriggeredAbilityImpl {
 
         // Do not trigger if opponent is out of range (not visible as opponent to controller, and not the controller)
         // or if the person being attacked is not an opponent of the controller.
-        if ((!game.getOpponents(getControllerId()).contains(attacker.getId()) && attacker.getId() != getControllerId())
+        if ((!game.getOpponents(getControllerId()).contains(attacker.getId()) && !Objects.equals(attacker.getId(), getControllerId()))
                 || !game.getOpponents(getControllerId()).contains(defender.getId())) {
             return false;
         }

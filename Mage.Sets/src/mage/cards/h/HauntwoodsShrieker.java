@@ -1,5 +1,6 @@
 package mage.cards.h;
 
+import java.util.Objects;
 import java.util.UUID;
 import mage.MageInt;
 import mage.MageObject;
@@ -90,7 +91,7 @@ class HauntwoodsShriekerEffect extends OneShotEffect {
             Card trueCard = (Card)faceDownPermanent.getBasicMageObject();
             player.revealCards(source, new CardsImpl(faceDownPermanent), game);
             if (trueCard.isCreature() && player.chooseUse(
-                    faceDownPermanent.getControllerId() == source.getControllerId() ? Outcome.Benefit : Outcome.AIDontUseIt,
+                    Objects.equals(faceDownPermanent.getControllerId(), source.getControllerId()) ? Outcome.Benefit : Outcome.AIDontUseIt,
                     "Turn " + trueCard.getName() + " face up?", source, game)) {
                 return faceDownPermanent.turnFaceUp(source, game, source.getControllerId());
             }

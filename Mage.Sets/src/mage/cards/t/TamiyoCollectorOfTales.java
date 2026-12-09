@@ -16,6 +16,7 @@ import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
 import mage.util.CardUtil;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -81,12 +82,12 @@ class TamiyoCollectorOfTalesRuleEffect extends ContinuousRuleModifyingEffectImpl
         UUID eventSourceControllerId = game.getControllerId(event.getSourceId());
 
         Permanent permanent = game.getPermanent(event.getTargetId());
-        if (controller != null && permanent != null && permanent.getControllerId() == source.getControllerId()) {
+        if (controller != null && permanent != null && Objects.equals(permanent.getControllerId(), source.getControllerId())) {
             return game.getOpponents(source.getControllerId()).contains(eventSourceControllerId);
         }
 
         Card cardInHand = game.getCard(event.getTargetId());
-        if (controller != null && cardInHand != null && cardInHand.getOwnerId() == source.getControllerId()) {
+        if (controller != null && cardInHand != null && Objects.equals(cardInHand.getOwnerId(), source.getControllerId())) {
             return game.getOpponents(source.getControllerId()).contains(eventSourceControllerId);
         }
         return false;

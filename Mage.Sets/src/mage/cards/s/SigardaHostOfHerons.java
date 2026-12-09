@@ -14,6 +14,7 @@ import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -73,7 +74,7 @@ class SigardaHostOfHeronsEffect extends ContinuousRuleModifyingEffectImpl {
         UUID eventSourceControllerId = game.getControllerId(event.getSourceId());
         Permanent permanent = game.getPermanent(event.getTargetId());
 
-        if (controller != null && permanent != null && permanent.getControllerId() == source.getControllerId()) {
+        if (controller != null && permanent != null && Objects.equals(permanent.getControllerId(), source.getControllerId())) {
             return game.getOpponents(source.getControllerId()).contains(eventSourceControllerId);
         }
         return false;

@@ -1,5 +1,6 @@
 package mage.cards.c;
 
+import java.util.Objects;
 import java.util.UUID;
 import mage.abilities.Ability;
 import mage.abilities.common.delayed.AtTheBeginOfNextEndStepDelayedTriggeredAbility;
@@ -100,7 +101,7 @@ class CosmicInterventionReplacementEffect extends ReplacementEffectImpl {
             Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());
             if (permanent == null
                     || controller == null
-                    || permanent.getControllerId() == controller.getId()) {
+                    || Objects.equals(permanent.getControllerId(), controller.getId())) {
                 return true;
             }
         }

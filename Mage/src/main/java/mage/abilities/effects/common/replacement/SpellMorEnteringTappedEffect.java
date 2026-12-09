@@ -11,6 +11,8 @@ import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
 
+import java.util.Objects;
+
 /**
  * Used to affect a spell on the stack.
  * The permanent it may become enters tapped.
@@ -54,7 +56,7 @@ public class SpellMorEnteringTappedEffect extends ReplacementEffectImpl {
             return false;
         }
         return spell != null
-                && morSpell.getSourceId() == spell.getSourceId()
+                && Objects.equals(morSpell.getSourceId(), spell.getSourceId())
                 && morSpell.getZoneChangeCounter(game) == spell.getZoneChangeCounter(game);
     }
 

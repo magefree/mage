@@ -1,5 +1,6 @@
 package mage.game.permanent;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import mage.MageObject;
@@ -156,7 +157,7 @@ public class PermanentCard extends PermanentImpl {
                     this.abilities.add(ability.copy());
                 }
             }
-        } else if (card.getId() != this.getId()) {
+        } else if (!Objects.equals(card.getId(), this.getId())) {
             // if different id, abilities need to be added to game state for continuous/triggers
             for (Ability ability : card.getAbilities()) {
                 this.addAbility(ability, card.getId(), game, true);

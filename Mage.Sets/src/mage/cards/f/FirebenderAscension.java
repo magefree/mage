@@ -1,5 +1,6 @@
 package mage.cards.f;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import mage.abilities.Ability;
@@ -81,7 +82,7 @@ class FirebenderAscensionTriggeredAbility extends TriggeredAbilityImpl {
         if (stackObject == null || permanent == null || !permanent.isCreature(game)) {
             return false; // only creatures
         }
-        if (this.getControllerId() != permanent.getControllerId()) {
+        if (!Objects.equals(this.getControllerId(), permanent.getControllerId())) {
             return false; // only your creatures
         }
         Ability stackAbility = stackObject.getStackAbility();
@@ -97,7 +98,7 @@ class FirebenderAscensionTriggeredAbility extends TriggeredAbilityImpl {
         }
         switch (triggerEvent.getType()) {
             case ATTACKER_DECLARED:
-                if (triggerEvent.getSourceId() != permanent.getId()) {
+                if (!Objects.equals(triggerEvent.getSourceId(), permanent.getId())) {
                     return false;
                 } // only triggered abilities of that creature
                 break;

@@ -900,18 +900,18 @@ public abstract class TargetImpl implements Target {
 
                 // Check if you control the target (or own the card)
                 boolean targetingOwnThing;
-                if (possibleChooseId == abilityControllerId) {
+                if (Objects.equals(possibleChooseId, abilityControllerId)) {
                     targetingOwnThing = true;
                 } else {
                     Permanent targetPermanent = game.getPermanent(possibleChooseId);
                     Card targetCard = game.getCard(possibleChooseId);
                     Spell targetSpell = game.getSpell(possibleChooseId);
                     if (targetPermanent != null) {
-                        targetingOwnThing = abilityControllerId == targetPermanent.getControllerId();
+                        targetingOwnThing = Objects.equals(abilityControllerId, targetPermanent.getControllerId());
                     } else if (targetCard != null) {
-                        targetingOwnThing = abilityControllerId == targetCard.getOwnerId();
+                        targetingOwnThing = Objects.equals(abilityControllerId, targetCard.getOwnerId());
                     } else if (targetSpell != null) {
-                        targetingOwnThing = abilityControllerId == targetSpell.getControllerId();
+                        targetingOwnThing = Objects.equals(abilityControllerId, targetSpell.getControllerId());
                     } else {
                         // No point further checking
                         continue;

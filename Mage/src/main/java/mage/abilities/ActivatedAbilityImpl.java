@@ -16,11 +16,10 @@ import mage.players.Player;
 import mage.util.CardUtil;
 
 import java.util.Set;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.apache.log4j.Logger;
-
-import com.google.common.base.Objects;
 
 /**
  * @author BetaSteward_at_googlemail.com
@@ -76,7 +75,7 @@ public abstract class ActivatedAbilityImpl extends AbilityImpl implements Activa
             case EACH_PLAYER:
                 return true;
             case ACTIVE:
-                return game.getActivePlayerId() == playerId;
+                return Objects.equals(game.getActivePlayerId(), playerId);
             case NOT_YOU:
                 return !isControlledByPlayer(playerId, game);
             case TEAM:
@@ -175,7 +174,7 @@ public abstract class ActivatedAbilityImpl extends AbilityImpl implements Activa
         // global abilities like emblems or commanders
         MageObject mageObject = game.getObject(this.sourceId);
         if (mageObject instanceof ControllableOrOwnerable) {
-            return Objects.equal(((ControllableOrOwnerable) mageObject).getControllerOrOwnerId(), playerId);
+            return Objects.equals(((ControllableOrOwnerable) mageObject).getControllerOrOwnerId(), playerId);
         }
 
         // something else (it's not normal like ability without sourceId fallback here?)

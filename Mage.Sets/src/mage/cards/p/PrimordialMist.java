@@ -1,5 +1,6 @@
 package mage.cards.p;
 
+import java.util.Objects;
 import java.util.UUID;
 import mage.abilities.Ability;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
@@ -137,6 +138,6 @@ class PrimordialMistCastFromExileEffect extends AsThoughEffectImpl {
     public boolean applies(UUID objectId, Ability source, UUID affectedControllerId, Game game) {
         return source.isControlledBy(affectedControllerId)
                 && (game.getCard(getTargetPointer().getFirst(game, source)) != null)
-                && objectId == getTargetPointer().getFirst(game, source);
+                && Objects.equals(objectId, getTargetPointer().getFirst(game, source));
     }
 }
