@@ -1555,6 +1555,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Moggcatcher", 7081, Rarity.RARE, mage.cards.m.Moggcatcher.class));
         cards.add(new SetCardInfo("Mogis, God of Slaughter", 78, Rarity.MYTHIC, mage.cards.m.MogisGodOfSlaughter.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Mogis, God of Slaughter", 9994, Rarity.MYTHIC, mage.cards.m.MogisGodOfSlaughter.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Mohiam, Imperial Truthsayer", 2917, Rarity.MYTHIC, mage.cards.m.MohiamImperialTruthsayer.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Moldervine Reclamation", 1716, Rarity.RARE, mage.cards.m.MoldervineReclamation.class));
         cards.add(new SetCardInfo("Molten Collapse", 2677, Rarity.RARE, mage.cards.m.MoltenCollapse.class));
         cards.add(new SetCardInfo("Moment's Peace", "1466*", Rarity.RARE, mage.cards.m.MomentsPeace.class, NON_FULL_USE_VARIOUS));
