@@ -88,7 +88,7 @@ public class AssistAbility extends SimpleStaticAbility implements AlternateManaP
     }
 
     @Override
-    public ManaOptions getManaOptions(Ability source, Game game, ManaCost unpaid) {
+    public ManaOptions getManaOptions(UUID playerId, Ability source, Game game, ManaCost unpaid) {
         ManaOptions options = new ManaOptions();
         int unpaidGeneric = ManaUtil.getUnpaidGeneric(unpaid);
         if (unpaidGeneric == 0) {
@@ -98,14 +98,14 @@ public class AssistAbility extends SimpleStaticAbility implements AlternateManaP
 
         // AI can't use assist (can't ask another player to help), maybe in teammode it can be enabled, but tests must works all the time
         // Outcome.AIDontUseIt
-        Player controller = game.getPlayer(source.getControllerId());
+        Player controller = game.getPlayer(playerId);
         if (controller != null && controller.isComputer()) {
             return options;
         }
 
         // search opponents who can help with generic pay
         int opponentCanPayMax = 0;
-        for (UUID opponentId : game.getOpponents(source.getControllerId())) {
+        for (UUID opponentId : game.getOpponents(playerId)) {
             Player opponent = game.getPlayer(opponentId);
             if (opponent != null) {
                 // basic and pool, but no coditional mana

@@ -462,7 +462,7 @@ public class ComputerPlayer extends PlayerImpl {
             }
         }
 
-        ManaOptions specialMana = specialAction == null ? null : specialAction.getManaOptions(ability, game, unpaid);
+        ManaOptions specialMana = specialAction == null ? null : specialAction.getManaOptions(this.getId(), ability, game, unpaid);
         if (specialMana != null) {
             for (Mana netMana : specialMana) {
                 if (cost.testPay(netMana) || hasApprovingObject) {

@@ -4162,7 +4162,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     .filter(AlternateManaPaymentAbility.class::isInstance)
                     .map(a -> (AlternateManaPaymentAbility) a)
                     .collect(Collectors.toList())) {
-                ManaOptions manaSpecial = altAbility.getManaOptions(ability, game, ability.getManaCostsToPay());
+                ManaOptions manaSpecial = altAbility.getManaOptions(this.getId(), ability, game, ability.getManaCostsToPay());
                 manaFull.addMana(manaSpecial);
             }
         }

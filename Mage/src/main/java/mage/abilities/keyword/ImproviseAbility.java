@@ -99,10 +99,10 @@ public class ImproviseAbility extends SimpleStaticAbility implements AlternateMa
     }
 
     @Override
-    public ManaOptions getManaOptions(Ability source, Game game, ManaCost unpaid) {
+    public ManaOptions getManaOptions(UUID playerId, Ability source, Game game, ManaCost unpaid) {
         ManaOptions options = new ManaOptions();
-        Player controller = game.getPlayer(source.getControllerId());
-        int canPayCount = untappedCount.calculate(game, source, null);
+        Player controller = game.getPlayer(playerId);
+        int canPayCount = game.getBattlefield().count(filterUntapped, playerId, source, game);
         if (controller != null && canPayCount > 0) {
             options.addMana(Mana.GenericMana(Math.min(ManaUtil.getUnpaidGeneric(unpaid), canPayCount)));
         }

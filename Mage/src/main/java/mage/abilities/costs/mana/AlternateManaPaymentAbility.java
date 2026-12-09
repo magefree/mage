@@ -4,6 +4,8 @@ import mage.abilities.Ability;
 import mage.abilities.mana.ManaOptions;
 import mage.game.Game;
 
+import java.util.UUID;
+
 /**
  * Interface for abilities that allow the player to pay mana costs of a spell in alternate ways.
  * For the payment SpecialActions are used.
@@ -33,12 +35,13 @@ public interface AlternateManaPaymentAbility {
     /**
      * All possible mana payments that can make that ability (uses to find playable abilities)
      *
+     * @param playerId
      * @param source
      * @param game
      * @param unpaid
      * @return
      */
-    ManaOptions getManaOptions(Ability source, Game game, ManaCost unpaid);
+    ManaOptions getManaOptions(UUID playerId, Ability source, Game game, ManaCost unpaid);
 
     /**
      * Mana payment step where you can use it

@@ -49,9 +49,9 @@ public abstract class SpecialAction extends ActivatedAbilityImpl {
         return manaAbility != null && manaAbility.useOnActivationManaAbilityStep() == ActivationManaAbilityStep.AFTER;
     }
 
-    public ManaOptions getManaOptions(Ability source, Game game, ManaCost unpaid) {
+    public ManaOptions getManaOptions(UUID playerId, Ability source, Game game, ManaCost unpaid) {
         if (manaAbility != null) {
-            return manaAbility.getManaOptions(source, game, unpaid);
+            return manaAbility.getManaOptions(playerId, source, game, unpaid);
         }
         return null;
     }

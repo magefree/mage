@@ -97,11 +97,11 @@ public class ConvokeAbility extends SimpleStaticAbility implements AlternateMana
     }
 
     @Override
-    public ManaOptions getManaOptions(Ability source, Game game, ManaCost unpaid) {
+    public ManaOptions getManaOptions(UUID playerId, Ability source, Game game, ManaCost unpaid) {
         ManaOptions options = new ManaOptions();
 
         // each creature can give {1} or color mana
-        game.getBattlefield().getActivePermanents(StaticFilters.FILTER_CONTROLLED_UNTAPPED_CREATURE, source.getControllerId(), source, game)
+        game.getBattlefield().getActivePermanents(StaticFilters.FILTER_CONTROLLED_UNTAPPED_CREATURE, playerId, source, game)
                 .forEach(permanent -> {
                     ManaOptions permMana = new ManaOptions();
                     permMana.add(Mana.GenericMana(1));
