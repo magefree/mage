@@ -1,12 +1,16 @@
 package mage.abilities.dynamicvalue.common;
 
+import java.util.Collections;
 import java.util.UUID;
 
 import mage.abilities.Ability;
 import mage.abilities.dynamicvalue.DynamicValue;
 import mage.abilities.effects.Effect;
+import mage.constants.Zone;
 import mage.filter.FilterPermanent;
+import mage.filter.predicate.permanent.ControllerIdPredicate;
 import mage.game.Game;
+import mage.game.permanent.Permanent;
 
 /**
  * @author LoneFox
@@ -45,7 +49,18 @@ public class PermanentsTargetOpponentControlsCount implements DynamicValue {
         if (targetOpponentId == null) {
             return 0;
         }
-        int value = game.getBattlefield().countAll(filter, targetOpponentId, game);
+        FilterPermanent playerFilter = filter.copy();
+        playerFilter.add(new ControllerIdPredicate(targetOpponentId));
+        int value = game.getBattlefield().countAll(playerFilter, targetOpponentId, game)
+            + game.getLKI()
+                .getOrDefault(Zone.BATTLEFIELD, Collections.emptyMap())
+                .values()
+                .stream()
+                .filter(Permanent.class::isInstance)
+                .filter(object -> playerFilter.match((Permanent) object, game))
+                .filter(object -> game.getPermanent(object.getId()) == null)
+                .mapToInt(object -> 1)
+                .sum();
         if (multiplier != null) {
             value *= multiplier;
         }
