@@ -2767,11 +2767,15 @@ public abstract class GameImpl implements Game {
         List<Permanent> worldEnchantment = new ArrayList<>();
         Map<UUID, Map<UUID, Set<Permanent>>> roleMap = new HashMap<>();
         List<FilterCreaturePermanent> usePowerInsteadOfToughnessForDamageLethalityFilters = getState().getActivePowerInsteadOfToughnessForDamageLethalityFilters();
+        // 704.3: applicable SBAs are based on the state before this pass, so objects that left the battlefield
+        // during this pass must not invalidate attachments until the next pass
+        Set<UUID> leftBattlefieldThisPass = new HashSet<>();
         for (Permanent perm : getBattlefield().getAllActivePermanents()) {
             if (perm.isCreature(this)) {
                 //20091005 - 704.5f
                 if (perm.getToughness().getValue() <= 0) {
                     if (movePermanentToGraveyardWithInfo(perm, "SBA: creature has toughness 0 or less")) {
+                        leftBattlefieldThisPass.add(perm.getId());
                         somethingHappened.set(true);
                         continue;
                     }
@@ -2788,6 +2792,7 @@ public abstract class GameImpl implements Game {
                             Math.max(perm.getPower().getValue(), 1) : perm.getToughness().getValue();
                     if (lethalDamageThreshold <= perm.getDamage() || perm.isDeathtouched()) {
                         if (perm.destroy(null, this, false)) {
+                            leftBattlefieldThisPass.add(perm.getId());
                             somethingHappened.set(true);
                             continue;
                         }
@@ -2840,6 +2845,7 @@ public abstract class GameImpl implements Game {
                 if (perm.getCounters(this).getCount(CounterType.LOYALTY) == 0
                         && perm.zeroLoyaltyRuleApplies()) {
                     if (movePermanentToGraveyardWithInfo(perm, "SBA: planeswalker has loyalty 0")) {
+                        leftBattlefieldThisPass.add(perm.getId());
                         somethingHappened.set(true);
                         continue;
                     }
@@ -2880,6 +2886,10 @@ public abstract class GameImpl implements Game {
                         Target target = spellAbility.getTargets().get(0);
                         if (target instanceof TargetPermanent) {
                             Permanent attachedTo = getPermanent(perm.getAttachedTo());
+                            if (attachedTo == null && leftBattlefieldThisPass.contains(perm.getAttachedTo())) {
+                                // left during this pass, so check it again in the next pass
+                                continue;
+                            }
                             if (attachedTo == null || !attachedTo.getAttachments().contains(perm.getId())) {
                                 // handle bestow unattachment
                                 if (perm.getAbilities().stream().anyMatch(x -> x instanceof BestowAbility)) {
@@ -2929,6 +2939,10 @@ public abstract class GameImpl implements Game {
                             }
                         } else if (target instanceof TargetCard) {
                             Card attachedTo = getCard(perm.getAttachedTo());
+                            if (attachedTo == null && leftBattlefieldThisPass.contains(perm.getAttachedTo())) {
+                                // left during this pass, so check it again in the next pass
+                                continue;
+                            }
                             if (attachedTo == null
                                     || !attachedTo.getAttachments(this).contains(perm.getId())
                                     || !(spellAbility.getTargets().get(0)).canTarget(perm.getControllerId(), perm.getAttachedTo(), spellAbility, this)) {
