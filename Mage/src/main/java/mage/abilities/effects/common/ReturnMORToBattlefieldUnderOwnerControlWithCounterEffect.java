@@ -61,10 +61,14 @@ public class ReturnMORToBattlefieldUnderOwnerControlWithCounterEffect extends On
             if (owner != null) {
                 if (card instanceof MeldCard) {
                     MeldCard meldCard = (MeldCard) card;
-                    game.setEnterWithCounters(meldCard.getTopHalfCard().getId(), counters);
-                    game.setEnterWithCounters(meldCard.getBottomHalfCard().getId(), counters);
+                    if (meldCard.hasTopHalf(game)) {
+                        game.setEnterWithCounters(meldCard.getTopHalfCard().getId(), counters.copy());
+                    }
+                    if (meldCard.hasBottomHalf(game)) {
+                        game.setEnterWithCounters(meldCard.getBottomHalfCard().getId(), counters.copy());
+                    }
                 } else {
-                    game.setEnterWithCounters(objectToReturn.getSourceId(), counters);
+                    game.setEnterWithCounters(objectToReturn.getSourceId(), counters.copy());
                 }
                 owner.moveCards(card, Zone.BATTLEFIELD, source, game, false, false, true, null);
             }

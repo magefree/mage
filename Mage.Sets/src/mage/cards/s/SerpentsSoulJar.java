@@ -11,6 +11,7 @@ import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.common.FilterControlledPermanent;
@@ -24,6 +25,7 @@ import mage.watchers.Watcher;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -77,12 +79,12 @@ class SerpentsSoulJarExileEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
         Permanent permanent = source.getSourcePermanentIfItStillExists(game);
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (player == null || permanent == null || card == null) {
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        if (player == null || permanent == null || cards.isEmpty()) {
             return false;
         }
         player.moveCardsToExile(
-                card, source, game, true,
+                cards, source, game, true,
                 CardUtil.getExileZoneId(game, source),
                 CardUtil.getSourceName(game, source)
         );

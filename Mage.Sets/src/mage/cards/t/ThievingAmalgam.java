@@ -12,6 +12,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
 import mage.constants.TargetController;
 import mage.filter.FilterPermanent;
@@ -48,7 +49,7 @@ public final class ThievingAmalgam extends CardImpl {
 
         // Whenever a creature you control but don't own dies, its owner loses 2 life and you gain 2 life.
         this.addAbility(new DiesCreatureTriggeredAbility(
-                new ThievingAmalgamLifeLossEffect(), false, filter, true
+                new ThievingAmalgamLifeLossEffect(), false, filter, SetTargetPointer.PERMANENT
         ));
     }
 

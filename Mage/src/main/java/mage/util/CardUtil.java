@@ -1337,9 +1337,14 @@ public final class CardUtil {
 
     public static Set<Card> getAllCardsFromPermanentsLeftBattlefield(Collection<Permanent> targets, Game game) {
         Set<Card> toReturn = new LinkedHashSet<>();
-        targets.stream().filter(Objects::nonNull).forEach(card -> {
-            toReturn.add(card.getMainCard());
-            card.getMutateObjects().stream()
+        targets.stream().filter(Objects::nonNull).forEach(permanent -> {
+            Card mainCard = permanent.getMainCard();
+            if (mainCard instanceof MeldCard && !mainCard.isCopy()) {
+                toReturn.addAll(((MeldCard) mainCard).getHalves().getCards(game));
+            } else {
+                toReturn.add(mainCard);
+            }
+            permanent.getMutateObjects().stream()
                     .map(game::getCard)
                     .filter(Objects::nonNull)
                     .map(Card::getMainCard)

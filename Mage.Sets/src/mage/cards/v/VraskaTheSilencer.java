@@ -14,6 +14,7 @@ import mage.abilities.token.TreasureAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.permanent.TokenPredicate;
@@ -21,6 +22,7 @@ import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -88,14 +90,16 @@ class VraskaTheSilencerEffect extends OneShotEffect {
         if (controller == null) {
             return false;
         }
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (card == null) {
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        if (cards.isEmpty()) {
             return false;
         }
-        // Apply the continuous effect before moving the card to have the proper types on entering.
-        ContinuousEffect continuousEffect = new VraskaTheSilencerContinuousEffect(new MageObjectReference(card, game, 1));
-        game.addEffect(continuousEffect, source);
-        controller.moveCards(card, Zone.BATTLEFIELD, source, game, true, false, false, null);
+        // Apply the continuous effect before moving the cards to have the proper types on entering.
+        for (Card card : cards) {
+            ContinuousEffect continuousEffect = new VraskaTheSilencerContinuousEffect(new MageObjectReference(card, game, 1));
+            game.addEffect(continuousEffect, source);
+        }
+        controller.moveCards(cards, Zone.BATTLEFIELD, source, game, true, false, false, null);
         return true;
     }
 }

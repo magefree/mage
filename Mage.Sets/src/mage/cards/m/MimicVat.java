@@ -35,7 +35,7 @@ public final class MimicVat extends CardImpl {
 
         // Imprint - Whenever a nontoken creature dies, you may exile that card. If you do, return each other card exiled with Mimic Vat to its owner's graveyard.
         this.addAbility(new DiesCreatureTriggeredAbility(Zone.BATTLEFIELD, new MimicVatEffect(),
-                true, StaticFilters.FILTER_CREATURE_NON_TOKEN, SetTargetPointer.PERMANENT
+                true, StaticFilters.FILTER_CREATURE_NON_TOKEN, SetTargetPointer.CARD
         ).setAbilityWord(AbilityWord.IMPRINT));
 
         // {3}, {T}: Create a token that's a copy of the exiled card. It gains haste. Exile it at the beginning of the next end step.

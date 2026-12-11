@@ -31,7 +31,7 @@ public final class StalkingVengeance extends CardImpl {
         this.addAbility(HasteAbility.getInstance());
 
         // Whenever another creature you control dies, it deals damage equal to its power to target player or planeswalker.
-        Ability ability = new DiesCreatureTriggeredAbility(new StalkingVengeanceDamageEffect(), false, StaticFilters.FILTER_ANOTHER_CREATURE_YOU_CONTROL, true);
+        Ability ability = new DiesCreatureTriggeredAbility(new StalkingVengeanceDamageEffect(), false, StaticFilters.FILTER_ANOTHER_CREATURE_YOU_CONTROL, SetTargetPointer.PERMANENT);
         ability.addTarget(new TargetPlayerOrPlaneswalker());
         this.addAbility(ability);
     }
