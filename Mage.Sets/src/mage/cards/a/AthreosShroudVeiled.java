@@ -1,17 +1,15 @@
 package mage.cards.a;
 
 import mage.MageInt;
-import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.TriggeredAbilityImpl;
-import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.dynamicvalue.common.DevotionCount;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderYourControlTargetEffect;
 import mage.abilities.effects.common.continuous.LoseCreatureTypeSourceEffect;
 import mage.abilities.effects.common.counter.AddCountersTargetEffect;
 import mage.abilities.keyword.IndestructibleAbility;
-import mage.cards.Card;
+import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
@@ -23,13 +21,14 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.Permanent;
-import mage.players.Player;
 import mage.target.TargetPermanent;
+import mage.target.targetpointer.FixedTargets;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class AthreosShroudVeiled extends CardImpl {
 
@@ -61,7 +60,7 @@ public final class AthreosShroudVeiled extends CardImpl {
         ability.addTarget(new TargetPermanent(filter));
         this.addAbility(ability);
 
-        // Whenever a creature with a coin counter on it dies or is put into exile, 
+        // Whenever a creature with a coin counter on it dies or is put into exile,
         // return that card to the battlefield under your control.
         this.addAbility(new AthreosShroudVeiledTriggeredAbility());
     }
@@ -79,8 +78,9 @@ public final class AthreosShroudVeiled extends CardImpl {
 class AthreosShroudVeiledTriggeredAbility extends TriggeredAbilityImpl {
 
     AthreosShroudVeiledTriggeredAbility() {
-        super(Zone.BATTLEFIELD, null, false);
+        super(Zone.BATTLEFIELD, new ReturnToBattlefieldUnderYourControlTargetEffect(), false);
         setLeavesTheBattlefieldTrigger(true);
+        setTriggerPhrase("Whenever a creature with a coin counter on it dies or is put into exile, ");
     }
 
     private AthreosShroudVeiledTriggeredAbility(final AthreosShroudVeiledTriggeredAbility ability) {
@@ -107,51 +107,13 @@ class AthreosShroudVeiledTriggeredAbility extends TriggeredAbilityImpl {
                 || !permanent.getCounters(game).containsKey(CounterType.COIN)) {
             return false;
         }
-        this.getEffects().clear();
-        this.addEffect(new AthreosShroudVeiledEffect(new MageObjectReference(zEvent.getTarget(), game)));
+        this.getEffects().setTargetPointer(new FixedTargets(
+                CardUtil.getAllCardsFromPermanentLeftBattlefield(permanent, game), game));
         return true;
     }
 
     @Override
     public AthreosShroudVeiledTriggeredAbility copy() {
         return new AthreosShroudVeiledTriggeredAbility(this);
-    }
-
-    @Override
-    public String getRule() {
-        return "Whenever a creature with a coin counter on it dies or is put into exile, "
-                + "return that card to the battlefield under your control.";
-    }
-}
-
-class AthreosShroudVeiledEffect extends OneShotEffect {
-
-    private final MageObjectReference mor;
-
-    AthreosShroudVeiledEffect(MageObjectReference mor) {
-        super(Outcome.Benefit);
-        this.mor = mor;
-    }
-
-    private AthreosShroudVeiledEffect(final AthreosShroudVeiledEffect effect) {
-        super(effect);
-        this.mor = effect.mor;
-    }
-
-    @Override
-    public AthreosShroudVeiledEffect copy() {
-        return new AthreosShroudVeiledEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(source.getControllerId());
-        if (player == null) {
-            return false;
-        }
-        Card card = game.getCard(mor.getSourceId());
-        return card != null
-                && card.getZoneChangeCounter(game) - 1 == mor.getZoneChangeCounter()
-                && player.moveCards(card, Zone.BATTLEFIELD, source, game);
     }
 }

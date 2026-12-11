@@ -8,9 +8,10 @@ import mage.abilities.Ability;
 import mage.abilities.common.DiesAttachedTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.common.AttachEffect;
-import mage.abilities.effects.common.ReturnToHandAttachedEffect;
+import mage.abilities.effects.common.ReturnToHandTargetEffect;
 import mage.abilities.effects.common.continuous.BoostEnchantedEffect;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.target.TargetPermanent;
 import mage.abilities.keyword.EnchantAbility;
 import mage.cards.CardImpl;
@@ -41,7 +42,10 @@ public final class DemonicVigor extends CardImpl {
         this.addAbility(new SimpleStaticAbility(new BoostEnchantedEffect(1, 1, Duration.WhileOnBattlefield)));
 
         // When enchanted creature dies, return that card to its owner's hand.
-        this.addAbility(new DiesAttachedTriggeredAbility(new ReturnToHandAttachedEffect(), "enchanted creature"));
+        this.addAbility(new DiesAttachedTriggeredAbility(
+                new ReturnToHandTargetEffect().setText("return that card to its owner's hand"),
+                "enchanted creature", false, true, SetTargetPointer.CARD
+        ));
     }
 
     private DemonicVigor(final DemonicVigor card) {

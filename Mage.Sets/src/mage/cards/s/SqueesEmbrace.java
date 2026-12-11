@@ -6,16 +6,16 @@ import mage.abilities.Ability;
 import mage.abilities.common.DiesAttachedTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.common.AttachEffect;
-import mage.abilities.effects.common.ReturnToHandAttachedEffect;
+import mage.abilities.effects.common.ReturnToHandTargetEffect;
 import mage.abilities.effects.common.continuous.BoostEnchantedEffect;
 import mage.abilities.keyword.EnchantAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.SubType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
-import mage.constants.Zone;
+import mage.constants.SetTargetPointer;
+import mage.constants.SubType;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCreaturePermanent;
 
@@ -40,7 +40,10 @@ public final class SqueesEmbrace extends CardImpl {
         this.addAbility(new SimpleStaticAbility(new BoostEnchantedEffect(2, 2, Duration.WhileOnBattlefield)));
         
         // When enchanted creature dies, return that card to its owner's hand.
-        this.addAbility(new DiesAttachedTriggeredAbility(new ReturnToHandAttachedEffect(), "enchanted creature"));
+        this.addAbility(new DiesAttachedTriggeredAbility(
+                new ReturnToHandTargetEffect().setText("return that card to its owner's hand"),
+                "enchanted creature", false, true, SetTargetPointer.CARD
+        ));
     }
 
     private SqueesEmbrace(final SqueesEmbrace card) {

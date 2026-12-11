@@ -7,7 +7,7 @@ import mage.abilities.Ability;
 import mage.abilities.common.DiesAttachedTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.common.AttachEffect;
-import mage.abilities.effects.common.ReturnToHandAttachedEffect;
+import mage.abilities.effects.common.ReturnToHandTargetEffect;
 import mage.abilities.effects.common.continuous.BecomesCreatureAttachedEffect;
 import mage.abilities.keyword.EnchantAbility;
 import mage.cards.CardImpl;
@@ -43,7 +43,10 @@ public final class VastwoodZendikon extends CardImpl {
                 "Enchanted land is a 6/4 green Elemental creature. It's still a land", Duration.WhileOnBattlefield, BecomesCreatureAttachedEffect.LoseType.COLOR));
         this.addAbility(ability2);
         
-        Ability ability3 = new DiesAttachedTriggeredAbility(new ReturnToHandAttachedEffect(), "enchanted land", false);
+        Ability ability3 = new DiesAttachedTriggeredAbility(
+                new ReturnToHandTargetEffect().setText("return that card to its owner's hand"),
+                "enchanted land", false, true, SetTargetPointer.CARD
+        );
         this.addAbility(ability3);
     }
 
