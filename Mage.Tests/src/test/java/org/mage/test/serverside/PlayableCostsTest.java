@@ -757,7 +757,7 @@ public class PlayableCostsTest extends CardTestPlayerBase {
 
     @Test
     public void test_PrintedCost_OutsideOwnHand() {
-        // the same reduction must not change the cost of a card in another zone
+        // a card that can not be played from its zone keeps the printed cost
         addCard(Zone.BATTLEFIELD, playerA, "Bontu's Monument", 1);
         addCard(Zone.GRAVEYARD, playerA, "Diregraf Colossus", 1); // {2}{B}, black creature
 
@@ -770,6 +770,28 @@ public class PlayableCostsTest extends CardTestPlayerBase {
                     .filter(c -> c.getName().equals("Diregraf Colossus")).findFirst().get();
 
             Assert.assertEquals("must keep the printed cost", "{2}{B}", graveyardCard.getManaCostStr());
+        });
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+    }
+
+    @Test
+    public void test_RealCost_OnCardInGraveyard() {
+        // Flashback {1}{U} - the card can only be cast for its flashback cost from there
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 4);
+        addCard(Zone.GRAVEYARD, playerA, "Deep Analysis", 1); // {3}{U}
+
+        runCode("flashback cost in graveyard", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+            GameView gameView = getGameView(player);
+            CardView graveyardCard = gameView.getPlayers().stream()
+                    .filter(p -> p.getPlayerId().equals(playerA.getId()))
+                    .findFirst().get()
+                    .getGraveyard().values().stream()
+                    .filter(c -> c.getName().equals("Deep Analysis")).findFirst().get();
+
+            Assert.assertEquals("must show the flashback cost", "{1}{U}", graveyardCard.getManaCostStr());
         });
 
         setStrictChooseMode(true);

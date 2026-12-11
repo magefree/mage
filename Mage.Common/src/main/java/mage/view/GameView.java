@@ -358,29 +358,53 @@ public class GameView implements Serializable {
 
     public void setCanPlayObjects(PlayableObjectsList canPlayObjects) {
         this.canPlayObjects = canPlayObjects;
-        applyRealCostsToMyHand();
+        applyRealCosts();
     }
 
     /**
-     * GUI only: own hand cards show the real cost to pay instead the printed cost,
-     * see PlayableObjectsList (all other zones keep the printed cost, e.g. spells on stack)
+     * GUI only: cards show the cost to pay to play them from their current zone instead the
+     * printed cost, see PlayableObjectsList (example: flashback cost in graveyard)
      */
-    private void applyRealCostsToMyHand() {
+    private void applyRealCosts() {
         if (this.canPlayObjects == null) {
             return;
         }
-        for (CardView cardView : this.myHand.values()) {
-            String printedCost = String.join("", cardView.manaCostLeftStr);
-            List<String> realCosts = new ArrayList<>();
-            for (String costToPay : this.canPlayObjects.getStats(cardView.getId()).getPlayableCostsToPay()) {
-                if (!costToPay.equals(printedCost)) {
-                    realCosts.add(costToPay);
+        applyRealCosts(this.myHand);
+        for (ExileView exileView : this.exiles) {
+            applyRealCosts(exileView);
+        }
+        for (PlayerView playerView : this.players) {
+            applyRealCosts(playerView.getGraveyard());
+            applyRealCosts(playerView.getExile());
+            for (CommandObjectView commandObject : playerView.getCommandObjectList()) {
+                if (commandObject instanceof CommanderView) {
+                    applyRealCost((CommanderView) commandObject);
                 }
             }
-            // only one cost can be shown on the card, so keep the printed cost on multiple ways to cast
-            if (realCosts.size() == 1) {
-                cardView.manaCostLeftStr = realCosts;
+        }
+    }
+
+    private void applyRealCosts(CardsView cardsView) {
+        for (CardView cardView : cardsView.values()) {
+            applyRealCost(cardView);
+        }
+    }
+
+    private void applyRealCost(CardView cardView) {
+        if (cardView.faceDown || cardView.manaCostLeftStr == null) {
+            // hidden cards must keep their hidden data
+            return;
+        }
+        String printedCost = String.join("", cardView.manaCostLeftStr);
+        List<String> realCosts = new ArrayList<>();
+        for (String costToPay : this.canPlayObjects.getStats(cardView.getId()).getPlayableCostsToPay()) {
+            if (!costToPay.equals(printedCost)) {
+                realCosts.add(costToPay);
             }
+        }
+        // only one cost can be shown on the card, so keep the printed cost on multiple ways to cast
+        if (realCosts.size() == 1) {
+            cardView.manaCostLeftStr = realCosts;
         }
     }
 
