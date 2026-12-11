@@ -3593,20 +3593,6 @@ public abstract class GameImpl implements Game {
     }
 
     /**
-     * 800.4p. In a Planechase game, if the player designated as the planar controller would leave the game,
-     * instead the next player in turn order that wouldn't leave the game becomes the planar controller
-     */
-    private UUID findNextPlanarControllerId(UUID leavingPlayerId) {
-        for (UUID nextPlayerId : state.getPlayerList(leavingPlayerId)) {
-            Player nextPlayer = getPlayer(nextPlayerId);
-            if (nextPlayer != null && !nextPlayerId.equals(leavingPlayerId) && !nextPlayer.hasLeft()) {
-                return nextPlayerId;
-            }
-        }
-        return leavingPlayerId;
-    }
-
-    /**
      * 800.4a When a player leaves the game, all objects (see rule 109) owned by
      * that player leave the game and any effects which give that player control
      * of any objects or players end. Then, if that player controlled any
@@ -3724,8 +3710,14 @@ public abstract class GameImpl implements Game {
             if (obj.isControlledBy(playerId)) {
                 if (obj instanceof Plane) {
                     // 800.4p. the plane stays in the game, the next player in turn order that wouldn't leave
-                    // becomes the planar controller
-                    ((Plane) obj).setControllerId(findNextPlanarControllerId(playerId));
+                    // becomes the planar controller. The list is copied because getNext moves the current
+                    // player of the turn order
+                    PlayerList playerList = getPlayerList().copy();
+                    playerList.setCurrent(playerId);
+                    Player nextPlanarController = playerList.getNext(this, false);
+                    if (nextPlanarController != null) {
+                        ((Plane) obj).setControllerId(nextPlanarController.getId());
+                    }
                     continue;
                 }
                 if (obj instanceof Emblem) {

@@ -82,4 +82,19 @@ public class PlanarDieMultiplayerTest extends CardTestMultiPlayerBaseWithRangeAl
         setStopAt(2, PhaseStep.END_TURN);
         execute();
     }
+
+    @Test
+    public void test_PlaneGoesToTheNextPlayerInTurnOrderWhenAMidTableControllerLeaves() {
+        addPlane(playerA, Planes.PLANE_HEDRON_FIELDS_OF_AGADEEM);
+
+        // turn 3 is playerC's turn, so playerC is the planar controller when they leave
+        concede(3, PhaseStep.POSTCOMBAT_MAIN, playerC);
+
+        runCode("the next player in turn order after playerC is playerB", 3, PhaseStep.END_TURN, playerB,
+                (info, player, game) -> Assert.assertEquals(info, playerB.getId(), game.getState().getCurrentPlane().getControllerId()));
+
+        setStrictChooseMode(true);
+        setStopAt(4, PhaseStep.PRECOMBAT_MAIN);
+        execute();
+    }
 }
