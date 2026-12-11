@@ -7,9 +7,9 @@ import org.junit.Test;
 import org.mage.test.serverside.base.CardTestMultiPlayerBaseWithRangeAll;
 
 /**
- * 901.6. The planar controller is normally the active player
- * 800.4p. If the planar controller would leave the game, the next player in turn order that wouldn't leave
- * becomes the planar controller
+ * 901.6. The planar controller is the player designated as such, which is normally the active player
+ * 800.4p. If the player designated as the planar controller would leave the game, instead the next player
+ * in turn order that wouldn't leave the game becomes the planar controller
  *
  * @author DarioBarrabinoDev
  */

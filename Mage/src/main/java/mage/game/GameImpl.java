@@ -1228,6 +1228,12 @@ public abstract class GameImpl implements Game {
                 player = getPlayer(state.getActivePlayerId());
             } else {
                 state.setActivePlayerId(player.getId());
+                // 901.6. a face up plane card is controlled by the player designated as the planar
+                // controller, which is normally the active player
+                Plane currentPlane = state.getCurrentPlane();
+                if (currentPlane != null) {
+                    currentPlane.setControllerId(player.getId());
+                }
                 saveRollBackGameState();
             }
             if (checkStopOnTurnOption()) {
@@ -3709,9 +3715,9 @@ public abstract class GameImpl implements Game {
             CommandObject obj = it.next();
             if (obj.isControlledBy(playerId)) {
                 if (obj instanceof Plane) {
-                    // 800.4p. the plane stays in the game, the next player in turn order that wouldn't leave
-                    // becomes the planar controller. The list is copied because getNext moves the current
-                    // player of the turn order
+                    // 800.4p. the plane stays in the game and the next player in turn order that wouldn't
+                    // leave becomes the planar controller. The list is copied because getNext moves the
+                    // current player of the turn order
                     PlayerList playerList = getPlayerList().copy();
                     playerList.setCurrent(playerId);
                     Player nextPlanarController = playerList.getNext(this, false);
