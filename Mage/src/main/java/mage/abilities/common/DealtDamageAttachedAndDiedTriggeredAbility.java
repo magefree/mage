@@ -13,6 +13,7 @@ import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.Permanent;
 import mage.target.targetpointer.FixedTarget;
+import mage.target.targetpointer.FixedTargets;
 import mage.util.CardUtil;
 
 public class DealtDamageAttachedAndDiedTriggeredAbility extends TriggeredAbilityImpl {
@@ -72,7 +73,7 @@ public class DealtDamageAttachedAndDiedTriggeredAbility extends TriggeredAbility
                 getEffects().setTargetPointer(new FixedTarget(creatureMOR));
                 break;
             case CARD:
-                getEffects().setTargetPointer(new FixedTarget(event.getTargetId(), game));
+                getEffects().setTargetPointer(new FixedTargets(CardUtil.getAllCardsFromPermanentLeftBattlefield(zEvent.getTarget(), game), game));
                 break;
             case NONE:
                 break;

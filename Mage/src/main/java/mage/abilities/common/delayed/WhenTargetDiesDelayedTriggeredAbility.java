@@ -10,6 +10,8 @@ import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.Permanent;
 import mage.target.targetpointer.FixedTarget;
+import mage.target.targetpointer.FixedTargets;
+import mage.util.CardUtil;
 
 /**
  * @author awjackson
@@ -76,7 +78,7 @@ public class WhenTargetDiesDelayedTriggeredAbility extends DelayedTriggeredAbili
         switch (setTargetPointer) {
             case CARD:
                 // card in graveyard
-                getEffects().setTargetPointer(new FixedTarget(event.getTargetId(), game));
+                getEffects().setTargetPointer(new FixedTargets(CardUtil.getAllCardsFromPermanentLeftBattlefield(permanent, game), game));
                 break;
             case PERMANENT:
                 // LKI of permanent

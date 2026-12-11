@@ -12,6 +12,7 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.target.targetpointer.FixedTarget;
+import mage.target.targetpointer.FixedTargets;
 import mage.util.CardUtil;
 
 public class DealtDamageAndDiedTriggeredAbility extends TriggeredAbilityImpl {
@@ -72,10 +73,17 @@ public class DealtDamageAndDiedTriggeredAbility extends TriggeredAbilityImpl {
                     }
                 }
                 if (damageDealt) {
-                    if (this.setTargetPointer == SetTargetPointer.PERMANENT) {
-                        for (Effect effect : getEffects()) {
-                            effect.setTargetPointer(new FixedTarget(event.getTargetId(), game));
-                        }
+                    switch (this.setTargetPointer) {
+                        case PERMANENT:
+                            getEffects().setTargetPointer(new FixedTarget(event.getTargetId(), game));
+                            break;
+                        case CARD:
+                            getEffects().setTargetPointer(new FixedTargets(CardUtil.getAllCardsFromPermanentLeftBattlefield(zEvent.getTarget(), game), game));
+                            break;
+                        case NONE:
+                            break;
+                        default:
+                            throw new IllegalArgumentException("Unsupported setTargetPointer value in DealtDamageAndDiedTriggeredAbility: " + this.setTargetPointer);
                     }
                     return true;
                 }
