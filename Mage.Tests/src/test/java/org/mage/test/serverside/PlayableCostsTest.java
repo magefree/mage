@@ -108,11 +108,14 @@ public class PlayableCostsTest extends CardTestPlayerBase {
             GameView gameView = getGameView(player);
             CardView cardView = gameView.getMyHand().values().stream()
                     .filter(c -> c.getName().equals("Light Up the Stage")).findFirst().get();
-            Assert.assertEquals("must show the real cost on the card", "{R}", cardView.getManaCostStr());
+            Assert.assertEquals("must show the spectacle cost on the card", "{R}", cardView.getManaCostStr());
 
-            List<String> costsToPay = gameView.getCanPlayObjects().getStats(cardView.getId()).getPlayableCostsToPay();
+            PlayableObjectStats stats = gameView.getCanPlayObjects().getStats(cardView.getId());
+            List<String> costsToPay = stats.getPlayableCostsToPay();
             Assert.assertTrue("must have normal cost: " + costsToPay, costsToPay.contains("{2}{R}"));
             Assert.assertTrue("must have spectacle cost: " + costsToPay, costsToPay.contains("{R}"));
+            // both ways stay playable, so the player can still cast it for the normal cost
+            Assert.assertEquals("both ways to cast must be offered", 2, stats.getPlayableAmount());
         });
 
         setStrictChooseMode(true);
@@ -234,12 +237,12 @@ public class PlayableCostsTest extends CardTestPlayerBase {
             GameView gameView = getGameView(player);
             Card opponentCard = game.getPlayer(playerB.getId()).getHand().getCards(game).stream().findFirst().get();
             Assert.assertEquals("test must use opponent's card", "Lightning Bolt", opponentCard.getName());
-            Assert.assertFalse("opponent's hand card must not be in GUI data at all",
-                    gameView.getCanPlayObjects().hasObject(opponentCard.getId()));
+            Assert.assertTrue("opponent's hand card must not have a cost in GUI data",
+                    gameView.getCanPlayObjects().getStats(opponentCard.getId()).getPlayableCostsToPay().isEmpty());
 
             // direct hand zone request must be safe too (Sen Triplets like code)
-            Assert.assertFalse("opponent's hand card must not be in hand zone data",
-                    player.getPlayableObjects(game, Zone.HAND).hasObject(opponentCard.getId()));
+            Assert.assertTrue("opponent's hand card must not have a cost in hand zone data",
+                    player.getPlayableObjects(game, Zone.HAND).getStats(opponentCard.getId()).getPlayableCostsToPay().isEmpty());
         });
 
         setStrictChooseMode(true);

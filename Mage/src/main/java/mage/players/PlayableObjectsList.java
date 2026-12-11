@@ -58,14 +58,6 @@ public class PlayableObjectsList implements Serializable, Copyable<PlayableObjec
         return getPlayableAmount(objectId) > 0;
     }
 
-    /**
-     * Object has any info for GUI: playable abilities, real costs to pay or both
-     * (a card can have a real cost to pay without being playable, example: not enough mana)
-     */
-    public boolean hasObject(UUID objectId) {
-        return objects.containsKey(objectId);
-    }
-
     public boolean isEmpty() {
         return objects.isEmpty();
     }
