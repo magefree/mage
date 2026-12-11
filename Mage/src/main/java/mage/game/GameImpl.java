@@ -1228,6 +1228,12 @@ public abstract class GameImpl implements Game {
                 player = getPlayer(state.getActivePlayerId());
             } else {
                 state.setActivePlayerId(player.getId());
+                // 901.6. a face up plane card is controlled by the player designated as the planar
+                // controller, which is normally the active player
+                Plane currentPlane = state.getCurrentPlane();
+                if (currentPlane != null) {
+                    currentPlane.setControllerId(player.getId());
+                }
                 saveRollBackGameState();
             }
             if (checkStopOnTurnOption()) {
@@ -3704,32 +3710,26 @@ public abstract class GameImpl implements Game {
             }
         }
 
-        //Remove all commander/emblems/plane the player controls
-        boolean addPlaneAgain = false;
+        //Remove all commander/emblems the player controls
         for (Iterator<CommandObject> it = this.getState().getCommand().iterator(); it.hasNext(); ) {
             CommandObject obj = it.next();
             if (obj.isControlledBy(playerId)) {
+                if (obj instanceof Plane) {
+                    // 800.4p. the plane stays in the game and the next player in turn order that wouldn't
+                    // leave becomes the planar controller. The list is copied because getNext moves the
+                    // current player of the turn order
+                    PlayerList playerList = getPlayerList().copy();
+                    playerList.setCurrent(playerId);
+                    Player nextPlanarController = playerList.getNext(this, false);
+                    if (nextPlanarController != null) {
+                        ((Plane) obj).setControllerId(nextPlanarController.getId());
+                    }
+                    continue;
+                }
                 if (obj instanceof Emblem) {
                     ((Emblem) obj).discardEffects();// This may not be the best fix but it works
                 }
-                if (obj instanceof Plane) {
-                    ((Plane) obj).discardEffects();
-                    // Readd a new one
-                    addPlaneAgain = true;
-                }
                 it.remove();
-            }
-        }
-
-        if (addPlaneAgain) {
-            boolean addedAgain = false;
-            for (Player aplayer : state.getPlayers().values()) {
-                if (!aplayer.hasLeft() && !addedAgain) {
-                    addedAgain = true;
-                    Plane plane = Plane.createRandomPlane();
-                    plane.setControllerId(aplayer.getId());
-                    addPlane(plane, aplayer.getId());
-                }
             }
         }
         Iterator<Entry<UUID, Card>> it = gameCards.entrySet().iterator();
