@@ -1,31 +1,36 @@
 package mage.cards.g;
 
 import mage.MageInt;
-import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.ActivatedAbility;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.common.delayed.AtTheBeginOfNextEndStepDelayedTriggeredAbility;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.costs.mana.ManaCostsImpl;
+import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
-import mage.abilities.effects.common.ReturnMORToBattlefieldUnderOwnerControlWithCounterEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
 import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.counters.CounterType;
 import mage.counters.Counters;
+import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.target.common.TargetControlledCreaturePermanent;
+import mage.target.TargetPermanent;
+import mage.target.targetpointer.FixedTargets;
+import mage.util.CardUtil;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * @author Susucr
+ * @author Susucr, JayDi85
  */
 public final class GilraenDunedainProtector extends CardImpl {
 
@@ -44,7 +49,7 @@ public final class GilraenDunedainProtector extends CardImpl {
                 new ManaCostsImpl<>("{2}")
         );
         ability.addCost(new TapSourceCost());
-        ability.addTarget(new TargetControlledCreaturePermanent());
+        ability.addTarget(new TargetPermanent(StaticFilters.FILTER_ANOTHER_TARGET_CREATURE_YOU_CONTROL));
 
         this.addAbility(ability);
     }
@@ -87,40 +92,31 @@ class GilraenDunedainProtectorEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Permanent sourcePermanent = game.getPermanentOrLKIBattlefield(source.getSourceId());
         Permanent permanent = game.getPermanent(source.getFirstTarget());
         Player controller = game.getPlayer(source.getControllerId());
-        if (permanent == null || controller == null || sourcePermanent == null) {
+        if (permanent == null || controller == null) {
             return false;
         }
 
         // Exile another target creature you control.
-        permanent.moveToExile(source.getSourceId(), sourcePermanent.getName(), source, game);
+        controller.moveCardsToExile(permanent, source, game, true, CardUtil.getExileZoneId(game, source), CardUtil.getSourceName(game, source));
         game.processAction();
 
-        Card card = game.getExile().getCard(permanent.getId(), game);
-        boolean choice = controller.chooseUse(Outcome.Neutral, "Return that card to the battlefield now?", source, game);
-        if (choice) {
+        Set<Card> exiledCards = CardUtil.getAllCardsFromPermanentLeftBattlefield(permanent, game);
+        if (controller.chooseUse(Outcome.Neutral, "Return that card to the battlefield now?", source, game)) {
             // return that card to the battlefield under its owner's control.
-
-            if (card != null) {
-                PutCards.BATTLEFIELD.moveCards(
-                        game.getPlayer(card.getOwnerId()),
-                        new CardsImpl(card),
-                        source,
-                        game
-                );
+            Cards cards = new CardsImpl(exiledCards);
+            cards.retainZone(Zone.EXILED, game);
+            if (!cards.isEmpty()) {
+                controller.moveCards(cards.getCards(game), Zone.BATTLEFIELD, source, game, false, false, true, null);
             }
         } else {
             // at the beginning of the next end step, return that card to the battlefield under
             // its owner's control with a vigilance counter and a lifelink counter on it.
-            game.addDelayedTriggeredAbility(new AtTheBeginOfNextEndStepDelayedTriggeredAbility(
-                    new ReturnMORToBattlefieldUnderOwnerControlWithCounterEffect(
-                            new MageObjectReference(card, game),
-                            counters,
-                            "a vigilance counter and a lifelink counter"
-                    )
-            ), source);
+            Effect effect = new ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect(counters)
+                    .withCountersText("a vigilance counter and a lifelink counter");
+            effect.setTargetPointer(new FixedTargets(exiledCards, game));
+            game.addDelayedTriggeredAbility(new AtTheBeginOfNextEndStepDelayedTriggeredAbility(effect), source);
         }
 
         return true;
