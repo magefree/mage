@@ -801,4 +801,24 @@ public class PlayableCostsTest extends CardTestPlayerBase {
         setStopAt(1, PhaseStep.END_TURN);
         execute();
     }
+
+    @Test
+    public void test_RealCost_WithVariableMana() {
+        // Spells your opponents cast cost {2} more to cast.
+        addCard(Zone.BATTLEFIELD, playerB, "God-Pharaoh's Statue", 1);
+        addCard(Zone.HAND, playerA, "Mistcutter Hydra", 1); // {X}{G}
+
+        runCode("variable mana must survive", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+            GameView gameView = getGameView(player);
+            CardView cardView = gameView.getMyHand().values().stream()
+                    .filter(c -> c.getName().equals("Mistcutter Hydra")).findFirst().get();
+
+            Assert.assertEquals("{X} must stay untouched and the increase must be in front",
+                    "{2}{X}{G}", cardView.getManaCostStr());
+        });
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+    }
 }

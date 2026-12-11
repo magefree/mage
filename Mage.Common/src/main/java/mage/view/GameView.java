@@ -390,16 +390,46 @@ public class GameView implements Serializable {
         }
     }
 
+    /**
+     * GUI only: write a cost like a printed cost, with all generic mana merged into one symbol in
+     * front; every other symbol keeps its place, so hybrid, phyrexian and {X} are left untouched
+     */
+    private static String joinGenericMana(String costToPay) {
+        if (costToPay.isEmpty()) {
+            return costToPay;
+        }
+
+        int genericMana = 0;
+        StringBuilder otherSymbols = new StringBuilder();
+        for (String symbol : costToPay.split("(?<=\\})")) {
+            String value = symbol.replace("{", "").replace("}", "");
+            if (value.matches("\\d+")) {
+                genericMana += Integer.parseInt(value);
+            } else {
+                otherSymbols.append(symbol);
+            }
+        }
+
+        // a cost without generic mana must not show {0}, but a cost of nothing must
+        if (genericMana == 0 && otherSymbols.length() > 0) {
+            return otherSymbols.toString();
+        }
+        return "{" + genericMana + "}" + otherSymbols;
+    }
+
     private void applyRealCost(CardView cardView) {
         if (cardView.faceDown || cardView.manaCostLeftStr == null) {
             // hidden cards must keep their hidden data
             return;
         }
-        String printedCost = String.join("", cardView.manaCostLeftStr);
+        // cost modification can add another generic mana, so both sides must be written like a
+        // printed cost (all generic mana merged and in front) or the compare below will lie
+        String printedCost = joinGenericMana(String.join("", cardView.manaCostLeftStr));
         List<String> realCosts = new ArrayList<>();
         for (String costToPay : this.canPlayObjects.getStats(cardView.getId()).getPlayableCostsToPay()) {
-            if (!costToPay.equals(printedCost)) {
-                realCosts.add(costToPay);
+            String realCost = joinGenericMana(costToPay);
+            if (!realCost.equals(printedCost)) {
+                realCosts.add(realCost);
             }
         }
         // only one cost can be shown on the card, so keep the printed cost on multiple ways to cast

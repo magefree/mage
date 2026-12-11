@@ -70,8 +70,7 @@ public class PlayableCostsCommanderTest extends CardTestCommanderDuelBase {
 
     @Test
     public void test_CommanderTax_WithoutGeneric() {
-        // the tax is added as another generic cost instead of being merged into the printed one,
-        // so it shows up at the end: {B}{B} plus {2} reads as {B}{B}{2}
+        // the tax is added as another generic cost, so it must be merged into the shown cost
         addCard(Zone.COMMAND, playerA, "Black Knight", 1); // {B}{B}
         addCard(Zone.BATTLEFIELD, playerA, "Swamp", 6); // 2 + 4
         addCard(Zone.HAND, playerB, "Lightning Bolt", 2);
@@ -88,7 +87,7 @@ public class PlayableCostsCommanderTest extends CardTestCommanderDuelBase {
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
 
         runCode("tax 2", 1, PhaseStep.POSTCOMBAT_MAIN, playerA, (info, player, game) -> {
-            Assert.assertEquals("must show the tax after one cast", "{B}{B}{2}", getCommanderCost(player, "Black Knight"));
+            Assert.assertEquals("must show the tax after one cast", "{2}{B}{B}", getCommanderCost(player, "Black Knight"));
         });
 
         castSpell(1, PhaseStep.POSTCOMBAT_MAIN, playerA, "Black Knight");
@@ -98,7 +97,7 @@ public class PlayableCostsCommanderTest extends CardTestCommanderDuelBase {
         waitStackResolved(1, PhaseStep.POSTCOMBAT_MAIN);
 
         runCode("tax 4", 3, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
-            Assert.assertEquals("must show the tax after two casts", "{B}{B}{4}", getCommanderCost(player, "Black Knight"));
+            Assert.assertEquals("must show the tax after two casts", "{4}{B}{B}", getCommanderCost(player, "Black Knight"));
         });
 
         setStrictChooseMode(true);
@@ -108,7 +107,7 @@ public class PlayableCostsCommanderTest extends CardTestCommanderDuelBase {
 
     @Test
     public void test_CommanderTax_WithGeneric() {
-        // same here, the printed {2} and the {2} of the tax are not merged into {4}
+        // the printed {2} and the {2} of the tax must be shown as {4}
         addCard(Zone.COMMAND, playerA, "Alley Strangler", 1); // {2}{B}
         addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
         addCard(Zone.HAND, playerB, "Lightning Bolt", 1);
@@ -125,7 +124,36 @@ public class PlayableCostsCommanderTest extends CardTestCommanderDuelBase {
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
 
         runCode("tax 2", 1, PhaseStep.POSTCOMBAT_MAIN, playerA, (info, player, game) -> {
-            Assert.assertEquals("tax is not merged into the printed generic cost", "{2}{B}{2}", getCommanderCost(player, "Alley Strangler"));
+            Assert.assertEquals("tax must be merged into the printed generic cost", "{4}{B}", getCommanderCost(player, "Alley Strangler"));
+        });
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+    }
+
+    @Test
+    public void test_CommanderTax_TwoColors() {
+        // the tax must be merged into one generic symbol in front, without reordering the colors
+        addCard(Zone.COMMAND, playerA, "Deepchannel Duelist", 1); // {W}{U}
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 1);
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1);
+        addCard(Zone.HAND, playerB, "Lightning Bolt", 1);
+        addCard(Zone.BATTLEFIELD, playerB, "Mountain", 1);
+
+        runCode("tax 0", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+            Assert.assertEquals("no tax yet", "{W}{U}", getCommanderCost(player, "Deepchannel Duelist"));
+        });
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Deepchannel Duelist");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerB, "Lightning Bolt", "Deepchannel Duelist");
+        setChoice(playerA, true); // put to command zone again
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        runCode("tax 2", 1, PhaseStep.POSTCOMBAT_MAIN, playerA, (info, player, game) -> {
+            Assert.assertEquals("colors must keep their printed order",
+                    "{2}{W}{U}", getCommanderCost(player, "Deepchannel Duelist"));
         });
 
         setStrictChooseMode(true);
