@@ -1337,9 +1337,20 @@ public final class CardUtil {
 
     public static Set<Card> getAllCardsFromPermanentsLeftBattlefield(Collection<Permanent> targets, Game game) {
         Set<Card> toReturn = new LinkedHashSet<>();
-        targets.stream().filter(Objects::nonNull).forEach(card -> {
-            toReturn.add(card.getMainCard());
-            card.getMutateObjects().stream()
+        targets.stream().filter(Objects::nonNull).forEach(permanent -> {
+            // meld cards support
+            // 713.8c If an effect can find the new object that a melded permanent becomes as it leaves the battlefield, it finds both cards. (See rule 400.7.)
+            Card mainCard = permanent.getMainCard();
+            if (mainCard instanceof MeldCard && !mainCard.isCopy()) {
+                toReturn.addAll(((MeldCard) mainCard).getHalves().getCards(game));
+            } else {
+                // normal cards
+                toReturn.add(mainCard);
+            }
+
+            // mutate cards support
+            // 731.3c If an effect can find the new object that a merged permanent becomes as it leaves the battlefield, it finds all of those objects. (See rule 400.7.)
+            permanent.getMutateObjects().stream()
                     .map(game::getCard)
                     .filter(Objects::nonNull)
                     .map(Card::getMainCard)

@@ -13,14 +13,16 @@ import mage.abilities.keyword.ToxicAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.common.FilterControlledCreaturePermanent;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.filter.predicate.permanent.TokenPredicate;
 import mage.game.Game;
-import mage.game.permanent.PermanentCard;
+import mage.game.permanent.Permanent;
 import mage.players.Player;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -86,19 +88,22 @@ class KinzuOfTheBleakCovenEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (player == null || card == null) {
+        Permanent permanent = (Permanent) getValue("creatureDied");
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        if (player == null || permanent == null || cards.isEmpty()) {
             return false;
         }
         Cost cost = new PayLifeCost(2);
         if (!cost.canPay(source, source, source.getControllerId(), game)
-                || !player.chooseUse(Outcome.Benefit,"Pay 2 Life and Exile " + card.getName() + "?",source,game)
+                || !player.chooseUse(Outcome.Benefit, "Pay 2 Life and Exile " + permanent.getName() + "?", source, game)
                 || !cost.pay(source, game, source, source.getControllerId(), true)) {
             return false;
         }
-        player.moveCards(card, Zone.EXILED, source, game);
+        if (!player.moveCards(cards, Zone.EXILED, source, game)) {
+            return false;
+        }
         return new CreateTokenCopyTargetEffect().setSavedPermanent(
-                new PermanentCard(card, source.getControllerId(), game)
+                permanent
         ).setPermanentModifier((token) -> {
             token.setPower(1);                             // 1/1
             token.setToughness(1);

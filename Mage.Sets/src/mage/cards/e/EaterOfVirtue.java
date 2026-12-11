@@ -11,6 +11,7 @@ import mage.abilities.keyword.*;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.game.ExileZone;
 import mage.game.Game;
@@ -76,12 +77,12 @@ class EaterOfVirtueExileEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
         Permanent eaterOfVirtue = game.getPermanent(source.getSourceId());
-        Card exiledCard = game.getCard(getTargetPointer().getFirst(game, source));
+        Set<Card> exiledCards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
         if (controller != null
                 && eaterOfVirtue != null
-                && exiledCard != null) {
+                && !exiledCards.isEmpty()) {
             UUID exileId = CardUtil.getExileZoneId(source.getSourceId().toString() + "cards exiled by Eater of Virtue", game);
-            controller.moveCardsToExile(exiledCard, source, game, true, exileId, eaterOfVirtue.getIdName());
+            controller.moveCardsToExile(exiledCards, source, game, true, exileId, eaterOfVirtue.getIdName());
             return true;
         }
         return false;

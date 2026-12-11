@@ -16,6 +16,7 @@ import mage.abilities.keyword.TrampleAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.common.FilterControlledCreaturePermanent;
@@ -23,9 +24,13 @@ import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.filter.predicate.permanent.TokenPredicate;
 import mage.game.Game;
+import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.target.targetpointer.FixedTarget;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -102,36 +107,40 @@ class HofriGhostforgeEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (player == null || card == null) {
+        Permanent permanent = (Permanent) getValue("creatureDied");
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        if (player == null || permanent == null || cards.isEmpty()) {
             return false;
         }
-        player.moveCards(card, Zone.EXILED, source, game);
-        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(source.getControllerId());
-        effect.setTargetPointer(new FixedTarget(card, game));
-        effect.withAdditionalSubType(SubType.SPIRIT);
-        effect.addAdditionalAbilities(new ZoneChangeTriggeredAbility(
-                Zone.ALL, Zone.BATTLEFIELD, null, new HofriGhostforgeReturnEffect(card, game),
-                "When this creature leaves the battlefield, ", false
-        ));
-        effect.apply(game, source);
+        if (player.moveCards(cards, Zone.EXILED, source, game)) {
+            CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(source.getControllerId());
+            effect.setSavedPermanent(permanent);
+            effect.withAdditionalSubType(SubType.SPIRIT);
+            effect.addAdditionalAbilities(new ZoneChangeTriggeredAbility(
+                    Zone.ALL, Zone.BATTLEFIELD, null, new HofriGhostforgeReturnEffect(cards, game),
+                    "When this creature leaves the battlefield, ", false
+            ));
+            effect.apply(game, source);
+        }
         return true;
     }
 }
 
 class HofriGhostforgeReturnEffect extends OneShotEffect {
 
-    private final MageObjectReference mor;
+    private final List<MageObjectReference> mors = new ArrayList<>();
 
-    HofriGhostforgeReturnEffect(Card card, Game game) {
+    HofriGhostforgeReturnEffect(Set<Card> cards, Game game) {
         super(Outcome.Benefit);
-        this.mor = new MageObjectReference(card, game);
+        for (Card card : cards) {
+            this.mors.add(new MageObjectReference(card, game));
+        }
         staticText = "return the exiled card to its owner's graveyard";
     }
 
     private HofriGhostforgeReturnEffect(final HofriGhostforgeReturnEffect effect) {
         super(effect);
-        this.mor = effect.mor;
+        this.mors.addAll(effect.mors);
     }
 
     @Override
@@ -142,7 +151,16 @@ class HofriGhostforgeReturnEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
-        Card card = mor.getCard(game);
-        return player != null && card != null && player.moveCards(card, Zone.GRAVEYARD, source, game);
+        if (player == null) {
+            return false;
+        }
+        Set<Card> cards = new LinkedHashSet<>();
+        for (MageObjectReference mor : mors) {
+            Card card = mor.getCard(game);
+            if (card != null) {
+                cards.add(card);
+            }
+        }
+        return !cards.isEmpty() && player.moveCards(cards, Zone.GRAVEYARD, source, game);
     }
 }

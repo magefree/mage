@@ -8,6 +8,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
@@ -23,7 +24,7 @@ public final class Fecundity extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{2}{G}");
 
         // Whenever a creature dies, that creature's controller may draw a card.
-        this.addAbility(new DiesCreatureTriggeredAbility(new FecundityEffect(), false, false, true));
+        this.addAbility(new DiesCreatureTriggeredAbility(new FecundityEffect(), false, false, SetTargetPointer.PERMANENT));
     }
 
     private Fecundity(final Fecundity card) {

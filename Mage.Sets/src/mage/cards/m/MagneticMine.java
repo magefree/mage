@@ -6,6 +6,7 @@ import mage.abilities.effects.common.DamageTargetControllerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.SetTargetPointer;
 import mage.filter.FilterPermanent;
 import mage.filter.common.FilterArtifactPermanent;
 import mage.filter.predicate.mageobject.AnotherPredicate;
@@ -26,7 +27,7 @@ public final class MagneticMine extends CardImpl {
         super(ownerId,setInfo,new CardType[]{CardType.ARTIFACT},"{4}");
         // Whenever another artifact is put into a graveyard from the battlefield, Magnetic Mine deals 2 damage to that artifact’s controller.
         this.addAbility(new PutIntoGraveFromBattlefieldAllTriggeredAbility(
-                new DamageTargetControllerEffect(2, "artifact"), false, filter, true));
+                new DamageTargetControllerEffect(2, "artifact"), false, filter, SetTargetPointer.PERMANENT));
     }
 
     private MagneticMine(final MagneticMine card) {
