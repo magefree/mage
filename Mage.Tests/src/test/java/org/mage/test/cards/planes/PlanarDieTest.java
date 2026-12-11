@@ -8,7 +8,8 @@ import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
 /**
- * 901.6. The controller of a face up plane card is the planar controller, which is normally the active player
+ * 901.6. A face up plane card is controlled by the player designated as the planar controller, which is
+ * normally the active player
  * 901.9. Any time the active player has priority and the stack is empty, but only during a main phase of their
  * turn, that player may roll the planar die. Rolling the planar die costs an amount of mana equal to the number
  * of times that player has previously rolled it that turn
