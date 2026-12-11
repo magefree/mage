@@ -68,8 +68,11 @@ class MercadiasDownfallEffect extends OneShotEffect {
         for (Permanent permanent : game.getBattlefield().getActivePermanents(
                 StaticFilters.FILTER_ATTACKING_CREATURE, source.getControllerId(), source, game
         )) {
-            int count = game.getBattlefield().count(
-                    filter, game.getCombat().getDefendingPlayerId(permanent.getId(), game), source, game
+            UUID defendingPlayerId = game.getCombat().getDefendingPlayerId(permanent.getId(), game);
+            // use LKI on lookup info from leave player due 800.4i
+            Game lkiGame = game.getGameOrLKI(defendingPlayerId);
+            int count = lkiGame.getBattlefield().count(
+                    filter, defendingPlayerId, source, lkiGame
             );
             game.addEffect(new BoostTargetEffect(
                     count, 0, Duration.EndOfTurn

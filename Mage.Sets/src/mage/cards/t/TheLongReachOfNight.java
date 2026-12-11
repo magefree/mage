@@ -7,6 +7,7 @@ import mage.abilities.costs.common.DiscardCardCost;
 import mage.abilities.dynamicvalue.DynamicValue;
 import mage.abilities.dynamicvalue.common.CardsInAllGraveyardsCount;
 import mage.abilities.dynamicvalue.common.StaticValue;
+import mage.abilities.effects.Effect;
 import mage.abilities.effects.common.ExileSagaAndReturnTransformedEffect;
 import mage.abilities.effects.common.SacrificeOpponentsUnlessPayEffect;
 import mage.abilities.effects.common.continuous.BoostSourceEffect;
@@ -29,18 +30,9 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class TheLongReachOfNight extends TransformingDoubleFacedCard {
-
-    private static final FilterCard filter
-            = new FilterCreatureCard("creature cards in defending player's graveyard");
-
-    static {
-        filter.add(DefendingPlayerOwnsCardPredicate.instance);
-    }
-
-    private static final DynamicValue xValue = new CardsInAllGraveyardsCount(filter);
 
     public TheLongReachOfNight(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo,
@@ -76,7 +68,7 @@ public final class TheLongReachOfNight extends TransformingDoubleFacedCard {
 
         // Whenever Animus of Night's Reach attacks, it gets +X/+0 until end of turn, where X is the number of creature cards in defending player's graveyard.
         this.getRightHalfCard().addAbility(new AttacksTriggeredAbility(new BoostSourceEffect(
-                xValue, StaticValue.get(0), Duration.EndOfTurn
+                AnimusOfNightsReachValue.instance, StaticValue.get(0), Duration.EndOfTurn
         ).setText("it gets +X/+0 until end of turn, where X is the number of creature cards in defending player's graveyard")).addHint(AnimusOfNightsReachHint.instance));
     }
 
@@ -87,6 +79,41 @@ public final class TheLongReachOfNight extends TransformingDoubleFacedCard {
     @Override
     public TheLongReachOfNight copy() {
         return new TheLongReachOfNight(this);
+    }
+}
+
+enum AnimusOfNightsReachValue implements DynamicValue {
+    instance;
+
+    private static final FilterCard filter
+            = new FilterCreatureCard("creature cards in defending player's graveyard");
+
+    static {
+        filter.add(DefendingPlayerOwnsCardPredicate.instance);
+    }
+
+    private static final DynamicValue xValue = new CardsInAllGraveyardsCount(filter);
+
+    @Override
+    public int calculate(Game game, Ability sourceAbility, Effect effect) {
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(game.getCombat().getDefendingPlayerId(sourceAbility.getSourceId(), game));
+        return xValue.calculate(lkiGame, sourceAbility, effect);
+    }
+
+    @Override
+    public AnimusOfNightsReachValue copy() {
+        return this;
+    }
+
+    @Override
+    public String toString() {
+        return xValue.toString();
+    }
+
+    @Override
+    public String getMessage() {
+        return xValue.getMessage();
     }
 }
 

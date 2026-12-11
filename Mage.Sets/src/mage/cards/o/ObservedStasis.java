@@ -92,13 +92,17 @@ class ObservedStasisEffect extends OneShotEffect {
         Permanent permanent = Optional
                 .ofNullable(source.getSourcePermanentOrLKI(game))
                 .map(Permanent::getAttachedTo)
-                .map(game::getPermanent)
+                .map(game::getPermanentOrLKIBattlefield)
                 .orElse(null);
         if (permanent == null) {
             return false;
         }
-        permanent.removeFromCombat(game);
-        int count = game.getBattlefield().count(filter, permanent.getControllerId(), source, game);
+        if (game.getPermanent(permanent.getId()) != null) {
+            permanent.removeFromCombat(game);
+        }
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(permanent.getControllerId());
+        int count = lkiGame.getBattlefield().count(filter, permanent.getControllerId(), source, lkiGame);
         if (count > 0) {
             Optional.ofNullable(source.getControllerId())
                     .map(game::getPlayer)

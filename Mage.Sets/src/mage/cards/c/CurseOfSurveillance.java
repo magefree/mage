@@ -68,11 +68,14 @@ enum CurseOfSurveillanceValue implements DynamicValue {
 
     @Override
     public int calculate(Game game, Ability sourceAbility, Effect effect) {
+        UUID enchantedPlayerId = game.getActivePlayerId();
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(enchantedPlayerId);
         int curses = 0;
-        for (Permanent permanent : game.getBattlefield().getAllActivePermanents()) {
+        for (Permanent permanent : lkiGame.getBattlefield().getAllActivePermanents()) {
             if (permanent != null
-                    && permanent.hasSubtype(SubType.CURSE, game)
-                    && permanent.isAttachedTo(game.getActivePlayerId())) {
+                    && permanent.hasSubtype(SubType.CURSE, lkiGame)
+                    && permanent.isAttachedTo(enchantedPlayerId)) {
                 curses++;
             }
         }

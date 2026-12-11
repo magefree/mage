@@ -45,7 +45,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * @author BetaSteward_at_googlemail.com
+ * @author BetaSteward_at_googlemail.com, JayDi85
  * <p>
  * since at any time the game state may be copied and restored you cannot rely
  * on any object maintaining it's instance it then becomes necessary to only
@@ -114,6 +114,9 @@ public class GameState implements Serializable, Copyable<GameState> {
     private boolean hasDayNight = false;
     private boolean isDaytime = true;
     private boolean reverseTurnOrder = false;
+
+    // 800.4i: read-only Game snapshots captured immediately before each player left the game
+    private Map<UUID, Game> leftPlayersGames = new HashMap<>();
 
     private int applyEffectsCounter; // Upcounting number of each applyEffects execution
 
@@ -190,6 +193,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.hasDayNight = state.hasDayNight;
         this.isDaytime = state.isDaytime;
         this.reverseTurnOrder = state.reverseTurnOrder;
+        // read-only snapshots of already-left players: shallow copy references to avoid AI/rollback overhead
+        this.leftPlayersGames.putAll(state.leftPlayersGames);
     }
 
     public void clearOnGameRestart() {
@@ -230,6 +235,7 @@ public class GameState implements Serializable, Copyable<GameState> {
         copiedCards.clear();
         usePowerInsteadOfToughnessForDamageLethalityFilters.clear();
         activatingManaAbilities.clear();
+        leftPlayersGames.clear();
         permanentOrderNumber = 0;
     }
 
@@ -293,6 +299,23 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.hasDayNight = state.hasDayNight;
         this.isDaytime = state.isDaytime;
         this.reverseTurnOrder = state.reverseTurnOrder;
+        this.leftPlayersGames = state.leftPlayersGames;
+    }
+
+    public boolean hasLeftPlayerGame(UUID playerId) {
+        return leftPlayersGames.containsKey(playerId);
+    }
+
+    public Game getLeftPlayerGame(UUID playerId) {
+        return leftPlayersGames.get(playerId);
+    }
+
+    public void setLeftPlayerGame(UUID playerId, Game snapshot) {
+        leftPlayersGames.put(playerId, snapshot);
+    }
+
+    public void clearLeftPlayersGames() {
+        leftPlayersGames.clear();
     }
 
     @Override

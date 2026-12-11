@@ -66,8 +66,11 @@ enum KeeperOfTheAccordCondition implements Condition {
 
     @Override
     public boolean apply(Game game, Ability source) {
+        UUID activePlayerId = game.getActivePlayerId();
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(activePlayerId);
         return game.getBattlefield().countAll(filter, source.getControllerId(), game)
-                < game.getBattlefield().countAll(filter, game.getActivePlayerId(), game);
+                < lkiGame.getBattlefield().countAll(filter, activePlayerId, lkiGame);
     }
 
     @Override

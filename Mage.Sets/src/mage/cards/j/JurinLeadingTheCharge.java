@@ -90,9 +90,12 @@ class HolgaRelentlessRagerEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         for (Permanent permanent : game.getBattlefield().getActivePermanents(filter, source.getControllerId(), source, game)) {
-            int count = game
+            UUID defenderId = game.getCombat().getDefenderId(permanent.getId());
+            // use LKI on lookup info from leave player due 800.4i
+            Game lkiGame = game.getGameOrLKI(defenderId);
+            int count = lkiGame
                     .getBattlefield()
-                    .count(StaticFilters.FILTER_CONTROLLED_CREATURE, game.getCombat().getDefenderId(permanent.getId()), source, game);
+                    .countAll(StaticFilters.FILTER_PERMANENT_CREATURE, defenderId, lkiGame);
             if (count > 0) {
                 game.addEffect(new BoostTargetEffect(
                         count, 0, Duration.EndOfTurn
