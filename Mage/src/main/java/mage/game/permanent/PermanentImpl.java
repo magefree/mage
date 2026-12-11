@@ -672,7 +672,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     @Override
     public boolean untap(Game game) {
         //20091005 - 701.15b
-        if (tapped && !replaceEvent(EventType.UNTAP, game)) {
+        if (isPhasedIn() && tapped && !replaceEvent(EventType.UNTAP, game)) {
             this.tapped = false;
             UntappedEvent event = new UntappedEvent(
                     objectId, this.controllerId,
@@ -695,7 +695,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     @Override
     public boolean tap(boolean forCombat, Ability source, Game game) {
         //20091005 - 701.15a
-        if (!tapped && !replaceEvent(EventType.TAP, game)) {
+        if (isPhasedIn() && !tapped && !replaceEvent(EventType.TAP, game)) {
             this.tapped = true;
             TappedEvent event = new TappedEvent(objectId, source, source == null ? null : source.getControllerId(), forCombat);
             game.fireEvent(event);
@@ -920,7 +920,10 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     public boolean phaseOut(Game game, boolean indirectPhase) {
         if (phasedIn && !replaceEvent(EventType.PHASE_OUT, game)) {
             // a phased-out permanent is treated as though it doesn't exist, so keep its last known information
-            game.rememberLKI(Zone.BATTLEFIELD, this);
+            // as phased out too, so nothing can affect the permanent through it (702.26b)
+            PermanentImpl lkiPermanent = (PermanentImpl) this.copy();
+            lkiPermanent.phasedIn = false;
+            game.rememberLKI(Zone.BATTLEFIELD, lkiPermanent);
             for (UUID attachedId : this.getAttachments()) {
                 Permanent attachedPerm = game.getPermanent(attachedId);
                 if (attachedPerm != null) {
@@ -1206,7 +1209,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
      * @return
      */
     private int doDamage(int damageAmount, UUID attackerId, Ability source, Game game, boolean preventable, boolean combat, boolean markDamage, List<UUID> appliedEffects) {
-        if (damageAmount < 1) {
+        if (damageAmount < 1 || !isPhasedIn()) {
             return 0;
         }
         DamageEvent event = new DamagePermanentEvent(objectId, attackerId, controllerId, damageAmount, preventable, combat);
@@ -1559,7 +1562,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     @Override
     public boolean destroy(Ability source, Game game, boolean noRegen) {
         // Only permanents on the battlefield can be destroyed
-        if (!game.getState().getZone(getId()).equals(Zone.BATTLEFIELD)) {
+        if (!isPhasedIn() || !game.getState().getZone(getId()).equals(Zone.BATTLEFIELD)) {
             return false;
         }
         //20091005 - 701.6

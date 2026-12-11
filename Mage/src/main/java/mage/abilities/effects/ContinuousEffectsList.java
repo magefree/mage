@@ -203,7 +203,7 @@ public class ContinuousEffectsList<T extends ContinuousEffect> extends ArrayList
                         break;
                     case WhileControlled:
                         Permanent permanent = ability.getSourcePermanentIfItStillExists(game);
-                        if (hasOwnerLeftGame || permanent == null || !permanent.isControlledBy(ability.getControllerId())) {
+                        if (hasOwnerLeftGame || permanent == null || !permanent.isPhasedIn() || !permanent.isControlledBy(ability.getControllerId())) {
                             it.remove();
                         }
                         break;
