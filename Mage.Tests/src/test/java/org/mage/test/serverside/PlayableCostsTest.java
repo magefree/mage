@@ -255,19 +255,20 @@ public class PlayableCostsTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_ReducedCost_OnStack() {
-        // Instant and sorcery spells you cast cost {1} less to cast.
+    public void test_PrintedCost_OnStack() {
+        // a spell on the stack keeps its printed cost, that is what cards like Chalice of the Void
+        // and Spell Snare look at
         addCard(Zone.BATTLEFIELD, playerA, "Goblin Electromancer", 1);
         addCard(Zone.BATTLEFIELD, playerA, "Island", 3);
         addCard(Zone.HAND, playerA, "Divination", 1); // {2}{U}
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Divination");
 
-        runCode("real cost on stack", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+        runCode("printed cost on stack", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
             GameView gameView = getGameView(player);
             Assert.assertEquals("must have 1 card in stack", 1, gameView.getStack().values().size());
             CardView cardView = gameView.getStack().values().stream().findFirst().get();
-            Assert.assertEquals("must show real cost to pay", "{1}{U}", cardView.getManaCostStr());
+            Assert.assertEquals("must keep the printed cost", "{2}{U}", cardView.getManaCostStr());
         });
 
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
