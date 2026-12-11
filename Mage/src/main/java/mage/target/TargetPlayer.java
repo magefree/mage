@@ -69,15 +69,6 @@ public class TargetPlayer extends TargetImpl {
     }
 
     @Override
-    public boolean isLegal(Ability source, Game game) {
-        //20101001 - 608.2b
-        if (getMinNumberOfTargets() == 0 && targets.isEmpty()) {
-            return true; // 0 targets selected is valid
-        }
-        return targets.keySet().stream().anyMatch(playerId -> canTarget(playerId, source, game));
-    }
-
-    @Override
     public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         Player player = game.getPlayer(id);
         if (player != null) {

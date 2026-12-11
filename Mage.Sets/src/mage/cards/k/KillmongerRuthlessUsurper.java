@@ -9,8 +9,10 @@ import mage.game.permanent.token.TreasureToken;
 import mage.abilities.Ability;
 import mage.abilities.common.AttacksTriggeredAbility;
 import mage.abilities.common.DealsCombatDamageToAPlayerTriggeredAbility;
+import mage.abilities.dynamicvalue.DynamicValue;
 import mage.abilities.dynamicvalue.common.PermanentsTargetOpponentControlsCount;
 import mage.abilities.dynamicvalue.common.StaticValue;
+import mage.abilities.effects.Effect;
 import mage.abilities.effects.common.CreateTokenEffect;
 import mage.abilities.effects.common.SacrificeEffect;
 import mage.abilities.effects.common.continuous.BoostSourceEffect;
@@ -20,10 +22,11 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.SetTargetPointer;
+import mage.game.Game;
 
 /**
  *
- * @author muz
+ * @author muz, JayDi85
  */
 public final class KillmongerRuthlessUsurper extends CardImpl {
 
@@ -42,7 +45,7 @@ public final class KillmongerRuthlessUsurper extends CardImpl {
         // Whenever Killmonger attacks, he gets +1/+0 until end of turn for each artifact defending player controls.
         this.addAbility(new AttacksTriggeredAbility(
             new BoostSourceEffect(
-                new PermanentsTargetOpponentControlsCount(StaticFilters.FILTER_PERMANENT_ARTIFACT),
+                KillmongerRuthlessUsurperCount.instance,
                 StaticValue.get(0),
                 Duration.EndOfTurn
             ).setText("he gets +1/+0 until end of turn for each artifact defending player controls"),
@@ -65,5 +68,33 @@ public final class KillmongerRuthlessUsurper extends CardImpl {
     @Override
     public KillmongerRuthlessUsurper copy() {
         return new KillmongerRuthlessUsurper(this);
+    }
+}
+
+enum KillmongerRuthlessUsurperCount implements DynamicValue {
+    instance;
+
+    private static final DynamicValue xValue = new PermanentsTargetOpponentControlsCount(StaticFilters.FILTER_PERMANENT_ARTIFACT);
+
+    @Override
+    public int calculate(Game game, Ability sourceAbility, Effect effect) {
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(effect.getTargetPointer().getFirst(game, sourceAbility));
+        return xValue.calculate(lkiGame, sourceAbility, effect);
+    }
+
+    @Override
+    public KillmongerRuthlessUsurperCount copy() {
+        return this;
+    }
+
+    @Override
+    public String toString() {
+        return xValue.toString();
+    }
+
+    @Override
+    public String getMessage() {
+        return xValue.getMessage();
     }
 }

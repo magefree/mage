@@ -29,7 +29,7 @@ import mage.players.Player;
 import java.util.UUID;
 
 /**
- * @author Susucr
+ * @author Susucr, JayDi85
  */
 public final class CavernHoardDragon extends CardImpl {
 
@@ -60,7 +60,7 @@ public final class CavernHoardDragon extends CardImpl {
         this.addAbility(new DealsCombatDamageToAPlayerTriggeredAbility(
                 new CreateTokenEffect(
                         new TreasureToken(),
-                        new PermanentsTargetOpponentControlsCount(StaticFilters.FILTER_PERMANENT_ARTIFACT)
+                        CavernHoardDragonTreasureCount.instance
                 ).setText("you create a Treasure token for each artifact that player controls"),
                 false, true
         ));
@@ -123,5 +123,33 @@ enum CavernHoardDragonCount implements DynamicValue {
 
     public static Hint getHint() {
         return hint;
+    }
+}
+
+enum CavernHoardDragonTreasureCount implements DynamicValue {
+    instance;
+
+    private static final DynamicValue xValue = new PermanentsTargetOpponentControlsCount(StaticFilters.FILTER_PERMANENT_ARTIFACT);
+
+    @Override
+    public int calculate(Game game, Ability sourceAbility, Effect effect) {
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(effect.getTargetPointer().getFirst(game, sourceAbility));
+        return xValue.calculate(lkiGame, sourceAbility, effect);
+    }
+
+    @Override
+    public CavernHoardDragonTreasureCount copy() {
+        return this;
+    }
+
+    @Override
+    public String toString() {
+        return xValue.toString();
+    }
+
+    @Override
+    public String getMessage() {
+        return xValue.getMessage();
     }
 }

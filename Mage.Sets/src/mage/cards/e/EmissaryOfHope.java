@@ -64,10 +64,13 @@ class EmissaryOfHopeEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Player targetPlayer = game.getPlayer(getTargetPointer().getFirst(game, source));
+        UUID targetPlayerId = getTargetPointer().getFirst(game, source);
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(targetPlayerId);
+        Player targetPlayer = lkiGame.getPlayer(targetPlayerId);
         Player sourcePlayer = game.getPlayer(source.getControllerId());
         if (targetPlayer != null && sourcePlayer != null) {
-            int amount = game.getBattlefield().count(filter, targetPlayer.getId(), source, game);
+            int amount = lkiGame.getBattlefield().count(filter, targetPlayer.getId(), source, lkiGame);
             if (amount > 0) {
                 sourcePlayer.gainLife(amount, game, source);
             }

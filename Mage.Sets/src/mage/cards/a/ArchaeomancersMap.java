@@ -59,9 +59,11 @@ enum ArchaeomancersMapCondition implements Condition {
     @Override
     public boolean apply(Game game, Ability source) {
         UUID playerId = (UUID) source.getEffects().get(0).getValue("permanentEnteringControllerId");
-        return playerId != null && game.getBattlefield().count(
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(playerId);
+        return playerId != null && lkiGame.getBattlefield().count(
                 StaticFilters.FILTER_CONTROLLED_PERMANENT_LAND,
-                playerId, source, game
+                playerId, source, lkiGame
         ) > game.getBattlefield().count(
                 StaticFilters.FILTER_CONTROLLED_PERMANENT_LAND,
                 source.getControllerId(), source, game

@@ -19,6 +19,7 @@ import mage.players.Player;
 import mage.watchers.common.CommanderInfoWatcher;
 
 import java.util.*;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public abstract class GameCommanderImpl extends GameImpl {
@@ -254,6 +255,7 @@ public abstract class GameCommanderImpl extends GameImpl {
      */
     @Override
     protected boolean checkStateBasedActions() {
+        Set<Player> losingPlayers = new LinkedHashSet<>();
         for (Player player : getPlayers().values()) {
             if (!player.isInGame()) {
                 continue;
@@ -267,12 +269,19 @@ public abstract class GameCommanderImpl extends GameImpl {
                 for (Map.Entry<UUID, Integer> entrySet : damageWatcher.getDamageToPlayer().entrySet()) {
                     if (entrySet.getValue() > 20) {
                         Player opponent = getPlayer(entrySet.getKey());
-                        if (opponent != null && !opponent.hasLost()) {
-                            opponent.lost(this);
+                        if (opponent != null && !opponent.hasLost() && !losingPlayers.contains(opponent) && opponent.canLose(this)) {
+                            losingPlayers.add(opponent);
                         }
                     }
                 }
             }
+        }
+        // 704.3 / 800.4i: snapshot all simultaneously losing players before any leave() mutates the battlefield
+        if (!losingPlayers.isEmpty()) {
+            rememberLeftPlayersGames(losingPlayers.stream().map(Player::getId).collect(Collectors.toList()));
+        }
+        for (Player opponent : losingPlayers) {
+            opponent.lostForced(this);
         }
         return super.checkStateBasedActions();
     }

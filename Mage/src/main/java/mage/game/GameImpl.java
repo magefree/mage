@@ -112,6 +112,7 @@ public abstract class GameImpl implements Game {
     protected boolean simulation = false; // for inner simulations (game without user messages)
     protected boolean aiGame = false; // for inner simulations (ai game, debug only)
     protected boolean checkPlayableState = false; // for inner playable calculations (game without user dialogs)
+    protected boolean readOnlyMode = false; // for LKI and other snapshots, make sure no game state change
 
     protected AtomicInteger totalErrorsCount = new AtomicInteger(); // for debug only: error stats
 
@@ -207,6 +208,7 @@ public abstract class GameImpl implements Game {
         this.aiGame = game.aiGame;
         this.simulation = game.simulation;
         this.checkPlayableState = game.checkPlayableState;
+        this.readOnlyMode = game.readOnlyMode;
 
         this.id = game.id;
         this.gameIndex = game.gameIndex;
@@ -308,6 +310,15 @@ public abstract class GameImpl implements Game {
         Game res = this.copy();
         ((GameImpl) res).simulation = true;
         ((GameImpl) res).checkPlayableState = true;
+        return res;
+    }
+
+    @Override
+    public Game createSimulationForLKI() {
+        Game res = this.copy();
+        ((GameImpl) res).simulation = true;
+        ((GameImpl) res).readOnlyMode = true;
+        res.getState().clearLeftPlayersGames();
         return res;
     }
 
@@ -945,10 +956,16 @@ public abstract class GameImpl implements Game {
             ThreadUtils.ensureRunInGameThread();
         }
 
+        List<UUID> leavingPlayers = new ArrayList<>();
         UUID playerId = concedingPlayers.poll();
         while (playerId != null) {
-            leave(playerId);
+            leavingPlayers.add(playerId);
             playerId = concedingPlayers.poll();
+        }
+        // 800.4i: snapshot all simultaneously leaving players before any leave() mutates the battlefield
+        rememberLeftPlayersGames(leavingPlayers);
+        for (UUID leavingId : leavingPlayers) {
+            leave(leavingId);
         }
     }
 
@@ -2091,6 +2108,9 @@ public abstract class GameImpl implements Game {
 
     @Override
     public synchronized void applyEffects() {
+        if (this.readOnlyMode) {
+            throw new IllegalStateException("Wrong code usage: can't call applyEffects in read-only mode (LKI snapshot)");
+        }
         state.applyEffects(this);
     }
 
@@ -2571,6 +2591,8 @@ public abstract class GameImpl implements Game {
         AtomicBoolean somethingHappened = new AtomicBoolean(false);
 
         //20091005 - 704.5a/704.5b/704.5c
+        List<Player> losingPlayers = new ArrayList<>();
+        Map<UUID, String> lostReasons = new LinkedHashMap<>();
         for (Player player : state.getPlayers().values()) {
             if (!player.hasLost()) {
                 String lostReason = "";
@@ -2583,10 +2605,19 @@ public abstract class GameImpl implements Game {
                 if (player.getCountersCount(CounterType.POISON) >= 10) {
                     lostReason = "to having 10 or more poison counters";
                 }
-                if (!lostReason.isEmpty() && player.lost(this)) {
-                    this.informPlayers(player.getLogName() + " lost the game due " + lostReason);
+                if (!lostReason.isEmpty() && player.canLose(this)) {
+                    losingPlayers.add(player);
+                    lostReasons.put(player.getId(), lostReason);
                 }
             }
+        }
+        // 704.3 / 800.4i: snapshot all simultaneously losing players before any leave() mutates the battlefield
+        if (!losingPlayers.isEmpty()) {
+            rememberLeftPlayersGames(losingPlayers.stream().map(Player::getId).collect(Collectors.toList()));
+        }
+        for (Player player : losingPlayers) {
+            player.lostForced(this);
+            this.informPlayers(player.getLogName() + " lost the game due " + lostReasons.get(player.getId()));
         }
 
         // If a Dungeon is on its last room and is not the source of any triggered abilities, it is removed
@@ -3581,6 +3612,7 @@ public abstract class GameImpl implements Game {
             return;
         }
         logger.debug("Start leave game: " + player.getName());
+        rememberLeftPlayersGames(Collections.singletonList(playerId));
         player.leave();
         if (checkIfGameIsOver()) {
             // no need to remove objects if only one player is left so the game is over
@@ -3900,6 +3932,50 @@ public abstract class GameImpl implements Game {
             return idSet.contains(objectId);
         }
         return false;
+    }
+
+    /**
+     * 800.4i: Capture a single read-only Game snapshot for players about to leave the game simultaneously.
+     * Skips copying when at most one player would remain in the game (game ends immediately).
+     */
+    protected void rememberLeftPlayersGames(Collection<UUID> leavingPlayerIds) {
+        List<UUID> toSnapshot = new ArrayList<>();
+        for (UUID leavingId : leavingPlayerIds) {
+            if (leavingId == null || state.hasLeftPlayerGame(leavingId)) {
+                continue;
+            }
+            Player leavingPlayer = getPlayer(leavingId);
+            if (leavingPlayer != null && !leavingPlayer.hasLeft()) {
+                toSnapshot.add(leavingId);
+            }
+        }
+        if (toSnapshot.isEmpty()) {
+            return;
+        }
+        long remainingPlayers = state.getPlayers().values().stream()
+                .filter(p -> !p.hasLeft() && !toSnapshot.contains(p.getId()))
+                .count();
+        if (remainingPlayers <= 1) {
+            return;
+        }
+        Game snapshot = this.createSimulationForLKI();
+        for (UUID leavingId : toSnapshot) {
+            state.setLeftPlayerGame(leavingId, snapshot);
+        }
+    }
+
+    @Override
+    public Game getGameOrLKI(UUID playerId) {
+        if (playerId != null) {
+            Player player = getPlayer(playerId);
+            if (player != null && player.hasLeft()) {
+                Game lkiGame = state.getLeftPlayerGame(playerId);
+                if (lkiGame != null) {
+                    return lkiGame;
+                }
+            }
+        }
+        return this;
     }
 
     /**

@@ -149,6 +149,17 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      */
     Permanent getPermanentOrLKIBattlefield(MageObjectReference permanentRef);
 
+    /**
+     * Returns current game or read-only LKI snapshot before the player left the game (CR 800.4i).
+     * Use cases (read-only lookup of a specific non-targeted player on resolution; never mutate, never in static abilities or illegal targets):
+     * - combat damage trigger: "deals combat damage to a player, ... that player controls" (Cavern-Hoard Dragon, Battle Angels of Tyr)
+     * - attack trigger: "attacks, ... defending player controls / hand / graveyard" (Coastline Marauders, Mr. Foxglove, Animus of Night's Reach)
+     * - non-targeting combat spell: "for each nonbasic land defending player controls" (Mercadia's Downfall)
+     * - upkeep/end step trigger: "At the beginning of each/enchanted player's upkeep/end step" (Asylum Visitor, Keeper of the Accord, Curse of Surveillance)
+     * - ETB/dies trigger: "a land/creature an opponent controls enters/dies", "each tapped creature its controller controls" (Archaeomancer's Map, Killmonger, Observed Stasis)
+     */
+    Game getGameOrLKI(UUID playerId);
+
     Permanent getPermanentEntering(UUID permanentId);
 
     Map<UUID, Permanent> getPermanentsEntering();
@@ -309,6 +320,11 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      * Prepare game for any playable calc (available mana/abilities)
      */
     Game createSimulationForPlayableCalc();
+
+    /**
+     * Prepare game for LKI snapshots (read-only, no game state changes allowed)
+     */
+    Game createSimulationForLKI();
 
     boolean inCheckPlayableState();
 
