@@ -32,7 +32,7 @@ public class PlayableCostsTest extends CardTestPlayerBase {
             GameView gameView = getGameView(player);
             Assert.assertEquals("must have 1 card in hand", 1, gameView.getMyHand().values().size());
             CardView cardView = gameView.getMyHand().values().stream().findFirst().get();
-            Assert.assertEquals("printed cost must be unchanged", "{2}{U}", cardView.getManaCostStr());
+            Assert.assertEquals("must show the real cost on the card", "{1}{U}", cardView.getManaCostStr());
 
             PlayableObjectStats stats = gameView.getCanPlayObjects().getStats(cardView.getId());
             Assert.assertEquals("must have real cost to pay", Arrays.asList("{1}{U}"), stats.getPlayableCostsToPay());
@@ -53,7 +53,7 @@ public class PlayableCostsTest extends CardTestPlayerBase {
         runCode("real cost in hand", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
             GameView gameView = getGameView(player);
             CardView cardView = gameView.getMyHand().values().stream().findFirst().get();
-            Assert.assertEquals("printed cost must be unchanged", "{2}{U}", cardView.getManaCostStr());
+            Assert.assertEquals("must show the real cost on the card", "{3}{U}", cardView.getManaCostStr());
 
             PlayableObjectStats stats = gameView.getCanPlayObjects().getStats(cardView.getId());
             Assert.assertEquals("must have real cost to pay", Arrays.asList("{3}{U}"), stats.getPlayableCostsToPay());
@@ -108,7 +108,7 @@ public class PlayableCostsTest extends CardTestPlayerBase {
             GameView gameView = getGameView(player);
             CardView cardView = gameView.getMyHand().values().stream()
                     .filter(c -> c.getName().equals("Light Up the Stage")).findFirst().get();
-            Assert.assertEquals("printed cost must be unchanged", "{2}{R}", cardView.getManaCostStr());
+            Assert.assertEquals("must show the real cost on the card", "{R}", cardView.getManaCostStr());
 
             List<String> costsToPay = gameView.getCanPlayObjects().getStats(cardView.getId()).getPlayableCostsToPay();
             Assert.assertTrue("must have normal cost: " + costsToPay, costsToPay.contains("{2}{R}"));
@@ -130,7 +130,7 @@ public class PlayableCostsTest extends CardTestPlayerBase {
         runCode("real cost without mana", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
             GameView gameView = getGameView(player);
             CardView cardView = gameView.getMyHand().values().stream().findFirst().get();
-            Assert.assertEquals("printed cost must be unchanged", "{2}{U}", cardView.getManaCostStr());
+            Assert.assertEquals("must show the real cost on the card", "{1}{U}", cardView.getManaCostStr());
 
             PlayableObjectStats stats = gameView.getCanPlayObjects().getStats(cardView.getId());
             Assert.assertEquals("must not be playable", 0, stats.getPlayableAmount());
@@ -186,7 +186,7 @@ public class PlayableCostsTest extends CardTestPlayerBase {
             GameView gameView = getGameView(player);
             CardView cardView = gameView.getMyHand().values().stream()
                     .filter(c -> c.getName().equals("Ravenous Chupacabra")).findFirst().get();
-            Assert.assertEquals("printed cost must be unchanged", "{2}{B}{B}", cardView.getManaCostStr());
+            Assert.assertEquals("must show the real cost on the card", "{1}{B}{B}", cardView.getManaCostStr());
 
             PlayableObjectStats stats = gameView.getCanPlayObjects().getStats(cardView.getId());
             Assert.assertEquals("must not be playable with one swamp left", 0, stats.getPlayableAmount());
@@ -724,6 +724,52 @@ public class PlayableCostsTest extends CardTestPlayerBase {
         runCode("front side cost only", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
             Assert.assertEquals("back side cost must not be shown on the card",
                     Arrays.asList("{1}{B}"), getCostsToPay(player, "Valki, God of Lies"));
+        });
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+    }
+
+    @Test
+    public void test_RealCost_OnCardInOwnHand() {
+        // Black creature spells you cast cost {1} less to cast.
+        addCard(Zone.BATTLEFIELD, playerA, "Bontu's Monument", 1);
+        addCard(Zone.HAND, playerA, "Diregraf Colossus", 1); // {2}{B}, black creature
+        addCard(Zone.HAND, playerA, "Grizzly Bears", 1); // {1}{G}, another color
+
+        runCode("real cost on the card", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+            GameView gameView = getGameView(player);
+            CardView reducedCard = gameView.getMyHand().values().stream()
+                    .filter(c -> c.getName().equals("Diregraf Colossus")).findFirst().get();
+            CardView otherCard = gameView.getMyHand().values().stream()
+                    .filter(c -> c.getName().equals("Grizzly Bears")).findFirst().get();
+
+            Assert.assertEquals("must show the real cost on the card", "{1}{B}", reducedCard.getManaCostStr());
+            Assert.assertEquals("card without modification must keep the printed cost",
+                    "{1}{G}", otherCard.getManaCostStr());
+        });
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+    }
+
+    @Test
+    public void test_PrintedCost_OutsideOwnHand() {
+        // the same reduction must not change the cost of a card in another zone
+        addCard(Zone.BATTLEFIELD, playerA, "Bontu's Monument", 1);
+        addCard(Zone.GRAVEYARD, playerA, "Diregraf Colossus", 1); // {2}{B}, black creature
+
+        runCode("printed cost outside own hand", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+            GameView gameView = getGameView(player);
+            CardView graveyardCard = gameView.getPlayers().stream()
+                    .filter(p -> p.getPlayerId().equals(playerA.getId()))
+                    .findFirst().get()
+                    .getGraveyard().values().stream()
+                    .filter(c -> c.getName().equals("Diregraf Colossus")).findFirst().get();
+
+            Assert.assertEquals("must keep the printed cost", "{2}{B}", graveyardCard.getManaCostStr());
         });
 
         setStrictChooseMode(true);

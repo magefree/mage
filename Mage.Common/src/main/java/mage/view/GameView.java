@@ -358,6 +358,30 @@ public class GameView implements Serializable {
 
     public void setCanPlayObjects(PlayableObjectsList canPlayObjects) {
         this.canPlayObjects = canPlayObjects;
+        applyRealCostsToMyHand();
+    }
+
+    /**
+     * GUI only: own hand cards show the real cost to pay instead the printed cost,
+     * see PlayableObjectsList (all other zones keep the printed cost, e.g. spells on stack)
+     */
+    private void applyRealCostsToMyHand() {
+        if (this.canPlayObjects == null) {
+            return;
+        }
+        for (CardView cardView : this.myHand.values()) {
+            String printedCost = String.join("", cardView.manaCostLeftStr);
+            List<String> realCosts = new ArrayList<>();
+            for (String costToPay : this.canPlayObjects.getStats(cardView.getId()).getPlayableCostsToPay()) {
+                if (!costToPay.equals(printedCost)) {
+                    realCosts.add(costToPay);
+                }
+            }
+            // only one cost can be shown on the card, so keep the printed cost on multiple ways to cast
+            if (realCosts.size() == 1) {
+                cardView.manaCostLeftStr = realCosts;
+            }
+        }
     }
 
     public boolean isRollbackTurnsAllowed() {
