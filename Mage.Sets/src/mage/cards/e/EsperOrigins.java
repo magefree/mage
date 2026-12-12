@@ -16,6 +16,7 @@ import mage.abilities.keyword.TrampleAbility;
 import mage.cards.Card;
 import mage.cards.CardSetInfo;
 import mage.cards.CardsImpl;
+import mage.cards.DoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.*;
 import mage.counters.CounterType;
@@ -114,7 +115,7 @@ class EsperOriginsEffect extends OneShotEffect {
         Card card = spell.getCard();
         player.moveCards(card, Zone.EXILED, source, game);
         game.setEnterWithCounters(card.getId(), new Counters(CounterType.FINALITY.createInstance()));
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game), Boolean.TRUE);
+        DoubleFacedCard.setEnterTransformed(game, card);
         player.moveCards(
                 card, Zone.BATTLEFIELD, source, game, false,
                 false, true, null

@@ -17,6 +17,7 @@ import mage.abilities.keyword.ReboundAbility;
 import mage.abilities.mana.BlueManaAbility;
 import mage.cards.Card;
 import mage.cards.CardSetInfo;
+import mage.cards.DoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.cards.n.NarsetTranscendent;
 import mage.constants.*;
@@ -166,7 +167,7 @@ class OjerPakpatiqDeepestEpochTrigger extends OneShotEffect {
         if (controller == null || card == null) {
             return false;
         }
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + source.getSourceId() + card.getZoneChangeCounter(game), Boolean.TRUE);
+        DoubleFacedCard.setEnterTransformed(game, card);
         game.setEnterWithCounters(card.getId(), new Counters().addCounter(CounterType.TIME.createInstance(3)));
         controller.moveCards(card, Zone.BATTLEFIELD, source, game, true, false, true, null);
         return true;

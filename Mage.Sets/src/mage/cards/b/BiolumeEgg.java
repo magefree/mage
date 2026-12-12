@@ -13,6 +13,7 @@ import mage.abilities.effects.keyword.ScryEffect;
 import mage.abilities.keyword.DefenderAbility;
 import mage.cards.Card;
 import mage.cards.CardSetInfo;
+import mage.cards.DoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.*;
 import mage.filter.common.FilterControlledPermanent;
@@ -93,7 +94,7 @@ class BiolumeEggEffect extends OneShotEffect {
         }
         Card card = game.getCard(getTargetPointer().getFirst(game, source));
         if (card != null) {
-            game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game), Boolean.TRUE);
+            DoubleFacedCard.setEnterTransformed(game, card);
             controller.moveCards(card, Zone.BATTLEFIELD, source, game, false, false, true, null);
         }
         return true;

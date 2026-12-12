@@ -9,6 +9,7 @@ import mage.abilities.effects.OneShotEffect;
 import mage.abilities.keyword.VigilanceAbility;
 import mage.cards.Card;
 import mage.cards.CardSetInfo;
+import mage.cards.DoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.CardType;
 import mage.constants.Outcome;
@@ -110,7 +111,7 @@ class ReturnLoyalCatharEffect extends OneShotEffect {
         }
         Card card = game.getCard(getTargetPointer().getFirst(game, source));
         if (card != null) {
-            game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game), Boolean.TRUE);
+            DoubleFacedCard.setEnterTransformed(game, card);
             controller.moveCards(card, Zone.BATTLEFIELD, source, game);
         }
         return true;

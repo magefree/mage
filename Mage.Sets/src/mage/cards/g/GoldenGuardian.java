@@ -14,6 +14,7 @@ import mage.abilities.keyword.DefenderAbility;
 import mage.abilities.mana.SimpleManaAbility;
 import mage.cards.Card;
 import mage.cards.CardSetInfo;
+import mage.cards.DoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.*;
 import mage.filter.StaticFilters;
@@ -123,7 +124,7 @@ class GoldenGuardianReturnTransformedEffect extends OneShotEffect {
         if (card == null) {
             return false;
         }
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + source.getSourceId() + card.getZoneChangeCounter(game), Boolean.TRUE);
+        DoubleFacedCard.setEnterTransformed(game, card);
         return controller.moveCards(card, Zone.BATTLEFIELD, source, game);
     }
 }

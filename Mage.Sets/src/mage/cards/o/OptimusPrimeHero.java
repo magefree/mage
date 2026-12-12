@@ -15,6 +15,7 @@ import mage.abilities.keyword.TrampleAbility;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.cards.Card;
 import mage.cards.CardSetInfo;
+import mage.cards.DoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCardHalf;
 import mage.constants.*;
@@ -105,7 +106,7 @@ class OptimusPrimeHeroEffect extends OneShotEffect {
         if (backSide == null) {
             return true;
         }
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + backSide.getId() + backSide.getZoneChangeCounter(game), true);
+        DoubleFacedCard.setEnterTransformed(game, backSide);
         controller.moveCards(backSide, Zone.BATTLEFIELD, source, game);
         return true;
     }

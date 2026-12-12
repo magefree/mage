@@ -81,10 +81,7 @@ public final class ZonesHandler {
                 Card card = game.getCard(info.event.getTargetId());
                 if (card instanceof DoubleFacedCard || card instanceof DoubleFacedCardHalf) {
                     boolean forceToMainSide = false;
-                    Boolean enterTransformed = (Boolean) game.getState().getValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game));
-                    if (enterTransformed == null) {
-                        enterTransformed = false;
-                    }
+                    boolean enterTransformed = DoubleFacedCard.isEnterTransformed(game, card);
 
                     // if effect put half mdf card to battlefield then it must be the main side only (example: return targeted half card to battle)
                     if (card instanceof DoubleFacedCardHalf && !source.getAbilityType().isPlayCardAbility() && !enterTransformed) {
@@ -380,13 +377,13 @@ public final class ZonesHandler {
             isGoodToMove = true;
         } else if (event.getToZone().equals(Zone.BATTLEFIELD)) {
             // non-permanents can't move to battlefield
-            // TODO: possible bug with Nightbound, search all usage of getValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED and insert additional check Ability.checkCard
+            // TODO: possible bug with Nightbound, search all usage of DoubleFacedCard.isEnterTransformed and insert additional check Ability.checkCard
             /*
              * 712.14a. If a spell or ability puts a double-faced card onto the battlefield "transformed" or "converted,"
              * it enters the battlefield with its back face up. If a player is instructed to put a card that isn't a double-faced card
              * onto the battlefield transformed or converted, that card stays in its current zone.
              */
-            boolean wantToTransform = Boolean.TRUE.equals(game.getState().getValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game)));
+            boolean wantToTransform = DoubleFacedCard.isEnterTransformed(game, card);
             if (wantToTransform && !(card instanceof DoubleFacedCardHalf)) {
                 isGoodToMove = card.isTransformable() && card.getSecondCardFace().isPermanent(game);
             } else {

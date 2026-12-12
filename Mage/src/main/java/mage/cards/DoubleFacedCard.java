@@ -23,6 +23,8 @@ import java.util.UUID;
  */
 public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves {
 
+    private static final String VALUE_KEY_ENTER_TRANSFORMED = "EnterTransformed";
+
     protected DoubleFacedCardHalf leftHalfCard; // main card in all zone
     protected DoubleFacedCardHalf rightHalfCard; // second side card, can be only in stack and battlefield zones
 
@@ -405,5 +407,31 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
     @Override
     public MageInt getToughness() {
         return leftHalfCard.getToughness();
+    }
+
+    /**
+     * Mark a card to enter the battlefield transformed (back face up).
+     * Must be called before the card's move.
+     */
+    public static void setEnterTransformed(Game game, Card card) {
+        if (card == null) {
+            return;
+        }
+        game.getState().setValue(makeEnterTransformedKey(game, card), Boolean.TRUE);
+    }
+
+    /**
+     * Check whether a card is marked to enter the battlefield transformed (back face up).
+     */
+    public static boolean isEnterTransformed(Game game, Card card) {
+        if (card == null) {
+            return false;
+        }
+        return Boolean.TRUE.equals(game.getState().getValue(makeEnterTransformedKey(game, card)));
+    }
+
+    private static String makeEnterTransformedKey(Game game, Card card) {
+        Card mainCard = card.getMainCard();
+        return VALUE_KEY_ENTER_TRANSFORMED + mainCard.getId() + mainCard.getZoneChangeCounter(game);
     }
 }

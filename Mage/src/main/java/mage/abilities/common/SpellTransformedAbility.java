@@ -4,7 +4,7 @@ import mage.MageIdentifier;
 import mage.abilities.SpellAbility;
 import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.cards.Card;
-import mage.cards.TransformingDoubleFacedCard;
+import mage.cards.DoubleFacedCard;
 import mage.constants.SpellAbilityCastMode;
 import mage.constants.SpellAbilityType;
 import mage.constants.SubType;
@@ -72,7 +72,7 @@ public class SpellTransformedAbility extends SpellAbility {
             if (card == null) {
                 return false;
             }
-            game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + getSourceId() + card.getZoneChangeCounter(game), Boolean.TRUE);
+            DoubleFacedCard.setEnterTransformed(game, card);
             return true;
         }
         return false;
