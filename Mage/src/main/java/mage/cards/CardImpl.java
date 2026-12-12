@@ -835,6 +835,10 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
             return 0;
         }
 
+        if (this instanceof Permanent && !((Permanent) this).isPhasedIn()) {
+            return 0;
+        }
+
         if (getCounters(game).getCount(counterName) <= 0) {
             return 0;
         }

@@ -47,6 +47,13 @@ public final class ZonesHandler {
     }
 
     public static List<ZoneChangeInfo> moveCards(List<ZoneChangeInfo> zoneChangeInfos, Ability source, Game game) {
+        // phased-out permanents are treated as though they don't exist, so they can't be moved (702.26b),
+        // but they leave the game with their owner (702.26k)
+        zoneChangeInfos.removeIf(info -> {
+            Permanent permanent = game.getPermanent(info.event.getTargetId());
+            return permanent != null && !permanent.isPhasedIn() && info.event.getToZone() != Zone.OUTSIDE;
+        });
+
         // handle unmelded meld cards (when a previously melded card reference is moved again, move its remaining halves)
         for (ListIterator<ZoneChangeInfo> itr = zoneChangeInfos.listIterator(); itr.hasNext(); ) {
             ZoneChangeInfo info = itr.next();
