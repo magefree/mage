@@ -96,7 +96,7 @@ public final class ZonesHandler {
                 // it will have its front face up.
                 info.event.setTargetId(mainCard.getLeftHalfCard().getId());
             } else if (DoubleFacedCard.isEnterTransformed(game, mainCard)) {
-                // as transformed - as back face (712.11a, 712.8a)
+                // as transformed - as back face (712.11a, 712.8a, 702.145b)
                 //
                 // 712.11a
                 // If a spell or ability puts a double-faced card onto the battlefield "transformed" or
@@ -106,6 +106,12 @@ public final class ZonesHandler {
                 // 712.8a
                 // If a double-faced card or a copy of a double-faced card is cast as a spell "transformed" or
                 // "converted," it's put on the stack with its back face up.
+                // 702.145b
+                // Daybound is found on the front faces of some double-faced cards and represents three static
+                // abilities. "Daybound" means "If it is night and this permanent is represented by a double-faced
+                // card, it enters transformed," "As it becomes night, if this permanent is front face up, transform
+                // it," and "This permanent can't transform except due to its daybound ability." See rule 732,
+                // "Day and Night."
                 info.event.setTargetId(mainCard.getRightHalfCard().getId());
             } else if (card instanceof DoubleFacedCardHalf
                     && source != null
@@ -449,7 +455,6 @@ public final class ZonesHandler {
             // any card can be moved as face down (doubled-faced cards also support face down)
             isGoodToMove = true;
         } else if (event.getToZone().equals(Zone.BATTLEFIELD)) {
-            // TODO: possible bug with Nightbound, search all usage of DoubleFacedCard.isEnterTransformed and insert additional check Ability.checkCard
             boolean wantToTransform = DoubleFacedCard.isEnterTransformed(game, card);
             if (wantToTransform && !(card instanceof DoubleFacedCardHalf)) {
                 // on non double-faced card - restrict etb

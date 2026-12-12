@@ -104,7 +104,10 @@ class CurseOfLeechesEffect extends ReplacementEffectImpl {
         if (permanent == null) {
             return false;
         }
-        permanent.addAttachment(target.getFirstTarget(), source, game);
+        Player player = game.getPlayer(target.getFirstTarget());
+        if (player != null) {
+            player.addAttachment(permanent.getId(), source, game);
+        }
         return false;
     }
 

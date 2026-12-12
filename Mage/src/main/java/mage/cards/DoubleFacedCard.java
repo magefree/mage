@@ -6,6 +6,7 @@ import mage.ObjectColor;
 import mage.abilities.*;
 import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.costs.mana.ManaCosts;
+import mage.abilities.keyword.NightboundAbility;
 import mage.constants.*;
 import mage.counters.Counter;
 import mage.counters.Counters;
@@ -431,13 +432,22 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
     }
 
     /**
-     * Check whether a card is marked to enter the battlefield transformed (back face up).
+     * Check whether a card will enter the battlefield transformed (back face up),
+     * either due to an explicit effect (712.11a) or daybound during night (702.145b).
      */
     public static boolean isEnterTransformed(Game game, Card card) {
         if (card == null) {
             return false;
         }
-        return Boolean.TRUE.equals(game.getState().getValue(makeEnterTransformedKey(game, card)));
+        if (Boolean.TRUE.equals(game.getState().getValue(makeEnterTransformedKey(game, card)))) {
+            return true;
+        }
+        // 702.145b
+        // Daybound is found on the front faces of some double-faced cards and represents three static abilities.
+        // "Daybound" means "If it is night and this permanent is represented by a double-faced card, it enters
+        // transformed," "As it becomes night, if this permanent is front face up, transform it," and "This
+        // permanent can't transform except due to its daybound ability." See rule 732, "Day and Night."
+        return NightboundAbility.checkCard(card, game);
     }
 
     private static String makeEnterTransformedKey(Game game, Card card) {

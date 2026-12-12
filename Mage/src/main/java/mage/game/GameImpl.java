@@ -3090,24 +3090,32 @@ public abstract class GameImpl implements Game {
                     }
                 }
             }
-            //20091005 - 704.5q If a creature or battle is attached to an object or player, it becomes unattached and remains on the battlefield.
-            // Similarly, if a permanent that's neither an Aura, an Equipment, nor a Fortification is attached to an object or player,
-            // it becomes unattached and remains on the battlefield.
-            if (!perm.getAttachments().isEmpty()) {
-                for (UUID attachmentId : perm.getAttachments()) {
-                    Permanent attachment = getPermanent(attachmentId);
-                    if (attachment == null) {
-                        continue;
-                    }
-                    if ((!attachment.isCreature(this) && !attachment.isBattle(this))
-                            && (attachment.hasSubtype(SubType.AURA, this)
-                            || attachment.hasSubtype(SubType.EQUIPMENT, this)
-                            || attachment.hasSubtype(SubType.FORTIFICATION, this))) {
-                        continue;
-                    }
-                    if (perm.removeAttachment(attachment.getId(), null, this)) {
+            // 704.5p
+            // If a battle or creature is attached to an object or player, it becomes unattached and remains on the
+            // battlefield. Similarly, if any nonbattle, noncreature permanent that's neither an Aura, an Equipment,
+            // nor a Fortification is attached to an object or player, it becomes unattached and remains on the
+            // battlefield.
+            if (perm.getAttachedTo() != null
+                    && (perm.isCreature(this) || perm.isBattle(this)
+                    || (!perm.hasSubtype(SubType.AURA, this)
+                    && !perm.hasSubtype(SubType.EQUIPMENT, this)
+                    && !perm.hasSubtype(SubType.FORTIFICATION, this)))) {
+                Permanent attachedToPermanent = getPermanent(perm.getAttachedTo());
+                if (attachedToPermanent != null) {
+                    if (attachedToPermanent.removeAttachment(perm.getId(), null, this)) {
                         somethingHappened.set(true);
-                        break;
+                    }
+                } else {
+                    Player attachedToPlayer = getPlayer(perm.getAttachedTo());
+                    if (attachedToPlayer != null) {
+                        if (attachedToPlayer.removeAttachment(perm, null, this)) {
+                            somethingHappened.set(true);
+                        }
+                    } else {
+                        Card attachedToCard = getCard(perm.getAttachedTo());
+                        if (attachedToCard != null && attachedToCard.removeAttachment(perm.getId(), null, this)) {
+                            somethingHappened.set(true);
+                        }
                     }
                 }
             }

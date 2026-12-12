@@ -5,6 +5,7 @@ import mage.abilities.StaticAbility;
 import mage.abilities.effects.ContinuousEffectImpl;
 import mage.abilities.hint.common.DayNightHint;
 import mage.cards.Card;
+import mage.cards.DoubleFacedCard;
 import mage.constants.*;
 import mage.game.Game;
 
@@ -33,9 +34,12 @@ public class NightboundAbility extends StaticAbility {
     }
 
     public static boolean checkCard(Card card, Game game) {
-        return game.checkDayNight(false)
-                && card.getSecondCardFace() != null
-                && card.getSecondCardFace().getAbilities().containsClass(NightboundAbility.class);
+        if (card == null || !game.checkDayNight(false)) {
+            return false;
+        }
+        Card mainCard = card.getMainCard();
+        return mainCard instanceof DoubleFacedCard
+                && ((DoubleFacedCard) mainCard).getLeftHalfCard().getAbilities().containsClass(DayboundAbility.class);
     }
 }
 
