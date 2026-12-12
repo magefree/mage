@@ -44,7 +44,7 @@ public final class SilumgarScavenger extends CardImpl {
         this.addAbility(new ExploitAbility());
 
         // Whenever another creature you control dies, put a +1/+1 counter on Silumgar Scavenger. It gains haste until end of turn if it exploited that creature.
-        Ability ability = new DiesCreatureTriggeredAbility(new AddCountersSourceEffect(CounterType.P1P1.createInstance()), false, StaticFilters.FILTER_ANOTHER_CREATURE_YOU_CONTROL, true);
+        Ability ability = new DiesCreatureTriggeredAbility(new AddCountersSourceEffect(CounterType.P1P1.createInstance()), false, StaticFilters.FILTER_ANOTHER_CREATURE_YOU_CONTROL, SetTargetPointer.PERMANENT);
         ability.addEffect(new SilumgarScavengerBoostEffect());
         //ability.addTarget(new TargetPlayerOrPlaneswalker());
         this.addAbility(ability, new SilumgarScavengerExploitedWatcher());

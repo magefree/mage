@@ -1,7 +1,6 @@
 package mage.cards.s;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.ExileSpellEffect;
@@ -17,6 +16,7 @@ import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetCardInOpponentsGraveyard;
 import mage.target.common.TargetCardInYourGraveyard;
+import mage.util.CardUtil;
 
 /**
  *
@@ -88,31 +88,21 @@ class SpelltwineEffect extends OneShotEffect {
                 controller.moveCards(cardTwo, Zone.EXILED, source, game);
             }
             boolean castCardOne = true;
-            ApprovingObject approvingObject = new ApprovingObject(source, game);
             if (cardOne != null 
                     && controller.chooseUse(Outcome.Neutral, "Cast the copy of "
                     + cardOne.getName() + " first?", source, game)) {
                 Card copyOne = game.copyCard(cardOne, source, controller.getId());
-                game.getState().setValue("PlayFromNotOwnHandZone" + copyOne.getId(), Boolean.TRUE);
-                controller.cast(controller.chooseAbilityForCast(copyOne, game, true),
-                        game, true, approvingObject);
-                game.getState().setValue("PlayFromNotOwnHandZone" + copyOne.getId(), null);
+                CardUtil.castSingle(controller, source, game, copyOne, true);
                 castCardOne = false;
             }
             if (cardTwo != null) {
                 Card copyTwo = game.copyCard(cardTwo, source, controller.getId());
-                game.getState().setValue("PlayFromNotOwnHandZone" + copyTwo.getId(), Boolean.TRUE);
-                controller.cast(controller.chooseAbilityForCast(copyTwo, game, true),
-                        game, true, approvingObject);
-                game.getState().setValue("PlayFromNotOwnHandZone" + copyTwo.getId(), null);
+                CardUtil.castSingle(controller, source, game, copyTwo, true);
             }
             if (cardOne != null 
                     && castCardOne) {
                 Card copyOne = game.copyCard(cardOne, source, controller.getId());
-                game.getState().setValue("PlayFromNotOwnHandZone" + copyOne.getId(), Boolean.TRUE);
-                controller.cast(controller.chooseAbilityForCast(copyOne, game, true),
-                        game, true, approvingObject);
-                game.getState().setValue("PlayFromNotOwnHandZone" + copyOne.getId(), null);
+                CardUtil.castSingle(controller, source, game, copyOne, true);
             }
             return true;
         }

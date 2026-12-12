@@ -55,7 +55,10 @@ enum HoardHaulerValue implements DynamicValue {
 
     @Override
     public int calculate(Game game, Ability sourceAbility, Effect effect) {
-        return game.getBattlefield().countAll(StaticFilters.FILTER_PERMANENT_ARTIFACT, effect.getTargetPointer().getFirst(game, sourceAbility), game);
+        UUID targetPlayerId = effect.getTargetPointer().getFirst(game, sourceAbility);
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(targetPlayerId);
+        return lkiGame.getBattlefield().countAll(StaticFilters.FILTER_PERMANENT_ARTIFACT, targetPlayerId, lkiGame);
     }
 
     @Override

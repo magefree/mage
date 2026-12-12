@@ -1,6 +1,5 @@
 package mage.cards.c;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
@@ -18,6 +17,7 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetCard;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -93,12 +93,7 @@ class CapriciousHellraiserEffect extends OneShotEffect {
                     return true;
                 }
                 Card copiedCard = game.copyCard(cardToCopy, source, controller.getId());
-                game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-                controller.cast(
-                        controller.chooseAbilityForCast(copiedCard, game, true),
-                        game, true, new ApprovingObject(source, game)
-                );
-                game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+                CardUtil.castSingle(controller, source, game, copiedCard, true);
             }
             return true;
         }

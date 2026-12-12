@@ -596,14 +596,12 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         // prepare checking list
         List<CardDownloadData> allCardsUrls = Collections.synchronizedList(new ArrayList<>());
         try {
-            // do not use parallel search due db usage inside
             allCards.forEach(card -> {
                 if (!card.getCardNumber().isEmpty()
                         && !"0".equals(card.getCardNumber())
                         && !card.getSetCode().isEmpty()) {
 
-                    // main side for non-night cards.
-                    // At the exception of Meld Card, as they are not the back of an image for download
+                    // main side for non-night cards, plus meld cards (their melded face is stored as its own card entry)
                     if (!card.isNightCard() || card.isMeldCard()) {
                         String cardName = card.getName();
                         CardDownloadData url = new CardDownloadData(
@@ -621,28 +619,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                         url.setSplitCard(card.isSplitCard());
                         allCardsUrls.add(url);
                     }
-                    // second side
-                    // xmage doesn't search night cards by default, so add it and other types manually
-                    if (card.isDoubleFaced()) {
-                        if (card.getSecondSideName() == null || card.getSecondSideName().trim().isEmpty()) {
-                            throw new IllegalStateException("Second side card can't have empty name.");
-                        }
-
-                        CardInfo secondSideCard = CardRepository.instance.findCardWithPreferredSetAndNumber(card.getSecondSideName(), card.getSetCode(), card.getCardNumber());
-                        if (secondSideCard == null) {
-                            throw new IllegalStateException("Can't find second side card in database: " + card.getSecondSideName());
-                        }
-
-                        CardDownloadData url = new CardDownloadData(
-                                card.getSecondSideName(),
-                                card.getSetCode(),
-                                secondSideCard.getCardNumber(),
-                                card.usesVariousArt(),
-                                0
-                        );
-                        url.setSecondSide(true);
-                        allCardsUrls.add(url);
-                    }
+                    // second side for cards whose other side is not stored as a separate database entry (flip and double-faced cards)
                     if (card.isFlipCard()) {
                         if (card.getFlipCardName() == null || card.getFlipCardName().trim().isEmpty()) {
                             throw new IllegalStateException("Flipped card can't have empty name.");
@@ -659,31 +636,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                         cardDownloadData.setSecondSide(card.isNightCard() && !card.isMeldCard());
                         allCardsUrls.add(cardDownloadData);
                     }
-                    if (card.getMeldsToCardName() != null) {
-                        if (card.getMeldsToCardName().trim().isEmpty()) {
-                            throw new IllegalStateException("MeldsToCardName can't be empty in " + card.getName());
-                        }
-
-                        CardInfo meldsToCard = CardRepository.instance.findCardWithPreferredSetAndNumber(card.getMeldsToCardName(), card.getSetCode(), card.getCardNumber());
-                        if (meldsToCard == null) {
-                            throw new IllegalStateException("Can't find meldsToCard in database: " + card.getMeldsToCardName());
-                        }
-
-                        // meld cards are normal cards from the set, so no needs to set two faces/sides here
-                        CardDownloadData url = new CardDownloadData(
-                                card.getMeldsToCardName(),
-                                card.getSetCode(),
-                                meldsToCard.getCardNumber(),
-                                card.usesVariousArt(),
-                                0
-                        );
-                        allCardsUrls.add(url);
-                    }
-                    // TODO: transforming cards on DoubleFacedCard class have both flags, so the second side is added
-                    //  two times (1086 duplicates in the download queue, same temp file name and double zip save) - see issue #XXXXX
                     if (card.isDoubleFacedCard()) {
                         if (card.getDoubleFacedSecondSideName() == null || card.getDoubleFacedSecondSideName().trim().isEmpty()) {
-                            throw new IllegalStateException("MDF card can't have empty name.");
+                            throw new IllegalStateException("Double-faced card second side can't have empty name.");
                         }
                         CardDownloadData cardDownloadData = new CardDownloadData(
                                 card.getDoubleFacedSecondSideName(),

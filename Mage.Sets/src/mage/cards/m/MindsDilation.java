@@ -1,6 +1,5 @@
 package mage.cards.m;
 
-import mage.ApprovingObject;
 import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.common.SpellCastOpponentTriggeredAbility;
@@ -18,6 +17,7 @@ import mage.game.events.GameEvent;
 import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 import mage.watchers.common.SpellsCastWatcher;
 
 import java.util.List;
@@ -122,10 +122,7 @@ class MindsDilationEffect extends OneShotEffect {
                     if (!card.isLand(game)) {
                         if (controller.chooseUse(outcome, "Cast " + card.getLogName()
                                 + " without paying its mana cost from exile?", source, game)) {
-                            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-                            controller.cast(controller.chooseAbilityForCast(card, game, true),
-                                    game, true, new ApprovingObject(source, game));
-                            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+                            CardUtil.castSingle(controller, source, game, card, true);
                         }
                     }
                 }

@@ -10,6 +10,7 @@ import mage.cards.CardSetInfo;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.CardType;
 import mage.constants.Duration;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.permanent.BlockingOrBlockedBySourcePredicate;
@@ -55,7 +56,7 @@ public final class BanebladeScoundrel extends TransformingDoubleFacedCard {
         this.getRightHalfCard().addAbility(new DiesCreatureTriggeredAbility(
                 new LoseLifeTargetControllerEffect(1)
                         .setText("that creature's controller loses 1 life"),
-                false, filter, true
+                false, filter, SetTargetPointer.PERMANENT
         ));
 
         // Nightbound

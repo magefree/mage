@@ -89,18 +89,21 @@ public class Combat implements Serializable, Copyable<Combat> {
         }
         defenders.addAll(combat.defenders);
         for (Map.Entry<UUID, CombatGroup> group : combat.blockingGroups.entrySet()) {
-            blockingGroups.put(group.getKey(), group.getValue());
+            blockingGroups.put(group.getKey(), group.getValue().copy());
         }
         this.useToughnessForDamage = combat.useToughnessForDamage;
+        for (FilterCreaturePermanent filter : combat.useToughnessForDamageFilters) {
+            this.useToughnessForDamageFilters.add(filter.copy());
+        }
         for (Map.Entry<UUID, Set<UUID>> group : combat.numberCreaturesDefenderAttackedBy.entrySet()) {
-            this.numberCreaturesDefenderAttackedBy.put(group.getKey(), group.getValue());
+            this.numberCreaturesDefenderAttackedBy.put(group.getKey(), new HashSet<>(group.getValue()));
         }
 
         for (Map.Entry<UUID, Set<UUID>> group : combat.creatureMustBlockAttackers.entrySet()) {
-            this.creatureMustBlockAttackers.put(group.getKey(), group.getValue());
+            this.creatureMustBlockAttackers.put(group.getKey(), new HashSet<>(group.getValue()));
         }
         for (Map.Entry<UUID, Set<UUID>> group : combat.creaturesForcedToAttack.entrySet()) {
-            this.creaturesForcedToAttack.put(group.getKey(), group.getValue());
+            this.creaturesForcedToAttack.put(group.getKey(), new HashSet<>(group.getValue()));
         }
         this.maxAttackers = combat.maxAttackers;
         this.attackersTappedByAttack.addAll(combat.attackersTappedByAttack);
@@ -1048,7 +1051,7 @@ public class Combat implements Serializable, Copyable<Combat> {
                             Set<UUID> attackersToBlock = new HashSet<>();
                             boolean mayBlock = false;
                             for (UUID attackingCreatureId : getAttackers()) {
-                                if (creature.canBlock(attackingCreatureId, game)) {
+                                if (findGroup(attackingCreatureId).canBlock(creature, game)) {
                                     Permanent attackingCreature = game.getPermanent(attackingCreatureId);
                                     if (attackingCreature != null) {
                                         // check if the attacker is already blocked by a max of blockers, so blocker can't block it also
@@ -1101,7 +1104,7 @@ public class Combat implements Serializable, Copyable<Combat> {
                                     Player defender = game.getPlayer(creature.getControllerId());
                                     if (defender != null) {
                                         for (UUID attackingCreatureId : getAttackers()) {
-                                            if (creature.canBlock(attackingCreatureId, game)
+                                            if (findGroup(attackingCreatureId).canBlock(creature, game)
                                                     && !findGroup(attackingCreatureId).getBlockers().contains(creature.getId())
                                                     && attackersToBlock.contains(attackingCreatureId)) {
                                                 // TODO: might need to revisit this (calls some pickBlockerOrder instances even for a single blocker - damage distribution appears to be working correctly however)
@@ -1151,7 +1154,7 @@ public class Combat implements Serializable, Copyable<Combat> {
                             // check that it can block at least one of the attackers and no restictions prevent this
                             boolean mayBlock = false;
                             for (UUID attackingCreatureId : getAttackers()) {
-                                if (creature.canBlock(attackingCreatureId, game)) {
+                                if (findGroup(attackingCreatureId).canBlock(creature, game)) {
                                     Permanent attackingCreature = game.getPermanent(attackingCreatureId);
                                     if (attackingCreature != null) {
                                         // check if the attacker is already blocked by a max of blockers, so blocker can't block it also
@@ -1197,7 +1200,7 @@ public class Combat implements Serializable, Copyable<Combat> {
                                     Player defender = game.getPlayer(creature.getControllerId());
                                     if (defender != null) {
                                         for (UUID attackingCreatureId : getAttackers()) {
-                                            if (creature.canBlock(attackingCreatureId, game)
+                                            if (findGroup(attackingCreatureId).canBlock(creature, game)
                                                     && !findGroup(attackingCreatureId).getBlockers().contains(creature.getId())) {
                                                 defender.declareBlocker(defender.getId(), creature.getId(), attackingCreatureId, game);
                                                 break;
@@ -1455,7 +1458,8 @@ public class Combat implements Serializable, Copyable<Combat> {
                                 // remove blocking creatures for AI
                                 for (CombatGroup combatGroup : this.getGroups()) {
                                     if (combatGroup.getAttackers().contains(attackingCreatureId)) {
-                                        for (UUID blockerId : combatGroup.getBlockers()) {
+                                        // removeBlocker modifies in-place while iterating
+                                        for (UUID blockerId : new ArrayList<>(combatGroup.getBlockers())) {
                                             removeBlocker(blockerId, game);
                                         }
                                     }

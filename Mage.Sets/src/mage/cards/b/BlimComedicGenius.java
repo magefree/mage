@@ -5,27 +5,24 @@ import mage.abilities.Ability;
 import mage.abilities.common.DealsCombatDamageToAPlayerTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.continuous.GainControlTargetEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.keyword.FlyingAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
-import mage.cards.Cards;
-import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
-import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetControlledPermanent;
-import mage.target.common.TargetDiscard;
 import mage.target.targetpointer.FixedTarget;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import mage.filter.common.FilterControlledPermanent;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class BlimComedicGenius extends CardImpl {
 
@@ -87,28 +84,19 @@ class BlimComedicGeniusEffect extends OneShotEffect {
                 Duration.Custom, true, getTargetPointer().getFirst(game, source)
         ).setTargetPointer(new FixedTarget(source.getFirstTarget(), game)), source);
         game.processAction();
-        Map<UUID, Cards> cardsMap = new HashMap<>();
+        Map<UUID, Integer> playerAmounts = new LinkedHashMap<>();
         for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
             Player player = game.getPlayer(playerId);
             if (player == null) {
                 continue;
             }
             int count = game.getBattlefield().count(filter, playerId, source, game);
-            if (count < 1) {
-                continue;
+            if (count > 0) {
+                player.loseLife(count, game, source, true);
+                playerAmounts.put(playerId, count);
             }
-            player.loseLife(count, game, source, true);
-            TargetDiscard target = new TargetDiscard(count, StaticFilters.FILTER_CARD, playerId);
-            player.choose(outcome, target, source, game);
-            cardsMap.put(playerId, new CardsImpl(target.getTargets()));
         }
-        for (Map.Entry<UUID, Cards> entry : cardsMap.entrySet()) {
-            Player player = game.getPlayer(entry.getKey());
-            if (player == null) {
-                continue;
-            }
-            player.discard(entry.getValue(), false, source, game);
-        }
+        DiscardEachPlayerEffect.doDiscard(game, source, playerAmounts, false);
         return true;
     }
 }

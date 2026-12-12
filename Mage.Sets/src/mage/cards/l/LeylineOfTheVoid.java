@@ -30,7 +30,7 @@ public final class LeylineOfTheVoid extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{2}{B}{B}");
 
         // If Leyline of the Void is in your opening hand, you may begin the game with it on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
         // If a card would be put into an opponent's graveyard from anywhere, exile it instead.
         this.addAbility(new SimpleStaticAbility(new LeylineOfTheVoidEffect()));
     }

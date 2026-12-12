@@ -1,5 +1,6 @@
 package mage.cards.b;
 
+import java.util.Set;
 import java.util.UUID;
 
 import mage.MageInt;
@@ -15,6 +16,7 @@ import mage.abilities.token.FoodAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
@@ -28,8 +30,8 @@ import mage.filter.predicate.Predicates;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.filter.predicate.permanent.TokenPredicate;
 import mage.game.Game;
+import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.target.targetpointer.FixedTarget;
 
 /**
  *
@@ -96,22 +98,23 @@ class BrenardGingerSculptorEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (player == null || card == null) {
+        Permanent permanent = (Permanent) getValue("creatureDied");
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        if (player == null || permanent == null || cards.isEmpty()) {
             return false;
         }
-        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(
-                source.getControllerId(), CardType.CREATURE, false, 1, false,
-                false, null, 1, 1, false
-        );
-        effect.setTargetPointer(new FixedTarget(card.getId(), card.getZoneChangeCounter(game) + 1));
-        effect.setBecomesArtifact(true);
-        effect.withAdditionalSubType(SubType.FOOD);
-        effect.withAdditionalSubType(SubType.GOLEM);
-        effect.addAdditionalAbilities(new FoodAbility());
-
-        player.moveCards(card, Zone.EXILED, source, game);
-        effect.apply(game, source);
+        if (player.moveCards(cards, Zone.EXILED, source, game)) {
+            CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(
+                    source.getControllerId(), CardType.CREATURE, false, 1, false,
+                    false, null, 1, 1, false
+            );
+            effect.setSavedPermanent(permanent);
+            effect.setBecomesArtifact(true);
+            effect.withAdditionalSubType(SubType.FOOD);
+            effect.withAdditionalSubType(SubType.GOLEM);
+            effect.addAdditionalAbilities(new FoodAbility());
+            effect.apply(game, source);
+        }
         return true;
     }
 

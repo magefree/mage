@@ -37,34 +37,29 @@ public abstract class TargetPermanentOrPlayerAmount extends TargetAmount {
     }
 
     @Override
-    public boolean canTarget(UUID objectId, Ability source, Game game) {
+    public boolean canTarget(UUID playerId, UUID objectId, Ability source, Game game) {
         Permanent permanent = game.getPermanent(objectId);
         Player player = game.getPlayer(objectId);
 
         if (source != null) {
             if (permanent != null) {
-                return (isNotTarget() || permanent.canBeTargetedBy(game.getObject(source), source.getControllerId(), source, game))
-                        && filter.match(permanent, source.getControllerId(), source, game);
+                return (isNotTarget() || permanent.canBeTargetedBy(game.getObject(source), playerId, source, game))
+                        && filter.match(permanent, playerId, source, game);
             }
             if (player != null) {
-                return (isNotTarget() || player.canBeTargetedBy(game.getObject(source), source.getControllerId(), source, game))
-                        && filter.match(player, game);
+                return (isNotTarget() || player.canBeTargetedBy(game.getObject(source), playerId, source, game))
+                        && filter.match(player, playerId, source, game);
             }
         } else {
             if (permanent != null) {
-                return filter.match(permanent, game);
+                return playerId != null ? filter.match(permanent, playerId, null, game) : filter.match(permanent, game);
             }
             if (player != null) {
-                return filter.match(player, game);
+                return playerId != null ? filter.match(player, playerId, null, game) : filter.match(player, game);
             }
         }
 
         return false;
-    }
-
-    @Override
-    public boolean canTarget(UUID playerId, UUID objectId, Ability source, Game game) {
-        return canTarget(objectId, source, game);
     }
 
     @Override
@@ -81,12 +76,12 @@ public abstract class TargetPermanentOrPlayerAmount extends TargetAmount {
                 .stream()
                 .map(game::getPlayer)
                 .filter(Objects::nonNull)
-                .filter(player -> filter.match(player, game))
+                .filter(player -> filter.match(player, sourceControllerId, source, game))
                 .map(Player::getId)
                 .forEach(possibleTargets::add);
 
         game.getBattlefield()
-                .getActivePermanents(filter.getPermanentFilter(), sourceControllerId, game)
+                .getActivePermanents(filter.getPermanentFilter(), sourceControllerId, source, game)
                 .stream()
                 .filter(Objects::nonNull)
                 .map(Permanent::getId)

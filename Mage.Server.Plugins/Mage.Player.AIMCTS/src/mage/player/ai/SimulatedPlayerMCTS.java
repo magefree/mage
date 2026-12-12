@@ -15,6 +15,7 @@ import mage.game.match.MatchPlayer;
 import mage.game.permanent.Permanent;
 import mage.game.stack.StackAbility;
 import mage.players.Player;
+import mage.players.PlayerImpl;
 import mage.target.Target;
 import mage.target.TargetAmount;
 import mage.target.TargetCard;
@@ -30,7 +31,7 @@ import java.util.stream.Collectors;
  * <p>
  * Plays randomly
  *
- * @author BetaSteward_at_googlemail.com
+ * @author BetaSteward_at_googlemail.com, JayDi85
  */
 public final class SimulatedPlayerMCTS extends MCTSPlayer {
 
@@ -39,7 +40,7 @@ public final class SimulatedPlayerMCTS extends MCTSPlayer {
     private static final Logger logger = Logger.getLogger(SimulatedPlayerMCTS.class);
 
     public SimulatedPlayerMCTS(Player originalPlayer, boolean isSimulatedPlayer) {
-        super(originalPlayer.getId());
+        super((PlayerImpl) originalPlayer.getRealPlayer());
         this.isSimulatedPlayer = isSimulatedPlayer;
         this.matchPlayer = new MatchPlayer(originalPlayer.getMatchPlayer(), this);
     }
@@ -47,6 +48,18 @@ public final class SimulatedPlayerMCTS extends MCTSPlayer {
     public SimulatedPlayerMCTS(final SimulatedPlayerMCTS player) {
         super(player);
         this.isSimulatedPlayer = player.isSimulatedPlayer;
+        this.actionCount = player.actionCount;
+    }
+
+    @Override
+    public void restore(Player player) {
+        if (!(player instanceof SimulatedPlayerMCTS)) {
+            throw new IllegalArgumentException("Wrong code usage: can't restore from player class " + player.getClass().getSimpleName());
+        }
+        SimulatedPlayerMCTS simPlayer = (SimulatedPlayerMCTS) player;
+        this.isSimulatedPlayer = simPlayer.isSimulatedPlayer;
+        this.actionCount = simPlayer.actionCount;
+        super.restore(simPlayer);
     }
 
     @Override
@@ -154,9 +167,13 @@ public final class SimulatedPlayerMCTS extends MCTSPlayer {
         }
         for (int i = 0; i < attackersList.size(); i++) {
             if (binary.charAt(i) == '1') {
-                setStoredBookmark(game.bookmarkState()); // makes it possible to UNDO a declared attacker with costs from e.g. Propaganda
+                int bookmark = game.bookmarkState();
+                setStoredBookmark(bookmark); // makes it possible to UNDO a declared attacker with costs from e.g. Propaganda
                 if (!game.getCombat().declareAttacker(attackersList.get(i).getId(), defenderId, playerId, game)) {
                     game.undo(playerId);
+                } else {
+                    game.removeBookmark(bookmark);
+                    resetStoredBookmark(game);
                 }
             }
         }

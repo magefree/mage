@@ -53,13 +53,13 @@ public class TargetSpell extends TargetObject {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         // rule 114.4. A spell or ability on the stack is an illegal target for itself.
         if (source == null || source.getId().equals(id)) {
             return false;
         }
         Spell spell = game.getStack().getSpell(id);
-        return filter.match(spell, source.getControllerId(), source, game);
+        return filter.match(spell, playerId, source, game);
     }
 
     @Override

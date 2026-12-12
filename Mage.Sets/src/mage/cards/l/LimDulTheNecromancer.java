@@ -13,6 +13,7 @@ import mage.abilities.effects.common.continuous.AddCardSubTypeTargetEffect;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.StaticFilters;
@@ -23,6 +24,7 @@ import mage.target.TargetPermanent;
 import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -84,14 +86,15 @@ class LimDulTheNecromancerEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
         if (controller != null) {
-            Card card = game.getCard(getTargetPointer().getFirst(game, source));
-            if (card != null) {
-                if (controller.moveCards(card, Zone.BATTLEFIELD, source, game)
-                        && card.isCreature(game)) {
+            Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+            if (!cards.isEmpty() && controller.moveCards(cards, Zone.BATTLEFIELD, source, game)) {
+                for (Card card : cards) {
                     Permanent creature = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
-                    ContinuousEffect effect = new AddCardSubTypeTargetEffect(SubType.ZOMBIE, Duration.WhileOnBattlefield);
-                    effect.setTargetPointer(new FixedTarget(creature.getId(), game));
-                    game.addEffect(effect, source);
+                    if (creature != null && creature.isCreature(game)) {
+                        ContinuousEffect effect = new AddCardSubTypeTargetEffect(SubType.ZOMBIE, Duration.WhileOnBattlefield);
+                        effect.setTargetPointer(new FixedTarget(creature.getId(), game));
+                        game.addEffect(effect, source);
+                    }
                 }
             }
             return true;

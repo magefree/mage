@@ -28,6 +28,7 @@ import mage.util.CardUtil;
 import mage.util.ManaUtil;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * 702.66. Delve
@@ -58,7 +59,7 @@ public class DelveAbility extends SimpleStaticAbility implements AlternateManaPa
 
     private static final DynamicValue cardsInGraveyard = new CardsInControllerGraveyardCount();
 
-    private boolean useSourceExileZone;
+    private final boolean useSourceExileZone;
 
     /**
      * @param useSourceExileZone - keep exiled cards in linked source zone, so next ability can find it
@@ -72,6 +73,7 @@ public class DelveAbility extends SimpleStaticAbility implements AlternateManaPa
 
     protected DelveAbility(final DelveAbility ability) {
         super(ability);
+        this.useSourceExileZone = ability.useSourceExileZone;
     }
 
     @Override
@@ -112,12 +114,11 @@ public class DelveAbility extends SimpleStaticAbility implements AlternateManaPa
     }
 
     @Override
-    public ManaOptions getManaOptions(Ability source, Game game, ManaCost unpaid) {
+    public ManaOptions getManaOptions(UUID playerId, Ability source, Game game, ManaCost unpaid) {
         ManaOptions options = new ManaOptions();
-        Player controller = game.getPlayer(source.getControllerId());
-        int graveCount = cardsInGraveyard.calculate(game, source, null);
-        if (controller != null && graveCount > 0) {
-            options.addMana(Mana.GenericMana(Math.min(ManaUtil.getUnpaidGeneric(unpaid), graveCount)));
+        Player controller = game.getPlayer(playerId);
+        if (controller != null && !controller.getGraveyard().isEmpty()) {
+            options.addMana(Mana.GenericMana(Math.min(ManaUtil.getUnpaidGeneric(unpaid), controller.getGraveyard().size())));
         }
         return options;
     }

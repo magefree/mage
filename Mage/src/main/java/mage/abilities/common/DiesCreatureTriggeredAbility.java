@@ -16,7 +16,7 @@ import mage.target.targetpointer.FixedTargets;
 import mage.util.CardUtil;
 
 /**
- * @author North
+ * @author North, JayDi85
  */
 public class DiesCreatureTriggeredAbility extends TriggeredAbilityImpl {
 
@@ -32,11 +32,15 @@ public class DiesCreatureTriggeredAbility extends TriggeredAbilityImpl {
     }
 
     public DiesCreatureTriggeredAbility(Effect effect, boolean optional, boolean another, boolean setTargetPointer) {
+        this(effect, optional, another, setTargetPointer ? SetTargetPointer.CARD : SetTargetPointer.NONE);
+    }
+
+    public DiesCreatureTriggeredAbility(Effect effect, boolean optional, boolean another, SetTargetPointer setTargetPointer) {
         this(effect, optional, new FilterCreaturePermanent(another ? "another creature" : "a creature"));
         if (another) {
             filter.add(AnotherPredicate.instance);
         }
-        this.setTargetPointer = (setTargetPointer ? SetTargetPointer.PERMANENT : SetTargetPointer.NONE);
+        this.setTargetPointer = setTargetPointer;
     }
 
     public DiesCreatureTriggeredAbility(Effect effect, boolean optional, FilterPermanent filter) {
@@ -47,12 +51,16 @@ public class DiesCreatureTriggeredAbility extends TriggeredAbilityImpl {
         this(Zone.BATTLEFIELD, effect, optional, filter, setTargetPointer);
     }
 
+    public DiesCreatureTriggeredAbility(Effect effect, boolean optional, FilterPermanent filter, SetTargetPointer setTargetPointer) {
+        this(Zone.BATTLEFIELD, effect, optional, filter, setTargetPointer);
+    }
+
     public DiesCreatureTriggeredAbility(Effect effect, SetTargetPointer setTargetPointer) {
         this(Zone.BATTLEFIELD, effect, false, new FilterCreaturePermanent("a creature"), setTargetPointer);
     }
 
     public DiesCreatureTriggeredAbility(Zone zone, Effect effect, boolean optional, FilterPermanent filter, boolean setTargetPointer) {
-        this(zone, effect, optional, filter, (setTargetPointer ? SetTargetPointer.PERMANENT : SetTargetPointer.NONE));
+        this(zone, effect, optional, filter, (setTargetPointer ? SetTargetPointer.CARD : SetTargetPointer.NONE));
     }
 
     public DiesCreatureTriggeredAbility(Zone zone, Effect effect, boolean optional, FilterPermanent filter, SetTargetPointer setTargetPointer) {
@@ -91,12 +99,15 @@ public class DiesCreatureTriggeredAbility extends TriggeredAbilityImpl {
                 this.getAllEffects().setTargetPointer(new FixedTarget(event.getPlayerId(), game));
                 break;
             case PERMANENT:
+                this.getAllEffects().setTargetPointer(new FixedTarget(event.getTargetId(), game));
+                break;
+            case CARD:
                 this.getAllEffects().setTargetPointer(new FixedTargets(CardUtil.getAllCardsFromPermanentLeftBattlefield(zEvent.getTarget(), game), game));
                 break;
             case NONE:
                 break;
             default:
-                throw new IllegalArgumentException("Unsupported SetTargetPointer in DiesCreatureTriggeredAbility");
+                throw new IllegalArgumentException("Unsupported SetTargetPointer in DiesCreatureTriggeredAbility: " + setTargetPointer);
         }
         return true;
     }

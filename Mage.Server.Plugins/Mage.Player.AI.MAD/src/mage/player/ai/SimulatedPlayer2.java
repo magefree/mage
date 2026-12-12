@@ -16,17 +16,16 @@ import mage.game.match.MatchPlayer;
 import mage.game.permanent.Permanent;
 import mage.game.stack.StackAbility;
 import mage.players.Player;
-import mage.players.net.UserData;
+import mage.players.PlayerImpl;
 import mage.target.Target;
 import org.apache.log4j.Logger;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * AI: helper class to simulate games with computer bot (each player replaced by simulated)
  *
- * @author BetaSteward_at_googlemail.com
+ * @author BetaSteward_at_googlemail.com, JayDi85
  */
 public final class SimulatedPlayer2 extends ComputerPlayer {
 
@@ -34,35 +33,31 @@ public final class SimulatedPlayer2 extends ComputerPlayer {
 
     private static final boolean AI_SIMULATE_ALL_BAD_AND_GOOD_TARGETS = false; // TODO: enable and do performance test (it's increase calculations by x2, but is it useful?)
 
-    // warning, simulated player do not restore own data by game rollback
-    private final boolean isSimulatedPlayer;
-    private transient ConcurrentLinkedQueue<Ability> allActions; // all possible abilities to play (copies with already selected targets)
-    private final Player originalPlayer; // copy of the original player, source of choices/results in tests
+    private boolean isSimulatedPlayer;
+    private Player originalPlayer; // copy of the original player, source of choices/results in tests
 
     public SimulatedPlayer2(Player originalPlayer, boolean isSimulatedPlayer) {
-        super(originalPlayer.getId());
+        super((PlayerImpl) originalPlayer.getRealPlayer());
         this.originalPlayer = originalPlayer.copy();
         this.isSimulatedPlayer = isSimulatedPlayer;
-        this.userData = UserData.getDefaultUserDataView();
         this.matchPlayer = new MatchPlayer(originalPlayer.getMatchPlayer(), this);
     }
 
     public SimulatedPlayer2(final SimulatedPlayer2 player) {
         super(player);
         this.isSimulatedPlayer = player.isSimulatedPlayer;
-        // this.allActions = player.allActions; // dynamic, no need to copy
         this.originalPlayer = player.originalPlayer.copy();
     }
 
     @Override
     public void restore(Player player) {
-        // simulated player can be created from any player type
-        if (!originalPlayer.getClass().equals(player.getClass())) {
-            throw new IllegalArgumentException("Wrong code usage: simulated player must use same player class all the time. Need "
-                    + originalPlayer.getClass().getSimpleName() + ", but try to restore " + player.getClass().getSimpleName());
+        if (!(player instanceof SimulatedPlayer2)) {
+            throw new IllegalArgumentException("Wrong code usage: can't restore from player class " + player.getClass().getSimpleName());
         }
-
-        super.restore(player.getRealPlayer());
+        SimulatedPlayer2 simPlayer = (SimulatedPlayer2) player;
+        this.isSimulatedPlayer = simPlayer.isSimulatedPlayer;
+        this.originalPlayer = simPlayer.originalPlayer.copy();
+        super.restore(simPlayer);
     }
 
     @Override
@@ -74,16 +69,8 @@ public final class SimulatedPlayer2 extends ComputerPlayer {
      * Find all playable abilities with all possible targets (targets already selected in ability)
      */
     public List<Ability> simulatePriority(Game game) {
-        allActions = new ConcurrentLinkedQueue<>();
         Game sim = game.createSimulationForAI();
-        simulateOptions(sim);
-
-        // possible actions
-        List<Ability> list = new ArrayList<>(allActions);
-        Collections.reverse(list);
-
-        // pass action
-        list.add(new PassAbility());
+        List<Ability> allActions = simulateOptions(sim);
 
         if (logger.isTraceEnabled()) {
             for (Ability a : allActions) {
@@ -102,10 +89,17 @@ public final class SimulatedPlayer2 extends ComputerPlayer {
             }
         }
 
-        return list;
+        // possible actions
+        Collections.reverse(allActions);
+
+        // pass action
+        allActions.add(new PassAbility());
+
+        return allActions;
     }
 
-    private void simulateOptions(Game game) {
+    private List<Ability> simulateOptions(Game game) {
+        List<Ability> allActions = new ArrayList<>();
         List<ActivatedAbility> playables = game.getPlayer(playerId).getPlayable(game, isSimulatedPlayer);
         for (ActivatedAbility ability : playables) {
             if (ability.isManaAbility()) {
@@ -116,11 +110,10 @@ public final class SimulatedPlayer2 extends ComputerPlayer {
             if (options.isEmpty()) {
                 allActions.add(ability);
             } else {
-                for (Ability option : options) {
-                    allActions.add(option);
-                }
+                allActions.addAll(options);
             }
         }
+        return allActions;
     }
 
     @Override
@@ -251,9 +244,13 @@ public final class SimulatedPlayer2 extends ComputerPlayer {
             }
             for (int j = 0; j < attackersList.size(); j++) {
                 if (binary.charAt(j) == '1') {
-                    setStoredBookmark(sim.bookmarkState()); // makes it possible to UNDO a declared attacker with costs from e.g. Propaganda
+                    int bookmark = sim.bookmarkState();
+                    setStoredBookmark(bookmark); // makes it possible to UNDO a declared attacker with costs from e.g. Propaganda
                     if (!sim.getCombat().declareAttacker(attackersList.get(j).getId(), defenderId, playerId, sim)) {
                         sim.undo(playerId);
+                    } else {
+                        sim.removeBookmark(bookmark);
+                        resetStoredBookmark(sim);
                     }
                 }
             }

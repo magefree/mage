@@ -58,7 +58,10 @@ enum ReaperOfNightCondition implements Condition {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(game.getCombat().getDefendingPlayerId(source.getSourceId(), game));
+        UUID defendingPlayerId = game.getCombat().getDefendingPlayerId(source.getSourceId(), game);
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(defendingPlayerId);
+        Player player = lkiGame.getPlayer(defendingPlayerId);
         return player != null && player.getHand().size() <= 2;
     }
 

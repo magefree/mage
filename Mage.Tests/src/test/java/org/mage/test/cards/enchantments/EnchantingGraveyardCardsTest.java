@@ -140,7 +140,7 @@ public class EnchantingGraveyardCardsTest extends CardTestPlayerBase {
 
         for (Card card : currentGame.getExile().getAllCards(currentGame)) {
             if (card.getName().equals(LIGHTNING_BOLT)) {
-                Assert.assertTrue(LIGHTNING_BOLT + " may not have any attachments", card.getAttachments().isEmpty());
+                Assert.assertTrue(LIGHTNING_BOLT + " may not have any attachments", card.getAttachments(currentGame).isEmpty());
 
             }
         }
@@ -184,7 +184,7 @@ public class EnchantingGraveyardCardsTest extends CardTestPlayerBase {
 
         for (Card card : playerB.getGraveyard().getCards(currentGame)) {
             if (card.getName().equals(LIGHTNING_BOLT)) {
-                Assert.assertTrue(LIGHTNING_BOLT + " may not have any attachments", card.getAttachments().isEmpty());
+                Assert.assertTrue(LIGHTNING_BOLT + " may not have any attachments", card.getAttachments(currentGame).isEmpty());
 
             }
         }

@@ -49,7 +49,7 @@ public final class CrimsonHellkite extends CardImpl {
         ability.addCost(new TapSourceCost());
         VariableCost variableCost = ability.getManaCostsToPay().getVariableCosts().get(0);
         if (variableCost instanceof VariableManaCost) {
-            ((VariableManaCost) variableCost).setFilter(filterRedMana);
+            ((VariableManaCost) variableCost).setColorFilter(filterRedMana);
         }
         ability.addTarget(new TargetCreaturePermanent());
         this.addAbility(ability);

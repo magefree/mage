@@ -110,13 +110,13 @@ class MirrorOfFateTarget extends TargetCardInExile {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         Card card = game.getCard(id);
-        if (card != null && card.isOwnedBy(source.getControllerId())
+        if (card != null && card.isOwnedBy(playerId)
                 && game.getState().getZone(card.getId()) == Zone.EXILED) {
             for (ExileZone exile : game.getExile().getExileZones()) {
                 if (exile != null && exile.contains(id)) {
-                    return filter.match(card, source.getControllerId(), source, game);
+                    return filter.match(card, playerId, source, game);
                 }
             }
         }

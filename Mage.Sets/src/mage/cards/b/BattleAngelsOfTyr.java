@@ -12,20 +12,17 @@ import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.filter.StaticFilters;
-import mage.game.Controllable;
 import mage.game.Game;
 import mage.game.permanent.token.TreasureToken;
 import mage.players.Player;
 
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class BattleAngelsOfTyr extends CardImpl {
 
@@ -80,13 +77,16 @@ class BattleAngelsOfTyrEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Player player = game.getPlayer(getTargetPointer().getFirst(game, source));
+        UUID playerId = getTargetPointer().getFirst(game, source);
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(playerId);
+        Player player = lkiGame.getPlayer(playerId);
         if (controller == null || player == null) {
             return false;
         }
         Set<Player> players = game
                 .getState()
-                .getPlayersInRange(source.getControllerId(), game)
+                .getPlayersInRange(source.getControllerId(), game, true)
                 .stream()
                 .filter(uuid -> !player.getId().equals(uuid))
                 .map(game::getPlayer)
@@ -99,22 +99,11 @@ class BattleAngelsOfTyrEffect extends OneShotEffect {
                 .allMatch(x -> player.getHand().size() > x)) {
             controller.drawCards(1, source, game);
         }
-        Map<UUID, Integer> map = game
-                .getBattlefield()
-                .getActivePermanents(StaticFilters.FILTER_LAND, source.getControllerId(), game)
+        int playerLands = lkiGame.getBattlefield().countAll(StaticFilters.FILTER_LAND, player.getId(), lkiGame);
+        if (players
                 .stream()
-                .map(Controllable::getControllerId)
-                .collect(Collectors.toMap(
-                        Function.identity(), x -> 1,
-                        Integer::sum
-                ));
-        if (map.getOrDefault(player.getId(), 0) >
-                map.entrySet()
-                        .stream()
-                        .filter(e -> !player.getId().equals(e.getKey()))
-                        .mapToInt(Map.Entry::getValue)
-                        .max()
-                        .orElse(0)) {
+                .mapToInt(p -> game.getBattlefield().countAll(StaticFilters.FILTER_LAND, p.getId(), game))
+                .allMatch(x -> playerLands > x)) {
             new TreasureToken().putOntoBattlefield(1, game, source);
         }
         if (players

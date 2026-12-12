@@ -21,7 +21,7 @@ public final class LeylineOfTransformation extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{2}{U}{U}");
 
         // If Leyline of Transformation is in your opening hand, you may begin the game with it on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
 
         // As Leyline of Transformation enters, choose a creature type.
         this.addAbility(new AsEntersBattlefieldAbility(new ChooseCreatureTypeEffect(Outcome.Neutral)));

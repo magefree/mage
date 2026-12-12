@@ -9,9 +9,10 @@ import mage.abilities.effects.common.continuous.BoostEquippedEffect;
 import mage.abilities.effects.common.continuous.GainAbilityAttachedEffect;
 import mage.abilities.keyword.EquipAbility;
 import mage.abilities.keyword.FirstStrikeAbility;
-import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.StaticFilters;
 import mage.game.Game;
@@ -75,12 +76,15 @@ class UnscytheEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (controller == null || card == null) {
+        if (controller == null) {
             return false;
         }
-        if (game.getState().getZone(card.getId()) == Zone.GRAVEYARD
-                && controller.moveCardToExileWithInfo(card, null, "", source, game, Zone.GRAVEYARD, true)) {
+        Cards cards = new CardsImpl(getTargetPointer().getTargets(game, source));
+        cards.retainZone(Zone.GRAVEYARD, game);
+        if (cards.isEmpty()) {
+            return false;
+        }
+        if (controller.moveCards(cards, Zone.EXILED, source, game)) {
             return new ZombieToken().putOntoBattlefield(1, game, source, source.getControllerId());
         }
         return false;

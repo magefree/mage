@@ -16,10 +16,13 @@ import mage.target.Target;
 import mage.target.common.TargetDiscard;
 import mage.util.CardUtil;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * @author JayDi85
+ */
 public class DiscardEachPlayerEffect extends OneShotEffect {
 
     protected DynamicValue amount;
@@ -58,19 +61,38 @@ public class DiscardEachPlayerEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        // Store for each player the cards to discard, that's important because all discard shall happen at the same time
-        Map<UUID, Cards> cardsToDiscard = new HashMap<>();
-        if (controller == null) {
-            return true;
-        }
         int toDiscard = amount.calculate(game, source, this);
-        // choose cards to discard
+        doDiscard(game, source, targetController, toDiscard, toDiscard, randomDiscard, null);
+        return true;
+    }
+
+    /**
+     * Simultaneous discard of a fixed number of cards for each matching player.
+     *
+     * @return map of player ID to the Cards actually discarded by that player (empty Cards if none discarded)
+     */
+    public static Map<UUID, Cards> doDiscard(
+            Game game, Ability source, TargetController targetController, int amount
+    ) {
+        return doDiscard(game, source, targetController, amount, amount, false, null);
+    }
+
+    /**
+     * Simultaneous discard of min..max cards for each matching player.
+     *
+     * @return map of player ID to the Cards actually discarded by that player (empty Cards if none discarded)
+     */
+    public static Map<UUID, Cards> doDiscard(
+            Game game, Ability source, TargetController targetController,
+            int minAmount, int maxAmount, boolean randomDiscard, String chooseHint
+    ) {
+        Player controller = game.getPlayer(source.getControllerId());
+        if (controller == null) {
+            return new LinkedHashMap<>();
+        }
+        Map<UUID, Integer> playerMinAmounts = new LinkedHashMap<>();
+        Map<UUID, Integer> playerMaxAmounts = new LinkedHashMap<>();
         for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
             switch (targetController) {
                 case NOT_YOU:
                     if (playerId.equals(source.getControllerId())) {
@@ -82,35 +104,84 @@ public class DiscardEachPlayerEffect extends OneShotEffect {
                         continue;
                     }
                     break;
+                default:
+                    break;
             }
-            if (randomDiscard) {
-                player.discard(toDiscard, true, false, source, game);
-                continue;
-            }
-            int numberOfCardsToDiscard = Math.min(toDiscard, player.getHand().size());
-            Cards cards = new CardsImpl();
-            if (numberOfCardsToDiscard > 0) {
-                Target target = new TargetDiscard(
-                        numberOfCardsToDiscard, numberOfCardsToDiscard,
-                        StaticFilters.FILTER_CARD, playerId
-                );
-                player.chooseTarget(outcome, target, source, game);
-                cards.addAll(target.getTargets());
-            }
-            cardsToDiscard.put(playerId, cards);
+            playerMinAmounts.put(playerId, minAmount);
+            playerMaxAmounts.put(playerId, maxAmount);
         }
+        return doDiscard(game, source, playerMinAmounts, playerMaxAmounts, randomDiscard, chooseHint);
+    }
+
+    /**
+     * Simultaneous discard with an explicit per-player card count map (preserves map iteration order).
+     *
+     * @return map of player ID to the Cards actually discarded by that player (empty Cards if none discarded)
+     */
+    public static Map<UUID, Cards> doDiscard(
+            Game game, Ability source, Map<UUID, Integer> playerAmounts, boolean randomDiscard
+    ) {
+        return doDiscard(game, source, playerAmounts, playerAmounts, randomDiscard, null);
+    }
+
+    private static Map<UUID, Cards> doDiscard(
+            Game game, Ability source,
+            Map<UUID, Integer> playerMinAmounts, Map<UUID, Integer> playerMaxAmounts,
+            boolean randomDiscard, String chooseHint
+    ) {
+        Map<UUID, Cards> discardedMap = new LinkedHashMap<>();
         if (randomDiscard) {
-            return true;
+            for (Map.Entry<UUID, Integer> entry : playerMaxAmounts.entrySet()) {
+                Player player = game.getPlayer(entry.getKey());
+                if (player == null) {
+                    continue;
+                }
+                int toDiscard = Math.max(0, entry.getValue());
+                Cards discarded = toDiscard > 0
+                        ? player.discard(toDiscard, true, false, source, game)
+                        : new CardsImpl();
+                discardedMap.put(entry.getKey(), discarded);
+            }
+            return discardedMap;
         }
-        // discard all chosen cards
-        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
+
+        // choose first then discard due rules (all discards happen at the same time)
+        // example:
+        // Each player discards a card.
+        // When Liliana's first ability resolves, first the player whose turn it is chooses a card in hand without revealing it, then each other player in turn order does the same. Then all the chosen cards are discarded at the same time.
+        // (2022-09-09)
+        Map<UUID, Cards> cardsToDiscard = new LinkedHashMap<>();
+        for (Map.Entry<UUID, Integer> entry : playerMaxAmounts.entrySet()) {
+            UUID playerId = entry.getKey();
             Player player = game.getPlayer(playerId);
             if (player == null) {
                 continue;
             }
-            player.discard(cardsToDiscard.get(playerId), false, source, game);
+            int handSize = player.getHand().size();
+            int maxToDiscard = Math.min(Math.max(0, entry.getValue()), handSize);
+            int minToDiscard = Math.min(Math.max(0, playerMinAmounts.getOrDefault(playerId, maxToDiscard)), maxToDiscard);
+            Cards cards = new CardsImpl();
+            if (maxToDiscard > 0) {
+                Target target = new TargetDiscard(minToDiscard, maxToDiscard, StaticFilters.FILTER_CARD, playerId);
+                if (chooseHint != null && !chooseHint.isEmpty()) {
+                    target.withChooseHint(chooseHint);
+                }
+                player.chooseTarget(Outcome.Discard, target, source, game);
+                cards.addAll(target.getTargets());
+            }
+            cardsToDiscard.put(playerId, cards);
         }
-        return true;
+
+        // discard all chosen cards simultaneously
+        for (Map.Entry<UUID, Cards> entry : cardsToDiscard.entrySet()) {
+            Player player = game.getPlayer(entry.getKey());
+            if (player == null) {
+                continue;
+            }
+            Cards discarded = player.discard(entry.getValue(), false, source, game);
+            discardedMap.put(entry.getKey(), discarded);
+        }
+        return discardedMap;
     }
 
     @Override

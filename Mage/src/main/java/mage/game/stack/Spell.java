@@ -146,7 +146,7 @@ public class Spell extends StackObjectImpl implements Card {
         this.fromZone = spell.fromZone;
         this.manaCost = spell.getManaCost().copy();
         this.color = spell.color.copy();
-        this.frameColor = spell.color.copy();
+        this.frameColor = spell.frameColor.copy();
         this.frameStyle = spell.frameStyle;
 
         this.controllerId = spell.controllerId;
@@ -1212,7 +1212,12 @@ public class Spell extends StackObjectImpl implements Card {
     }
 
     @Override
-    public List<UUID> getAttachments() {
+    public List<UUID> getAttachments(Game game) {
+        throw new UnsupportedOperationException("Not supported.");
+    }
+
+    @Override
+    public List<UUID> getAttachments(GameState state) {
         throw new UnsupportedOperationException("Not supported.");
     }
 

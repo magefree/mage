@@ -29,7 +29,7 @@ public final class Rakalite extends CardImpl {
         Ability ability = new SimpleActivatedAbility(
                                 new PreventDamageToTargetEffect(Duration.EndOfTurn, 1, false), new GenericManaCost(2));
         ability.addTarget(new TargetAnyTarget());
-        ability.addEffect(new CreateDelayedTriggeredAbilityEffect(new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new ReturnToHandSourceEffect(true))));
+        ability.addEffect(new CreateDelayedTriggeredAbilityEffect(new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new ReturnToHandSourceEffect(true)), false));
 
         this.addAbility(ability);
     }

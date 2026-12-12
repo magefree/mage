@@ -10,6 +10,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.SuperType;
 import mage.counters.CounterType;
 import mage.game.Game;
@@ -31,7 +32,7 @@ public final class KreshTheBloodbraided extends CardImpl {
         this.toughness = new MageInt(3);
 
         // Whenever another creature dies, you may put X +1/+1 counters on Kresh the Bloodbraided, where X is that creature's power.
-        this.addAbility(new DiesCreatureTriggeredAbility(new KreshTheBloodbraidedEffect(), true, true, true));
+        this.addAbility(new DiesCreatureTriggeredAbility(new KreshTheBloodbraidedEffect(), true, true, SetTargetPointer.PERMANENT));
     }
 
     private KreshTheBloodbraided(final KreshTheBloodbraided card) {

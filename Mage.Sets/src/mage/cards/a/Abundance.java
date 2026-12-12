@@ -19,7 +19,7 @@ import mage.players.Player;
 
 /**
  *
- * @author emerald000
+ * @author emerald000, JayDi85
  */
 public final class Abundance extends CardImpl {
 
@@ -60,32 +60,36 @@ class AbundanceReplacementEffect extends ReplacementEffectImpl {
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         Player controller = game.getPlayer(event.getPlayerId());
         MageObject sourceObject = game.getObject(source);
-        if (controller != null && sourceObject != null) {
-            FilterCard filter = new FilterCard();
-            if (controller.chooseUse(Outcome.Detriment, "Choose card type:",
-                    source.getSourceObject(game).getLogName(), "land", "nonland", source, game)) {
-                game.informPlayers(controller.getLogName() + "chooses land.");
-                filter.add(CardType.LAND.getPredicate());
-            } else {
-                game.informPlayers(controller.getLogName() + "chooses nonland.");
-                filter.add(Predicates.not(CardType.LAND.getPredicate()));
+        if (controller == null || sourceObject == null) {
+            return false;
+        }
+        if (!controller.chooseUse(Outcome.Detriment, "Choose:", sourceObject.getLogName(),
+                "land or nonland and reveal cards from the top", "normal card draw", source, game)) {
+            return false;
+        }
+        FilterCard filter = new FilterCard();
+        if (controller.chooseUse(Outcome.Detriment, "Choose card type:",
+                sourceObject.getLogName(), "land", "nonland", source, game)) {
+            game.informPlayers(controller.getLogName() + " chooses land.");
+            filter.add(CardType.LAND.getPredicate());
+        } else {
+            game.informPlayers(controller.getLogName() + " chooses nonland.");
+            filter.add(Predicates.not(CardType.LAND.getPredicate()));
+        }
+        Cards toReveal = new CardsImpl();
+        Card selectedCard = null;
+        for (Card card : controller.getLibrary().getCards(game)) {
+            toReveal.add(card);
+            if (filter.match(card, source.getControllerId(), source, game)) {
+                selectedCard = card;
+                break;
             }
-            Cards toReveal = new CardsImpl();
-            Card selectedCard = null;
-            for (Card card : controller.getLibrary().getCards(game)) {
-                toReveal.add(card);
-                if (filter.match(card, source.getControllerId(), source, game)) {
-                    selectedCard = card;
-                    break;
-                }
-
-            }
-            controller.moveCards(selectedCard, Zone.HAND, source, game);
-            controller.revealCards(sourceObject.getIdName(), toReveal, game);
-            toReveal.remove(selectedCard);
-            controller.putCardsOnBottomOfLibrary(toReveal, game, source, true);
 
         }
+        controller.moveCards(selectedCard, Zone.HAND, source, game);
+        controller.revealCards(sourceObject.getIdName(), toReveal, game);
+        toReveal.remove(selectedCard);
+        controller.putCardsOnBottomOfLibrary(toReveal, game, source, true);
         return true;
     }
 
@@ -96,13 +100,6 @@ class AbundanceReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        if (event.getPlayerId().equals(source.getControllerId())) {
-            Player player = game.getPlayer(source.getControllerId());
-            if (player != null) {
-                return player.chooseUse(Outcome.Detriment, "Choose:", source.getSourceObject(game).getLogName(),
-                        "land or nonland and reveal cards from the top", "normal card draw", source, game);
-            }
-        }
-        return false;
+        return event.getPlayerId().equals(source.getControllerId());
     }
 }

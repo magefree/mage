@@ -7,6 +7,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
@@ -23,7 +24,7 @@ public final class DingusStaff extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ARTIFACT}, "{4}");
 
         // Whenever a creature dies, Dingus Staff deals 2 damage to that creature's controller.
-        addAbility(new DiesCreatureTriggeredAbility(new DingusStaffEffect(), false, false, true));
+        addAbility(new DiesCreatureTriggeredAbility(new DingusStaffEffect(), false, false, SetTargetPointer.PERMANENT));
     }
 
     private DingusStaff(final DingusStaff card) {

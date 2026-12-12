@@ -11,6 +11,7 @@ import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.CopyEffect;
 import mage.abilities.effects.common.CopyPermanentEffect;
+import mage.abilities.effects.common.continuous.BecomesFaceDownCreatureEffect;
 import mage.abilities.keyword.MorphAbility;
 import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
 import mage.cards.CardImpl;
@@ -141,7 +142,7 @@ class VesuvanShapeshifterFaceDownEffect extends OneShotEffect {
         Player controller = game.getPlayer(source.getControllerId());
 
         Permanent permanent = game.getPermanent(source.getSourceId());
-        if (controller == null || permanent == null) {
+        if (controller == null || !BecomesFaceDownCreatureEffect.canBeTurnedFaceDown(permanent, game)) {
             return false;
         }
         permanent.removeAllAbilities(source.getSourceId(), game);

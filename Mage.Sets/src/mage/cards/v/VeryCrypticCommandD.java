@@ -115,7 +115,6 @@ class TurnOverEffect extends OneShotEffect {
                 creature.turnFaceUp(source, game, source.getControllerId());
             } else {
                 // face up -> face down without face up ability
-                creature.turnFaceDown(source, game, source.getControllerId());
                 MageObjectReference objectReference = new MageObjectReference(creature.getId(), creature.getZoneChangeCounter(game), game);
                 game.addEffect(new BecomesFaceDownCreatureEffect(null, objectReference, Duration.Custom, FaceDownType.MANUAL), source);
             }

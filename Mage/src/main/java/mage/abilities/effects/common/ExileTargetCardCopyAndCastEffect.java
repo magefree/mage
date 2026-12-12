@@ -1,6 +1,5 @@
 package mage.abilities.effects.common;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
@@ -8,6 +7,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 // Author: alexander-novo
 // An effect for cards which instruct you to exile a card, then copy that card, and cast it.
@@ -54,11 +54,7 @@ public class ExileTargetCardCopyAndCastEffect extends OneShotEffect {
                 card.getName() + (this.noMana ? " without paying its mana cost?" : "?" ), source, game)) {
             return true;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + cardCopy.getId(), Boolean.TRUE);
-        player.cast(
-                player.chooseAbilityForCast(cardCopy, game, this.noMana),
-                game, this.noMana, new ApprovingObject(source, game));
-        game.getState().setValue("PlayFromNotOwnHandZone" + cardCopy.getId(), null);
+        CardUtil.castSingle(player, source, game, cardCopy, this.noMana);
         return true;
     }
 

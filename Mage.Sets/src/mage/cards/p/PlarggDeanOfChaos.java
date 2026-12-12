@@ -1,6 +1,5 @@
 package mage.cards.p;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.common.AttacksWithCreaturesTriggeredAbility;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -26,6 +25,7 @@ import mage.game.Controllable;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetPermanent;
+import mage.util.CardUtil;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -130,10 +130,7 @@ class PlarggDeanOfChaosEffect extends OneShotEffect {
             controller.revealCards(source, toReveal, game);
             if (eligibleCard != null
                     && controller.chooseUse(Outcome.PlayForFree, "Cast " + eligibleCard.getLogName() + " without paying its mana cost?", source, game)) {
-                game.getState().setValue("PlayFromNotOwnHandZone" + eligibleCard.getId(), Boolean.TRUE);
-                cardWasCast = controller.cast(controller.chooseAbilityForCast(eligibleCard, game, true),
-                        game, true, new ApprovingObject(source, game));
-                game.getState().setValue("PlayFromNotOwnHandZone" + eligibleCard.getId(), null);
+                cardWasCast = CardUtil.castSingle(controller, source, game, eligibleCard, true);
                 if (cardWasCast) {
                     toReveal.remove(eligibleCard);
                 }

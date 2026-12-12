@@ -85,7 +85,7 @@ public class TargetSource extends TargetObject {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         return true;
     }
 

@@ -1174,9 +1174,7 @@ public class ComputerPlayer6 extends ComputerPlayer {
         Game sim = game.createSimulationForAI();
         for (Player oldPlayer : sim.getState().getPlayers().values()) {
             // replace original player by simulated player and find result (execute/resolve current action)
-            Player origPlayer = game.getState().getPlayers().get(oldPlayer.getId()).copy();
             SimulatedPlayer2 simPlayer = new SimulatedPlayer2(oldPlayer, oldPlayer.getId().equals(playerId));
-            simPlayer.restore(origPlayer);
             sim.getState().getPlayers().put(oldPlayer.getId(), simPlayer);
         }
         return sim;

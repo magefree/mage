@@ -45,7 +45,7 @@ public final class DrainLife extends CardImpl {
         this.getSpellAbility().addEffect(new DrainLifeEffect());
         VariableCost variableCost = this.getSpellAbility().getManaCostsToPay().getVariableCosts().get(0);
         if (variableCost instanceof VariableManaCost) {
-            ((VariableManaCost) variableCost).setFilter(filterBlack);
+            ((VariableManaCost) variableCost).setColorFilter(filterBlack);
         }
     }
 

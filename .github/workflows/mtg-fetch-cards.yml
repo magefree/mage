@@ -5,6 +5,8 @@ on:
     types: [created]
   issues:
     types: [opened]
+  pull_request:
+    types: [opened]
   pull_request_review:
     types: [submitted]
   pull_request_review_comment:

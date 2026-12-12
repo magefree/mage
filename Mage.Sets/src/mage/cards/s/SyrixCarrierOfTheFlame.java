@@ -1,6 +1,5 @@
 package mage.cards.s;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
@@ -21,6 +20,7 @@ import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetAnyTarget;
+import mage.util.CardUtil;
 import mage.watchers.common.CardsLeftGraveyardWatcher;
 
 import java.util.UUID;
@@ -102,10 +102,7 @@ class SyrixCarrierOfTheFlameCastEffect extends OneShotEffect {
             return false;
         }
         if (controller.chooseUse(Outcome.Benefit, "Cast " + card.getIdName() + " from your graveyard?", source, game)) {
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            controller.cast(controller.chooseAbilityForCast(card, game, false),
-                    game, false, new ApprovingObject(source, game));
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            CardUtil.castSingle(controller, source, game, card, false);
         }
         return true;
     }

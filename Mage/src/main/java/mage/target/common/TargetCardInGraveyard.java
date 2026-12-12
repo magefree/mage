@@ -1,13 +1,8 @@
 package mage.target.common;
 
-import mage.abilities.Ability;
-import mage.cards.Card;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
-import mage.game.Game;
 import mage.target.TargetCard;
-
-import java.util.UUID;
 
 /**
  * @author BetaSteward_at_googlemail.com
@@ -44,12 +39,6 @@ public class TargetCardInGraveyard extends TargetCard {
 
     protected TargetCardInGraveyard(final TargetCardInGraveyard target) {
         super(target);
-    }
-
-    @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        Card card = game.getCard(id);
-        return card != null && game.getState().getZone(card.getId()) == Zone.GRAVEYARD && filter.match(card, game);
     }
 
     @Override

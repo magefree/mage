@@ -7,6 +7,8 @@ import mage.abilities.common.EntersBattlefieldWithCountersAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.counters.CounterType;
 import mage.filter.FilterPermanent;
@@ -46,7 +48,7 @@ public final class MagnanimousMagistrate extends CardImpl {
         this.addAbility(new EntersBattlefieldWithCountersAbility(CounterType.REPRIEVE.createInstance(5)));
 
         // Whenever another nontoken creature you control dies, if its mana value was 1 or greater, you may remove that many reprieve counters from Magnanimous Magistrate. If you do, return that card to the battlefield under its owner's control.
-        this.addAbility(new DiesCreatureTriggeredAbility(new MagnanimousMagistrateEffect(), false, filter));
+        this.addAbility(new DiesCreatureTriggeredAbility(new MagnanimousMagistrateEffect(), false, filter, true));
     }
 
     private MagnanimousMagistrate(final MagnanimousMagistrate card) {
@@ -81,16 +83,16 @@ class MagnanimousMagistrateEffect extends OneShotEffect {
         Player player = game.getPlayer(source.getControllerId());
         Permanent sourcePermanent = source.getSourcePermanentIfItStillExists(game);
         Permanent creature = (Permanent) getValue("creatureDied");
-        if (player == null || sourcePermanent == null || creature == null
+        Cards cards = new CardsImpl(getTargetPointer().getTargets(game, source));
+        if (player == null || sourcePermanent == null || creature == null || cards.isEmpty()
                 || sourcePermanent.getCounters(game).getCount(CounterType.REPRIEVE) < creature.getManaValue()
-                || game.getState().getZoneChangeCounter(creature.getId()) != creature.getZoneChangeCounter(game) + 1
                 || !player.chooseUse(outcome, "Remove " + creature.getManaValue() +
                 " reprieve counters from " + sourcePermanent.getName() + '?', source, game)) {
             return false;
         }
         sourcePermanent.removeCounters(CounterType.REPRIEVE.createInstance(creature.getManaValue()), source, game);
         player.moveCards(
-                game.getCard(creature.getId()), Zone.BATTLEFIELD, source, game,
+                cards.getCards(game), Zone.BATTLEFIELD, source, game,
                 false, false, true, null
         );
         return true;

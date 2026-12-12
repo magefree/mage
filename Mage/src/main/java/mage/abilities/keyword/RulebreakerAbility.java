@@ -1,7 +1,6 @@
 package mage.abilities.keyword;
 
 import mage.ObjectColor;
-import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.constants.SubType;
 import mage.constants.SubTypeSet;
@@ -16,7 +15,7 @@ import mage.util.CardUtil;
  *
  * @author Grath
  */
-public class RulebreakerAbility extends StaticAbility implements MageSingleton {
+public class RulebreakerAbility extends StaticAbility {
 
     private final FilterCard filter;
     private final boolean onlyOneExtraColor;
@@ -46,7 +45,7 @@ public class RulebreakerAbility extends StaticAbility implements MageSingleton {
         this.filter = ability.filter;
         this.onlyOneExtraColor = ability.onlyOneExtraColor;
         this.maximumDeckSize = ability.maximumDeckSize;
-        this.extraColor = ability.extraColor;
+        this.extraColor = ability.extraColor == null ? null : ability.extraColor.copy();
         this.rulesText = ability.rulesText;
     }
 

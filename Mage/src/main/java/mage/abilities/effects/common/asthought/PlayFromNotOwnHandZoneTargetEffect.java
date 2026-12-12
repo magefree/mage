@@ -102,7 +102,7 @@ public class PlayFromNotOwnHandZoneTargetEffect extends AsThoughEffectImpl {
         // invalid caster
         switch (allowedCaster) {
             case YOU:
-                if (playerId != source.getControllerId()) {
+                if (!Objects.equals(playerId, source.getControllerId())) {
                     return false;
                 }
                 break;
@@ -112,7 +112,7 @@ public class PlayFromNotOwnHandZoneTargetEffect extends AsThoughEffectImpl {
                 }
                 break;
             case OWNER:
-                if (playerId != game.getCard(objectId).getOwnerId()) {
+                if (!Objects.equals(playerId, game.getCard(objectId).getOwnerId())) {
                     return false;
                 }
                 break;

@@ -189,14 +189,6 @@ class TargetSecondPilePermanent extends TargetPermanent {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        if (firstPile.contains(id)) {
-            return false;
-        }
-        return super.canTarget(id, source, game);
-    }
-
-    @Override
     public TargetSecondPilePermanent copy() {
         return new TargetSecondPilePermanent(this);
     }

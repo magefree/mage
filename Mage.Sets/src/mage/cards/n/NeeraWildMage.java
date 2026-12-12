@@ -1,6 +1,5 @@
 package mage.cards.n;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.SpellCastControllerTriggeredAbility;
@@ -14,6 +13,7 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.stack.Spell;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -97,10 +97,7 @@ class NeeraWildMageEffect extends OneShotEffect {
         controller.revealCards(source, toReveal, game);
         if (eligibleCard != null
                 && controller.chooseUse(Outcome.PlayForFree, "Cast " + eligibleCard.getLogName() + " without paying its mana cost?", source, game)) {
-            game.getState().setValue("PlayFromNotOwnHandZone" + eligibleCard.getId(), Boolean.TRUE);
-            boolean cardWasCast = controller.cast(controller.chooseAbilityForCast(eligibleCard, game, true),
-                    game, true, new ApprovingObject(source, game));
-            game.getState().setValue("PlayFromNotOwnHandZone" + eligibleCard.getId(), null);
+            boolean cardWasCast = CardUtil.castSingle(controller, source, game, eligibleCard, true);
             if (cardWasCast) {
                 toReveal.remove(eligibleCard);
             }

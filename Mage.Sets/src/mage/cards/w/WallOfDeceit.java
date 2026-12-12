@@ -3,15 +3,18 @@ package mage.cards.w;
 
 import java.util.UUID;
 import mage.MageInt;
+import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.continuous.BecomesFaceDownCreatureEffect;
 import mage.abilities.keyword.DefenderAbility;
 import mage.abilities.keyword.MorphAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.game.Game;
@@ -67,12 +70,14 @@ class WallOfDeceitEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Permanent sourcePermanent = game.getPermanent(source.getSourceId());
-        if (sourcePermanent != null
-                && source.getStackMomentSourceZCC() == sourcePermanent.getZoneChangeCounter(game) // in case source was blinked after ability was set to stack
-                && !sourcePermanent.isFaceDown(game)) {
-            sourcePermanent.setFaceDown(true, game);
+        Permanent sourcePermanent = source.getSourcePermanentIfItStillExists(game);
+        if (sourcePermanent != null && BecomesFaceDownCreatureEffect.canBeTurnedFaceDown(sourcePermanent, game)) {
+            game.addEffect(new BecomesFaceDownCreatureEffect(
+                    null, new MageObjectReference(sourcePermanent, game), Duration.Custom,
+                    BecomesFaceDownCreatureEffect.FaceDownType.MANUAL
+            ), source);
+            return true;
         }
-        return true;
+        return false;
     }
 }

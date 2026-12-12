@@ -1,31 +1,27 @@
 package mage.cards.s;
 
 import mage.abilities.Ability;
-import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
-import mage.abilities.effects.common.MayCastTargetCardEffect;
 import mage.abilities.effects.common.MillCardsTargetEffect;
 import mage.abilities.effects.common.replacement.ThatSpellGraveyardExileReplacementEffect;
 import mage.abilities.keyword.DelveAbility;
+import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.CardType;
-import mage.constants.CastManaAdjustment;
 import mage.constants.Outcome;
-import mage.filter.FilterCard;
-import mage.filter.common.FilterInstantOrSorceryCard;
-import mage.filter.predicate.card.OwnerIdPredicate;
+import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
-import mage.target.Target;
-import mage.target.common.TargetCardInGraveyard;
 import mage.target.common.TargetOpponent;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
 /**
- * @author notgreat
+ * @author notgreat, JayDi85
  */
 public final class SorcerousSquall extends CardImpl {
 
@@ -71,18 +67,29 @@ class SorcerousSquallEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(source.getControllerId());
-        if (player == null) {
+        Player controller = game.getPlayer(source.getControllerId());
+        Player opponent = game.getPlayer(getTargetPointer().getFirst(game, source));
+        if (controller == null || opponent == null) {
             return false;
         }
-        FilterCard filter = new FilterInstantOrSorceryCard("instant or sorcery card from that player's graveyard");
-        filter.add(new OwnerIdPredicate(source.getFirstTarget()));
-        Target target = new TargetCardInGraveyard(0, 1, filter, true);
-        if (player.choose(outcome, target, source, game)) {
-            Effect effect = new MayCastTargetCardEffect(CastManaAdjustment.WITHOUT_PAYING_MANA_COST, true);
-            effect.setTargetPointer(new FixedTarget(target.getFirstTarget(), game));
-            effect.apply(game, source);
-        }
+        return CardUtil.castSpellWithAttributesForFree(
+                controller, source, game, new CardsImpl(opponent.getGraveyard()),
+                StaticFilters.FILTER_CARD_INSTANT_OR_SORCERY, SorcerousSquallTracker.instance
+        );
+    }
+}
+
+enum SorcerousSquallTracker implements CardUtil.SpellCastTracker {
+    instance;
+
+    @Override
+    public boolean checkCard(Card card, Game game) {
         return true;
+    }
+
+    @Override
+    public void addCard(Card card, Ability source, Game game) {
+        game.addEffect(new ThatSpellGraveyardExileReplacementEffect(false)
+                .setTargetPointer(new FixedTarget(card, game)), source);
     }
 }

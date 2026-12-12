@@ -43,7 +43,7 @@ public final class CryptRats extends CardImpl {
         Ability ability = new SimpleActivatedAbility(effect,new ManaCostsImpl<>("{X}"));
         VariableCost variableCost = ability.getManaCostsToPay().getVariableCosts().get(0);
         if (variableCost instanceof VariableManaCost) {
-            ((VariableManaCost) variableCost).setFilter(filterBlack);
+            ((VariableManaCost) variableCost).setColorFilter(filterBlack);
         }
         this.addAbility(ability);
     }

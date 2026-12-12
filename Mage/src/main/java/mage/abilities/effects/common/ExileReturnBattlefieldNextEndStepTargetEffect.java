@@ -7,6 +7,7 @@ import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
 import mage.constants.Outcome;
+import mage.counters.Counter;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
@@ -27,6 +28,7 @@ public class ExileReturnBattlefieldNextEndStepTargetEffect extends OneShotEffect
     private boolean textThatCard;
     private boolean exiledOnly;
     private boolean tapped;
+    private Counter counter;
 
     public ExileReturnBattlefieldNextEndStepTargetEffect() {
         super(Outcome.Neutral);
@@ -34,6 +36,7 @@ public class ExileReturnBattlefieldNextEndStepTargetEffect extends OneShotEffect
         this.textThatCard = true;
         this.exiledOnly = false;
         this.tapped = false;
+        this.counter = null;
     }
 
     protected ExileReturnBattlefieldNextEndStepTargetEffect(final ExileReturnBattlefieldNextEndStepTargetEffect effect) {
@@ -42,9 +45,13 @@ public class ExileReturnBattlefieldNextEndStepTargetEffect extends OneShotEffect
         this.textThatCard = effect.textThatCard;
         this.exiledOnly = effect.exiledOnly;
         this.tapped = effect.tapped;
+        this.counter = effect.counter == null ? null : effect.counter.copy();
     }
 
     public ExileReturnBattlefieldNextEndStepTargetEffect underYourControl(boolean yourControl) {
+        if (yourControl && this.counter != null) {
+            throw new IllegalArgumentException("Wrong code usage: underYourControl with counter is not supported");
+        }
         this.yourControl = yourControl;
         return this;
     }
@@ -64,6 +71,14 @@ public class ExileReturnBattlefieldNextEndStepTargetEffect extends OneShotEffect
         return this;
     }
 
+    public ExileReturnBattlefieldNextEndStepTargetEffect withCounter(Counter counter) {
+        if (this.yourControl && counter != null) {
+            throw new IllegalArgumentException("Wrong code usage: underYourControl with counter is not supported");
+        }
+        this.counter = counter;
+        return this;
+    }
+
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
@@ -79,9 +94,17 @@ public class ExileReturnBattlefieldNextEndStepTargetEffect extends OneShotEffect
             return false;
         }
         controller.moveCardsToExile(toExile, source, game, true, CardUtil.getExileZoneId(game, source), CardUtil.getSourceName(game, source));
-        Effect effect = yourControl
-                ? new ReturnToBattlefieldUnderYourControlTargetEffect(exiledOnly, tapped)
-                : new ReturnToBattlefieldUnderOwnerControlTargetEffect(tapped, exiledOnly);
+        Effect effect;
+        if (yourControl) {
+            if (counter != null) {
+                throw new IllegalArgumentException("Wrong code usage: underYourControl with counter is not supported");
+            }
+            effect = new ReturnToBattlefieldUnderYourControlTargetEffect(exiledOnly, tapped);
+        } else if (counter != null) {
+            effect = new ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect(counter.copy(), false, tapped, exiledOnly);
+        } else {
+            effect = new ReturnToBattlefieldUnderOwnerControlTargetEffect(tapped, exiledOnly);
+        }
         effect.setTargetPointer(new FixedTargets(CardUtil.getAllCardsFromPermanentsLeftBattlefield(toExile, game), game));
         game.addDelayedTriggeredAbility(new AtTheBeginOfNextEndStepDelayedTriggeredAbility(effect), source);
         return true;
@@ -114,6 +137,9 @@ public class ExileReturnBattlefieldNextEndStepTargetEffect extends OneShotEffect
             text += " under your control";
         } else {
             text += " under " + (plural ? "their" : "its") + " owner's control";
+        }
+        if (counter != null) {
+            text += " with " + counter.getDescription() + (plural ? " on them" : " on it");
         }
         return text + " at the beginning of the next end step";
     }

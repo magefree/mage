@@ -5,27 +5,27 @@ import mage.abilities.common.AttacksTriggeredAbility;
 import mage.abilities.common.DiscardsACardOpponentTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.LoseLifeTargetEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.keyword.DeathtouchAbility;
 import mage.abilities.keyword.FlyingAbility;
 import mage.abilities.keyword.StationAbility;
 import mage.abilities.keyword.StationLevelAbility;
-import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
+import mage.constants.TargetController;
 import mage.game.Game;
 import mage.players.Player;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class EntropicBattlecruiser extends CardImpl {
 
@@ -83,22 +83,13 @@ class EntropicBattlecruiserEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Map<UUID, Card> map = new HashMap<>();
-        for (UUID opponentId : game.getOpponents(source.getControllerId())) {
-            Player player = game.getPlayer(opponentId);
-            if (player == null || player.getHand().isEmpty()) {
-                continue;
-            }
-            TargetDiscard target = new TargetDiscard(opponentId);
-            player.choose(Outcome.Discard, target, source, game);
-            map.put(opponentId, game.getCard(target.getFirstTarget()));
-        }
-        for (UUID opponentId : game.getOpponents(source.getControllerId())) {
-            Player player = game.getPlayer(opponentId);
-            if (player != null && !player.discard(
-                    map.getOrDefault(opponentId, null), false, source, game
-            )) {
-                player.loseLife(3, game, source, false);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.OPPONENT, 1);
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            if (entry.getValue().isEmpty()) {
+                Player player = game.getPlayer(entry.getKey());
+                if (player != null) {
+                    player.loseLife(3, game, source, false);
+                }
             }
         }
         return true;

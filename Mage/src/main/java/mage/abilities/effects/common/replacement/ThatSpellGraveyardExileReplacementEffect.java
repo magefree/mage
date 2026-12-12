@@ -2,17 +2,19 @@ package mage.abilities.effects.common.replacement;
 
 import mage.abilities.Ability;
 import mage.abilities.effects.ReplacementEffectImpl;
-import mage.cards.Card;
 import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
-import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
- * @author xenohedron
+ * @author xenohedron, JayDi85
  */
 public class ThatSpellGraveyardExileReplacementEffect extends ReplacementEffectImpl {
 
@@ -21,7 +23,9 @@ public class ThatSpellGraveyardExileReplacementEffect extends ReplacementEffectI
 
     /**
      * If that spell would be put into a graveyard, exile it instead.
-     * Must set target pointer to fixed target.
+     * Must set target pointer to fixed target pointing to the spell on the stack
+     * (use {@code new FixedTarget(card, game)} after casting, or
+     * {@code new FixedTarget(new MageObjectReference(card, game, 1))} before casting).
      */
     public ThatSpellGraveyardExileReplacementEffect(boolean yourGraveyard) {
         super(Duration.EndOfTurn, Outcome.Exile);
@@ -51,22 +55,11 @@ public class ThatSpellGraveyardExileReplacementEffect extends ReplacementEffectI
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         ZoneChangeEvent zEvent = (ZoneChangeEvent) event;
-        if (zEvent.getToZone() != Zone.GRAVEYARD) {
+        if (zEvent.getFromZone() != Zone.STACK || zEvent.getToZone() != Zone.GRAVEYARD) {
             return false;
         }
-        Card cardMoving = game.getCard(zEvent.getTargetId());
-        Card cardTarget = game.getCard(((FixedTarget) getTargetPointer()).getTarget());
-        if (cardMoving == null 
-                || cardTarget == null) {
-            return false;
-        }
-        // for MDFC.
-        Card mainCardMoving = cardMoving.getMainCard();
-        Card mainCardTarget = cardTarget.getMainCard();
-        return mainCardMoving != null
-                && mainCardTarget != null
-                && mainCardMoving.getId().equals(mainCardTarget.getId())
-                && game.getState().getZoneChangeCounter(mainCardTarget.getId()) 
-                == (game.getState().getZoneChangeCounter(mainCardMoving.getId()));
+        UUID targetId = getTargetPointer().getFirst(game, source);
+        return targetId != null
+                && Objects.equals(CardUtil.getMainCardId(game, zEvent.getTargetId()), CardUtil.getMainCardId(game, targetId));
     }
 }

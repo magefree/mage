@@ -12,6 +12,8 @@ import mage.abilities.keyword.EquipAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.StaticFilters;
 import mage.game.Game;
@@ -20,6 +22,7 @@ import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -67,17 +70,26 @@ class ScytheOfTheWretchedReanimateEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
         Player controller = game.getPlayer(source.getControllerId());
-        if (card == null || controller == null) {
+        if (controller == null) {
             return false;
         }
-        controller.moveCards(card, Zone.BATTLEFIELD, source, game);
-        Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
-        if (permanent != null) {
-            Effect effect = new AttachEffect(Outcome.AddAbility);
-            effect.setTargetPointer(new FixedTarget(permanent.getId(), game));
-            effect.apply(game, source);
+        Cards cards = new CardsImpl(getTargetPointer().getTargets(game, source));
+        cards.retainZone(Zone.GRAVEYARD, game);
+        if (cards.isEmpty()) {
+            return false;
+        }
+        Set<Card> cardSet = cards.getCards(game);
+        controller.moveCards(cardSet, Zone.BATTLEFIELD, source, game);
+        for (Card card : cardSet) {
+            Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
+            if (permanent != null && permanent.isCreature(game)) {
+                Effect effect = new AttachEffect(Outcome.AddAbility);
+                effect.setTargetPointer(new FixedTarget(permanent.getId(), game));
+                effect.apply(game, source);
+                // TODO: CR 301.5c - let Equipment's controller choose when multiple creatures return (see AttachEffect)
+                break;
+            }
         }
         return true;
     }

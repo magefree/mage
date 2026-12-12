@@ -114,6 +114,16 @@ public abstract class ManaCostImpl extends CostImpl implements ManaCost {
         this.sourceFilter = filter;
     }
 
+    @Override
+    public FilterMana getColorFilter() {
+        return null;
+    }
+
+    @Override
+    public void setColorFilter(FilterMana filter) {
+        throw new UnsupportedOperationException("Wrong code usage: color filter is not supported for " + getClass().getSimpleName());
+    }
+
     protected boolean assignColored(Ability ability, Game game, ManaPool pool, ColoredManaSymbol mana, Cost costToPay) {
         // first check special mana
         switch (mana) {

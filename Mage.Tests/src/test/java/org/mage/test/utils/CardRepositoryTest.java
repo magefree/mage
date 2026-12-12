@@ -1,13 +1,18 @@
 package org.mage.test.utils;
 
+import mage.cards.repository.CardCriteria;
 import mage.cards.repository.CardInfo;
 import mage.cards.repository.CardRepository;
 import mage.cards.repository.CardScanner;
+import mage.constants.Rarity;
+import mage.sets.ZendikarRising;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Testing of CardRepository functionality.
@@ -204,5 +209,46 @@ public class CardRepositoryTest {
         Assert.assertEquals("65", CardRepository.instance.findCardWithPreferredSetAndNumber("Hauken's Insight", "VOW", "65").getCardNumber());
         Assert.assertEquals("320", CardRepository.instance.findCardWithPreferredSetAndNumber("Hauken's Insight", "VOW", "320").getCardNumber());
         Assert.assertEquals("332", CardRepository.instance.findCardWithPreferredSetAndNumber("Hauken's Insight", "VOW", "332").getCardNumber());
+    }
+
+    @Test
+    public void test_Criteria_DoubleFacedAndModalDoubleFaced() {
+        // ZNR has both spell//land MDFCs (Malakir Rebirth, Bala Ged Recovery) and permanent//permanent MDFCs (Branchloft Pathway)
+        List<CardInfo> znrModal = CardRepository.instance.findCards(new CardCriteria().setCodes("ZNR").modalDoubleFaced(true));
+        Set<String> znrModalNames = znrModal.stream().map(CardInfo::getName).collect(Collectors.toSet());
+        Assert.assertTrue("ZNR modalDoubleFaced must include spell//land MDFC Malakir Rebirth", znrModalNames.contains("Malakir Rebirth"));
+        Assert.assertTrue("ZNR modalDoubleFaced must include permanent//permanent MDFC Branchloft Pathway", znrModalNames.contains("Branchloft Pathway"));
+        Assert.assertFalse("ZNR modalDoubleFaced must exclude single-faced cards", znrModalNames.contains("Feed the Swarm"));
+
+        List<CardInfo> znrAllDfc = CardRepository.instance.findCards(new CardCriteria().setCodes("ZNR").doubleFaced(true));
+        Set<String> znrAllDfcNames = znrAllDfc.stream().map(CardInfo::getName).collect(Collectors.toSet());
+        Assert.assertTrue("ZNR doubleFaced must include spell//land MDFC Malakir Rebirth", znrAllDfcNames.contains("Malakir Rebirth"));
+        Assert.assertTrue("ZNR doubleFaced must include permanent//permanent MDFC Branchloft Pathway", znrAllDfcNames.contains("Branchloft Pathway"));
+
+        // ISD has only TDFCs (no MDFCs)
+        List<CardInfo> isdDfc = CardRepository.instance.findCards(new CardCriteria().setCodes("ISD").doubleFaced(true));
+        Set<String> isdDfcNames = isdDfc.stream().map(CardInfo::getName).collect(Collectors.toSet());
+        Assert.assertTrue("ISD doubleFaced must include TDFC Delver of Secrets", isdDfcNames.contains("Delver of Secrets"));
+        Assert.assertTrue("ISD modalDoubleFaced must be empty",
+                CardRepository.instance.findCards(new CardCriteria().setCodes("ISD").modalDoubleFaced(true)).isEmpty());
+
+        // MH3 has both TDFCs (Ajani, Nacatl Pariah) and MDFCs (Witch Enchanter)
+        Set<String> mh3AllDfcNames = CardRepository.instance.findCards(new CardCriteria().setCodes("MH3").doubleFaced(true))
+                .stream().map(CardInfo::getName).collect(Collectors.toSet());
+        Assert.assertTrue("MH3 doubleFaced must include TDFC Ajani, Nacatl Pariah", mh3AllDfcNames.contains("Ajani, Nacatl Pariah"));
+        Assert.assertTrue("MH3 doubleFaced must include MDFC Witch Enchanter", mh3AllDfcNames.contains("Witch Enchanter"));
+
+        Set<String> mh3ModalNames = CardRepository.instance.findCards(new CardCriteria().setCodes("MH3").modalDoubleFaced(true))
+                .stream().map(CardInfo::getName).collect(Collectors.toSet());
+        Assert.assertTrue("MH3 modalDoubleFaced must include MDFC Witch Enchanter", mh3ModalNames.contains("Witch Enchanter"));
+        Assert.assertFalse("MH3 modalDoubleFaced must exclude TDFC Ajani, Nacatl Pariah", mh3ModalNames.contains("Ajani, Nacatl Pariah"));
+
+        // ZendikarRising.getSpecialCardsByRarity uses CardCriteria.modalDoubleFaced(true)
+        Set<String> znrSpecialUncommons = ZendikarRising.getInstance().getSpecialCardsByRarity(Rarity.UNCOMMON)
+                .stream().map(CardInfo::getName).collect(Collectors.toSet());
+        Assert.assertTrue("ZNR special uncommons must include Malakir Rebirth", znrSpecialUncommons.contains("Malakir Rebirth"));
+        Set<String> znrSpecialRares = ZendikarRising.getInstance().getSpecialCardsByRarity(Rarity.RARE)
+                .stream().map(CardInfo::getName).collect(Collectors.toSet());
+        Assert.assertTrue("ZNR special rares must include Branchloft Pathway", znrSpecialRares.contains("Branchloft Pathway"));
     }
 }

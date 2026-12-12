@@ -7,9 +7,12 @@ import mage.abilities.SpellAbility;
 import mage.abilities.StaticAbility;
 import mage.abilities.TriggeredAbilityImpl;
 import mage.abilities.condition.Condition;
+import mage.abilities.costs.VariableCost;
+import mage.abilities.costs.VariableCostType;
 import mage.abilities.costs.common.PayLifeCost;
 import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.costs.mana.ManaCosts;
+import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.ReplacementEffectImpl;
 import mage.cards.Card;
@@ -20,7 +23,9 @@ import mage.game.events.MadnessCardExiledEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.game.stack.Spell;
 import mage.players.Player;
+import mage.util.CardUtil;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -47,26 +52,40 @@ import java.util.UUID;
  * madness into your graveyard and skip the whole madness thing. This may be
  * relevant with cards like Jace, Vryn's Prodigy.
  *
- * @author LevelX2
+ * @author LevelX2, JayDi85
  */
 public class MadnessAbility extends StaticAbility {
 
     private final String rule;
 
     public MadnessAbility(ManaCosts<ManaCost> madnessCost) {
-        this(madnessCost, 0);
+        this(madnessCost, 0, false);
     }
 
     public MadnessAbility(ManaCosts<ManaCost> madnessCost, int lifeCost) {
+        this(madnessCost, lifeCost, false);
+    }
+
+    /**
+     * Creates a madness ability whose madness cost is equal to the spell's mana cost
+     * (e.g. Falkenrath Gorger). For multi-part cards (MDFC, Adventure, Split), the cost
+     * is taken from the face or half actually chosen when casting.
+     */
+    public static MadnessAbility createWithManaCost(Card card) {
+        return new MadnessAbility(card.getManaCost(), 0, true);
+    }
+
+    private MadnessAbility(ManaCosts<ManaCost> madnessCost, int lifeCost, boolean useSpellManaCost) {
         super(Zone.HAND, new MadnessReplacementEffect(madnessCost, lifeCost));
-        addSubAbility(new MadnessTriggeredAbility(madnessCost, lifeCost, getOriginalId()));
+        ManaCosts<ManaCost> costCopy = madnessCost != null ? madnessCost.copy() : new ManaCostsImpl<>();
+        addSubAbility(new MadnessTriggeredAbility(costCopy, lifeCost, useSpellManaCost, getOriginalId()));
 
         String costText;
 
         if (lifeCost > 0) {
-            costText = "Madness—" + madnessCost.getText() + ", Pay " + lifeCost + " life.";
+            costText = "Madness—" + costCopy.getText() + ", Pay " + lifeCost + " life.";
         } else {
-            costText = "Madness " + madnessCost.getText();
+            costText = costCopy.isEmpty() ? "Madness" : "Madness " + costCopy.getText();
         }
 
         this.rule = costText + " <i>(If you discard this card, discard it into exile. " +
@@ -102,9 +121,9 @@ class MadnessReplacementEffect extends ReplacementEffectImpl {
         String costText;
 
         if (lifeCost > 0) {
-            costText = "Madness—" + madnessCost.getText() + ", Pay " + lifeCost + " life.";
+            costText = "Madness—" + (madnessCost != null ? madnessCost.getText() : "") + ", Pay " + lifeCost + " life.";
         } else {
-            costText = "Madness " + madnessCost.getText();
+            costText = (madnessCost == null || madnessCost.isEmpty()) ? "Madness" : "Madness " + madnessCost.getText();
         }
 
         staticText = costText + " <i>(If you discard this card, you may cast it for its madness cost instead of putting it into your graveyard.)</i>";
@@ -151,7 +170,8 @@ class MadnessReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        return event.getTargetId().equals(source.getSourceId())
+        UUID mainCardId = CardUtil.getMainCardId(game, source.getSourceId());
+        return event.getTargetId().equals(mainCardId)
                 && ((ZoneChangeEvent) event).getFromZone() == Zone.HAND
                 && ((ZoneChangeEvent) event).getToZone() == Zone.GRAVEYARD;
     }
@@ -160,14 +180,14 @@ class MadnessReplacementEffect extends ReplacementEffectImpl {
 
 /**
  * Checks for the MADNESS_CARD_EXILED event to ask the player if they want to
- * cast the card by it's Madness costs. If not, the card goes to the graveyard.
+ * cast the card by its Madness cost. If not, the card goes to the graveyard.
  */
 class MadnessTriggeredAbility extends TriggeredAbilityImpl {
 
     private final UUID madnessOriginalId;
 
-    MadnessTriggeredAbility(ManaCosts<ManaCost> madnessCost, int lifeCost, UUID madnessOriginalId) {
-        super(Zone.EXILED, new MadnessCastEffect(madnessCost, lifeCost), true);
+    MadnessTriggeredAbility(ManaCosts<ManaCost> madnessCost, int lifeCost, boolean useSpellManaCost, UUID madnessOriginalId) {
+        super(Zone.EXILED, new MadnessCastEffect(madnessCost, lifeCost, useSpellManaCost), true);
         this.madnessOriginalId = madnessOriginalId;
         this.setRuleVisible(false);
         setTriggerPhrase("When this card is exiled this way, ");
@@ -200,8 +220,11 @@ class MadnessTriggeredAbility extends TriggeredAbilityImpl {
             return true;
         }
 
-        Card card = game.getCard(getSourceId());
-        if (card == null) {
+        UUID mainCardId = CardUtil.getMainCardId(game, getSourceId());
+        Card card = game.getCard(mainCardId);
+        if (card == null
+                || game.getState().getZone(card.getId()) != Zone.EXILED
+                || card.getZoneChangeCounter(game) != getStackMomentSourceZCC()) {
             return false;
         }
 
@@ -210,8 +233,16 @@ class MadnessTriggeredAbility extends TriggeredAbilityImpl {
             return false;
         }
 
-        // if cast was not successfull, the card is moved to graveyard
-        owner.moveCards(card, Zone.GRAVEYARD, this, game);
+        // if cast was not successful, the card is moved to graveyard
+        if (owner.moveCards(card, Zone.GRAVEYARD, this, game)
+                && game.getState().getZone(card.getId()) == Zone.GRAVEYARD) {
+            // 702.35c / 400.7k: effects referencing the discarded card can find that card
+            GameEvent event = GameEvent.getEvent(
+                    GameEvent.EventType.MADNESS_CARD_PUT_INTO_GRAVEYARD,
+                    card.getId(), this, owner.getId()
+            );
+            game.fireEvent(event);
+        }
         return false;
     }
 }
@@ -220,18 +251,22 @@ class MadnessCastEffect extends OneShotEffect {
 
     private final ManaCosts<ManaCost> madnessCost;
     private final int lifeCost;
+    private final boolean useSpellManaCost;
 
-    public MadnessCastEffect(ManaCosts<ManaCost> madnessCost, int lifeCost) {
+    public MadnessCastEffect(ManaCosts<ManaCost> madnessCost, int lifeCost, boolean useSpellManaCost) {
         super(Outcome.Benefit);
-        this.madnessCost = madnessCost;
+        this.madnessCost = madnessCost != null ? madnessCost.copy() : new ManaCostsImpl<>();
         this.lifeCost = lifeCost;
+        this.useSpellManaCost = useSpellManaCost;
 
         String costText;
 
         if (lifeCost > 0) {
-            costText = madnessCost.getText() + " and " + lifeCost + " life";
+            costText = this.madnessCost.getText() + " and " + lifeCost + " life";
+        } else if (useSpellManaCost && this.madnessCost.isEmpty()) {
+            costText = "its madness cost";
         } else {
-            costText = madnessCost.getText();
+            costText = this.madnessCost.getText();
         }
 
         staticText = "you may cast it by paying " + costText + " instead of putting it into your graveyard";
@@ -239,8 +274,9 @@ class MadnessCastEffect extends OneShotEffect {
 
     private MadnessCastEffect(final MadnessCastEffect effect) {
         super(effect);
-        this.madnessCost = effect.madnessCost;
+        this.madnessCost = effect.madnessCost.copy();
         this.lifeCost = effect.lifeCost;
+        this.useSpellManaCost = effect.useSpellManaCost;
     }
 
     @Override
@@ -250,8 +286,11 @@ class MadnessCastEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Card card = game.getCard(source.getSourceId());
-        if (card == null) {
+        UUID mainCardId = CardUtil.getMainCardId(game, source.getSourceId());
+        Card card = game.getCard(mainCardId);
+        if (card == null
+                || game.getState().getZone(card.getId()) != Zone.EXILED
+                || card.getZoneChangeCounter(game) != source.getStackMomentSourceZCC()) {
             return false;
         }
 
@@ -260,17 +299,40 @@ class MadnessCastEffect extends OneShotEffect {
             return false;
         }
 
-        // Replace with the new cost
-        SpellAbility castByMadness = card.getSpellAbility().copy();
-        ManaCosts<ManaCost> costRef = castByMadness.getManaCostsToPay();
-        castByMadness.setSpellAbilityType(SpellAbilityType.BASE_ALTERNATE);
-        castByMadness.setSpellAbilityCastMode(SpellAbilityCastMode.MADNESS);
-        castByMadness.clearCosts();
-        castByMadness.addCost(new PayLifeCost(this.lifeCost));
-        costRef.clear();
-        costRef.add(madnessCost);
+        // same as miracle
+        List<Card> castableComponents = CardUtil.getCastableComponents(card, null, source, owner, game, null, false);
+        if (castableComponents.isEmpty()) {
+            return false;
+        }
 
-        return owner.cast(castByMadness, game, false, new ApprovingObject(source, game));
+        try {
+            castableComponents.forEach(partCard -> game.getState().setValue("PlayFromNotOwnHandZone" + partCard.getId(), Boolean.TRUE));
+            SpellAbility chosen = owner.chooseAbilityForCast(card, game, true);
+            if (chosen == null) {
+                return false;
+            }
+
+            SpellAbility castByMadness = chosen.copy();
+            castByMadness.setSpellAbilityCastMode(SpellAbilityCastMode.MADNESS);
+            ManaCosts<ManaCost> costRef = castByMadness.getManaCostsToPay();
+            if (useSpellManaCost) {
+                if (costRef.isEmpty()) {
+                    // Card face has no mana cost -> madness cost equal to its mana cost is unpayable (CR 118.6a)
+                    return false;
+                }
+            } else {
+                // Keep additional variable mana costs (e.g. "As an additional cost to cast this spell, waterbend {X}")
+                costRef.removeIf(cost -> !(cost instanceof VariableCost && ((VariableCost) cost).getCostType() == VariableCostType.ADDITIONAL));
+                costRef.add(madnessCost.copy());
+            }
+            if (this.lifeCost > 0) {
+                castByMadness.addCost(new PayLifeCost(this.lifeCost));
+            }
+
+            return owner.cast(castByMadness, game, false, new ApprovingObject(source, game));
+        } finally {
+            castableComponents.forEach(partCard -> game.getState().setValue("PlayFromNotOwnHandZone" + partCard.getId(), null));
+        }
     }
 }
 

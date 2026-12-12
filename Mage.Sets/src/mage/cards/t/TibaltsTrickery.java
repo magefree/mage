@@ -4,7 +4,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
@@ -96,10 +95,7 @@ class TibaltsTrickeryEffect extends OneShotEffect {
                         CardUtil.createObjectRelatedWindowTitle(source, game, null));
                 if (cardToCast != null) {
                     if (controller.chooseUse(Outcome.PlayForFree, "Cast " + cardToCast.getLogName() + " for free?", source, game)) {
-                        game.getState().setValue("PlayFromNotOwnHandZone" + cardToCast.getId(), Boolean.TRUE);
-                        controller.cast(controller.chooseAbilityForCast(cardToCast, game, true),
-                                game, true, new ApprovingObject(source, game));
-                        game.getState().setValue("PlayFromNotOwnHandZone" + cardToCast.getId(), null);
+                        CardUtil.castSingle(controller, source, game, cardToCast, true);
                     }
                 }
                 ExileZone exile = game.getExile().getExileZone(source.getSourceId());

@@ -1,10 +1,12 @@
 package mage.cards.m;
 
 import mage.Mana;
+import mage.abilities.Ability;
 import mage.abilities.costs.common.RemoveCountersSourceCost;
 import mage.abilities.dynamicvalue.DynamicValue;
 import mage.abilities.dynamicvalue.common.CountersSourceCount;
 import mage.abilities.dynamicvalue.common.PermanentsOnBattlefieldCount;
+import mage.abilities.effects.Effect;
 import mage.abilities.effects.common.counter.AddCountersSourceEffect;
 import mage.abilities.effects.mana.BasicManaEffect;
 import mage.abilities.mana.ActivatedManaAbilityImpl;
@@ -25,18 +27,9 @@ import mage.players.Player;
 import java.util.UUID;
 
 /**
- * @author L_J
+ * @author L_J, JayDi85
  */
 public final class ManaCache extends CardImpl {
-
-    private static final FilterPermanent filter = new FilterLandPermanent("untapped land that player controls");
-
-    static {
-        filter.add(TappedPredicate.UNTAPPED);
-        filter.add(TargetController.ACTIVE.getControllerPredicate());
-    }
-
-    private static final DynamicValue xValue = new PermanentsOnBattlefieldCount(filter);
 
     public ManaCache(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{1}{R}{R}");
@@ -44,7 +37,7 @@ public final class ManaCache extends CardImpl {
         // At the beginning of each player's end step, put a charge counter on Mana Cache for each untapped land that player controls.
         this.addAbility(new BeginningOfEndStepTriggeredAbility(
                 TargetController.EACH_PLAYER,
-                new AddCountersSourceEffect(CounterType.CHARGE.createInstance(), xValue),
+                new AddCountersSourceEffect(CounterType.CHARGE.createInstance(), ManaCacheValue.instance),
                 false
         ));
 
@@ -96,5 +89,40 @@ class ManaCacheManaAbility extends ActivatedManaAbilityImpl {
     @Override
     public String getRule() {
         return super.getRule() + " Any player may activate this ability but only during their turn before the end step.";
+    }
+}
+
+enum ManaCacheValue implements DynamicValue {
+    instance;
+
+    private static final FilterPermanent filter = new FilterLandPermanent("untapped land that player controls");
+
+    static {
+        filter.add(TappedPredicate.UNTAPPED);
+        filter.add(TargetController.ACTIVE.getControllerPredicate());
+    }
+
+    private static final DynamicValue xValue = new PermanentsOnBattlefieldCount(filter);
+
+    @Override
+    public int calculate(Game game, Ability sourceAbility, Effect effect) {
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(game.getActivePlayerId());
+        return xValue.calculate(lkiGame, sourceAbility, effect);
+    }
+
+    @Override
+    public ManaCacheValue copy() {
+        return this;
+    }
+
+    @Override
+    public String toString() {
+        return xValue.toString();
+    }
+
+    @Override
+    public String getMessage() {
+        return xValue.getMessage();
     }
 }

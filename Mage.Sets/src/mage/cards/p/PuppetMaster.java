@@ -10,20 +10,23 @@ import mage.abilities.keyword.EnchantAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.game.Game;
-import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCreaturePermanent;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * @author L_J
+ * @author L_J, JayDi85
  */
 public final class PuppetMaster extends CardImpl {
 
@@ -38,8 +41,10 @@ public final class PuppetMaster extends CardImpl {
         Ability ability = new EnchantAbility(auraTarget);
         this.addAbility(ability);
 
-        // When enchanted creature dies, return that card to its owner's hand. If that card is returned to its owner’s hand this way, you may pay {U}{U}{U}. If you do, return Puppet Master to its owner’s hand.
-        this.addAbility(new DiesAttachedTriggeredAbility(new PuppetMasterEffect(), "enchanted creature"));
+        // When enchanted creature dies, return that card to its owner's hand. If that card is returned to its owner's hand this way, you may pay {U}{U}{U}. If you do, return Puppet Master to its owner's hand.
+        this.addAbility(new DiesAttachedTriggeredAbility(
+                new PuppetMasterEffect(), "enchanted creature", false, true, SetTargetPointer.CARD
+        ));
     }
 
     private PuppetMaster(final PuppetMaster card) {
@@ -72,29 +77,29 @@ class PuppetMasterEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Permanent permanent = (Permanent) getValue("attachedTo");
-        if (controller == null || permanent == null) {
+        if (controller == null) {
             return false;
         }
-        Card card = permanent.getMainCard();
-        if (card == null || card.getZoneChangeCounter(game) != permanent.getZoneChangeCounter(game) + 1) {
+        Cards cards = new CardsImpl(getTargetPointer().getTargets(game, source));
+        if (cards.isEmpty()) {
             return false;
         }
-        controller.moveCards(card, Zone.HAND, source, game);
-        if (game.getState().getZone(card.getId()) != Zone.HAND) {
+        Set<Card> cardSet = cards.getCards(game);
+        controller.moveCards(cardSet, Zone.HAND, source, game);
+        if (cardSet.stream().noneMatch(c -> game.getState().getZone(c.getId()) == Zone.HAND)) {
             return false;
         }
-        card = game.getCard(source.getSourceId());
-        if (card == null || card.getZoneChangeCounter(game) != source.getStackMomentSourceZCC() + 1) {
+        Card puppetMaster = game.getCard(source.getSourceId());
+        if (puppetMaster == null || puppetMaster.getZoneChangeCounter(game) != source.getStackMomentSourceZCC() + 1) {
             return false;
         }
         Cost cost = new ManaCostsImpl<>("{U}{U}{U}");
         if (!controller.chooseUse(Outcome.Neutral, "Pay " + cost.getText()
-                + " to return " + card.getLogName() + " to its owner's hand?", source, game)
+                + " to return " + puppetMaster.getLogName() + " to its owner's hand?", source, game)
                 || !cost.pay(source, game, source, controller.getId(), false, null)) {
             return true;
         }
-        controller.moveCards(card, Zone.HAND, source, game);
+        controller.moveCards(puppetMaster, Zone.HAND, source, game);
         return true;
     }
 }

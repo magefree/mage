@@ -59,13 +59,21 @@ class TheFallOfKroogTarget extends TargetPermanent {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        Player player = game.getPlayer(source.getFirstTarget());
-        Permanent permanent = game.getPermanent(id);
-        return player != null
-                && permanent != null
-                && permanent.isControlledBy(player.getId())
-                && super.canTarget(id, source, game);
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
+        if (!super.canTarget(playerId, id, source, game)) {
+            return false;
+        }
+        Player player = source == null ? null : game.getPlayer(source.getFirstTarget());
+        if (player == null) {
+            // playable or first target not yet selected
+            // use all
+            return true;
+        } else {
+            // real
+            // filter by controller
+            Permanent permanent = game.getPermanent(id);
+            return permanent != null && permanent.isControlledBy(player.getId());
+        }
     }
 
     @Override

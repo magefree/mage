@@ -18,6 +18,7 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetOpponent;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -117,7 +118,7 @@ class ChaosLordEffect extends AsThoughEffectImpl {
     public boolean applies(UUID objectId, Ability source, UUID affectedControllerId, Game game) {
         Permanent chaosLord = game.getPermanent(objectId);
         return chaosLord != null
-                && objectId == source.getSourceId()
+                && Objects.equals(objectId, source.getSourceId())
                 && chaosLord.getTurnsOnBattlefield() > 0;
     }
 }

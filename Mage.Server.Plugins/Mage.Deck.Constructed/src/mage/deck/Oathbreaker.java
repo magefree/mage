@@ -25,6 +25,7 @@ public class Oathbreaker extends Constructed {
         super("Oathbreaker");
 
         // banned = vintage + oathbreaker's list: https://oathbreakermtg.org/banned-list/
+        banned.add("\"Name Sticker\" Goblin");
         banned.add("Ad Nauseam");
         banned.add("Ancestral Recall");
         banned.add("Balance");
@@ -36,7 +37,6 @@ public class Oathbreaker extends Constructed {
         banned.add("Emrakul, the Aeons Torn");
         banned.add("Expropriate");
         banned.add("Fastbond");
-        banned.add("Gifts Ungiven");
         banned.add("Griselbrand");
         banned.add("High Tide");
         banned.add("Jeweled Lotus");
@@ -53,7 +53,6 @@ public class Oathbreaker extends Constructed {
         banned.add("Mox Sapphire");
         banned.add("Natural Order");
         banned.add("Painter's Servant");
-        banned.add("Panoptic Mirror");
         banned.add("Primal Surge");
         banned.add("Saheeli, the Gifted");
         banned.add("Sol Ring");

@@ -93,6 +93,7 @@ public class ExileThenReturnTargetEffect extends OneShotEffect {
         }
         controller.moveCards(toFlicker, Zone.EXILED, source, game);
         game.processAction();
+        Set<Permanent> returnedPermanents = new LinkedHashSet<>();
         for (Card card : CardUtil.getAllCardsFromPermanentsLeftBattlefield(toFlicker, game)) {
             if (enterWithCounters != null) {
                 game.setEnterWithCounters(card.getId(), enterWithCounters.copy());
@@ -100,9 +101,15 @@ public class ExileThenReturnTargetEffect extends OneShotEffect {
             putCards.moveCard(
                     yourControl ? controller : game.getPlayer(card.getOwnerId()),
                     card.getMainCard(), source, game, "card");
+            if (afterEffect != null) {
+                Permanent returnedPermanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
+                if (returnedPermanent != null) {
+                    returnedPermanents.add(returnedPermanent);
+                }
+            }
         }
         if (afterEffect != null) {
-            afterEffect.setTargetPointer(new FixedTargets(toFlicker, game));
+            afterEffect.setTargetPointer(new FixedTargets(returnedPermanents, game));
             afterEffect.apply(game, source);
         }
         return true;

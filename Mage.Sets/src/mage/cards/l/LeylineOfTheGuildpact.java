@@ -24,7 +24,7 @@ public final class LeylineOfTheGuildpact extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{G/W}{G/U}{B/G}{R/G}");
 
         // If Leyline of the Guildpact is in your opening hand, you may begin the game with it on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
 
         // Each nonland permanent you control is all colors.
         this.addAbility(new SimpleStaticAbility(new LeylineOfTheGuildpactEffect()));

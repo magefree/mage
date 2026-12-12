@@ -1,6 +1,5 @@
 package mage.cards.g;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.GodEternalDiesTriggeredAbility;
@@ -15,6 +14,7 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
+import mage.util.CardUtil;
 import mage.watchers.common.CardsAmountDrawnThisTurnWatcher;
 
 import java.awt.*;
@@ -74,10 +74,10 @@ class GodEternalKefnetDrawCardReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        // reveal top card and drawn (return false to continue default draw)
+        // reveal top card and draw (return false to continue default draw)
         Permanent god = game.getPermanent(source.getSourceId());
         Player you = game.getPlayer(source.getControllerId());
-        if (god == null && you == null) {
+        if (god == null || you == null) {
             return false;
         }
 
@@ -85,6 +85,18 @@ class GodEternalKefnetDrawCardReplacementEffect extends ReplacementEffectImpl {
         if (topCard == null) {
             return false;
         }
+
+        // ask player to reveal top card
+        String mes = topCard.getName() + ", " + (topCard.isInstantOrSorcery(game)
+                ? HintUtils.prepareText("you can copy it and cast {2} less", Color.green)
+                : HintUtils.prepareText("you can't copy it", Color.red));
+        if (!you.chooseUse(Outcome.Benefit, "Reveal first drawn card (" + mes + ")?", source, game)) {
+            return false;
+        }
+
+        // mark used so a copied draw spell cast during this draw does not trigger Kefnet again
+        String mark = getAppliedMark(game, source);
+        game.getState().setValue(mark, true);
 
         // reveal
         you.setTopCardRevealed(true);
@@ -99,13 +111,14 @@ class GodEternalKefnetDrawCardReplacementEffect extends ReplacementEffectImpl {
             } else if (blueprint instanceof ModalDoubleFacedCard) {
                 ((ModalDoubleFacedCard) blueprint).getLeftHalfCard().addAbility(new SimpleStaticAbility(Zone.ALL, new SpellCostReductionSourceEffect(2)));
                 ((ModalDoubleFacedCard) blueprint).getRightHalfCard().addAbility(new SimpleStaticAbility(Zone.ALL, new SpellCostReductionSourceEffect(2)));
+            } else if (blueprint instanceof CardWithSpellOption) {
+                blueprint.addAbility(new SimpleStaticAbility(Zone.ALL, new SpellCostReductionSourceEffect(2)));
+                ((CardWithSpellOption) blueprint).getSpellCard().addAbility(new SimpleStaticAbility(Zone.ALL, new SpellCostReductionSourceEffect(2)));
             } else {
                 blueprint.addAbility(new SimpleStaticAbility(Zone.ALL, new SpellCostReductionSourceEffect(2)));
             }
             Card copiedCard = game.copyCard(blueprint, source, source.getControllerId());
-            game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-            you.cast(you.chooseAbilityForCast(copiedCard, game, false), game, false, new ApprovingObject(source, game));
-            game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+            CardUtil.castSingle(you, source, game, copiedCard, false);
         }
 
         // draw (return false for default draw)
@@ -129,7 +142,7 @@ class GodEternalKefnetDrawCardReplacementEffect extends ReplacementEffectImpl {
 
         Permanent god = game.getPermanent(source.getSourceId());
         Player you = game.getPlayer(source.getControllerId());
-        if (god == null && you == null) {
+        if (god == null || you == null) {
             return false;
         }
 
@@ -147,16 +160,7 @@ class GodEternalKefnetDrawCardReplacementEffect extends ReplacementEffectImpl {
 
         // one time use (if multiple cards drawn)
         String mark = getAppliedMark(game, source);
-        if (game.getState().getValue(mark) != null) {
-            return false;
-        }
-        game.getState().setValue(mark, true);
-
-        // ask player to reveal top cards
-        String mes = topCard.getName() + ", " + (topCard.isInstantOrSorcery(game)
-                ? HintUtils.prepareText("you can copy it and cast {2} less", Color.green)
-                : HintUtils.prepareText("you can't copy it", Color.red));
-        return you.chooseUse(Outcome.Benefit, "Reveal first drawn card (" + mes + ")?", source, game);
+        return game.getState().getValue(mark) == null;
     }
 
 }

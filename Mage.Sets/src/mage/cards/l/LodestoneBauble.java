@@ -24,6 +24,7 @@ import mage.target.common.TargetCardInGraveyard;
 import mage.target.targetpointer.FixedTarget;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -65,15 +66,35 @@ class LodestoneBaubleTarget extends TargetCardInGraveyard {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        Card card = game.getCard(id);
-        if (card != null && game.getState().getZone(card.getId()) == Zone.GRAVEYARD) {
-            UUID firstTarget = source.getFirstTarget();
-            if (firstTarget != null && game.getPlayer(firstTarget).getGraveyard().contains(id)) {
-                return filter.match(card, game);
-            }
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
+        if (!super.canTarget(playerId, id, source, game)) {
+            return false;
         }
-        return false;
+        Player targetPlayer = source == null ? null : game.getPlayer(source.getFirstTarget());
+        if (targetPlayer == null) {
+            // playable or first target not yet selected
+            // use all
+            return true;
+        } else {
+            // real
+            // filter by target player's graveyard
+            return targetPlayer.getGraveyard().contains(id);
+        }
+    }
+
+    @Override
+    public Set<UUID> possibleTargets(UUID sourceControllerId, Ability source, Game game) {
+        Set<UUID> possibleTargets = super.possibleTargets(sourceControllerId, source, game);
+        Player targetPlayer = source == null ? null : game.getPlayer(source.getFirstTarget());
+        if (targetPlayer == null) {
+            // playable or first target not yet selected
+            // use all
+        } else {
+            // real
+            // filter by target player's graveyard
+            possibleTargets.removeIf(id -> !targetPlayer.getGraveyard().contains(id));
+        }
+        return possibleTargets;
     }
 
     @Override

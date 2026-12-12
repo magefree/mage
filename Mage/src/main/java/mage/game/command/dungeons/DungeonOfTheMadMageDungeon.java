@@ -22,6 +22,7 @@ import mage.game.permanent.token.TreasureToken;
 import mage.players.Player;
 import mage.target.common.TargetCardInHand;
 import mage.target.common.TargetCreaturePermanent;
+import mage.util.CardUtil;
 
 /**
  * @author TheElk801
@@ -127,12 +128,7 @@ class RunestoneCavernsEffect extends OneShotEffect {
                 if (!player.chooseUse(Outcome.PlayForFree, "Play " + card.getName() + "?", source, game)) {
                     continue;
                 }
-                game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-                player.cast(
-                        player.chooseAbilityForCast(card, game, false),
-                        game, false, new ApprovingObject(source, game)
-                );
-                game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+                player.playCard(card, game, false, new ApprovingObject(source, game));
             }
             cards.retainZone(Zone.EXILED, game);
             if (cards.isEmpty() || !player.chooseUse(
@@ -178,12 +174,7 @@ class MadWizardsLairEffect extends OneShotEffect {
         if (card == null) {
             return true;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        player.cast(
-                player.chooseAbilityForCast(card, game, true),
-                game, true, new ApprovingObject(source, game)
-        );
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+        CardUtil.castSingle(player, source, game, card, true);
         return true;
     }
 }

@@ -15,6 +15,7 @@ import mage.constants.Zone;
 import mage.filter.common.FilterCreatureCard;
 import mage.filter.predicate.card.OwnerIdPredicate;
 import mage.game.Game;
+import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetCardInGraveyard;
 import mage.target.common.TargetCreaturePermanent;
@@ -31,7 +32,7 @@ public final class Reincarnation extends CardImpl {
         // Choose target creature. When that creature dies this turn, return a creature card
         // from its owner's graveyard to the battlefield under the control of that creature's owner.
         this.getSpellAbility().addEffect(new CreateDelayedTriggeredAbilityEffect(
-                new WhenTargetDiesDelayedTriggeredAbility(new ReincarnationEffect(), SetTargetPointer.CARD),
+                new WhenTargetDiesDelayedTriggeredAbility(new ReincarnationEffect(), SetTargetPointer.PERMANENT),
                 true,
                 "Choose target creature. "
         ));
@@ -67,7 +68,8 @@ class ReincarnationEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Player owner = game.getPlayer(game.getOwnerId(getTargetPointer().getFirst(game, source)));
+        Permanent diedPermanent = getTargetPointer().getFirstTargetPermanentOrLKI(game, source);
+        Player owner = diedPermanent != null ? game.getPlayer(diedPermanent.getOwnerId()) : null;
         if (controller == null || owner == null) {
             return false;
         }

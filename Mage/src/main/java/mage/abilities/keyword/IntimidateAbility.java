@@ -42,7 +42,7 @@ public class IntimidateAbility extends EvasionAbility implements MageSingleton {
     }
 }
 
-class IntimidateEffect extends RestrictionEffect implements MageSingleton {
+class IntimidateEffect extends RestrictionEffect {
 
     public IntimidateEffect() {
         super(Duration.EndOfGame);

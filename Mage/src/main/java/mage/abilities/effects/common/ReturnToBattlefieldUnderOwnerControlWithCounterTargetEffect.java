@@ -7,6 +7,8 @@ import mage.counters.Counters;
 import mage.game.Game;
 import mage.util.CardUtil;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -15,17 +17,24 @@ import java.util.UUID;
 public class ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect extends ReturnToBattlefieldUnderOwnerControlTargetEffect {
 
     private final Counters counters;
-    private final String counterText;
+    private String counterText;
 
     public ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect(Counter counter) {
         this(counter, false, false, false);
     }
 
     public ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect(Counter counter, boolean additional, boolean tapped, boolean returnFromExileZoneOnly) {
+        this(new Counters(counter), additional, tapped, returnFromExileZoneOnly);
+    }
+
+    public ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect(Counters counters) {
+        this(counters, false, false, false);
+    }
+
+    public ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect(Counters counters, boolean additional, boolean tapped, boolean returnFromExileZoneOnly) {
         super(tapped, returnFromExileZoneOnly);
-        this.counters = new Counters();
-        this.counters.addCounter(counter);
-        this.counterText = makeText(counter, additional);
+        this.counters = counters.copy();
+        this.counterText = makeText(this.counters, additional);
     }
 
     protected ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect(final ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect effect) {
@@ -39,6 +48,11 @@ public class ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect extends
         return new ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect(this);
     }
 
+    public ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect withCountersText(String counterText) {
+        this.counterText = " with " + counterText;
+        return this;
+    }
+
     @Override
     public boolean apply(Game game, Ability source) {
         for (UUID cardId : getCardsToReturn(game, source)) {
@@ -47,21 +61,25 @@ public class ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect extends
         return super.apply(game, source);
     }
 
-    private static String makeText(Counter counter, boolean additional) {
-        StringBuilder sb = new StringBuilder(" with ");
-        if (additional) {
-            sb.append(CardUtil.numberToText(counter.getCount(), "an"));
-            sb.append(" additional");
-        } else {
-            sb.append(CardUtil.numberToText(counter.getCount(), "a"));
+    private static String makeText(Counters counters, boolean additional) {
+        List<String> parts = new ArrayList<>();
+        for (Counter counter : counters.values()) {
+            StringBuilder sb = new StringBuilder();
+            if (additional) {
+                sb.append(CardUtil.numberToText(counter.getCount(), "an"));
+                sb.append(" additional");
+            } else {
+                sb.append(CardUtil.numberToText(counter.getCount(), "a"));
+            }
+            sb.append(' ');
+            sb.append(counter.getName());
+            sb.append(" counter");
+            if (counter.getCount() != 1) {
+                sb.append('s');
+            }
+            parts.add(sb.toString());
         }
-        sb.append(' ');
-        sb.append(counter.getName());
-        sb.append(" counter");
-        if (counter.getCount() != 1) {
-            sb.append('s');
-        }
-        return sb.toString();
+        return " with " + CardUtil.concatWithAnd(parts);
     }
 
     @Override

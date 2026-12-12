@@ -16,6 +16,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.counters.CounterType;
@@ -64,7 +65,7 @@ public final class TaboraxHopesDemise extends CardImpl {
         // Whenever another nontoken creature you control dies, put a +1/+1 counter on Taborax. If that creature was a Cleric, you may draw a card. If you do, you lose 1 life.
         Ability ability = new DiesCreatureTriggeredAbility(
                 new AddCountersSourceEffect(CounterType.P1P1.createInstance()),
-                false, filter, true
+                false, filter, SetTargetPointer.PERMANENT
         );
         ability.addEffect(new TaboraxHopesDemiseEffect());
         this.addAbility(ability);

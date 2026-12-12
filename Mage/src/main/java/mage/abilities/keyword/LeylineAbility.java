@@ -1,6 +1,5 @@
 package mage.abilities.keyword;
 
-import mage.abilities.MageSingleton;
 import mage.abilities.OpeningHandAction;
 import mage.abilities.StaticAbility;
 import mage.cards.Card;
@@ -9,25 +8,17 @@ import mage.constants.Zone;
 import mage.game.Game;
 import mage.players.Player;
 
-import java.io.ObjectStreamException;
-
 /**
  * @author BetaSteward_at_googlemail.com
  */
-public class LeylineAbility extends StaticAbility implements MageSingleton, OpeningHandAction {
+public class LeylineAbility extends StaticAbility implements OpeningHandAction {
 
-    private static final LeylineAbility instance = new LeylineAbility();
-
-    private Object readResolve() throws ObjectStreamException {
-        return instance;
-    }
-
-    public static LeylineAbility getInstance() {
-        return instance;
-    }
-
-    private LeylineAbility() {
+    public LeylineAbility() {
         super(Zone.HAND, null);
+    }
+
+    protected LeylineAbility(final LeylineAbility ability) {
+        super(ability);
     }
 
     @Override
@@ -37,7 +28,7 @@ public class LeylineAbility extends StaticAbility implements MageSingleton, Open
 
     @Override
     public LeylineAbility copy() {
-        return instance;
+        return new LeylineAbility(this);
     }
 
     @Override

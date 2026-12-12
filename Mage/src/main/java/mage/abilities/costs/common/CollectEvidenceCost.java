@@ -105,7 +105,7 @@ public class CollectEvidenceCost extends CostImpl {
             }
             game.fireEvent(GameEvent.getEvent(
                     GameEvent.EventType.EVIDENCE_COLLECTED,
-                    source.getSourceId(), source, source.getControllerId(), amount
+                    source.getSourceId(), source, controllerId, amount
             ));
         }
         return paid;

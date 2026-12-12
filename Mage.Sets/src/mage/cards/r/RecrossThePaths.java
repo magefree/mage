@@ -25,7 +25,7 @@ public final class RecrossThePaths extends CardImpl {
         ));
 
         // Clash with an opponent. If you win, return Recross the Paths to its owner's hand.
-        this.getSpellAbility().addEffect(new DoIfClashWonEffect(ReturnToHandSpellEffect.getInstance()));
+        this.getSpellAbility().addEffect(new DoIfClashWonEffect(new ReturnToHandSpellEffect()));
     }
 
     private RecrossThePaths(final RecrossThePaths card) {

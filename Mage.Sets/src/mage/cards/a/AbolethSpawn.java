@@ -19,6 +19,7 @@ import mage.game.permanent.Permanent;
 import mage.game.stack.StackObject;
 import mage.target.targetpointer.FixedTarget;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -90,7 +91,7 @@ class AbolethSpawnTriggeredAbility extends TriggeredAbilityImpl {
         if (triggerEvent == null || triggerEvent.getType() != GameEvent.EventType.ENTERS_THE_BATTLEFIELD) {
             return false; // only ETB triggers
         }
-        if (triggerEvent.getSourceId() != permanent.getId()) {
+        if (!Objects.equals(triggerEvent.getSourceId(), permanent.getId())) {
             return false; // only triggered abilities of that creature
         }
         getEffects().setTargetPointer(new FixedTarget(event.getTargetId(), game));

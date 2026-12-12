@@ -19,6 +19,7 @@ import mage.target.common.TargetArtifactPermanent;
 import mage.target.common.TargetCardInGraveyard;
 import mage.target.targetpointer.EachTargetPointer;
 
+import java.util.Set;
 import java.util.UUID;
 import mage.filter.common.FilterArtifactCard;
 
@@ -111,15 +112,39 @@ public final class GoblinWelder extends CardImpl {
         }
 
         @Override
-        public boolean canTarget(UUID id, Ability source, Game game) {
-            Permanent permanent = game.getPermanent(source.getFirstTarget());
-            if (permanent == null) {
+        public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
+            if (!super.canTarget(playerId, id, source, game)) {
                 return false;
             }
-            Card card = game.getCard(id);
-            return card != null
-                    && card.isArtifact(game)
-                    && card.isOwnedBy(permanent.getControllerId());
+            Permanent permanent = source == null ? null : game.getPermanent(source.getFirstTarget());
+            if (permanent == null) {
+                // playable or first target not yet selected
+                // use all
+                return true;
+            } else {
+                // real
+                // filter by owner
+                Card card = game.getCard(id);
+                return card != null && card.isOwnedBy(permanent.getControllerId());
+            }
+        }
+
+        @Override
+        public Set<UUID> possibleTargets(UUID sourceControllerId, Ability source, Game game) {
+            Set<UUID> possibleTargets = super.possibleTargets(sourceControllerId, source, game);
+            Permanent permanent = source == null ? null : game.getPermanent(source.getFirstTarget());
+            if (permanent == null) {
+                // playable or first target not yet selected
+                // use all
+            } else {
+                // real
+                // filter by owner
+                possibleTargets.removeIf(id -> {
+                    Card card = game.getCard(id);
+                    return card == null || !card.isOwnedBy(permanent.getControllerId());
+                });
+            }
+            return possibleTargets;
         }
 
         @Override

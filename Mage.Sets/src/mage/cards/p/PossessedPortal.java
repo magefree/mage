@@ -5,8 +5,10 @@ import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.ReplacementEffectImpl;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
 import mage.constants.*;
 import mage.filter.StaticFilters;
 import mage.game.Game;
@@ -15,11 +17,14 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetSacrifice;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
  *
- * @author emerald000
+ * @author emerald000, JayDi85
  */
 public final class PossessedPortal extends CardImpl {
 
@@ -93,25 +98,29 @@ class PossessedPortalEffect extends OneShotEffect {
     
     @Override
     public boolean apply(Game game, Ability source) {
-        for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
-            Player player = game.getPlayer(playerId);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
+                game, source, TargetController.ANY, 0, 1, false, "Choose a card to discard or sacrifice a permanent"
+        );
+        List<Permanent> permanentsToSacrifice = new ArrayList<>();
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            if (!entry.getValue().isEmpty()) {
+                continue;
+            }
+            Player player = game.getPlayer(entry.getKey());
             if (player == null) {
                 continue;
             }
-            if (player.getHand().isEmpty() || !player.chooseUse(
-                    Outcome.Discard, "Discard a card or sacrifice a permanent?",
-                    null, "Discard a card", "Sacrifice a permanent", source, game)
-                    || player.discard(1, false, false, source, game).isEmpty()) {
-                // no discard, so try to sacrifice
-                TargetSacrifice target = new TargetSacrifice(StaticFilters.FILTER_PERMANENT);
-                if (target.canChoose(player.getId(), source, game)) {
-                    player.choose(Outcome.Sacrifice, target, source, game);
-                    Permanent permanent = game.getPermanent(target.getFirstTarget());
-                    if (permanent != null) {
-                        permanent.sacrifice(source, game);
-                    }
+            TargetSacrifice target = new TargetSacrifice(StaticFilters.FILTER_PERMANENT);
+            if (target.canChoose(player.getId(), source, game)) {
+                player.chooseTarget(Outcome.Sacrifice, target, source, game);
+                Permanent permanent = game.getPermanent(target.getFirstTarget());
+                if (permanent != null) {
+                    permanentsToSacrifice.add(permanent);
                 }
             }
+        }
+        for (Permanent permanent : permanentsToSacrifice) {
+            permanent.sacrifice(source, game);
         }
         return true;
     }

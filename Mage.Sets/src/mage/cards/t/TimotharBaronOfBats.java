@@ -18,16 +18,23 @@ import mage.abilities.keyword.WardAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.common.FilterControlledCreaturePermanent;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.game.Game;
+import mage.game.permanent.Permanent;
 import mage.game.permanent.token.BatToken;
 import mage.players.Player;
 import mage.target.targetpointer.FixedTargets;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public class TimotharBaronOfBats extends CardImpl {
 
@@ -88,16 +95,20 @@ class TimotharBaronOfBatsCreateBatEffect extends OneShotEffect {
             return false;
         }
 
-        // Check vampire card still exists and is still in the graveyard
-        Card vampireCard = game.getCard(getTargetPointer().getFirst(game, source));
-        if (vampireCard == null) {
+        // Check vampire card(s) still exist and are still in the graveyard
+        Set<Card> vampireCards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        if (vampireCards.isEmpty()) {
             return false;
         }
+        Permanent permanent = (Permanent) getValue("creatureDied");
+        String displayName = permanent != null
+                ? permanent.getName()
+                : vampireCards.stream().map(Card::getName).collect(Collectors.joining(", "));
 
         // Create costs
         ManaCosts<ManaCost> costs = new ManaCostsImpl<>("{1}");
         // Exiling the card is handled after the owner pays the mana cost.
-        String costPromptMessage = "Pay {1} and exile " + vampireCard.getName() + "? " +
+        String costPromptMessage = "Pay {1} and exile " + displayName + "? " +
                 "If you do, create a create a 1/1 black Bat creature token with flying. " +
                 "It gains \"When this creature deals combat damage to a player, " +
                 "sacrifice it and return the exiled card to the battlefield tapped\".";
@@ -114,16 +125,22 @@ class TimotharBaronOfBatsCreateBatEffect extends OneShotEffect {
         }
         // Exile the card as part of the cost.
         // Handled this way so that the player doesn't have to dig through their graveyard for the card.
-        controller.moveCards(vampireCard, Zone.EXILED, source, game);
+        if (!controller.moveCards(vampireCards, Zone.EXILED, source, game)) {
+            return false;
+        }
 
         BatToken bat = new BatToken();
         bat.putOntoBattlefield(1, game, source);
 
+        List<MageObjectReference> mors = new ArrayList<>();
+        for (Card vampireCard : vampireCards) {
+            mors.add(new MageObjectReference(vampireCard, game));
+        }
         TriggeredAbility sacAndReturnAbility = new DealsCombatDamageToAPlayerTriggeredAbility(
                 new SacrificeSourceEffect().setText("sacrifice it"),
                 false).setTriggerPhrase("When this creature deals combat damage to a player, ");
-        sacAndReturnAbility.addEffect(new TimotharBaronOfBatsReturnEffect(new MageObjectReference(vampireCard, game)).concatBy("and"));
-        sacAndReturnAbility.addHint(new StaticHint("Exiled card: " + vampireCard.getName()));
+        sacAndReturnAbility.addEffect(new TimotharBaronOfBatsReturnEffect(mors).concatBy("and"));
+        sacAndReturnAbility.addHint(new StaticHint("Exiled card: " + vampireCards.stream().map(Card::getName).collect(Collectors.joining(", "))));
 
         GainAbilityTargetEffect gainAbilityTargetEffect = new GainAbilityTargetEffect(sacAndReturnAbility, Duration.Custom);
         gainAbilityTargetEffect.setTargetPointer(new FixedTargets(bat, game));
@@ -138,17 +155,17 @@ class TimotharBaronOfBatsCreateBatEffect extends OneShotEffect {
 
 class TimotharBaronOfBatsReturnEffect extends OneShotEffect {
 
-    private final MageObjectReference morOfCardToReturn;
+    private final List<MageObjectReference> morsOfCardsToReturn = new ArrayList<>();
 
-    TimotharBaronOfBatsReturnEffect(MageObjectReference morOfCardToReturn) {
+    TimotharBaronOfBatsReturnEffect(List<MageObjectReference> morsOfCardsToReturn) {
         super(Outcome.PutCreatureInPlay);
         staticText = "return the exiled card to the battlefield tapped";
-        this.morOfCardToReturn = morOfCardToReturn;
+        this.morsOfCardsToReturn.addAll(morsOfCardsToReturn);
     }
 
     private TimotharBaronOfBatsReturnEffect(final TimotharBaronOfBatsReturnEffect effect) {
         super(effect);
-        this.morOfCardToReturn = effect.morOfCardToReturn;
+        this.morsOfCardsToReturn.addAll(effect.morsOfCardsToReturn);
     }
 
     @Override
@@ -158,12 +175,18 @@ class TimotharBaronOfBatsReturnEffect extends OneShotEffect {
             return false;
         }
 
-        Card card = morOfCardToReturn.getCard(game);
-        if (card == null) {
+        Set<Card> cards = new LinkedHashSet<>();
+        for (MageObjectReference mor : morsOfCardsToReturn) {
+            Card card = mor.getCard(game);
+            if (card != null) {
+                cards.add(card);
+            }
+        }
+        if (cards.isEmpty()) {
             return false;
         }
 
-        return player.moveCards(card, Zone.BATTLEFIELD, source, game, true, false, true, null);
+        return player.moveCards(cards, Zone.BATTLEFIELD, source, game, true, false, true, null);
     }
 
     @Override

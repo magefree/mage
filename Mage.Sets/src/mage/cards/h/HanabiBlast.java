@@ -22,7 +22,7 @@ public final class HanabiBlast extends CardImpl {
 
         this.getSpellAbility().addEffect(new DamageTargetEffect(2));
         this.getSpellAbility().addTarget(new TargetAnyTarget());
-        this.getSpellAbility().addEffect(ReturnToHandSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ReturnToHandSpellEffect());
         this.getSpellAbility().addEffect(new DiscardControllerEffect(1, true).concatBy(", then"));
     }
 

@@ -144,7 +144,7 @@ public class AuraReplacementEffect extends ReplacementEffectImpl {
             if (permanent.entersBattlefield(source, game, fromZone, true)) {
                 String attachToName = null;
                 if (targetCard != null) {
-                    permanent.attachTo(targetCard.getId(), source, game);
+                    targetCard.addAttachment(permanent.getId(), source, game);
                     attachToName = targetCard.getLogName();
                 } else if (targetPermanent != null) {
                     targetPermanent.addAttachment(permanent.getId(), source, game);

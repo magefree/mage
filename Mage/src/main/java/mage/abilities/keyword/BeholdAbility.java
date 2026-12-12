@@ -19,7 +19,7 @@ public class BeholdAbility extends StaticAbility implements OptionalAdditionalSo
 
     private static final String promptString = "Behold ";
     private static final String keywordText = "As an additional cost to cast this spell, you may behold ";
-    private static final String reminderText = "Choose $$$ you control or reveal $$$ card from your hand.";
+    private static final String reminderText = "You may choose $$$ you control or reveal $$$ card from your hand.";
     private final String rule;
 
     public static final String BEHOLD_ACTIVATION_VALUE_KEY = "beholdActivation";
@@ -39,8 +39,16 @@ public class BeholdAbility extends StaticAbility implements OptionalAdditionalSo
     private final BeholdType beholdType;
 
     public BeholdAbility(SubType subType) {
+        this(subType, false);
+    }
+
+    /**
+     * @param asCreature true for the cards that print the quality with the word "creature"
+     *                   (example: Hulk's Thunderclap beholds a Gamma creature)
+     */
+    public BeholdAbility(SubType subType, boolean asCreature) {
         super(Zone.STACK, null);
-        this.beholdType = BeholdType.getBeholdType(subType);
+        this.beholdType = BeholdType.getBeholdType(subType, asCreature);
         this.additionalCost = makeCost(beholdType);
         this.rule = additionalCost.getName() + ". " + additionalCost.getReminderText();
         this.setRuleAtTheTop(true);

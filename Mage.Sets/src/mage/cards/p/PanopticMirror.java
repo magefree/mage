@@ -1,6 +1,5 @@
 package mage.cards.p;
 
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -145,10 +144,7 @@ class PanopticMirrorCastEffect extends OneShotEffect {
             if (cardToCopy != null) {
                 Card copy = game.copyCard(cardToCopy, source, source.getControllerId());
                 if (controller.chooseUse(Outcome.PlayForFree, "Cast the copied card without paying mana cost?", source, game)) {
-                    game.getState().setValue("PlayFromNotOwnHandZone" + copy.getId(), Boolean.TRUE);
-                    controller.cast(controller.chooseAbilityForCast(copy, game, true),
-                            game, true, new ApprovingObject(source, game));
-                    game.getState().setValue("PlayFromNotOwnHandZone" + copy.getId(), null);
+                    CardUtil.castSingle(controller, source, game, copy, true);
                 }
             }
             return true;

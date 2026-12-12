@@ -24,7 +24,7 @@ public final class ReleaseTheAnts extends CardImpl {
         // Release the Ants deals 1 damage to any target. Clash with an opponent. If you win, return Release the Ants to its owner's hand.
         this.getSpellAbility().addEffect(new DamageTargetEffect(1));
         this.getSpellAbility().addTarget(new TargetAnyTarget());
-        this.getSpellAbility().addEffect(new DoIfClashWonEffect(ReturnToHandSpellEffect.getInstance()));
+        this.getSpellAbility().addEffect(new DoIfClashWonEffect(new ReturnToHandSpellEffect()));
     }
 
     private ReleaseTheAnts(final ReleaseTheAnts card) {

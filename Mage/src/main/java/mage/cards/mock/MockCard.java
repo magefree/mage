@@ -4,10 +4,11 @@ import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.costs.mana.ManaCosts;
+import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.DoubleFacedCard;
+import mage.cards.MeldCard;
 import mage.cards.repository.CardInfo;
-import mage.cards.repository.CardRepository;
 import mage.util.CardUtil;
 
 import java.util.ArrayList;
@@ -16,7 +17,7 @@ import java.util.List;
 /**
  * Mock card for GUI (deck editor and panels, contains only texts)
  *
- * @author North
+ * @author North, JayDi85
  */
 public class MockCard extends CardImpl implements MockableCard {
 
@@ -67,19 +68,23 @@ public class MockCard extends CardImpl implements MockableCard {
 
         this.nightCard = card.isNightCard();
 
-        if (card.getSecondSideName() != null && !card.getSecondSideName().isEmpty() && !card.isDoubleFacedCard()) {
-            this.secondSideCard = new MockCard(CardRepository.instance.findCardWithPreferredSetAndNumber(card.getSecondSideName(), card.getSetCode(), card.getCardNumber()));
-        }
-
         if (card.isCardWithSpellOption()) {
             this.spellOptionName = card.getSpellOptionCardName();
         }
 
         if (card.isDoubleFacedCard()) {
-            DoubleFacedCard mdfCard = (DoubleFacedCard) card.createCard();
-            CardInfo mdfSecondSide = new CardInfo(mdfCard.getRightHalfCard());
-            this.secondSideCard = new MockCard(mdfSecondSide);
+            DoubleFacedCard dfCard = (DoubleFacedCard) card.createCard();
+            CardInfo dfSecondSide = new CardInfo(dfCard.getRightHalfCard());
+            this.secondSideCard = new MockCard(dfSecondSide);
             this.isDoubleFacedCard = true;
+        }
+
+        if (card.getMeldsToCardName() != null && !card.getMeldsToCardName().isEmpty()) {
+            Card realCard = card.createCard();
+            MeldCard meldCard = realCard != null ? realCard.getMeldsToCard() : null;
+            if (meldCard != null) {
+                this.secondSideCard = new MockCard(new CardInfo(meldCard));
+            }
         }
 
         this.startingLoyalty = CardUtil.convertLoyaltyOrDefense(card.getStartingLoyalty());

@@ -114,7 +114,9 @@ class FireballTargetCreatureOrPlayer extends TargetAnyTarget {
      * @return
      */
     @Override
-    public List<TargetAnyTarget> getTargetOptions(Ability source, Game game) {
+    public List<TargetAnyTarget> getTargetOptions(UUID abilityControllerId, Ability source, Game game) {
+
+        // TODO: wtf, AI specific code must be removed, so it's will use standard simple choices and X possible targets optimization
 
         List<TargetAnyTarget> options = new ArrayList<>();
         int xVal = CardUtil.getSourceCostsTag(game, source, "X", 0);
@@ -124,7 +126,7 @@ class FireballTargetCreatureOrPlayer extends TargetAnyTarget {
         }
 
         for (int numberTargets = 1; numberTargets == 1 || xVal / (numberTargets - 1) > 1; numberTargets++) {
-            Set<UUID> possibleTargets = possibleTargets(source.getControllerId(), source, game);
+            Set<UUID> possibleTargets = possibleTargets(abilityControllerId, source, game);
             // less possible targets than we're trying to set
             if (possibleTargets.size() < numberTargets) {
                 return options;

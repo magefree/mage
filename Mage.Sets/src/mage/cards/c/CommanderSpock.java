@@ -2,7 +2,6 @@ package mage.cards.c;
 
 import java.util.UUID;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldOrAttacksSourceTriggeredAbility;
@@ -14,8 +13,12 @@ import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.filter.FilterCard;
+import mage.filter.common.FilterNonlandCard;
+import mage.filter.predicate.mageobject.ManaValuePredicate;
 import mage.game.Game;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 /**
  *
@@ -81,16 +84,11 @@ class CommanderSpockEffect extends OneShotEffect {
             return false;
         }
         player.revealCards(source, new CardsImpl(card), game);
-        if (!card.isLand(game) && card.getManaValue() <= StrangeNewWorldsValue.instance.calculate(game, source, this)) {
-            if (player.chooseUse(Outcome.PlayForFree, "Cast " + card.getLogName() + " without paying its mana cost?", source, game)) {
-                boolean spellWasCast;
-                game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-                spellWasCast = player.cast(player.chooseAbilityForCast(card, game, true), game, true, new ApprovingObject(source, game));
-                game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
-                if (spellWasCast) {
-                    return true;
-                }
-            }
+        int maxManaValue = StrangeNewWorldsValue.instance.calculate(game, source, this);
+        FilterCard filter = new FilterNonlandCard();
+        filter.add(new ManaValuePredicate(ComparisonType.FEWER_THAN, maxManaValue + 1));
+        if (CardUtil.castSpellWithAttributesForFree(player, source, game, card, filter)) {
+            return true;
         }
         if (card.isLand(game)) {
             if (player.chooseUse(Outcome.PutLandInPlay, "Put " + card.getLogName() + " onto the battlefield tapped?", source, game)) {

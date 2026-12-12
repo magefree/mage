@@ -31,7 +31,7 @@ public final class LeylineOfSanctity extends CardImpl {
 
 
         // If Leyline of Sanctity is in your opening hand, you may begin the game with it on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
 
         // You have hexproof. (You can't be the target of spells or abilities your opponents control.)
         this.addAbility(new SimpleStaticAbility(new GainAbilityControllerEffect(HexproofAbility.getInstance())));

@@ -502,7 +502,7 @@ public class ScryfallImageSource implements CardImageSource {
         Set<String> usedCards = new HashSet<>();
         Gson gson = new Gson();
         try (TFileInputStream inputStream = new TFileInputStream(textBulkPath.toFile());
-             InputStreamReader inputReader = new InputStreamReader(inputStream);
+             InputStreamReader inputReader = new InputStreamReader(inputStream, StandardCharsets.UTF_8);
              BufferedReader bufferedReader = new BufferedReader(inputReader, 1024 * 1024)) {
 
             bulkCardsDatabaseAll.clear();

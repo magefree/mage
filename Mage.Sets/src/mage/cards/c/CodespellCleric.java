@@ -100,7 +100,7 @@ class CodespellClericWatcher extends Watcher {
         int index = 0;
         for (MageObjectReference mor : spellMap.getOrDefault(source.getControllerId(), emptyList)) {
             index++;
-            if (mor.getSourceId() == permanent.getId()
+            if (Objects.equals(mor.getSourceId(), permanent.getId())
                     && mor.getZoneChangeCounter() + 1 == permanent.getZoneChangeCounter(game)) {
                 return index == 2;
             }

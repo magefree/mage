@@ -27,7 +27,7 @@ public final class BlackSunsZenith extends CardImpl {
 
         // Put X -1/-1 counters on each creature. Shuffle Black Sun's Zenith into its owner's library.
         this.getSpellAbility().addEffect(new BlackSunsZenithEffect());
-        this.getSpellAbility().addEffect(ShuffleSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ShuffleSpellEffect());
     }
 
     private BlackSunsZenith(final BlackSunsZenith card) {

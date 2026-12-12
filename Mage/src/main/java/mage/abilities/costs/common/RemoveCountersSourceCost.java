@@ -65,7 +65,7 @@ public class RemoveCountersSourceCost extends CostImpl {
 
     @Override
     public boolean pay(Ability ability, Game game, Ability source, UUID controllerId, boolean noMana, Cost costToPay) {
-        Player player = game.getPlayer(source.getControllerId());
+        Player player = game.getPlayer(controllerId);
         Permanent permanent = source.getSourcePermanentIfItStillExists(game);
         if (player == null || permanent == null) {
             return paid;

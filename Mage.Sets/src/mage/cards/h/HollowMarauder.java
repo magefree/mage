@@ -8,12 +8,14 @@ import mage.abilities.dynamicvalue.DynamicValue;
 import mage.abilities.dynamicvalue.common.CardsInControllerGraveyardCount;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.cost.SpellCostReductionForEachSourceEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.hint.Hint;
 import mage.abilities.hint.ValueHint;
 import mage.abilities.keyword.FlyingAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
@@ -23,10 +25,12 @@ import mage.game.Game;
 import mage.players.Player;
 import mage.target.common.TargetOpponent;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class HollowMarauder extends CardImpl {
 
@@ -84,13 +88,14 @@ class HollowMarauderEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        int count = 0;
+        Map<UUID, Integer> playerAmounts = new LinkedHashMap<>();
         for (UUID targetId : getTargetPointer().getTargets(game, source)) {
-            Player opponent = game.getPlayer(targetId);
-            if (opponent == null) {
-                continue;
-            }
-            Card card = opponent.discard(1, false, false, source, game).getRandom(game);
+            playerAmounts.put(targetId, 1);
+        }
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, playerAmounts, false);
+        int count = 0;
+        for (Cards cards : discarded.values()) {
+            Card card = cards.getRandom(game);
             if (card == null || card.getManaValue() < 4) {
                 count++;
             }

@@ -8,6 +8,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.counters.CounterType;
@@ -41,7 +42,7 @@ public final class UglukOfTheWhiteHand extends CardImpl {
             new UglukOfTheWhiteHandEffect(),
             false,
             StaticFilters.FILTER_ANOTHER_CREATURE_YOU_CONTROL,
-            true
+            SetTargetPointer.PERMANENT
         ));
     }
 

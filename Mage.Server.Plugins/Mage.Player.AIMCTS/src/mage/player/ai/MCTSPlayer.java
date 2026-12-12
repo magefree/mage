@@ -7,6 +7,8 @@ import mage.abilities.common.PassAbility;
 import mage.abilities.costs.mana.GenericManaCost;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
+import mage.players.Player;
+import mage.players.PlayerImpl;
 import org.apache.log4j.Logger;
 
 import java.util.ArrayList;
@@ -35,9 +37,22 @@ public class MCTSPlayer extends ComputerPlayer {
         super(id);
     }
 
+    public MCTSPlayer(final PlayerImpl player) {
+        super(player);
+    }
+
     public MCTSPlayer(final MCTSPlayer player) {
         super(player);
         this.nextAction = player.nextAction;
+    }
+
+    @Override
+    public void restore(Player player) {
+        if (!(player instanceof MCTSPlayer)) {
+            throw new IllegalArgumentException("Wrong code usage: can't restore from player class " + player.getClass().getSimpleName());
+        }
+        this.nextAction = ((MCTSPlayer) player).nextAction;
+        super.restore(player);
     }
 
     @Override

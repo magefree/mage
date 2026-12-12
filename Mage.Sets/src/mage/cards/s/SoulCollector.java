@@ -9,7 +9,9 @@ import mage.abilities.keyword.MorphAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
+import mage.filter.StaticFilters;
 
 import java.util.UUID;
 
@@ -28,7 +30,10 @@ public final class SoulCollector extends CardImpl {
         this.addAbility(FlyingAbility.getInstance());
 
         // Whenever a creature dealt damage by Soul Collector this turn dies, return that card to the battlefield under your control.
-        this.addAbility(new DealtDamageAndDiedTriggeredAbility(new ReturnToBattlefieldUnderYourControlTargetEffect()));
+        this.addAbility(new DealtDamageAndDiedTriggeredAbility(
+                new ReturnToBattlefieldUnderYourControlTargetEffect(),
+                false, StaticFilters.FILTER_PERMANENT_CREATURE, SetTargetPointer.CARD
+        ));
 
         // Morph {B}{B}{B}
         this.addAbility(new MorphAbility(this, new ManaCostsImpl<>("{B}{B}{B}")));

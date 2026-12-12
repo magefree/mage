@@ -237,7 +237,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.sideboard = player.sideboard.copy();
         this.hand = player.hand.copy();
         this.graveyard = player.graveyard.copy();
-        this.commandersIds = player.commandersIds;
+        this.commandersIds.addAll(player.commandersIds);
         this.abilities = player.abilities.copy();
         this.counters = player.counters.copy();
 
@@ -267,7 +267,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.userData = player.userData;
         this.matchPlayer = player.matchPlayer;
 
-        this.payLifeCostRestrictions = player.payLifeCostRestrictions;
+        this.payLifeCostRestrictions.addAll(player.payLifeCostRestrictions);
         this.alternativeSourceCosts = CardUtil.deepCopyObject(player.alternativeSourceCosts);
         this.storedBookmark = player.storedBookmark;
 
@@ -275,6 +275,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.usersAllowedToSeeHandCards.addAll(player.usersAllowedToSeeHandCards);
 
         this.isTestMode = player.isTestMode;
+        this.isFastFailInTestMode = player.isFastFailInTestMode;
 
         this.isGameUnderControl = player.isGameUnderControl;
         this.turnController = player.turnController;
@@ -366,7 +367,8 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         this.inRange.clear();
         this.inRange.addAll(((PlayerImpl) player).inRange);
-        this.payLifeCostRestrictions = player.getPayLifeCostRestrictions();
+        this.payLifeCostRestrictions.clear();
+        this.payLifeCostRestrictions.addAll(player.getPayLifeCostRestrictions());
         this.loseByZeroOrLessLife = player.canLoseByZeroOrLessLife();
         this.canPlotFromTopOfLibrary = player.canPlotFromTopOfLibrary();
         this.drawsFromBottom = player.isDrawsFromBottom();
@@ -1334,9 +1336,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         if (card.isLand(game)) {
             result = playLand(card, game, true);
         } else {
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            result = cast(this.chooseAbilityForCast(card, game, noMana), game, noMana, approvingObject);
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            result = CardUtil.castSingle(this, null, game, card, noMana, null, approvingObject);
         }
 
         if (!result) {
@@ -1578,28 +1578,38 @@ public abstract class PlayerImpl implements Player, Serializable {
     }
 
     protected boolean playManaAbility(ActivatedManaAbilityImpl ability, Game game) {
-        int bookmark = game.bookmarkState();
-        // 20260116 - 109.4a
-        // The controller of a mana ability is determined as though it were on the stack.
-        // Don't generate a new id because it's not necessary and breaks mana events, see #14822
-        // ability.newId();
-        ability.setControllerId(playerId);
-        if (ability.activate(game, false)) {
-            fireActivatedAbilityEvent(ability, game);
-            if (ability.resolve(game)) {
-                if (ability.isUndoPossible()) {
-                    if (storedBookmark == -1 || storedBookmark > bookmark) { // e.g. useful for undo Nykthos, Shrine to Nyx
-                        setStoredBookmark(bookmark);
-                    }
-                } else {
-                    resetStoredBookmark(game);
-                }
-                return true;
-            }
+        // 605.3c Once a player begins to activate a mana ability, that ability can't be activated again until it has resolved.
+        if (game.getState().isActivatingManaAbility(ability)) {
+            return false;
         }
-        // 605.3b "An activated mana ability doesn't go on the stack"
-        restoreStateKeepingStack(bookmark, ability.getRule(), game);
-        return false;
+        int bookmark = game.bookmarkState();
+        String activatingKey = game.getState().startActivatingManaAbility(ability);
+        try {
+            // 20260116 - 109.4a
+            // The controller of a mana ability is determined as though it were on the stack.
+            // Don't generate a new id because it's not necessary and breaks mana events, see #14822
+            // ability.newId();
+            ability.setControllerId(playerId);
+            if (ability.activate(game, false)) {
+                fireActivatedAbilityEvent(ability, game);
+                if (ability.resolve(game)) {
+                    if (ability.isUndoPossible()) {
+                        if (storedBookmark == -1 || storedBookmark > bookmark) { // e.g. useful for undo Nykthos, Shrine to Nyx
+                            setStoredBookmark(bookmark);
+                        }
+                    } else {
+                        game.removeBookmark(bookmark);
+                        resetStoredBookmark(game);
+                    }
+                    return true;
+                }
+            }
+            // 605.3b "An activated mana ability doesn't go on the stack"
+            restoreStateKeepingStack(bookmark, ability.getRule(), game);
+            return false;
+        } finally {
+            game.getState().finishActivatingManaAbility(activatingKey);
+        }
     }
 
     /**
@@ -1801,7 +1811,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                             ability.getId(), ability, ability.getControllerId()
                     ));
                 }
-                game.removeBookmark_v2(bookmark);
+                game.removeBookmark(bookmark);
                 return true;
             }
         }
@@ -1873,18 +1883,10 @@ public abstract class PlayerImpl implements Player, Serializable {
                     }
                     return useable;
                 case SPLIT_AFTERMATH:
-                    if (zone == Zone.GRAVEYARD) {
-                        if (((SplitCard) object).getRightHalfCard().getSpellAbility().canChooseTarget(game, playerId)) {
-                            useable.put(((SplitCard) object).getRightHalfCard().getSpellAbility().getId(),
-                                    ((SplitCard) object).getRightHalfCard().getSpellAbility());
-                        }
-                    } else {
-                        if (((SplitCard) object).getLeftHalfCard().getSpellAbility().canChooseTarget(game, playerId)) {
-                            useable.put(((SplitCard) object).getLeftHalfCard().getSpellAbility().getId(),
-                                    ((SplitCard) object).getLeftHalfCard().getSpellAbility());
-                        }
-                    }
-                    return useable;
+                    // TODO: wtf, all splut cases must be reworked to use shared logic
+                    // SplitCard.getAbilities(game) filters out SPLIT_AFTERMATH and exposes SPLIT_LEFT/SPLIT_RIGHT instead
+                    // (handled in default via AftermathSpellAbility.spellCanBeActivatedNow), so this branch is unreachable.
+                    throw new IllegalStateException("Wrong code usage: SPLIT_AFTERMATH must be filtered out by SplitCard.getAbilities and handled per half - " + object.getName());
                 default: {
                     Set<MageIdentifier> allowedToBeCastNow = spellAbility.spellCanBeActivatedNow(playerId, game);
                     if (allowedToBeCastNow.contains(MageIdentifier.Default) || allowedToBeCastNow.contains(spellAbility.getIdentifier())) {
@@ -3159,9 +3161,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             // choice (otherwise you catch infinite freeze on uncastable use case)
             // casting selected card
             // TODO: fix costs (why is Panglacial Wurm automatically accepting payment?)
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            targetPlayer.cast(targetPlayer.chooseAbilityForCast(card, game, false), game, false, null);
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            CardUtil.castSingle(targetPlayer, null, game, card, false, null, null);
             castableCards.remove(card.getId());
             casted = true;
         }
@@ -4162,7 +4162,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     .filter(AlternateManaPaymentAbility.class::isInstance)
                     .map(a -> (AlternateManaPaymentAbility) a)
                     .collect(Collectors.toList())) {
-                ManaOptions manaSpecial = altAbility.getManaOptions(ability, game, ability.getManaCostsToPay());
+                ManaOptions manaSpecial = altAbility.getManaOptions(this.getId(), ability, game, ability.getManaCostsToPay());
                 manaFull.addMana(manaSpecial);
             }
         }
@@ -4343,7 +4343,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             }
 
             // from non hand mode (with affected controller)
-            if (!approvingObjects.isEmpty() && ability.getControllerId() != this.getId()) {
+            if (!approvingObjects.isEmpty() && !Objects.equals(ability.getControllerId(), this.getId())) {
                 UUID savedControllerId = ability.getControllerId();
                 ability.setControllerId(this.getId());
                 try {
@@ -4587,7 +4587,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
                 // main card - must be marked playable in GUI
                 Card card = game.getCard(ability.getSourceId());
-                if (card != null && card.getMainCard().getId() != card.getId()) {
+                if (card != null && !Objects.equals(card.getMainCard().getId(), card.getId())) {
                     putToPlayableObjects(playableObjects, card.getMainCard().getId(), ability);
                 }
 
@@ -4684,7 +4684,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         List<Mode> availableModes = modes.getAvailableModes(option, game).stream()
                 .filter(mode -> !option.getModes().getSelectedModes().contains(mode.getId()) || option.getModes().isMayChooseSameModeMoreThanOnce())
-                .filter(mode -> mode.getTargets().canChoose(option.getControllerId(), option, game))
+                .filter(mode -> mode.getTargets().canChoose(this.playerId, option, game))
                 .collect(Collectors.toList());
         if (availableModes.isEmpty()) {
             // all modes selected, nothing to do here
@@ -4747,7 +4747,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         }
 
         // analyse all possible use cases
-        for (Target targetOption : currentTarget.getTargetOptions(option, game)) {
+        for (Target targetOption : currentTarget.getTargetOptions(this.playerId, option, game)) {
             // fill target
             Ability newOption = option.copy();
             if (targetOption instanceof TargetAmount) {
@@ -5004,9 +5004,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public synchronized void resetStoredBookmark(Game game) {
-        if (this.storedBookmark != -1) {
-            game.removeBookmark(this.storedBookmark);
-        }
+        // Only disables player undo; must not remove game bookmarks because outer engine actions may own newer local bookmarks (#6941)
         setStoredBookmark(-1);
     }
 
@@ -5843,7 +5841,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             }
         }
 
-        if (currentBearerId != null && currentBearerId == newBearerId) {
+        if (currentBearerId != null && Objects.equals(currentBearerId, newBearerId)) {
             // Oracle Ruling for Call of the Ring
             //
             // If the creature you choose as your Ring-bearer was already your Ring-bearer,

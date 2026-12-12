@@ -25,7 +25,7 @@ public final class RedeemTheLost extends CardImpl {
         this.getSpellAbility().addEffect(new GainProtectionFromColorTargetEffect(Duration.EndOfTurn));
         this.getSpellAbility().addTarget(new TargetControlledCreaturePermanent());
         // Clash with an opponent. If you win, return Redeem the Lost to its owner's hand.
-        this.getSpellAbility().addEffect(new DoIfClashWonEffect(ReturnToHandSpellEffect.getInstance()));
+        this.getSpellAbility().addEffect(new DoIfClashWonEffect(new ReturnToHandSpellEffect()));
     }
 
     private RedeemTheLost(final RedeemTheLost card) {

@@ -21,6 +21,7 @@ import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
 import mage.watchers.Watcher;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -237,7 +238,7 @@ class ShareTheSpoilsSpendAnyManaEffect extends AsThoughEffectImpl implements AsT
         UUID targetUUID = ((FixedTarget) getTargetPointer()).getTarget();
 
         // Not the right card
-        if (mainCardId != targetUUID) {
+        if (!Objects.equals(mainCardId, targetUUID)) {
             return false;
         }
 

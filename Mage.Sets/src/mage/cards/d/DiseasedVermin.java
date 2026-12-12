@@ -24,6 +24,7 @@ import mage.watchers.Watcher;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -98,7 +99,7 @@ class DiseasedVerminWatcher extends Watcher {
     @Override
     public void watch(GameEvent event, Game game) {
         if (event.getType() == GameEvent.EventType.DAMAGED_PLAYER
-                && event.getSourceId() == sourceId) {
+                && Objects.equals(event.getSourceId(), sourceId)) {
             damagedPlayers.add(event.getTargetId());
         }
     }

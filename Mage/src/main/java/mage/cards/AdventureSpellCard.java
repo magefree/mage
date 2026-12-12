@@ -122,7 +122,7 @@ class AdventureCardSpellAbility extends SpellOptionCardSpellAbility {
                     + "Adventure (" + cardName + ") "
                     + "need to call finalizeAdventure() exactly once.");
         }
-        this.addEffect(ExileAdventureSpellEffect.getInstance());
+        this.addEffect(new ExileAdventureSpellEffect());
         this.finalized = true;
     }
 

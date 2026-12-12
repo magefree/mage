@@ -1,20 +1,24 @@
 
 package mage.cards.f;
 
+import java.util.Map;
 import java.util.UUID;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.TargetController;
 import mage.game.Game;
 import mage.players.Player;
 
 /**
  *
- * @author emerald000
+ * @author emerald000, JayDi85
  */
 public final class Flux extends CardImpl {
 
@@ -56,12 +60,14 @@ class FluxEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        for (UUID playerId : game.getState().getPlayersInRange(source.getControllerId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player != null) {
-                int numToDiscard = player.getAmount(0, player.getHand().size(), "Discard how many cards?", source, game);
-                player.discard(numToDiscard, false, false, source, game);
-                player.drawCards(numToDiscard, source, game);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
+                game, source, TargetController.ANY, 0, Integer.MAX_VALUE, false, null
+        );
+        game.processAction();
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            Player player = game.getPlayer(entry.getKey());
+            if (player != null && !entry.getValue().isEmpty()) {
+                player.drawCards(entry.getValue().size(), source, game);
             }
         }
         return true;

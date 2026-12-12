@@ -21,6 +21,8 @@ import java.util.*;
 
 /**
  * Created by samuelsandeen on 9/6/16.
+ *
+ * @author samuelsandeen, JayDi85
  */
 public final class ZonesHandler {
 
@@ -45,20 +47,22 @@ public final class ZonesHandler {
     }
 
     public static List<ZoneChangeInfo> moveCards(List<ZoneChangeInfo> zoneChangeInfos, Ability source, Game game) {
-        // handle unmelded meld cards (if something moved a melded card to non-battlefield then parts must be moved too)
+        // handle unmelded meld cards (when a previously melded card reference is moved again, move its remaining halves)
         for (ListIterator<ZoneChangeInfo> itr = zoneChangeInfos.listIterator(); itr.hasNext(); ) {
             ZoneChangeInfo info = itr.next();
-            if (info.event.getToZone().equals(Zone.BATTLEFIELD)) {
-                continue;
-            }
             MeldCard card = game.getMeldCard(info.event.getTargetId());
             // Copies should be handled as normal cards.
             if (card != null && !card.isMelded(game) && !card.isCopy()) {
-                // TODO: WTF, never worked code here. Need research possible typo: !card.isMelded(game) -> card.isMelded(game)
                 ZoneChangeInfo.Unmelded unmelded = new ZoneChangeInfo.Unmelded(info, game);
                 if (unmelded.additionalMoves.isEmpty()) {
                     // already moved halves somehow
                     itr.remove();
+                } else if (info.event.getToZone() == Zone.BATTLEFIELD) {
+                    // Expand halves into individual battlefield moves so each enters as its own permanent.
+                    itr.remove();
+                    for (ZoneChangeInfo additionalMove : unmelded.additionalMoves) {
+                        itr.add(additionalMove);
+                    }
                 } else {
                     itr.set(unmelded);
                 }
@@ -162,7 +166,7 @@ public final class ZonesHandler {
         if (!(targetCard instanceof Permanent) && targetCard != null) {
             if (targetCard instanceof MeldCard) {
                 // meld/group cards must be independent (use can choose order)
-                cardsToMove = ((MeldCard) targetCard).getHalves();
+                cardsToMove = ((MeldCard) targetCard).getHalves().copy();
                 cardsToUpdate.get(toZone).addAll(cardsToMove);
             } else if (targetCard instanceof DoubleFacedCard
                     || targetCard instanceof DoubleFacedCardHalf) {
@@ -502,20 +506,21 @@ public final class ZonesHandler {
         if (cards.isEmpty()) {
             return order;
         }
+        Cards remaining = cards.copy();
         TargetCard target = new TargetCard(Zone.ALL, new FilterCard(message));
         target.setRequired(true);
-        while (player.canRespond() && cards.size() > 1) {
-            player.choose(Outcome.Neutral, cards, target, source, game);
-            Card card = cards.get(target.getFirstTarget(), game);
+        while (player.canRespond() && remaining.size() > 1) {
+            player.choose(Outcome.Neutral, remaining, target, source, game);
+            Card card = remaining.get(target.getFirstTarget(), game);
             if (card != null) {
                 order.add(card);
-                cards.remove(target.getFirstTarget());
+                remaining.remove(target.getFirstTarget());
                 target.clearChosen();
             } else {
                 break;
             }
         }
-        order.addAll(cards.getCards(game));
+        order.addAll(remaining.getCards(game));
         return order;
     }
 

@@ -30,7 +30,7 @@ public final class MageHuntersOnslaught extends CardImpl {
 
         // Whenever a creature blocks this turn, its controller loses 1 life.
         this.getSpellAbility().addEffect(new CreateDelayedTriggeredAbilityEffect(
-                new MageHuntersOnslaughtDelayedTriggeredAbility()
+                new MageHuntersOnslaughtDelayedTriggeredAbility(), false
         ).concatBy("<br>"));
     }
 

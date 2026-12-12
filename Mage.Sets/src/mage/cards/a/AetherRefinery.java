@@ -1,5 +1,6 @@
 package mage.cards.a;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import mage.abilities.Ability;
@@ -77,7 +78,7 @@ class AetherRefineryEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         if (event.getData().equals(CounterType.ENERGY.getName()) && event.getAmount() > 0) {
-            return source.getControllerId() == event.getPlayerId();
+            return Objects.equals(source.getControllerId(), event.getPlayerId());
         }
         return false;
     }

@@ -19,7 +19,7 @@ import mage.constants.CardType;
 import mage.constants.SubType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
-import mage.filter.common.FilterControlledCreaturePermanent;
+import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.target.targetpointer.FixedTargets;
@@ -93,7 +93,9 @@ class NacatlWarPrideEffect extends OneShotEffect {
 
         int count = 0;
         if (defenderId != null) {
-            count = game.getBattlefield().countAll(new FilterControlledCreaturePermanent(), defenderId, game);
+            // use LKI on lookup info from leave player due 800.4i
+            Game lkiGame = game.getGameOrLKI(defenderId);
+            count = lkiGame.getBattlefield().countAll(StaticFilters.FILTER_PERMANENT_CREATURE, defenderId, lkiGame);
         }
 
         if (count == 0) {

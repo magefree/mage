@@ -4,27 +4,24 @@ import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.keyword.AffinityForArtifactsAbility;
 import mage.abilities.keyword.FlyingAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.cards.Cards;
-import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
-import mage.filter.StaticFilters;
+import mage.constants.TargetController;
 import mage.game.Game;
 import mage.players.Player;
-import mage.target.Target;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author Susucr
+ * @author Susucr, JayDi85
  */
 public final class RefurbishedFamiliar extends CardImpl {
 
@@ -77,41 +74,11 @@ class RefurbishedFamiliarEffect extends OneShotEffect {
         if (controller == null) {
             return false;
         }
-        Map<UUID, Cards> cardsToDiscard = new HashMap<>();
-        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            if (!game.getOpponents(source.getControllerId()).contains(playerId)) {
-                continue;
-            }
-            int numberOfCardsToDiscard = Math.min(1, player.getHand().size());
-            Cards cards = new CardsImpl();
-            Target target = new TargetDiscard(numberOfCardsToDiscard, numberOfCardsToDiscard, StaticFilters.FILTER_CARD, playerId);
-            player.chooseTarget(Outcome.Discard, target, source, game);
-            cards.addAll(target.getTargets());
-            cardsToDiscard.put(playerId, cards);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.OPPONENT, 1);
+        int toDraw = (int) discarded.values().stream().filter(Cards::isEmpty).count();
+        if (toDraw > 0) {
+            controller.drawCards(toDraw, source, game);
         }
-
-        // discard all chosen cards
-        int toDraw = 0;
-        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            if (!game.getOpponents(source.getControllerId()).contains(playerId)) {
-                continue;
-            }
-            Cards cards = cardsToDiscard.get(playerId);
-            if (cards != null && !cards.isEmpty()) {
-                player.discard(cardsToDiscard.get(playerId), false, source, game);
-            } else {
-                toDraw++;
-            }
-        }
-        controller.drawCards(toDraw, source, game);
         return true;
     }
 

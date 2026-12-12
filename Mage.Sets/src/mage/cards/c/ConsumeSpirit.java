@@ -42,7 +42,7 @@ public final class ConsumeSpirit extends CardImpl {
         this.getSpellAbility().addEffect(new GainLifeEffect(GetXValue.instance).concatBy("and"));
         VariableCost variableCost = this.getSpellAbility().getManaCostsToPay().getVariableCosts().get(0);
         if (variableCost instanceof VariableManaCost) {
-            ((VariableManaCost) variableCost).setFilter(filterBlack);
+            ((VariableManaCost) variableCost).setColorFilter(filterBlack);
         }
     }
 

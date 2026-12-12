@@ -12,6 +12,8 @@ import mage.game.permanent.Permanent;
 import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
 
+import java.util.Objects;
+
 /**
  * @author xenohedron
  */
@@ -56,7 +58,7 @@ public class DealsDamageToYouAllTriggeredAbility extends TriggeredAbilityImpl {
         if (onlyCombat && !((DamagedPlayerEvent) event).isCombatDamage()) {
             return false;
         }
-        if (event.getTargetId() != getControllerId()) {
+        if (!Objects.equals(event.getTargetId(), getControllerId())) {
             return false;
         }
         Permanent permanent = game.getPermanent(event.getSourceId());

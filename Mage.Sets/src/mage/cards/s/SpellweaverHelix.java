@@ -23,7 +23,6 @@ import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 
 /**
  * @author emerald000
@@ -191,10 +190,7 @@ class SpellweaverHelixCastEffect extends OneShotEffect {
                             if (controller.chooseUse(Outcome.Copy, "Copy " + card.getIdName(), source, game)) {
                                 Card copy = game.copyCard(card, source, source.getControllerId());
                                 if (controller.chooseUse(Outcome.PlayForFree, "Cast " + copy.getIdName() + " without paying its mana cost?", source, game)) {
-                                    game.getState().setValue("PlayFromNotOwnHandZone" + copy.getId(), Boolean.TRUE);
-                                    controller.cast(controller.chooseAbilityForCast(copy, game, true),
-                                            game, true, new ApprovingObject(source, game));
-                                    game.getState().setValue("PlayFromNotOwnHandZone" + copy.getId(), null);
+                                    CardUtil.castSingle(controller, source, game, copy, true);
                                 }
                             }
                         }

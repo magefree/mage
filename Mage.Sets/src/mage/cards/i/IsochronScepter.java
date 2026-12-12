@@ -1,7 +1,6 @@
 package mage.cards.i;
 
 import java.util.UUID;
-import mage.ApprovingObject;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -141,10 +140,7 @@ class IsochronScepterCopyEffect extends OneShotEffect {
                         if (copiedCard != null) {
                             if (controller.chooseUse(outcome, "Cast the copied card without paying mana cost?", source, game)) {
                                 if (copiedCard.getSpellAbility() != null) {
-                                    game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), Boolean.TRUE);
-                                    controller.cast(controller.chooseAbilityForCast(copiedCard, game, true),
-                                            game, true, new ApprovingObject(source, game));
-                                    game.getState().setValue("PlayFromNotOwnHandZone" + copiedCard.getId(), null);
+                                    CardUtil.castSingle(controller, source, game, copiedCard, true);
                                 } else {
                                     Logger.getLogger(IsochronScepterCopyEffect.class).error("Isochron Scepter: "
                                             + "spell ability == null " + copiedCard.getName());

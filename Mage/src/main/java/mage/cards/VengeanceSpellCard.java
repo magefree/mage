@@ -124,7 +124,7 @@ class VengeanceCardSpellAbility extends SpellOptionCardSpellAbility {
                     + "Vengeance (" + cardName + ") "
                     + "need to call finalizeVengeance() exactly once.");
         }
-        this.addEffect(ExileVengeanceSpellEffect.getInstance());
+        this.addEffect(new ExileVengeanceSpellEffect());
         this.finalized = true;
     }
 

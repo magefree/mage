@@ -1,5 +1,6 @@
 package mage.abilities.effects.common;
 
+import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.Mode;
 import mage.abilities.effects.ContinuousEffect;
@@ -112,13 +113,15 @@ public class MayCastTargetCardEffect extends OneShotEffect {
                     throw new IllegalArgumentException("Wrong code usage, manaAdjustment is not yet supported: " + manaAdjustment);
             }
 
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
             boolean noMana = manaAdjustment == CastManaAdjustment.WITHOUT_PAYING_MANA_COST;
-            CardUtil.castSingle(controller, source, game, card, noMana, null);
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            if (!CardUtil.castSingle(controller, source, game, card, noMana)) {
+                return false;
+            }
+            fixedTarget = new FixedTarget(card, game);
         } else {
             // TODO: support (and add tests!) for the non-NONE manaAdjustment
             CardUtil.makeCardPlayable(game, source, card, true, duration, false);
+            fixedTarget = new FixedTarget(new MageObjectReference(card, game, 1));
         }
         if (thenExile) {
             ContinuousEffect effect = new ThatSpellGraveyardExileReplacementEffect(true);

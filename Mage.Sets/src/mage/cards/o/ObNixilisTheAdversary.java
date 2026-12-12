@@ -11,9 +11,11 @@ import mage.abilities.effects.common.CreateTokenEffect;
 import mage.abilities.effects.common.DrawCardTargetEffect;
 import mage.abilities.effects.common.InfoEffect;
 import mage.abilities.effects.common.LoseLifeTargetEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
 import mage.constants.*;
 import mage.filter.StaticFilters;
 import mage.filter.predicate.mageobject.MageObjectReferencePredicate;
@@ -28,10 +30,11 @@ import mage.target.common.TargetSacrifice;
 import mage.util.functions.StackObjectCopyApplier;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author weirddan455
+ * @author weirddan455, JayDi85
  */
 public final class ObNixilisTheAdversary extends CardImpl {
 
@@ -202,16 +205,15 @@ class ObNixilisTheAdversaryDiscardEffect extends OneShotEffect {
         if (controller == null) {
             return false;
         }
-        for (UUID opponentId : game.getOpponents(controllerId)) {
-            Player opponent = game.getPlayer(opponentId);
-            if (opponent == null) {
-                continue;
-            }
-            if (opponent.getHand().isEmpty() || !opponent.chooseUse(
-                    Outcome.Discard, "Discard a card or lose 2 life?",
-                    null, "Discard Card", "Lose 2 Life", source, game)
-                    || opponent.discard(1, false, false, source, game).isEmpty()) {
-                opponent.loseLife(2, game, source, false);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
+                game, source, TargetController.OPPONENT, 0, 1, false, "Choose a card to discard or lose 2 life"
+        );
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            if (entry.getValue().isEmpty()) {
+                Player opponent = game.getPlayer(entry.getKey());
+                if (opponent != null) {
+                    opponent.loseLife(2, game, source, false);
+                }
             }
         }
         for (Permanent permanent : game.getBattlefield().getAllActivePermanents(controllerId)) {

@@ -19,6 +19,7 @@ import mage.target.TargetPlayer;
 import mage.target.common.TargetCreaturePermanent;
 import mage.watchers.common.AttackedOrBlockedThisCombatWatcher;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -62,10 +63,10 @@ class WarRoomStarWarsCondition implements Condition {
     @Override
     public boolean apply(Game game, Ability source) {
         AttackedOrBlockedThisCombatWatcher watcher = game.getState().getWatcher(AttackedOrBlockedThisCombatWatcher.class);
-        if (game.getActivePlayerId() == source.getControllerId()) {
+        if (Objects.equals(game.getActivePlayerId(), source.getControllerId())) {
             if (watcher != null) {
                 for (MageObjectReference mor : watcher.getAttackedThisTurnCreatures()) {
-                    if (mor.getPermanent(game).getControllerId() == source.getControllerId()) {
+                    if (Objects.equals(mor.getPermanent(game).getControllerId(), source.getControllerId())) {
                         return true;
                     }
                 }

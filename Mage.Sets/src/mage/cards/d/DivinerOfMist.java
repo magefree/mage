@@ -2,31 +2,30 @@ package mage.cards.d;
 
 import java.util.UUID;
 import mage.MageInt;
-import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.common.AttacksTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
-import mage.abilities.effects.ReplacementEffectImpl;
-import mage.cards.Card;
-import mage.cards.Cards;
-import mage.constants.*;
+import mage.abilities.effects.common.replacement.ThatSpellGraveyardExileReplacementEffect;
 import mage.abilities.keyword.FlyingAbility;
+import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
+import mage.constants.CardType;
+import mage.constants.ComparisonType;
+import mage.constants.Outcome;
+import mage.constants.SubType;
 import mage.filter.FilterCard;
 import mage.filter.common.FilterInstantOrSorceryCard;
 import mage.filter.predicate.mageobject.ManaValuePredicate;
 import mage.game.Game;
-import mage.game.events.GameEvent;
-import mage.game.events.ZoneChangeEvent;
 import mage.players.Player;
-import mage.target.Target;
-import mage.target.common.TargetCardInYourGraveyard;
+import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
 
 /**
  *
- * @author Jmlundeen
+ * @author Jmlundeen, JayDi85
  */
 public final class DivinerOfMist extends CardImpl {
 
@@ -41,9 +40,7 @@ public final class DivinerOfMist extends CardImpl {
         this.addAbility(FlyingAbility.getInstance());
 
         // Whenever this creature attacks, mill four cards. You may cast an instant or sorcery spell from your graveyard with mana value 4 or less without paying its mana cost. If that spell would be put into your graveyard, exile it instead.
-        Ability ability = new AttacksTriggeredAbility(new DivinerOfMistEffect());
-        ability.addEffect(new DivinerOfMistReplacementEffect());
-        this.addAbility(ability);
+        this.addAbility(new AttacksTriggeredAbility(new DivinerOfMistEffect()));
     }
 
     private DivinerOfMist(final DivinerOfMist card) {
@@ -58,9 +55,17 @@ public final class DivinerOfMist extends CardImpl {
 
 class DivinerOfMistEffect extends OneShotEffect {
 
+    private static final FilterCard filter = new FilterInstantOrSorceryCard();
+
+    static {
+        filter.add(new ManaValuePredicate(ComparisonType.OR_LESS, 4));
+    }
+
     public DivinerOfMistEffect() {
         super(Outcome.PlayForFree);
-        staticText = "mill four cards. You may cast an instant or sorcery spell from your graveyard with mana value 4 or less without paying its mana cost";
+        staticText = "mill four cards. You may cast an instant or sorcery spell from your graveyard " +
+                "with mana value 4 or less without paying its mana cost. " +
+                "If that spell would be put into your graveyard, exile it instead";
     }
 
     protected DivinerOfMistEffect(final DivinerOfMistEffect effect) {
@@ -78,71 +83,26 @@ class DivinerOfMistEffect extends OneShotEffect {
         if (controller == null) {
             return false;
         }
-        Cards milledCards = controller.millCards(4, source, game);
-        boolean hasTarget = controller.getGraveyard().getCards(game)
-                .stream()
-                .anyMatch(card -> card.getManaValue() <= 4 && card.isInstantOrSorcery(game));
-        if (!hasTarget) {
-            return true;
-        }
-        FilterCard filter = new FilterInstantOrSorceryCard();
-        filter.add(new ManaValuePredicate(ComparisonType.OR_LESS, 4));
-        Target target = new TargetCardInYourGraveyard(filter);
-        target.withNotTarget(true);
-        controller.chooseTarget(Outcome.PlayForFree, target, source, game);
-        Card card = game.getCard(target.getFirstTarget());
-        if (card != null) {
-            card = card.getMainCard();
-            game.getState().setValue("DivinerOfMist", new MageObjectReference(card, game));
-            return CardUtil.castSpellWithAttributesForFree(controller, source, game, card, filter);
-        }
+        controller.millCards(4, source, game);
+        CardUtil.castSpellWithAttributesForFree(
+                controller, source, game, new CardsImpl(controller.getGraveyard()),
+                filter, DivinerOfMistTracker.instance
+        );
         return true;
     }
 }
 
-class DivinerOfMistReplacementEffect extends ReplacementEffectImpl {
+enum DivinerOfMistTracker implements CardUtil.SpellCastTracker {
+    instance;
 
-    public DivinerOfMistReplacementEffect() {
-        super(Duration.EndOfGame, Outcome.Exile);
-        staticText = "If that spell would be put into your graveyard, exile it instead.";
-    }
-
-    protected DivinerOfMistReplacementEffect(final DivinerOfMistReplacementEffect effect) {
-        super(effect);
+    @Override
+    public boolean checkCard(Card card, Game game) {
+        return true;
     }
 
     @Override
-    public DivinerOfMistReplacementEffect copy() {
-        return new DivinerOfMistReplacementEffect(this);
-    }
-
-    @Override
-    public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        Player controller = game.getPlayer(source.getControllerId());
-        if (controller != null) {
-            MageObjectReference card = (MageObjectReference) game.getState().getValue("DivinerOfMist");
-            if (card != null) {
-                ((ZoneChangeEvent) event).setToZone(Zone.EXILED);
-            }
-        }
-        return false;
-    }
-
-    @Override
-    public boolean checksEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.ZONE_CHANGE;
-    }
-
-    @Override
-    public boolean applies(GameEvent event, Ability source, Game game) {
-        if (Zone.GRAVEYARD == ((ZoneChangeEvent) event).getToZone()) {
-            Card eventCard = game.getCard(event.getSourceId());
-            MageObjectReference cardMor = (MageObjectReference) game.getState().getValue("DivinerOfMist");
-            if (eventCard != null && cardMor != null) {
-                int zcc = eventCard.getZoneChangeCounter(game);
-                return eventCard.getId().equals(cardMor.getSourceId()) && zcc == (cardMor.getZoneChangeCounter() + 1);
-            }
-        }
-        return false;
+    public void addCard(Card card, Ability source, Game game) {
+        game.addEffect(new ThatSpellGraveyardExileReplacementEffect(true)
+                .setTargetPointer(new FixedTarget(card, game)), source);
     }
 }

@@ -26,6 +26,7 @@ public class Modern extends Constructed {
         banned.add("Amped Raptor");
         banned.add("Ancient Den");
         banned.add("Arcum's Astrolabe");
+        banned.add("Basking Broodscale");
         banned.add("Birthing Pod");
         banned.add("Blazing Shoal");
         banned.add("Bridge from Below");
@@ -49,6 +50,7 @@ public class Modern extends Constructed {
         banned.add("Krark-Clan Ironworks");
         banned.add("Lotus Field");
         banned.add("Lurrus of the Dream-Den");
+        banned.add("Malevolent Rumble");
         banned.add("Mental Misstep");
         banned.add("Mycosynth Lattice");
         banned.add("Mystic Sanctuary");

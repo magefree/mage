@@ -8,7 +8,6 @@ import mage.abilities.condition.common.PermanentsOnTheBattlefieldCondition;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.ReturnToBattlefieldUnderOwnerControlTargetEffect;
-import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
@@ -17,7 +16,6 @@ import mage.constants.TargetController;
 import mage.filter.StaticFilters;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.game.Game;
-import mage.target.targetpointer.FixedTarget;
 
 import java.util.UUID;
 
@@ -68,10 +66,9 @@ class LifelineEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (card != null) {
+        if (!getTargetPointer().getTargets(game, source).isEmpty()) {
             Effect effect = new ReturnToBattlefieldUnderOwnerControlTargetEffect(false, false);
-            effect.setTargetPointer(new FixedTarget(card, game));
+            effect.setTargetPointer(getTargetPointer().copy());
             effect.setText("return that card to the battlefield under it's owner's control at the beginning of the next end step");
             game.addDelayedTriggeredAbility(new AtTheBeginOfNextEndStepDelayedTriggeredAbility(effect, TargetController.ANY), source);
             return true;

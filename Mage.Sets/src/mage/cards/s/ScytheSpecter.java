@@ -1,28 +1,27 @@
 package mage.cards.s;
 
 import mage.MageInt;
+import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.common.DealsCombatDamageToAPlayerTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.keyword.FlyingAbility;
-import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
-import mage.filter.FilterCard;
+import mage.constants.TargetController;
 import mage.game.Game;
 import mage.players.Player;
-import mage.target.Target;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author jeffwadsworth
+ * @author jeffwadsworth, JayDi85
  */
 public final class ScytheSpecter extends CardImpl {
 
@@ -64,50 +63,33 @@ class ScytheSpecterEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Map<UUID, Card> cardDiscarded = new HashMap<>();
-        Map<UUID, Integer> discardedCheck = new HashMap<>();
-        Integer highestCMC = 0;
-        Integer currentCMC = 0;
         Player controller = game.getPlayer(source.getControllerId());
-        if (controller != null) {
-            for (UUID playerId : game.getOpponents(controller.getId())) {
-                Player opponent = game.getPlayer(playerId);
-                if (opponent != null) {
-                    Target target = new TargetDiscard(new FilterCard(), playerId);
-                    opponent.chooseTarget(Outcome.Discard, target, source, game);
-                    Card targetCard = game.getCard(target.getFirstTarget());
-                    if (targetCard != null) {
-                        currentCMC = targetCard.getManaValue();
-                        if (highestCMC <= currentCMC) {
-                            highestCMC = currentCMC;
-                        }
-                        cardDiscarded.put(playerId, targetCard);
-                    }
-                }
-            }
-            for (UUID opponentId : cardDiscarded.keySet()) {//discard must happen simultaneously
-                Player player = game.getPlayer(opponentId);
-                if (player != null
-                        && player.discard(cardDiscarded.get(opponentId), false, source, game)) {
-                    discardedCheck.put(opponentId, 1);//note that a card was discarded
-                }
-            }
-
-            for (UUID playerId : game.getOpponents(controller.getId())) {//lose life equal to CMC
-                Card card = cardDiscarded.get(playerId);
-                if ((card != null) && (card.getManaValue() == highestCMC)) {
-                    Player opponent = game.getPlayer(playerId);
-                    if (opponent != null
-                            && discardedCheck.get(playerId) == 1) {//check that card was discarded
-                        opponent.loseLife(highestCMC, game, source, false);
-                    }
-                }
-            }
-            cardDiscarded.clear();
-            discardedCheck.clear();
+        if (controller == null) {
+            return false;
+        }
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(game, source, TargetController.OPPONENT, 1);
+        int highestCMC = discarded.values()
+                .stream()
+                .flatMap(cards -> cards.getCards(game).stream())
+                .mapToInt(MageObject::getManaValue)
+                .max()
+                .orElse(-1);
+        if (highestCMC < 0) {
             return true;
         }
-        return false;
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            boolean hasHighest = entry.getValue()
+                    .getCards(game)
+                    .stream()
+                    .anyMatch(card -> card.getManaValue() == highestCMC);
+            if (hasHighest) {
+                Player opponent = game.getPlayer(entry.getKey());
+                if (opponent != null) {
+                    opponent.loseLife(highestCMC, game, source, false);
+                }
+            }
+        }
+        return true;
     }
 
     @Override

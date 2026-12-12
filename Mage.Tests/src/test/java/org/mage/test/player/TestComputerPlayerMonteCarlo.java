@@ -1,6 +1,8 @@
 package org.mage.test.player;
 
 import mage.abilities.Ability;
+import mage.abilities.SpellAbility;
+import mage.cards.Card;
 import mage.cards.Cards;
 import mage.choices.Choice;
 import mage.constants.Outcome;
@@ -90,6 +92,15 @@ public final class TestComputerPlayerMonteCarlo extends ComputerPlayerMCTS {
             return super.rollDieResult(sides, game);
         } else {
             return testPlayerLink.rollDieResult(sides, game);
+        }
+    }
+
+    @Override
+    public SpellAbility chooseAbilityForCast(Card card, Game game, boolean noMana) {
+        if (testPlayerLink.canChooseByComputer()) {
+            return super.chooseAbilityForCast(card, game, noMana);
+        } else {
+            return testPlayerLink.chooseAbilityForCast(card, game, noMana);
         }
     }
 

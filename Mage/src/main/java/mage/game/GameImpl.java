@@ -38,8 +38,11 @@ import mage.filter.Filter;
 import mage.filter.FilterCard;
 import mage.filter.FilterPermanent;
 import mage.filter.StaticFilters;
+import mage.filter.common.FilterControlledPermanent;
 import mage.filter.common.FilterCreaturePermanent;
+import mage.filter.predicate.mageobject.MageObjectReferencePredicate;
 import mage.filter.predicate.mageobject.NamePredicate;
+import mage.filter.predicate.permanent.AttachedToPredicate;
 import mage.filter.predicate.permanent.ControllerIdPredicate;
 import mage.filter.predicate.permanent.LegendRuleAppliesPredicate;
 import mage.game.combat.Combat;
@@ -81,6 +84,7 @@ import java.io.IOException;
 import java.io.Serializable;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -108,6 +112,7 @@ public abstract class GameImpl implements Game {
     protected boolean simulation = false; // for inner simulations (game without user messages)
     protected boolean aiGame = false; // for inner simulations (ai game, debug only)
     protected boolean checkPlayableState = false; // for inner playable calculations (game without user dialogs)
+    protected boolean readOnlyMode = false; // for LKI and other snapshots, make sure no game state change
 
     protected AtomicInteger totalErrorsCount = new AtomicInteger(); // for debug only: error stats
 
@@ -134,8 +139,8 @@ public abstract class GameImpl implements Game {
     protected Map<UUID, Counters> enterWithCounters = new HashMap<>();
 
     protected GameState state;
-    private transient Stack<Integer> savedStates = new Stack<>(); // bookmarks - 0-base refs to gameStates
-    protected transient GameStates gameStates = new GameStates();
+    private transient GameStates bookmarkStates = new GameStates(); // undo/rollback bookmarks, separate from replay gameStates
+    protected transient GameStates gameStates = new GameStates(); // replay history when saveGame is enabled
 
     // game states to allow player rollback
     protected transient Map<Integer, GameState> gameStatesRollBack = new HashMap<>();
@@ -165,10 +170,17 @@ public abstract class GameImpl implements Game {
     protected transient PlayerList playerList; // auto-generated from state, don't copy
 
     // infinite loop check (temporary data, do not copy)
+    // two loops lookup:
+    // - infinite stack objects without life loosing
+    // - inifinite mana triggers without player priority (without stack)
+    private static final int MAX_STACK_OBJECTS_LOOP_COUNT = 15;
+    private static final int MAX_TRIGGERED_MANA_LOOP_COUNT = 20;
     private transient int infiniteLoopCounter; // used to check if the game is in an infinite loop
     private transient int lastNumberOfAbilitiesOnTheStack; // used to check how long no new ability was put to stack
     private transient List<Integer> lastPlayersLifes = null; // if life is going down, it's no infinite loop
     private transient final LinkedList<UUID> stackObjectsCheck = new LinkedList<>(); // used to check if different sources used the stack
+    private transient final Deque<TriggeredAbility> triggeredManaAbilitiesQueue = new ArrayDeque<>(); // queued triggered mana abilities to resolve iteratively
+    private transient boolean resolvingTriggeredManaAbilities = false;
 
     // temporary store for income concede commands, don't copy
     private final LinkedList<UUID> concedingPlayers = new LinkedList<>();
@@ -196,6 +208,7 @@ public abstract class GameImpl implements Game {
         this.aiGame = game.aiGame;
         this.simulation = game.simulation;
         this.checkPlayableState = game.checkPlayableState;
+        this.readOnlyMode = game.readOnlyMode;
 
         this.id = game.id;
         this.gameIndex = game.gameIndex;
@@ -218,9 +231,13 @@ public abstract class GameImpl implements Game {
         this.enterWithCounters = CardUtil.deepCopyObject(game.enterWithCounters);
 
         this.state = game.state.copy();
+        // bookmarkStates is not copied to game copies/simulations, so clear any stale storedBookmark pointers
+        for (Player player : this.state.getPlayers().values()) {
+            player.setStoredBookmark(-1);
+        }
         // client-server part, not need on copy/simulations:
         /*
-        this.savedStates = game.savedStates;
+        this.bookmarkStates = game.bookmarkStates;
         this.gameStates = game.gameStates;
         this.gameStatesRollBack = game.gameStatesRollBack;
         this.executingRollback = game.executingRollback;
@@ -255,6 +272,8 @@ public abstract class GameImpl implements Game {
         this.lastNumberOfAbilitiesOnTheStack = game.lastNumberOfAbilitiesOnTheStack;
         this.lastPlayersLifes = game.lastPlayersLifes;
         this.stackObjectsCheck = game.stackObjectsCheck;
+        this.triggeredManaAbilitiesQueue = game.triggeredManaAbilitiesQueue;
+        this.resolvingTriggeredManaAbilities = game.resolvingTriggeredManaAbilities;
          */
     }
 
@@ -291,6 +310,15 @@ public abstract class GameImpl implements Game {
         Game res = this.copy();
         ((GameImpl) res).simulation = true;
         ((GameImpl) res).checkPlayableState = true;
+        return res;
+    }
+
+    @Override
+    public Game createSimulationForLKI() {
+        Game res = this.copy();
+        ((GameImpl) res).simulation = true;
+        ((GameImpl) res).readOnlyMode = true;
+        res.getState().clearLeftPlayersGames();
         return res;
     }
 
@@ -859,10 +887,10 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void saveState(boolean bookmark) {
-        if (!simulation && gameStates != null) {
-            if (bookmark || saveGame) {
-                gameStates.save(state);
-            }
+        if (bookmark) {
+            bookmarkStates.save(state);
+        } else if (!simulation && saveGame && gameStates != null) {
+            gameStates.save(state);
         }
     }
 
@@ -928,10 +956,16 @@ public abstract class GameImpl implements Game {
             ThreadUtils.ensureRunInGameThread();
         }
 
+        List<UUID> leavingPlayers = new ArrayList<>();
         UUID playerId = concedingPlayers.poll();
         while (playerId != null) {
-            leave(playerId);
+            leavingPlayers.add(playerId);
             playerId = concedingPlayers.poll();
+        }
+        // 800.4i: snapshot all simultaneously leaving players before any leave() mutates the battlefield
+        rememberLeftPlayersGames(leavingPlayers);
+        for (UUID leavingId : leavingPlayers) {
+            leave(leavingId);
         }
     }
 
@@ -1003,15 +1037,11 @@ public abstract class GameImpl implements Game {
 
     @Override
     public int bookmarkState() {
-        if (!simulation) {
-            saveState(true);
-            if (logger.isTraceEnabled()) {
-                logger.trace("Bookmarking state: " + gameStates.getSize());
-            }
-            savedStates.push(gameStates.getSize() - 1);
-            return savedStates.size();
+        saveState(true);
+        if (logger.isTraceEnabled()) {
+            logger.trace("Bookmarking state: " + bookmarkStates.getSize());
         }
-        return savedStates.size();
+        return bookmarkStates.getSize();
     }
 
     /**
@@ -1032,20 +1062,21 @@ public abstract class GameImpl implements Game {
     }
 
     private GameState restoreState(int bookmark, String context, boolean keepStack) {
-        if (!simulation && !this.hasEnded()) { // if player left or game is over no undo is possible - this could lead to wrong winner
-            if (bookmark != 0) {
-                if (!savedStates.contains(bookmark - 1)) {
-                    if (!savedStates.isEmpty()) { // empty if rollback to a turn was requested before, otherwise unclear why
+        if (!this.hasEnded()) { // if player left or game is over no undo is possible - this could lead to wrong winner
+            if (bookmark > 0) {
+                if (bookmark > bookmarkStates.getSize()) {
+                    if (bookmarkStates.getSize() > 0) { // empty if rollback to a turn was requested before, otherwise unclear why
                         logger.error("It was not possible to do the requested undo operation (bookmark " + (bookmark - 1) + " does not exist) context: " + context);
-                        logger.info("Saved states: " + savedStates.toString());
+                        logger.info("Saved states size: " + bookmarkStates.getSize());
                     }
                 } else {
-                    int stateNum = savedStates.get(bookmark - 1);
+                    GameState restore = bookmarkStates.get(bookmark - 1);
                     removeBookmark(bookmark);
-                    GameState restore = gameStates.rollback(stateNum);
                     if (restore != null) {
                         state.restore(restore, keepStack);
-                        playerList.setCurrent(state.getPlayerByOrderId());
+                        if (playerList != null) {
+                            playerList.setCurrent(state.getPlayerByOrderId());
+                        }
                         return state;
                     }
                 }
@@ -1056,48 +1087,21 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void removeBookmark(int bookmark) {
-        if (!simulation) {
-            if (bookmark != 0) {
-                while (savedStates.size() > bookmark) {
-                    savedStates.pop();
-                }
-                gameStates.remove(bookmark);
-            }
-        }
-    }
-
-    @Override
-    public void removeBookmark_v2(int bookmark) {
-        if (!simulation) {
-            if (bookmark != 0) {
-                while (savedStates.size() >= bookmark) {
-                    int outdatedIndex = savedStates.pop();
-                    while (gameStates.getSize() - 1 >= outdatedIndex) {
-                        gameStates.remove(gameStates.getSize() - 1);
-                    }
-                }
-            }
+        if (bookmark > 0) {
+            bookmarkStates.remove(bookmark - 1);
         }
     }
 
     private void clearAllBookmarks() {
-        if (!simulation) {
-            while (!savedStates.isEmpty()) {
-                savedStates.pop();
-            }
-            gameStates.remove(0);
-            for (Player player : getPlayers().values()) {
-                player.setStoredBookmark(-1);
-            }
+        bookmarkStates.clear();
+        for (Player player : getPlayers().values()) {
+            player.setStoredBookmark(-1);
         }
     }
 
     @Override
     public int getSavedStateSize() {
-        if (!simulation) {
-            return savedStates.size();
-        }
-        return 0;
+        return bookmarkStates.getSize();
     }
 
     @Override
@@ -2054,7 +2058,7 @@ public abstract class GameImpl implements Game {
                 lastPlayersLifes = newLastPlayersLifes;
             }
             infiniteLoopCounter++;
-            if (infiniteLoopCounter > 15) {
+            if (infiniteLoopCounter > MAX_STACK_OBJECTS_LOOP_COUNT) {
                 Player controller = getPlayer(getControllerId(removedStackObjectSourceId));
                 if (controller != null) {
                     for (UUID playerId : getState().getPlayersInRange(controller.getId(), this)) {
@@ -2104,6 +2108,9 @@ public abstract class GameImpl implements Game {
 
     @Override
     public synchronized void applyEffects() {
+        if (this.readOnlyMode) {
+            throw new IllegalStateException("Wrong code usage: can't call applyEffects in read-only mode (LKI snapshot)");
+        }
         state.applyEffects(this);
     }
 
@@ -2314,15 +2321,24 @@ public abstract class GameImpl implements Game {
             return;
         }
         if (ability instanceof TriggeredManaAbility || ability instanceof DelayedTriggeredManaAbility) {
+            if (hasEnded()) {
+                return; // fast exit from infinite loop
+            }
+            Player controller = getPlayer(ability.getControllerId());
+            if (controller == null || !controller.isInGame()) {
+                return;
+            }
             // 20110715 - 605.4
             // 605.4a  A triggered mana ability doesn’t go on the stack, so it can’t be targeted,
             // countered, or otherwise responded to. Rather, it resolves immediately after the mana
             // ability that triggered it, without waiting for priority.
-            Ability manaAbility = ability.copy();
+            TriggeredAbility manaAbility = ability.copy();
             manaAbility.initSourceObjectZoneChangeCounter(this, false);
-            if (manaAbility.activate(this, false)) {
-                manaAbility.resolve(this);
+            triggeredManaAbilitiesQueue.addLast(manaAbility);
+            if (resolvingTriggeredManaAbilities) {
+                return;
             }
+            resolveTriggeredManaAbilities();
         } else {
             TriggeredAbility newAbility = ability.copy();
             newAbility.newId();
@@ -2372,6 +2388,74 @@ public abstract class GameImpl implements Game {
 
             // original code
             state.addTriggeredAbility(newAbility);
+        }
+    }
+
+    private void resolveTriggeredManaAbilities() {
+        resolvingTriggeredManaAbilities = true;
+        try {
+            // resolve next trigger
+            TriggeredAbility firstAbility = triggeredManaAbilitiesQueue.pollFirst();
+            if (firstAbility == null) {
+                return;
+            }
+            if (firstAbility.activate(this, false)) {
+                firstAbility.resolve(this);
+            }
+            if (triggeredManaAbilitiesQueue.isEmpty()) {
+                return;
+            }
+
+            // infinite loop checking with mana triggers
+            Map<String, Integer> triggerCounts = new HashMap<>();
+            Set<UUID> loopingControllers = new LinkedHashSet<>();
+            boolean hasOptionalRepeatingAbility = false;
+            triggerCounts.put(firstAbility.getSourceId() + ":" + firstAbility.getOriginalId(), 1);
+            while (!triggeredManaAbilitiesQueue.isEmpty()) {
+                if (hasEnded()) {
+                    break;
+                }
+                TriggeredAbility manaAbility = triggeredManaAbilitiesQueue.pollFirst();
+                Player controller = getPlayer(manaAbility.getControllerId());
+                if (controller == null || !controller.isInGame()) {
+                    continue; // ignore triggers from leaved players
+                }
+                String triggerKey = manaAbility.getSourceId() + ":" + manaAbility.getOriginalId();
+                int count = triggerCounts.merge(triggerKey, 1, Integer::sum);
+                if (count > 1) {
+                    loopingControllers.add(manaAbility.getControllerId());
+                    if (manaAbility.isOptional()) {
+                        hasOptionalRepeatingAbility = true; // optional trigger is not infinite, so do not stop with it
+                    }
+                    if (!hasOptionalRepeatingAbility && count > MAX_TRIGGERED_MANA_LOOP_COUNT) {
+                        // 104.4b
+                        // If a game that’s not using the limited range of influence option (including a two-player game)
+                        // somehow enters a “loop” of mandatory actions, repeating a sequence of events with no way to stop,
+                        // the game is a draw. Loops that contain an optional action don’t result in a draw.
+                        //
+                        // 104.4f
+                        // In a multiplayer game using the limited range of influence option, if the game somehow enters a
+                        // “loop” of mandatory actions, repeating a sequence of events with no way to stop, the game is a
+                        // draw for each player who controls an object that’s involved in that loop, as well as for each
+                        // player within the range of influence of any of those players. Only those players leave the game;
+                        // the game continues for all other players.
+                        //
+                        // 733.4.
+                        // If a loop contains only mandatory actions, the game is a draw. (See rules 104.4b and 104.4f.)
+                        informPlayers("Infinite loop of mandatory triggered mana abilities detected. The game is a draw.");
+                        for (UUID loopControllerId : loopingControllers) {
+                            setDraw(loopControllerId);
+                        }
+                        break;
+                    }
+                }
+                if (manaAbility.activate(this, false)) {
+                    manaAbility.resolve(this);
+                }
+            }
+        } finally {
+            triggeredManaAbilitiesQueue.clear();
+            resolvingTriggeredManaAbilities = false;
         }
     }
 
@@ -2504,9 +2588,11 @@ public abstract class GameImpl implements Game {
      * trigger. Then the player who would have received priority does so.
      */
     protected boolean checkStateBasedActions() {
-        boolean somethingHappened = false;
+        AtomicBoolean somethingHappened = new AtomicBoolean(false);
 
         //20091005 - 704.5a/704.5b/704.5c
+        List<Player> losingPlayers = new ArrayList<>();
+        Map<UUID, String> lostReasons = new LinkedHashMap<>();
         for (Player player : state.getPlayers().values()) {
             if (!player.hasLost()) {
                 String lostReason = "";
@@ -2519,10 +2605,19 @@ public abstract class GameImpl implements Game {
                 if (player.getCountersCount(CounterType.POISON) >= 10) {
                     lostReason = "to having 10 or more poison counters";
                 }
-                if (!lostReason.isEmpty() && player.lost(this)) {
-                    this.informPlayers(player.getLogName() + " lost the game due " + lostReason);
+                if (!lostReason.isEmpty() && player.canLose(this)) {
+                    losingPlayers.add(player);
+                    lostReasons.put(player.getId(), lostReason);
                 }
             }
+        }
+        // 704.3 / 800.4i: snapshot all simultaneously losing players before any leave() mutates the battlefield
+        if (!losingPlayers.isEmpty()) {
+            rememberLeftPlayersGames(losingPlayers.stream().map(Player::getId).collect(Collectors.toList()));
+        }
+        for (Player player : losingPlayers) {
+            player.lostForced(this);
+            this.informPlayers(player.getLogName() + " lost the game due " + lostReasons.get(player.getId()));
         }
 
         // If a Dungeon is on its last room and is not the source of any triggered abilities, it is removed
@@ -2550,7 +2645,7 @@ public abstract class GameImpl implements Game {
         }
         for (Dungeon dungeon : dungeonsToRemove) {
             this.removeDungeon(dungeon);
-            somethingHappened = true;
+            somethingHappened.set(true);
         }
 
         // If a commander is in a graveyard or in exile and that card was put into that zone
@@ -2590,7 +2685,7 @@ public abstract class GameImpl implements Game {
                 continue;
             }
             player.moveCards(toMove, Zone.COMMAND, null, this);
-            somethingHappened = true;
+            somethingHappened.set(true);
         }
 
         // 704.5e
@@ -2708,7 +2803,7 @@ public abstract class GameImpl implements Game {
                 //20091005 - 704.5f
                 if (perm.getToughness().getValue() <= 0) {
                     if (movePermanentToGraveyardWithInfo(perm, "SBA: creature has toughness 0 or less")) {
-                        somethingHappened = true;
+                        somethingHappened.set(true);
                         continue;
                     }
                 } //20091005 - 704.5g/704.5h
@@ -2724,7 +2819,7 @@ public abstract class GameImpl implements Game {
                             Math.max(perm.getPower().getValue(), 1) : perm.getToughness().getValue();
                     if (lethalDamageThreshold <= perm.getDamage() || perm.isDeathtouched()) {
                         if (perm.destroy(null, this, false)) {
-                            somethingHappened = true;
+                            somethingHappened.set(true);
                             continue;
                         }
                     }
@@ -2738,7 +2833,7 @@ public abstract class GameImpl implements Game {
                         if (paired != null && paired.getPairedMOR() != null) {
                             paired.setUnpaired();
                         }
-                        somethingHappened = true;
+                        somethingHappened.set(true);
                     }
                 }
                 if (perm.getBandedCards() != null && !perm.getBandedCards().isEmpty()) {
@@ -2749,7 +2844,7 @@ public abstract class GameImpl implements Game {
                             if (banded != null && banded.getBandedCards().contains(perm.getId())) {
                                 banded.removeBandedCard(perm.getId());
                             }
-                            somethingHappened = true;
+                            somethingHappened.set(true);
                         }
                     }
                 }
@@ -2760,7 +2855,7 @@ public abstract class GameImpl implements Game {
                 if (paired != null) {
                     paired.setUnpaired();
                 }
-                somethingHappened = true;
+                somethingHappened.set(true);
             } else if (perm.getBandedCards() != null && !perm.getBandedCards().isEmpty()) {
                 perm.clearBandedCards();
                 for (UUID bandedId : perm.getBandedCards()) {
@@ -2768,7 +2863,7 @@ public abstract class GameImpl implements Game {
                     if (banded != null) {
                         banded.removeBandedCard(perm.getId());
                     }
-                    somethingHappened = true;
+                    somethingHappened.set(true);
                 }
             }
             if (perm.isPlaneswalker(this)) {
@@ -2776,7 +2871,7 @@ public abstract class GameImpl implements Game {
                 if (perm.getCounters(this).getCount(CounterType.LOYALTY) == 0
                         && perm.zeroLoyaltyRuleApplies()) {
                     if (movePermanentToGraveyardWithInfo(perm, "SBA: planeswalker has loyalty 0")) {
-                        somethingHappened = true;
+                        somethingHappened.set(true);
                         continue;
                     }
                 }
@@ -2789,7 +2884,7 @@ public abstract class GameImpl implements Game {
                 if (perm.getAttachedTo() == null) {
                     if (!perm.isCreature(this) && !perm.getAbilities(this).containsClass(BestowAbility.class)) {
                         if (movePermanentToGraveyardWithInfo(perm, "SBA: aura can be attached to creature only")) {
-                            somethingHappened = true;
+                            somethingHappened.set(true);
                         }
                     }
                 } else {
@@ -2823,7 +2918,7 @@ public abstract class GameImpl implements Game {
                                     perm.unattach(this); // TODO: add reason to the log?
                                     fireEvent(new UnattachedEvent(wasAttachedTo, perm.getId(), perm, null));
                                 } else if (movePermanentToGraveyardWithInfo(perm, "SBA: aura doesn't attached")) {
-                                    somethingHappened = true;
+                                    somethingHappened.set(true);
                                 }
                             } else {
                                 Filter auraFilter = spellAbility.getTargets().get(0).getFilter();
@@ -2835,7 +2930,7 @@ public abstract class GameImpl implements Game {
                                             perm.unattach(this);
                                             fireEvent(new UnattachedEvent(wasAttachedTo, perm.getId(), perm, null));
                                         } else if (movePermanentToGraveyardWithInfo(perm, "SBA: aura can't be attached to that permanent")) {
-                                            somethingHappened = true;
+                                            somethingHappened.set(true);
                                         }
                                     }
                                 } else if (!auraFilter.match(attachedTo, this) || attachedTo.cantBeAttachedBy(perm, null, this, true)) {
@@ -2845,7 +2940,7 @@ public abstract class GameImpl implements Game {
                                         perm.unattach(this);
                                         fireEvent(new UnattachedEvent(wasAttachedTo, perm.getId(), perm, null));
                                     } else if (movePermanentToGraveyardWithInfo(perm, "SBA: aura can't be attached to that permanent")) {
-                                        somethingHappened = true;
+                                        somethingHappened.set(true);
                                     }
                                 }
                             }
@@ -2853,25 +2948,26 @@ public abstract class GameImpl implements Game {
                             Player attachedToPlayer = getPlayer(perm.getAttachedTo());
                             if (attachedToPlayer == null || attachedToPlayer.hasLost()) {
                                 if (movePermanentToGraveyardWithInfo(perm, "SBA: aura doesn't attached to that player")) {
-                                    somethingHappened = true;
+                                    somethingHappened.set(true);
                                 }
                             } else {
                                 Filter auraFilter = spellAbility.getTargets().get(0).getFilter();
                                 if (!auraFilter.match(attachedToPlayer, this) || attachedToPlayer.hasProtectionFrom(perm, this)) {
                                     if (movePermanentToGraveyardWithInfo(perm, "SBA: aura can't be attached to player")) {
-                                        somethingHappened = true;
+                                        somethingHappened.set(true);
                                     }
                                 }
                             }
                         } else if (target instanceof TargetCard) {
                             Card attachedTo = getCard(perm.getAttachedTo());
                             if (attachedTo == null
+                                    || !attachedTo.getAttachments(this).contains(perm.getId())
                                     || !(spellAbility.getTargets().get(0)).canTarget(perm.getControllerId(), perm.getAttachedTo(), spellAbility, this)) {
                                 if (movePermanentToGraveyardWithInfo(perm, "SBA: aura can't be attached to that card")) {
                                     if (attachedTo != null) {
                                         attachedTo.removeAttachment(perm.getId(), null, this);
                                     }
-                                    somethingHappened = true;
+                                    somethingHappened.set(true);
                                 }
                             }
                         }
@@ -2913,7 +3009,7 @@ public abstract class GameImpl implements Game {
                 if (sacSaga) {
                     // After the last chapter ability has left the stack, you'll sacrifice the Saga
                     perm.sacrifice(null, this); // TODO: add reason to the logs?
-                    somethingHappened = true;
+                    somethingHappened.set(true);
                 }
             }
 
@@ -2934,7 +3030,7 @@ public abstract class GameImpl implements Game {
                         .map(Ability::getSourceId)
                         .noneMatch(perm.getId()::equals)) {
                     if (movePermanentToGraveyardWithInfo(perm, "SBA: battle with 0 defense")) {
-                        somethingHappened = true;
+                        somethingHappened.set(true);
                     }
                 } else if (this
                         .getCombat()
@@ -2950,7 +3046,7 @@ public abstract class GameImpl implements Game {
                         logger.error("Something wrong, battle without protector: " + perm + ", " + this);
                         movePermanentToGraveyardWithInfo(perm, "SBA: something wrong, battle wthout protector");
                     }
-                    somethingHappened = true;
+                    somethingHappened.set(true);
                 }
             }
 
@@ -2977,7 +3073,7 @@ public abstract class GameImpl implements Game {
                         fireEvent(new UnattachedEvent(wasAttachedTo, perm.getId(), perm, null));
                     } else if (!attachedTo.isCreature(this) || attachedTo.hasProtectionFrom(perm, this)) {
                         if (attachedTo.removeAttachment(perm.getId(), null, this)) {
-                            somethingHappened = true;
+                            somethingHappened.set(true);
                         }
                     }
                 }
@@ -2989,7 +3085,7 @@ public abstract class GameImpl implements Game {
                         perm.attachTo(null, null, this);
                     } else if (!land.isLand(this) || land.hasProtectionFrom(perm, this)) {
                         if (land.removeAttachment(perm.getId(), null, this)) {
-                            somethingHappened = true;
+                            somethingHappened.set(true);
                         }
                     }
                 }
@@ -3010,7 +3106,7 @@ public abstract class GameImpl implements Game {
                         continue;
                     }
                     if (perm.removeAttachment(attachment.getId(), null, this)) {
-                        somethingHappened = true;
+                        somethingHappened.set(true);
                         break;
                     }
                 }
@@ -3034,7 +3130,7 @@ public abstract class GameImpl implements Game {
                     int count = perm.getCounters(this).getCount(counterAbility.getCounterType());
                     if (count > counterAbility.getAmount()) {
                         perm.removeCounters(counterAbility.getCounterType().getName(), count - counterAbility.getAmount(), counterAbility, this);
-                        somethingHappened = true;
+                        somethingHappened.set(true);
                     }
                 }
             }
@@ -3107,34 +3203,61 @@ public abstract class GameImpl implements Game {
                     if (newestPermanentControllerRange.contains(permanent.getControllerId())
                             && !Objects.equals(newestPermanent, permanent)) {
                         movePermanentToGraveyardWithInfo(permanent, "SBA: world rule to keep only one");
-                        somethingHappened = true;
+                        somethingHappened.set(true);
                     }
                 }
             }
         }
 
-        if (!roleMap.isEmpty()) {
-            List<Set<Permanent>> rolesToHandle = roleMap.values()
-                    .stream()
-                    .map(Map::values)
-                    .flatMap(Collection::stream)
-                    .filter(s -> s.size() > 1)
-                    .collect(Collectors.toList());
-            if (!rolesToHandle.isEmpty()) {
-                for (Set<Permanent> roleSet : rolesToHandle) {
-                    int newest = roleSet
-                            .stream()
-                            .mapToInt(Permanent::getCreateOrder)
-                            .max()
-                            .orElse(-1);
-                    roleSet.removeIf(permanent -> permanent.getCreateOrder() == newest);
-                    for (Permanent permanent : roleSet) {
-                        movePermanentToGraveyardWithInfo(permanent, "SBA: role rule to keep only one");
-                        somethingHappened = true;
+        // creatures may have more than one Role attached to them if each Role is controlled by a different player
+        for (final Map.Entry<UUID, Map<UUID, Set<Permanent>>> controllerRoles : roleMap.entrySet()) {
+            for (final Map.Entry<UUID, Set<Permanent>> permanentRoles : controllerRoles.getValue().entrySet()) {
+                if (!permanentRoles.getValue().isEmpty()) {
+                    // remove all roles older than the newest one
+                    final int newest = permanentRoles.getValue().stream().mapToInt(Permanent::getCreateOrder).max().orElse(-1);
+                    permanentRoles.getValue().stream()
+                        .filter(permanent -> permanent.getCreateOrder() < newest)
+                        .forEach(permanent -> {
+                            this.movePermanentToGraveyardWithInfo(permanent, "SBA: role rule to keep only newest");
+                            somethingHappened.set(true);
+                        });
+                    permanentRoles.getValue()
+                        .removeIf(permanent -> permanent.getCreateOrder() < newest);
+
+                    // any remaining roles must have been created at the same time
+                    // Ruling (2023-09-01): If two or more Roles controlled by the same player become attached to a permanent at the
+                    // same time (perhaps due to an effect such as that of Doubling Season), that player chooses which one to keep
+                    // and which are put into their owners' graveyards.
+                    if (permanentRoles.getValue().size() > 1) {
+                        final Player controller = this.getPlayer(controllerRoles.getKey());
+                        if (controller == null) {
+                            continue;
+                        }
+                        final Permanent attachedTo = this.getPermanent(permanentRoles.getKey());
+                        if (attachedTo == null) {
+                            continue;
+                        }
+                        final FilterPermanent filter = new FilterControlledPermanent("Role attached to " + attachedTo.getName());
+                        final FilterPermanent subfilter = new FilterPermanent();
+                        subfilter.add(new MageObjectReferencePredicate(attachedTo, this));
+                        filter.add(new AttachedToPredicate(subfilter));
+                        filter.add(SubType.ROLE.getPredicate());
+                        final Target targetRoleToKeep = new TargetPermanent(filter)
+                            .withNotTarget(true).withTargetName("Role to keep attached to " + attachedTo.getName() + "?");
+                        controller.choose(Outcome.Benefit, targetRoleToKeep, null, this);
+                        permanentRoles.getValue().stream()
+                            .filter(permanent -> !targetRoleToKeep.getTargets().contains(permanent.getId()))
+                            .forEach(permanent -> {
+                                this.movePermanentToGraveyardWithInfo(permanent, "SBA: role rule to keep only one");
+                                somethingHappened.set(true);
+                            });
+                        permanentRoles.getValue()
+                            .removeIf(permanent -> !targetRoleToKeep.getTargets().contains(permanent.getId()));
                     }
                 }
             }
         }
+
 
         // Daybound/Nightbound permanents should be transformed according to day/night
         // This is not a state-based action but it's unclear where else to put it
@@ -3143,13 +3266,13 @@ public abstract class GameImpl implements Game {
                 if ((permanent.getAbilities(this).containsClass(DayboundAbility.class) && !state.isDaytime())
                         || (permanent.getAbilities(this).containsClass(NightboundAbility.class) && state.isDaytime())) {
                     // TODO: add transform reason?
-                    somethingHappened = permanent.transform(null, this, true) || somethingHappened;
+                    somethingHappened.set(permanent.transform(null, this, true) || somethingHappened.get());
                 }
             }
         }
 
         //TODO: implement the rest
-        return somethingHappened;
+        return somethingHappened.get();
     }
 
     private boolean movePermanentToGraveyardWithInfo(Permanent permanent, String reason) {
@@ -3489,6 +3612,7 @@ public abstract class GameImpl implements Game {
             return;
         }
         logger.debug("Start leave game: " + player.getName());
+        rememberLeftPlayersGames(Collections.singletonList(playerId));
         player.leave();
         if (checkIfGameIsOver()) {
             // no need to remove objects if only one player is left so the game is over
@@ -3507,6 +3631,11 @@ public abstract class GameImpl implements Game {
                         Player attachedToPlayer = getPlayer(perm.getAttachedTo());
                         if (attachedToPlayer != null) {
                             attachedToPlayer.removeAttachment(perm, null, this);
+                        } else {
+                            Card attachedToCard = getCard(perm.getAttachedTo());
+                            if (attachedToCard != null) {
+                                attachedToCard.removeAttachment(perm.getId(), null, this);
+                            }
                         }
                     }
                 }
@@ -3728,7 +3857,7 @@ public abstract class GameImpl implements Game {
     private void readObject(java.io.ObjectInputStream in) throws IOException, ClassNotFoundException {
         //initialize transient objects during deserialization
         in.defaultReadObject();
-        savedStates = new Stack<>();
+        bookmarkStates = new GameStates();
         tableEventSource = new TableEventSource();
         playerQueryEventSource = new PlayerQueryEventSource();
         gameStates = new GameStates();
@@ -3806,6 +3935,50 @@ public abstract class GameImpl implements Game {
     }
 
     /**
+     * 800.4i: Capture a single read-only Game snapshot for players about to leave the game simultaneously.
+     * Skips copying when at most one player would remain in the game (game ends immediately).
+     */
+    protected void rememberLeftPlayersGames(Collection<UUID> leavingPlayerIds) {
+        List<UUID> toSnapshot = new ArrayList<>();
+        for (UUID leavingId : leavingPlayerIds) {
+            if (leavingId == null || state.hasLeftPlayerGame(leavingId)) {
+                continue;
+            }
+            Player leavingPlayer = getPlayer(leavingId);
+            if (leavingPlayer != null && !leavingPlayer.hasLeft()) {
+                toSnapshot.add(leavingId);
+            }
+        }
+        if (toSnapshot.isEmpty()) {
+            return;
+        }
+        long remainingPlayers = state.getPlayers().values().stream()
+                .filter(p -> !p.hasLeft() && !toSnapshot.contains(p.getId()))
+                .count();
+        if (remainingPlayers <= 1) {
+            return;
+        }
+        Game snapshot = this.createSimulationForLKI();
+        for (UUID leavingId : toSnapshot) {
+            state.setLeftPlayerGame(leavingId, snapshot);
+        }
+    }
+
+    @Override
+    public Game getGameOrLKI(UUID playerId) {
+        if (playerId != null) {
+            Player player = getPlayer(playerId);
+            if (player != null && player.hasLeft()) {
+                Game lkiGame = state.getLeftPlayerGame(playerId);
+                if (lkiGame != null) {
+                    return lkiGame;
+                }
+            }
+        }
+        return this;
+    }
+
+    /**
      * Remembers object state to be used as Last Known Information.
      *
      * @param zone
@@ -3856,6 +4029,13 @@ public abstract class GameImpl implements Game {
     public void resetShortLivingLKI() {
         lkiShortLiving.clear();
         targetedMap.clear();
+
+        // etb counters can be setup by enterWithCounters, but it must be cleanup after good/bad move
+        // TODO: remove after etb with counter rework and combined for cards/tokens inside ZoneChangeInfo.Battlefield, see #10786
+        if (getPermanentsEntering().isEmpty()) {
+            // make sure not inside a batch entering, e.g. Devour
+            enterWithCounters.clear();
+        }
     }
 
     @Override
@@ -4189,8 +4369,7 @@ public abstract class GameImpl implements Game {
             state.restoreForRollBack(restore);
             playerList.setCurrent(state.getPlayerByOrderId());
             // Reset temporary created bookmarks because no longer valid after rollback
-            savedStates.clear();
-            gameStates.clear();
+            clearAllBookmarks();
             // because restore uses the objects without copy each copy the state again
             gameStatesRollBack.put(getTurnNum(), state.copy());
 
@@ -4235,16 +4414,17 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void setEnterWithCounters(UUID sourceId, Counters counters) {
+        UUID key = CardUtil.getMainCardId(this, sourceId);
         if (counters == null) {
-            enterWithCounters.remove(sourceId);
+            enterWithCounters.remove(key);
             return;
         }
-        enterWithCounters.put(sourceId, counters);
+        enterWithCounters.put(key, counters);
     }
 
     @Override
     public Counters getEnterWithCounters(UUID sourceId) {
-        return enterWithCounters.get(sourceId);
+        return enterWithCounters.get(CardUtil.getMainCardId(this, sourceId));
     }
 
     private Map<String, Serializable> addMessageToOptions(MessageToClient message, Map<String, Serializable> options) {

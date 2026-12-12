@@ -79,13 +79,17 @@ public class GameEvent implements Serializable {
         EXPLORE, EXPLORED, // targetId is exploring permanent, playerId is its controller
         CONNIVE, CONNIVED, // targetId is conniving permanent, playerId is its controller
         ECHO_PAID,
-        MIRACLE_CARD_REVEALED,
         /* MADNESS_CARD_EXILED,
          targetId    id of the card with madness
          sourceId    original id of the madness ability
          playerId    controller of the card
          */
         MADNESS_CARD_EXILED,
+        /* MADNESS_CARD_PUT_INTO_GRAVEYARD,
+         targetId    id of the card with madness that wasn't cast
+         playerId    owner of the card
+         */
+        MADNESS_CARD_PUT_INTO_GRAVEYARD,
         INVESTIGATED, // playerId is the player who investigated
         KICKED,
         /* DISCARD_CARD

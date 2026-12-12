@@ -8,7 +8,7 @@ import mage.abilities.common.delayed.WhenTargetDiesDelayedTriggeredAbility;
 import mage.abilities.costs.common.ExileSourceCost;
 import mage.abilities.effects.ReplacementEffectImpl;
 import mage.abilities.effects.common.CreateDelayedTriggeredAbilityEffect;
-import mage.abilities.effects.common.ReturnFromGraveyardToBattlefieldTargetEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderOwnerControlTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
@@ -52,8 +52,7 @@ public final class MeliraTheLivingCure extends CardImpl {
         // Exile Melira, the Living Cure: Choose another target creature or artifact. When it's put into a graveyard this turn, return that card to the battlefield under its owner's control.
         Ability ability = new SimpleActivatedAbility(new CreateDelayedTriggeredAbilityEffect(
                 new WhenTargetDiesDelayedTriggeredAbility(
-                        new ReturnFromGraveyardToBattlefieldTargetEffect()
-                                .setText("return that card to the battlefield under its owner's control"),
+                        new ReturnToBattlefieldUnderOwnerControlTargetEffect(false, false),
                         SetTargetPointer.CARD
                 ).setTriggerPhrase("Choose another target creature or artifact. " +
                         "When it's put into a graveyard this turn, ")

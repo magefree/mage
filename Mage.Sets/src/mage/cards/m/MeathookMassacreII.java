@@ -10,7 +10,6 @@ import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DoIfCostPaid;
 import mage.abilities.effects.common.ReturnFromGraveyardToBattlefieldWithCounterTargetEffect;
 import mage.abilities.effects.common.SacrificeAllEffect;
-import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
@@ -19,8 +18,8 @@ import mage.constants.SuperType;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.target.targetpointer.FixedTarget;
 
 import java.util.UUID;
 
@@ -83,7 +82,11 @@ class MeathookMassacreIIEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Player player = getTargetPointer().getControllerOfFirstTargetOrLKI(game, source);
+        Permanent permanent = (Permanent) getValue("creatureDied");
+        if (permanent == null) {
+            return false;
+        }
+        Player player = game.getPlayer(permanent.getControllerId());
         if (player == null) {
             return false;
         }
@@ -96,13 +99,12 @@ class MeathookMassacreIIEffect extends OneShotEffect {
             return true;
         }
 
-        // If a token died, card will be null and nothing will be returned to the battlefield
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (card == null) {
+        // If a token died or the card left the graveyard, nothing will be returned to the battlefield
+        if (getTargetPointer().getTargets(game, source).isEmpty()) {
             return true;
         }
         new ReturnFromGraveyardToBattlefieldWithCounterTargetEffect(CounterType.FINALITY.createInstance())
-                .setTargetPointer(new FixedTarget(card, game))
+                .setTargetPointer(getTargetPointer().copy())
                 .apply(game, source);
         return true;
     }

@@ -30,7 +30,7 @@ public final class GreenSunsZenith extends CardImpl {
         this.getSpellAbility().addEffect(new SearchLibraryWithLessCMCPutInPlayEffect(filter));
 
         // Shuffle Green Sun's Zenith into its owner's library.
-        this.getSpellAbility().addEffect(ShuffleSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ShuffleSpellEffect());
     }
 
     private GreenSunsZenith(final GreenSunsZenith card) {

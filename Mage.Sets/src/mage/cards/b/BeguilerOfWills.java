@@ -68,7 +68,7 @@ class BeguilerOfWillsTarget extends TargetPermanent {
     @Override
     public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         Permanent permanent = game.getPermanent(id);
-        int count = game.getBattlefield().countAll(this.filter, source.getControllerId(), game);
+        int count = game.getBattlefield().countAll(this.filter, playerId, game);
 
         if (permanent != null && permanent.getPower().getValue() <= count) {
             return super.canTarget(playerId, id, source, game);

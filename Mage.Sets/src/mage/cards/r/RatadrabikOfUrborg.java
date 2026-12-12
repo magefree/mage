@@ -60,7 +60,7 @@ public final class RatadrabikOfUrborg extends CardImpl {
 
         // Whenever another legendary creature you control dies, create a token that's a copy of that creature,
         // except it's not legendary and it's a 2/2 black Zombie in addition to its other colors and types.
-        this.addAbility(new DiesCreatureTriggeredAbility(new RatadrabikOfUrborgEffect(),false, filter2, true));
+        this.addAbility(new DiesCreatureTriggeredAbility(new RatadrabikOfUrborgEffect(), false, filter2, SetTargetPointer.PERMANENT));
 
     }
 

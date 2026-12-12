@@ -34,7 +34,13 @@ public class ReturnToBattlefieldAttachedEffect extends OneShotEffect {
         Card aura = game.getCard(source.getSourceId());
         if (controller == null
                 || creature == null
-                || aura == null || game.getState().getZone(aura.getId()) != Zone.GRAVEYARD) {
+                || aura == null
+                || game.getState().getZone(aura.getId()) != Zone.GRAVEYARD) {
+            return false;
+        }
+        int zcc = aura.getZoneChangeCounter(game);
+        if (zcc != source.getStackMomentSourceZCC()
+                && zcc != source.getStackMomentSourceZCC() + 1) {
             return false;
         }
 

@@ -34,6 +34,7 @@ public class Legacy extends Constructed {
         banned.add("Dreadhorde Arcanist");
         banned.add("Earthcraft");
         banned.add("Entomb");
+        banned.add("Expressive Iteration");
         banned.add("Fastbond");
         banned.add("Flash");
         banned.add("Frantic Search");
@@ -83,6 +84,7 @@ public class Legacy extends Constructed {
         banned.add("Vampiric Tutor");
         banned.add("Vexing Bauble");
         banned.add("Wheel of Fortune");
+        banned.add("White Plume Adventurer");
         banned.add("Windfall");
         banned.add("Wrenn and Six");
         banned.add("Yawgmoth's Bargain");

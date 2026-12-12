@@ -1,36 +1,37 @@
 package mage.cards.m;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
-import mage.abilities.common.SacrificeSourceTriggeredAbility;
 import mage.abilities.common.SimpleActivatedAbility;
-import mage.abilities.costs.CompositeCost;
 import mage.abilities.costs.common.SacrificeSourceCost;
 import mage.abilities.costs.mana.ManaCostsImpl;
-import mage.abilities.dynamicvalue.DynamicValue;
 import mage.abilities.dynamicvalue.common.ControllerSpeedCount;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.GainLifeEffect;
-import mage.abilities.effects.common.SacrificeEffect;
+import mage.abilities.effects.common.SacrificeAllEffect;
+import mage.abilities.effects.common.SacrificeOpponentsEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.abilities.keyword.StartYourEnginesAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Outcome;
-import mage.constants.SubType;
-import mage.filter.FilterPermanent;
-import mage.filter.predicate.Predicates;
-import mage.filter.predicate.permanent.ControllerIdPredicate;
+import mage.filter.StaticFilters;
 import mage.game.Game;
-import mage.players.Player;
-import mage.target.targetpointer.FixedTarget;
+import mage.game.permanent.Permanent;
 
 /**
  *
- * @author Jmlundeen
+ * @author Jmlundeen, JayDi85
  */
 public final class MomentumBreaker extends CardImpl {
 
@@ -79,22 +80,20 @@ class MomentumBreakerEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        game.getOpponents(source.getControllerId()).forEach(opponent -> {
-            Player player = game.getPlayer(opponent);
-            if (player != null) {
-                FilterPermanent filter = new FilterPermanent("creature or Vehicle");
-                filter.add(Predicates.or(
-                        CardType.CREATURE.getPredicate(),
-                        SubType.VEHICLE.getPredicate()
-                ));
-                filter.add(new ControllerIdPredicate(opponent));
-                    Effect effect = new SacrificeEffect(filter, 1, null);
-                    effect.setTargetPointer(new FixedTarget(player.getId(), game));
-                    if (!effect.apply(game, source)) {
-                        player.discard(1, false, false, source, game);
-                    }
+        new SacrificeOpponentsEffect(StaticFilters.FILTER_PERMANENT_CREATURE_OR_VEHICLE).apply(game, source);
+        List<Permanent> sacrificed = SacrificeAllEffect.getSacrificedPermanentsList(source.getSourceId(), game, false);
+        Set<UUID> sacrificedPlayers = sacrificed == null
+                ? Collections.emptySet()
+                : sacrificed.stream().map(Permanent::getControllerId).collect(Collectors.toSet());
+        game.processAction();
+
+        Map<UUID, Integer> playerAmounts = new LinkedHashMap<>();
+        for (UUID opponentId : game.getOpponents(source.getControllerId())) {
+            if (!sacrificedPlayers.contains(opponentId)) {
+                playerAmounts.put(opponentId, 1);
             }
-        });
+        }
+        DiscardEachPlayerEffect.doDiscard(game, source, playerAmounts, false);
         return true;
     }
 }

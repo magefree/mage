@@ -8,6 +8,7 @@ import mage.abilities.effects.common.CreateTokenCopyTargetEffect;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.choices.FaceVillainousChoice;
 import mage.choices.VillainousChoice;
 import mage.constants.*;
@@ -23,7 +24,9 @@ import mage.players.Player;
 import mage.target.TargetPlayer;
 import mage.target.targetpointer.FixedTarget;
 
+import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -110,11 +113,10 @@ class TheMasterGallifreysEndEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (player == null || card == null) {
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        if (player == null || cards.isEmpty() || !player.moveCards(cards, Zone.EXILED, source, game)) {
             return false;
         }
-        player.moveCards(card, Zone.EXILED, source, game);
         TargetPlayer target = new TargetPlayer(filter);
         target.withNotTarget(true);
         player.chooseTarget(outcome, target, source, game);
@@ -122,7 +124,7 @@ class TheMasterGallifreysEndEffect extends OneShotEffect {
         return opponent != null && new FaceVillainousChoice(
                 Outcome.LoseLife,
                 new TheMasterGallifreysEndFirstChoice(),
-                new TheMasterGallifreysEndSecondChoice(card)
+                new TheMasterGallifreysEndSecondChoice(cards)
         ).faceChoice(opponent, game, source);
     }
 }
@@ -141,17 +143,21 @@ class TheMasterGallifreysEndFirstChoice extends VillainousChoice {
 
 class TheMasterGallifreysEndSecondChoice extends VillainousChoice {
 
-    private final Card card;
+    private final Set<Card> cards;
 
-    TheMasterGallifreysEndSecondChoice(Card card) {
+    TheMasterGallifreysEndSecondChoice(Set<Card> cards) {
         super("", "{controller} creates a token that's a copy of the exiled card");
-        this.card = card;
+        this.cards = new LinkedHashSet<>(cards);
     }
 
     @Override
     public boolean doChoice(Player player, Game game, Ability source) {
-        return new CreateTokenCopyTargetEffect()
-                .setTargetPointer(new FixedTarget(card, game))
-                .apply(game, source);
+        boolean result = false;
+        for (Card card : cards) {
+            result |= new CreateTokenCopyTargetEffect()
+                    .setTargetPointer(new FixedTarget(card, game))
+                    .apply(game, source);
+        }
+        return result;
     }
 }

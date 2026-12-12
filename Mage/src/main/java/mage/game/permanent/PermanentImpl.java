@@ -47,7 +47,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * @author BetaSteward_at_googlemail.com
+ * @author BetaSteward_at_googlemail.com, JayDi85
  */
 public abstract class PermanentImpl extends CardImpl implements Permanent {
 
@@ -113,6 +113,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     protected boolean rightHalfUnlocked = false;
     protected Map<String, List<UUID>> connectedCards = new HashMap<>();
     protected Set<MageObjectReference> dealtDamageByThisTurn;
+    protected List<UUID> attachments = new ArrayList<>();
     protected UUID attachedTo;
     protected int attachedToZoneChangeCounter;
     protected MageObjectReference pairedPermanent;
@@ -185,6 +186,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
         }
         this.info.putAll(permanent.info);
         this.counters = permanent.counters.copy();
+        this.attachments.addAll(permanent.attachments);
         this.attachedTo = permanent.attachedTo;
         this.attachedToZoneChangeCounter = permanent.attachedToZoneChangeCounter;
         this.minBlockedBy = permanent.minBlockedBy;
@@ -542,6 +544,31 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     }
 
     @Override
+    public List<UUID> getAttachments() {
+        return attachments;
+    }
+
+    @Override
+    public List<UUID> getAttachments(Game game) {
+        return attachments;
+    }
+
+    @Override
+    public List<UUID> getAttachments(GameState state) {
+        return attachments;
+    }
+
+    @Override
+    protected void addAttachmentId(UUID permanentId, Game game) {
+        this.attachments.add(permanentId);
+    }
+
+    @Override
+    protected void removeAttachmentId(UUID permanentId, Game game) {
+        this.attachments.remove(permanentId);
+    }
+
+    @Override
     public UUID getControllerOrOwnerId() {
         return controllerId;
     }
@@ -686,6 +713,14 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     @Override
     public boolean isFaceDown(Game game) {
         return faceDown;
+    }
+
+    @Override
+    public boolean turnFaceDown(Ability source, Game game, UUID playerId) {
+        if (!BecomesFaceDownCreatureEffect.canBeTurnedFaceDown(this, game)) {
+            return false;
+        }
+        return super.turnFaceDown(source, game, playerId);
     }
 
     @Override
@@ -981,7 +1016,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
         }
 
         // For each control change compared to last controller send a GAIN_CONTROL replace event to be able to prevent the gain control (e.g. Guardian Beast)
-        if (beforeResetControllerId != newControllerId) {
+        if (!Objects.equals(beforeResetControllerId, newControllerId)) {
             GameEvent gainControlEvent = GameEvent.getEvent(GameEvent.EventType.GAIN_CONTROL, this.getId(), null, newControllerId);
             if (game.replaceEvent(gainControlEvent)) {
                 return false;
@@ -1968,7 +2003,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
             if (player != null) {
                 playername = player.getLogName();
                 Permanent existingRingbearer = player.getRingBearer(game);
-                if (existingRingbearer != null && existingRingbearer.getId() != this.getId()) {
+                if (existingRingbearer != null && !Objects.equals(existingRingbearer.getId(), this.getId())) {
                     existingRingbearer.setRingBearer(game, false);
                 }
             }
@@ -2325,17 +2360,17 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
 
     @Override
     public boolean fight(Permanent fightTarget, Ability source, Game game) {
-        this.fightWithExcess(fightTarget, source, game, true);
+        fight(fightTarget, source, game, true);
         return true;
     }
 
     @Override
-    public int fightWithExcess(Permanent fightTarget, Ability source, Game game, boolean batchTrigger) {
+    public int fight(Permanent fightTarget, Ability source, Game game, boolean batchTrigger) {
         // double fight events for each creature
         game.fireEvent(GameEvent.getEvent(GameEvent.EventType.FIGHTED_PERMANENT, fightTarget.getId(), source, source.getControllerId()));
         game.fireEvent(GameEvent.getEvent(GameEvent.EventType.FIGHTED_PERMANENT, getId(), source, source.getControllerId()));
         damage(fightTarget.getPower().getValue(), fightTarget.getId(), source, game);
-        int excess = fightTarget.damageWithExcess(getPower().getValue(), getId(), source, game);
+        int damageDealt = fightTarget.damage(getPower().getValue(), getId(), source, game);
 
         if (batchTrigger) {
             Set<MageObjectReference> morSet = new HashSet<>();
@@ -2346,7 +2381,14 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
             game.fireEvent(GameEvent.getEvent(GameEvent.EventType.BATCH_FIGHT, getId(), source, source.getControllerId(), data, 0));
         }
 
-        return excess;
+        return damageDealt;
+    }
+
+    @Override
+    public int fightWithExcess(Permanent fightTarget, Ability source, Game game, boolean batchTrigger) {
+        int lethalDamage = fightTarget.getLethalDamage(getId(), game);
+        int damageDealt = fight(fightTarget, source, game, batchTrigger);
+        return Math.max(CardUtil.overflowDec(damageDealt, lethalDamage), 0);
     }
 
     @Override

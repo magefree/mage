@@ -79,7 +79,9 @@ class SpectralBearsTriggeredAbility extends TriggeredAbilityImpl {
     @Override
     public boolean checkInterveningIfClause(Game game) {
         UUID defendingPlayerId = game.getCombat().getDefendingPlayerId(getSourceId(), game);
-        return defendingPlayerId != null && game.getBattlefield().countAll(filter, defendingPlayerId, game) < 1;
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(defendingPlayerId);
+        return defendingPlayerId != null && lkiGame.getBattlefield().countAll(filter, defendingPlayerId, lkiGame) < 1;
     }
 
     @Override

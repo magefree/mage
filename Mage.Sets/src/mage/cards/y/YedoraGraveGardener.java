@@ -10,6 +10,7 @@ import mage.abilities.mana.GreenManaAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.common.FilterControlledCreaturePermanent;
@@ -20,6 +21,7 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -79,15 +81,17 @@ class YedoraGraveGardenerEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (player == null || card == null) {
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        if (player == null || cards.isEmpty()) {
             return false;
         }
-        game.addEffect(new YedoraGraveGardenerContinuousEffect().setTargetPointer(
-                new FixedTarget(new MageObjectReference(card, game, 1))
-        ), source);
+        for (Card card : cards) {
+            game.addEffect(new YedoraGraveGardenerContinuousEffect().setTargetPointer(
+                    new FixedTarget(new MageObjectReference(card, game, 1))
+            ), source);
+        }
         player.moveCards(
-                card, Zone.BATTLEFIELD, source, game,
+                cards, Zone.BATTLEFIELD, source, game,
                 false, true, true, null
         );
         return true;

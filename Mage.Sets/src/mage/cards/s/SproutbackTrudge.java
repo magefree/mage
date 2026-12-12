@@ -1,6 +1,5 @@
 package mage.cards.s;
 
-import mage.ApprovingObject;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
@@ -17,6 +16,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.game.Game;
 import mage.players.Player;
+import mage.util.CardUtil;
 import mage.watchers.common.PlayerGainedLifeWatcher;
 
 import java.util.UUID;
@@ -83,12 +83,7 @@ class SproutbackTrudgeEffect extends OneShotEffect {
         if (player == null || card == null) {
             return false;
         }
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        player.cast(
-                player.chooseAbilityForCast(card, game, false),
-                game, false, new ApprovingObject(source, game)
-        );
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+        CardUtil.castSingle(player, source, game, card, false);
         return true;
     }
 }

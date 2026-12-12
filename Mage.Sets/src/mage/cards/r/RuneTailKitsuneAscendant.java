@@ -31,6 +31,7 @@ public final class RuneTailKitsuneAscendant extends CardImpl {
         this.toughness = new MageInt(2);
         this.flipCard = true;
         this.flipCardName = "Rune-Tail's Essence";
+        this.flipCardTypes.add(CardType.ENCHANTMENT);
 
         // When you have 30 or more life, flip Rune-Tail, Kitsune Ascendant.
         this.addAbility(new RuneTailKitsuneAscendantFlipAbility());

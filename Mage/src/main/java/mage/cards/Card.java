@@ -67,6 +67,10 @@ public interface Card extends MageObject, Ownerable {
 
     String getFlipCardName();
 
+    default List<CardType> getFlipCardTypes() {
+        return getCardType();
+    }
+
     boolean isTransformable();
 
     Card getSecondCardFace();
@@ -250,7 +254,9 @@ public interface Card extends MageObject, Ownerable {
      */
     FilterMana getColorIdentity();
 
-    List<UUID> getAttachments();
+    List<UUID> getAttachments(Game game);
+
+    List<UUID> getAttachments(GameState state);
 
     void setPT(int power, int toughness);
 

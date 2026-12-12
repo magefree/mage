@@ -78,21 +78,16 @@ public class TargetPermanentAmount extends TargetAmount {
     }
 
     @Override
-    public boolean canTarget(UUID objectId, Ability source, Game game) {
+    public boolean canTarget(UUID playerId, UUID objectId, Ability source, Game game) {
         Permanent permanent = game.getPermanent(objectId);
         if (permanent == null) {
             return false;
         }
         if (source == null) {
-            return filter.match(permanent, game);
+            return playerId != null ? filter.match(permanent, playerId, null, game) : filter.match(permanent, game);
         }
-        return (isNotTarget() || permanent.canBeTargetedBy(game.getObject(source), source.getControllerId(), source, game))
-                && filter.match(permanent, source.getControllerId(), source, game);
-    }
-
-    @Override
-    public boolean canTarget(UUID playerId, UUID objectId, Ability source, Game game) {
-        return canTarget(objectId, source, game);
+        return (isNotTarget() || permanent.canBeTargetedBy(game.getObject(source), playerId, source, game))
+                && filter.match(permanent, playerId, source, game);
     }
 
     @Override

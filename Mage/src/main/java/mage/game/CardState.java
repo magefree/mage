@@ -12,7 +12,7 @@ import mage.counters.Counters;
 import mage.util.Copyable;
 
 /**
- * @author BetaSteward
+ * @author BetaSteward, JayDi85
  */
 public class CardState implements Serializable, Copyable<CardState> {
 
@@ -20,11 +20,13 @@ public class CardState implements Serializable, Copyable<CardState> {
     protected Map<String, String> info = new LinkedHashMap<>(); // additional info for card's rules
     protected Counters counters;
     protected Abilities<Ability> abilities;
+    protected List<UUID> attachments;
     protected boolean lostAllAbilities;
     protected boolean melded;
 
     private static final Map<String, String> emptyInfo = new HashMap<>();
     private static final Abilities<Ability> emptyAbilities = new AbilitiesImpl<>();
+    private static final List<UUID> emptyAttachments = Collections.emptyList();
 
     public CardState() {
         counters = new Counters();
@@ -39,6 +41,9 @@ public class CardState implements Serializable, Copyable<CardState> {
             for (Ability ability : state.abilities) {
                 abilities.add(ability.copy());
             }
+        }
+        if (state.attachments != null) {
+            this.attachments = new ArrayList<>(state.attachments);
         }
         this.lostAllAbilities = state.lostAllAbilities;
         this.melded = state.melded;
@@ -104,10 +109,31 @@ public class CardState implements Serializable, Copyable<CardState> {
         setLostAllAbilities(false);
     }
 
+    public List<UUID> getAttachments() {
+        if (attachments == null) {
+            return emptyAttachments;
+        }
+        return Collections.unmodifiableList(attachments);
+    }
+
+    public void addAttachment(UUID attachmentId) {
+        if (attachments == null) {
+            attachments = new ArrayList<>();
+        }
+        attachments.add(attachmentId);
+    }
+
+    public boolean removeAttachment(UUID attachmentId) {
+        return attachments != null && attachments.remove(attachmentId);
+    }
+
     public void clear() {
         counters.clear();
         info.clear();
         clearAbilities();
+        if (attachments != null) {
+            attachments = null;
+        }
         lostAllAbilities = false;
     }
 
@@ -139,6 +165,9 @@ public class CardState implements Serializable, Copyable<CardState> {
         }
         if (this.abilities != null && !this.abilities.isEmpty()) {
             info.add("abilities: " + abilities.size());
+        }
+        if (this.attachments != null && !this.attachments.isEmpty()) {
+            info.add("attachments: " + attachments.size());
         }
         if (this.lostAllAbilities) {
             info.add("lost all");

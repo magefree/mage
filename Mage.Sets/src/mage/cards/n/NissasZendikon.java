@@ -6,7 +6,7 @@ import mage.abilities.Ability;
 import mage.abilities.common.DiesAttachedTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.common.AttachEffect;
-import mage.abilities.effects.common.ReturnToHandAttachedEffect;
+import mage.abilities.effects.common.ReturnToHandTargetEffect;
 import mage.abilities.effects.common.continuous.BecomesCreatureAttachedEffect;
 import mage.abilities.keyword.EnchantAbility;
 import mage.abilities.keyword.HasteAbility;
@@ -16,6 +16,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
 import mage.game.permanent.token.custom.CreatureToken;
 import mage.target.TargetPermanent;
@@ -50,7 +51,8 @@ public final class NissasZendikon extends CardImpl {
 
         // When enchanted land dies, return that card to its owner's hand.
         this.addAbility(new DiesAttachedTriggeredAbility(
-                new ReturnToHandAttachedEffect(), "enchanted land", false
+                new ReturnToHandTargetEffect().setText("return that card to its owner's hand"),
+                "enchanted land", false, true, SetTargetPointer.CARD
         ));
     }
 

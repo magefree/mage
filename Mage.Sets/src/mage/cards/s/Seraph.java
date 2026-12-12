@@ -13,14 +13,19 @@ import mage.abilities.keyword.FlyingAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.constants.*;
+import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.target.targetpointer.FixedTarget;
+import mage.target.targetpointer.FixedTargets;
 import mage.util.CardUtil;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -44,7 +49,9 @@ public final class Seraph extends CardImpl {
                 new AtTheBeginOfNextEndStepDelayedTriggeredAbility(
                         new SeraphEffect()));
         effect.setText("put that card onto the battlefield under your control at the beginning of the next end step. Sacrifice the creature when you lose control of {this}");
-        this.addAbility(new DealtDamageAndDiedTriggeredAbility(effect));
+        this.addAbility(new DealtDamageAndDiedTriggeredAbility(
+                effect, false, StaticFilters.FILTER_PERMANENT_CREATURE, SetTargetPointer.CARD
+        ));
 
     }
 
@@ -72,16 +79,27 @@ class SeraphEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Card creatureCard = game.getCard(getTargetPointer().getFirst(game, source));
-        if (controller == null || creatureCard == null) {
+        if (controller == null) {
             return false;
         }
-        controller.moveCards(creatureCard, Zone.BATTLEFIELD, source, game, false, false, false, null);
-        Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(creatureCard, game);
-        if (permanent != null) {
+        Cards cards = new CardsImpl(getTargetPointer().getTargets(game, source));
+        cards.retainZone(Zone.GRAVEYARD, game);
+        if (cards.isEmpty()) {
+            return false;
+        }
+        Set<Card> cardSet = cards.getCards(game);
+        controller.moveCards(cardSet, Zone.BATTLEFIELD, source, game, false, false, false, null);
+        Set<Permanent> returnedPermanents = new LinkedHashSet<>();
+        for (Card card : cardSet) {
+            Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
+            if (permanent != null) {
+                returnedPermanents.add(permanent);
+            }
+        }
+        if (!returnedPermanents.isEmpty()) {
             SacrificeTargetEffect effect = new SacrificeTargetEffect();
             effect.setText("Sacrifice this if Seraph leaves the battlefield or its current controller loses control of it.");
-            effect.setTargetPointer(new FixedTarget(permanent, game));
+            effect.setTargetPointer(new FixedTargets(returnedPermanents, game));
             SeraphDelayedTriggeredAbility dTA = new SeraphDelayedTriggeredAbility(effect, source.getSourceId());
             game.addDelayedTriggeredAbility(dTA, source);
         }

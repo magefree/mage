@@ -3,7 +3,6 @@ package mage.cards.u;
 import mage.ApprovingObject;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
-import mage.abilities.SpellAbility;
 import mage.abilities.TriggeredAbilityImpl;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.common.SpellCastControllerTriggeredAbility;
@@ -29,7 +28,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class UvildaDeanOfPerfection extends ModalDoubleFacedCard {
 
@@ -244,14 +243,11 @@ class UvildaDeanOfPerfectionCastEffect extends OneShotEffect {
         if (!player.chooseUse(outcome, "Cast " + card.getName() + '?', source, game)) {
             return false;
         }
-        SpellAbility spellAbility = player.chooseAbilityForCast(card, game, true);
-        if (spellAbility == null) {
-            return false;
-        }
-        CardUtil.reduceCost(spellAbility, 4);
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-        player.cast(spellAbility, game, false, new ApprovingObject(source, game));
-        game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+        ApprovingObject approvingObject = new ApprovingObject(source, game);
+        CardUtil.castSingle(
+                player, source, game, card, false, null, approvingObject,
+                spellAbility -> CardUtil.reduceCost(spellAbility, 4)
+        );
         return true;
     }
 }

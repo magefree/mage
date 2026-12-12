@@ -68,7 +68,10 @@ class MrFoxgloveEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Player player = game.getPlayer(getTargetPointer().getFirst(game, source));
+        UUID defendingPlayerId = getTargetPointer().getFirst(game, source);
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(defendingPlayerId);
+        Player player = lkiGame.getPlayer(defendingPlayerId);
         if (controller == null || player == null) {
             return false;
         }

@@ -13,6 +13,7 @@ import mage.abilities.keyword.IndestructibleAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.common.FilterControlledCreaturePermanent;
@@ -24,6 +25,7 @@ import mage.players.Player;
 import mage.util.CardUtil;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -96,18 +98,23 @@ class MyrkulLordOfBonesEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (player == null || card == null) {
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        if (player == null || cards.isEmpty()) {
             return false;
         }
-        player.moveCards(card, Zone.EXILED, source, game);
-        return new CreateTokenCopyTargetEffect().setSavedPermanent(
-                new PermanentCard(CardUtil.getDefaultCardSideForBattlefield(game, card), source.getControllerId(), game)
-        ).setPermanentModifier((token) -> {
-            token.removeAllCardTypes();
-            token.addCardType(CardType.ENCHANTMENT);
-            // We keep enchantment subtypes, clearing the rest.
-            token.getSubtype().retainAll(SubType.getEnchantmentTypes());
-        }).apply(game, source);
+        if (!player.moveCards(cards, Zone.EXILED, source, game)) {
+            return false;
+        }
+        for (Card card : cards) {
+            new CreateTokenCopyTargetEffect().setSavedPermanent(
+                    new PermanentCard(CardUtil.getDefaultCardSideForBattlefield(game, card), source.getControllerId(), game)
+            ).setPermanentModifier((token) -> {
+                token.removeAllCardTypes();
+                token.addCardType(CardType.ENCHANTMENT);
+                // We keep enchantment subtypes, clearing the rest.
+                token.getSubtype().retainAll(SubType.getEnchantmentTypes());
+            }).apply(game, source);
+        }
+        return true;
     }
 }

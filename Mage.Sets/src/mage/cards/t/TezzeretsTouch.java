@@ -6,16 +6,16 @@ import mage.abilities.Ability;
 import mage.abilities.common.DiesAttachedTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.common.AttachEffect;
-import mage.abilities.effects.common.ReturnToHandAttachedEffect;
+import mage.abilities.effects.common.ReturnToHandTargetEffect;
 import mage.abilities.effects.common.continuous.BecomesCreatureAttachedEffect;
 import mage.abilities.keyword.EnchantAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.SubType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
-import mage.constants.Zone;
+import mage.constants.SetTargetPointer;
+import mage.constants.SubType;
 import mage.game.permanent.token.custom.CreatureToken;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetArtifactPermanent;
@@ -43,7 +43,10 @@ public final class TezzeretsTouch extends CardImpl {
                 new CreatureToken(5, 5, "5/5 creature"),"Enchanted artifact is a creature with base power and toughness 5/5 in addition to its other types", Duration.WhileOnBattlefield)));
 
         // When enchanted artifact is put into a graveyard, return that card to its owner's hand.
-        this.addAbility(new DiesAttachedTriggeredAbility(new ReturnToHandAttachedEffect(), "enchanted artifact", false, false));
+        this.addAbility(new DiesAttachedTriggeredAbility(
+                new ReturnToHandTargetEffect().setText("return that card to its owner's hand"),
+                "enchanted artifact", false, false, SetTargetPointer.CARD
+        ));
     }
 
     private TezzeretsTouch(final TezzeretsTouch card) {

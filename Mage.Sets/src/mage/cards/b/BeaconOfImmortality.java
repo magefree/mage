@@ -27,7 +27,7 @@ public final class BeaconOfImmortality extends CardImpl {
         this.getSpellAbility().addTarget(new TargetPlayer());
         this.getSpellAbility().addEffect(new BeaconOfImmortalityEffect());
         // Shuffle Beacon of Immortality into its owner's library.
-        this.getSpellAbility().addEffect(ShuffleSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ShuffleSpellEffect());
     }
 
     private BeaconOfImmortality(final BeaconOfImmortality card) {

@@ -39,17 +39,16 @@ public class TargetActivatedAbility extends TargetObject {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         // 114.4. A spell or ability on the stack is an illegal target for itself.
-        if (source != null && source.getSourceId().equals(id)) {
+        if (source == null || source.getId().equals(id) || (source.getSourceId() != null && source.getSourceId().equals(id))) {
             return false;
         }
         StackObject stackObject = game.getStack().getStackObject(id);
         return stackObject != null
                 && stackObject.getStackAbility() != null
                 && stackObject.getStackAbility().isActivatedAbility()
-                && source != null
-                && filter.match(stackObject, source.getControllerId(), source, game);
+                && filter.match(stackObject, playerId, source, game);
     }
 
     @Override

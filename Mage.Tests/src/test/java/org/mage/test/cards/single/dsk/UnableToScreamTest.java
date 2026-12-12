@@ -5,6 +5,7 @@ import mage.abilities.mana.GreenManaAbility;
 import mage.cards.Card;
 import mage.constants.*;
 import org.junit.Assert;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
@@ -14,7 +15,7 @@ import java.util.HashSet;
 import java.util.stream.Collectors;
 
 /**
- * @author markort147
+ * @author markort147, JayDi85
  */
 public class UnableToScreamTest extends CardTestPlayerBase {
 
@@ -150,5 +151,116 @@ public class UnableToScreamTest extends CardTestPlayerBase {
 
         setStopAt(2, PhaseStep.BEGIN_COMBAT);
         execute();
+    }
+
+    @Test
+    @Ignore("TODO: enable after blood moon problem fix, see #16889 and #4202")
+    public void test_CastOnCreatureWithEerie_DoesNotTrigger() {
+        // Enchant creature
+        // Enchanted creature loses all abilities and is a Toy artifact creature with base power and toughness 0/2 in addition to its other types.
+        addCard(Zone.HAND, playerA, UNABLE_TO_SCREAM); // {U}
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1);
+        //
+        // Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 1/1 red Gremlin creature token.
+        addCard(Zone.BATTLEFIELD, playerA, "Gremlin Tamer");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, UNABLE_TO_SCREAM, "Gremlin Tamer");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPowerToughness(playerA, "Gremlin Tamer", 0, 2);
+        assertPermanentCount(playerA, "Gremlin Token", 0);
+    }
+
+    @Test
+    @Ignore("TODO: enable after blood moon problem fix, see #16889 and #4202")
+    public void test_CopiedSpellOnCreatureWithEerie_DoesNotTrigger() {
+        // Enchant creature
+        // Enchanted creature loses all abilities and is a Toy artifact creature with base power and toughness 0/2 in addition to its other types.
+        addCard(Zone.HAND, playerA, UNABLE_TO_SCREAM); // {U}
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1);
+        // {4}, {T}: Copy target permanent spell you control.
+        addCard(Zone.BATTLEFIELD, playerA, "Lithoform Engine");
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 4);
+        //
+        // Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 1/1 red Gremlin creature token.
+        addCard(Zone.BATTLEFIELD, playerA, "Gremlin Tamer");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, UNABLE_TO_SCREAM, "Gremlin Tamer");
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{4}, {T}", UNABLE_TO_SCREAM, UNABLE_TO_SCREAM);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPermanentCount(playerA, UNABLE_TO_SCREAM, 2);
+        assertPowerToughness(playerA, "Gremlin Tamer", 0, 2);
+        assertPermanentCount(playerA, "Gremlin Token", 0);
+    }
+
+    @Test
+    public void test_AttachedToOtherCreature_TriggersSiona() {
+        // Enchant creature
+        // Enchanted creature loses all abilities and is a Toy artifact creature with base power and toughness 0/2 in addition to its other types.
+        addCard(Zone.HAND, playerA, UNABLE_TO_SCREAM); // {U}
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1);
+        //
+        // Whenever an Aura you control becomes attached to a creature you control, create a 1/1 white Human Soldier creature token.
+        addCard(Zone.BATTLEFIELD, playerA, "Siona, Captain of the Pyleas");
+        addCard(Zone.BATTLEFIELD, playerA, "Grizzly Bears"); // 2/2
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, UNABLE_TO_SCREAM, "Grizzly Bears");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertAttachedTo(playerA, UNABLE_TO_SCREAM, "Grizzly Bears", true);
+        assertPermanentCount(playerA, "Human Soldier Token", 1);
+    }
+
+    @Test
+    @Ignore("TODO: enable after blood moon problem fix, see #16889 and #4202")
+    public void test_AttachedToSiona_DoesNotTriggerSiona() {
+        // Enchant creature
+        // Enchanted creature loses all abilities and is a Toy artifact creature with base power and toughness 0/2 in addition to its other types.
+        addCard(Zone.HAND, playerA, UNABLE_TO_SCREAM); // {U}
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1);
+        //
+        // Whenever an Aura you control becomes attached to a creature you control, create a 1/1 white Human Soldier creature token.
+        addCard(Zone.BATTLEFIELD, playerA, "Siona, Captain of the Pyleas");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, UNABLE_TO_SCREAM, "Siona, Captain of the Pyleas");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertAttachedTo(playerA, UNABLE_TO_SCREAM, "Siona, Captain of the Pyleas", true);
+        assertPowerToughness(playerA, "Siona, Captain of the Pyleas", 0, 2);
+        assertPermanentCount(playerA, "Human Soldier Token", 0);
+    }
+
+    @Test
+    public void test_AttachedWithPadeemHexproof_StaysAttached() {
+        // Enchant creature
+        // Enchanted creature loses all abilities and is a Toy artifact creature with base power and toughness 0/2 in addition to its other types.
+        addCard(Zone.HAND, playerA, UNABLE_TO_SCREAM); // {U}
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1);
+        //
+        // Artifacts you control have hexproof.
+        addCard(Zone.BATTLEFIELD, playerB, "Padeem, Consul of Innovation");
+        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears"); // 2/2
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, UNABLE_TO_SCREAM, "Grizzly Bears");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertAttachedTo(playerB, UNABLE_TO_SCREAM, "Grizzly Bears", true);
+        assertPowerToughness(playerB, "Grizzly Bears", 0, 2);
     }
 }

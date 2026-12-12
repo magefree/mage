@@ -37,6 +37,7 @@ public final class KuonOgreAscendant extends CardImpl {
 
         this.flipCard = true;
         this.flipCardName = "Kuon's Essence";
+        this.flipCardTypes.add(CardType.ENCHANTMENT);
 
         // At the beginning of the end step, if three or more creatures died this turn, flip Kuon, Ogre Ascendant.
         this.addAbility(new BeginningOfEndStepTriggeredAbility(

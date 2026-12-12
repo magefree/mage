@@ -70,8 +70,11 @@ enum AerialSurveyorCondition implements Condition {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        return game.getBattlefield().count(
-                filter, source.getControllerId(), source, game
+        UUID defendingPlayerId = game.getCombat().getDefendingPlayerId(source.getSourceId(), game);
+        // use LKI on lookup info from leave player due 800.4i
+        Game lkiGame = game.getGameOrLKI(defendingPlayerId);
+        return lkiGame.getBattlefield().count(
+                filter, source.getControllerId(), source, lkiGame
         ) > game.getBattlefield().count(
                 StaticFilters.FILTER_CONTROLLED_PERMANENT_LAND,
                 source.getControllerId(), source, game

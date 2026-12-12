@@ -1,6 +1,7 @@
 package mage.cards.s;
 
-import java.util.ArrayList;
+import java.util.*;
+
 import mage.MageInt;
 import mage.Mana;
 import mage.abilities.Ability;
@@ -24,9 +25,6 @@ import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.TokenImpl;
 import mage.players.Player;
-
-import java.util.List;
-import java.util.UUID;
 import mage.abilities.effects.Effect;
 import mage.choices.Choice;
 import mage.choices.ChoiceColor;
@@ -47,6 +45,7 @@ public final class SasayaOrochiAscendant extends CardImpl {
 
         this.flipCard = true;
         this.flipCardName = "Sasaya's Essence";
+        this.flipCardTypes.add(CardType.ENCHANTMENT);
 
         // Reveal your hand: If you have seven or more land cards in your hand, flip Sasaya, Orochi Ascendant.
         Effect effect = new SasayaOrochiAscendantFlipEffect();

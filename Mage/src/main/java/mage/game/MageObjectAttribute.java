@@ -32,10 +32,10 @@ public class MageObjectAttribute implements Serializable, Copyable<MageObjectAtt
     }
 
     public MageObjectAttribute(MageObjectAttribute mageObjectAttribute) {
-        this.color = mageObjectAttribute.color;
-        this.subtype = mageObjectAttribute.subtype;
-        this.cardType = mageObjectAttribute.cardType;
-        this.superType = mageObjectAttribute.superType;
+        this.color = mageObjectAttribute.color.copy();
+        this.subtype = mageObjectAttribute.subtype.copy();
+        this.cardType = new ArrayList<>(mageObjectAttribute.cardType);
+        this.superType = new ArrayList<>(mageObjectAttribute.superType);
     }
 
     public MageObjectAttribute copy() {

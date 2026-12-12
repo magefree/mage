@@ -27,6 +27,7 @@ import mage.game.stack.StackAbility;
 import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -124,7 +125,7 @@ class SpiderPunkRiotETBEffect extends ReplacementEffectImpl {
     public boolean applies(GameEvent event, Ability source, Game game) {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
         return creature != null
-                && creature.getId() != source.getSourceId()
+                && !Objects.equals(creature.getId(), source.getSourceId())
                 && creature.isControlledBy(source.getControllerId())
                 && SpiderPunk.filter.match(creature, source.getControllerId(), source, game)
                 && !(creature instanceof PermanentToken);

@@ -1,5 +1,6 @@
 package mage.cards.y;
 
+import java.util.Set;
 import java.util.UUID;
 import mage.MageInt;
 import mage.MageObjectReference;
@@ -13,6 +14,7 @@ import mage.abilities.effects.common.continuous.BecomesFaceDownCreatureEffect;
 import mage.abilities.effects.common.continuous.GainAbilityControlledEffect;
 import mage.abilities.keyword.HasteAbility;
 import mage.cards.Card;
+import mage.cards.CardsImpl;
 import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.SubType;
@@ -96,23 +98,28 @@ class YarusRoarOfTheOldGodsEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (controller == null || card == null || !card.isPermanent(game)) {
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        cards.removeIf(card -> !card.isPermanent(game));
+        if (controller == null || cards.isEmpty()) {
             return false;
         }
 
         Ability newSource = source.copy();
         newSource.setWorksFaceDown(true);
-        MageObjectReference mor = new MageObjectReference(card.getId(),
-                card.getZoneChangeCounter(game) + 1, game);
-        game.addEffect(new BecomesFaceDownCreatureEffect(
-                null, mor, Duration.Custom,
-                BecomesFaceDownCreatureEffect.FaceDownType.MANUAL), newSource);
-        controller.moveCards(card, Zone.BATTLEFIELD, source, game, false, true, true, null);
+        for (Card card : cards) {
+            MageObjectReference mor = new MageObjectReference(card.getId(),
+                    card.getZoneChangeCounter(game) + 1, game);
+            game.addEffect(new BecomesFaceDownCreatureEffect(
+                    null, mor, Duration.Custom,
+                    BecomesFaceDownCreatureEffect.FaceDownType.MANUAL), newSource);
+        }
+        controller.moveCards(cards, Zone.BATTLEFIELD, source, game, false, true, true, null);
 
-        Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
-        if (permanent != null) {
-            permanent.turnFaceUp(source, game, source.getControllerId());
+        for (Card card : cards) {
+            Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
+            if (permanent != null) {
+                permanent.turnFaceUp(source, game, source.getControllerId());
+            }
         }
         return true;
     }

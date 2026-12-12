@@ -31,7 +31,7 @@ public final class QuicksilverBrashBlur extends CardImpl {
         this.toughness = new MageInt(1);
 
         // If Quicksilver, Brash Blur is in your opening hand, you may begin the game with him on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
 
         // Haste
         this.addAbility(HasteAbility.getInstance());

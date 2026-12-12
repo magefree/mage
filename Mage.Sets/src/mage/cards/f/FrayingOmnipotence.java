@@ -2,6 +2,7 @@ package mage.cards.f;
 
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
@@ -12,11 +13,15 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetSacrifice;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
  *
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class FrayingOmnipotence extends CardImpl {
 
@@ -71,18 +76,21 @@ class FrayingOmnipotenceEffect extends OneShotEffect {
             int lifeToLose = (int) Math.ceil(player.getLife() / 2.0);
             player.loseLife(lifeToLose, game, source, false);
         }
+        game.processAction();
+
         // then discards half of the cards in their hand,
+        Map<UUID, Integer> playerAmounts = new LinkedHashMap<>();
         for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
             Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            int cardsToDiscard = (int) Math.ceil(player.getHand().size() / 2.0);
-            if (cardsToDiscard > 0) {
-                player.discard(cardsToDiscard, false, false, source, game);
+            if (player != null) {
+                playerAmounts.put(playerId, (int) Math.ceil(player.getHand().size() / 2.0));
             }
         }
+        DiscardEachPlayerEffect.doDiscard(game, source, playerAmounts, false);
+        game.processAction();
+
         // then sacrifices half of the creatures they control,
+        List<Permanent> permanentsToSacrifice = new ArrayList<>();
         for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
             Player player = game.getPlayer(playerId);
             if (player == null) {
@@ -97,9 +105,12 @@ class FrayingOmnipotenceEffect extends OneShotEffect {
             for (UUID permanentId : target.getTargets()) {
                 Permanent permanent = game.getPermanent(permanentId);
                 if (permanent != null) {
-                    permanent.sacrifice(source, game);
+                    permanentsToSacrifice.add(permanent);
                 }
             }
+        }
+        for (Permanent permanent : permanentsToSacrifice) {
+            permanent.sacrifice(source, game);
         }
         return true;
     }

@@ -20,7 +20,7 @@ public final class BeaconOfDestruction extends CardImpl {
 
         this.getSpellAbility().addEffect(new DamageTargetEffect(5));
         this.getSpellAbility().addTarget(new TargetAnyTarget());
-        this.getSpellAbility().addEffect(ShuffleSpellEffect.getInstance());
+        this.getSpellAbility().addEffect(new ShuffleSpellEffect());
     }
 
     private BeaconOfDestruction(final BeaconOfDestruction card) {

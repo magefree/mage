@@ -1,6 +1,8 @@
 
 package mage.cards.g;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 import mage.abilities.Ability;
 import mage.abilities.common.DiesAttachedTriggeredAbility;
@@ -13,8 +15,11 @@ import mage.abilities.keyword.EnchantAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.game.Game;
@@ -22,7 +27,7 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCreaturePermanent;
-import mage.target.targetpointer.FixedTarget;
+import mage.target.targetpointer.FixedTargets;
 import mage.util.CardUtil;
 
 /**
@@ -44,7 +49,9 @@ public final class GiftOfImmortality extends CardImpl {
 
         // When enchanted creature dies, return that card to the battlefield under its owner's control.
         // Return Gift of Immortality to the battlefield attached to that creature at the beginning of the next end step.
-        this.addAbility(new DiesAttachedTriggeredAbility(new GiftOfImmortalityEffect(), "enchanted creature", false));
+        this.addAbility(new DiesAttachedTriggeredAbility(
+                new GiftOfImmortalityEffect(), "enchanted creature", false, true, SetTargetPointer.CARD
+        ));
     }
 
     private GiftOfImmortality(final GiftOfImmortality card) {
@@ -75,26 +82,32 @@ class GiftOfImmortalityEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Permanent enchantment = (Permanent) game.getLastKnownInformation(source.getSourceId(), Zone.BATTLEFIELD);
         Player controller = game.getPlayer(source.getControllerId());
-        if (controller == null || enchantment == null || enchantment.getAttachedTo() == null) {
+        if (controller == null) {
             return false;
         }
-        Permanent enchanted = (Permanent) game.getLastKnownInformation(enchantment.getAttachedTo(), Zone.BATTLEFIELD);
-        Card card = game.getCard(enchantment.getAttachedTo());
-        if (card == null || enchanted == null || card.getZoneChangeCounter(game) != enchanted.getZoneChangeCounter(game) + 1) {
+        Cards cards = new CardsImpl(getTargetPointer().getTargets(game, source));
+        cards.retainZone(Zone.GRAVEYARD, game);
+        if (cards.isEmpty()) {
             return false;
         }
-
-        controller.moveCards(card, Zone.BATTLEFIELD, source, game, false, false, true, null);
-        Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
-        if (permanent == null) {
+        Set<Card> cardSet = cards.getCards(game);
+        controller.moveCards(cardSet, Zone.BATTLEFIELD, source, game, false, false, true, null);
+        Set<Permanent> returnedPermanents = new LinkedHashSet<>();
+        for (Card card : cardSet) {
+            Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
+            if (permanent != null) {
+                returnedPermanents.add(permanent);
+            }
+        }
+        if (returnedPermanents.isEmpty()) {
             return false;
         }
 
         // Create delayed triggered ability
+        // TODO: CR 303.4d - let Aura's controller choose when multiple legal permanents return
         Effect effect = new ReturnToBattlefieldAttachedEffect();
-        effect.setTargetPointer(new FixedTarget(permanent, game));
+        effect.setTargetPointer(new FixedTargets(returnedPermanents, game));
         game.addDelayedTriggeredAbility(new AtTheBeginOfNextEndStepDelayedTriggeredAbility(effect), source);
         return true;
     }

@@ -27,7 +27,7 @@ public final class LeylineAxe extends CardImpl {
         this.subtype.add(SubType.EQUIPMENT);
 
         // If this card is in your opening hand, you may begin the game with it on the battlefield.
-        this.addAbility(LeylineAbility.getInstance());
+        this.addAbility(new LeylineAbility());
 
         // Equipped creature gets +1/+1 and has double strike and trample.
         Ability ability = new SimpleStaticAbility(new BoostEquippedEffect(1, 1));

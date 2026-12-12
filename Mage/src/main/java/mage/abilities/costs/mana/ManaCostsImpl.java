@@ -11,6 +11,7 @@ import mage.constants.ColoredManaSymbol;
 import mage.constants.ManaType;
 import mage.constants.Outcome;
 import mage.filter.Filter;
+import mage.filter.FilterMana;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.events.GameEvent;
@@ -389,9 +390,19 @@ public class ManaCostsImpl<T extends ManaCost> extends ArrayList<T> implements M
             }
         }
 
+        // filtered generic (more restrictive than plain generic, e.g. "Spend only black mana on X")
+        for (ManaCost cost : this) {
+            if (!cost.isPaid() && cost instanceof GenericManaCost && cost.hasColorFilter()) {
+                cost.assignPayment(game, ability, pool, costToPay);
+                if (pool.isEmpty()) {
+                    return;
+                }
+            }
+        }
+
         // generic
         for (ManaCost cost : this) {
-            if (!cost.isPaid() && cost instanceof GenericManaCost) {
+            if (!cost.isPaid() && cost instanceof GenericManaCost && !cost.hasColorFilter()) {
                 cost.assignPayment(game, ability, pool, costToPay);
                 if (pool.isEmpty()) {
                     return;
@@ -662,6 +673,21 @@ public class ManaCostsImpl<T extends ManaCost> extends ArrayList<T> implements M
         for (T cost : this) {
             cost.setSourceFilter(filter);
         }
+    }
+
+    @Override
+    public FilterMana getColorFilter() {
+        for (T cost : this) {
+            if (cost.hasColorFilter()) {
+                return cost.getColorFilter();
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public void setColorFilter(FilterMana filter) {
+        throw new UnsupportedOperationException("Wrong code usage: color filter must be set on a single mana cost, not on ManaCostsImpl");
     }
 
     @Override

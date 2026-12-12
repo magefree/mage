@@ -26,10 +26,11 @@ public class FilterPermanentThisOrAnother extends FilterPermanent {
         if (!super.match(permanent, playerId, source, game)) {
             return false;
         }
-        if (onlyControlled && !permanent.isControlledBy(source.getControllerId())) {
+        UUID controllerId = playerId != null ? playerId : (source != null ? source.getControllerId() : null);
+        if (onlyControlled && !permanent.isControlledBy(controllerId)) {
             return false;
         }
-        if (permanent.getId().equals(source.getSourceId())) {
+        if (source != null && permanent.getId().equals(source.getSourceId())) {
             return true;
         } else {
             return otherFilter.match(permanent, playerId, source, game);

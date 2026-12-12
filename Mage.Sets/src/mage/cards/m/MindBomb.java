@@ -3,24 +3,21 @@ package mage.cards.m;
 import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.discard.DiscardEachPlayerEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.cards.Cards;
-import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
-import mage.filter.FilterCard;
+import mage.constants.TargetController;
 import mage.game.Game;
 import mage.players.Player;
-import mage.target.Target;
-import mage.target.common.TargetDiscard;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class MindBomb extends CardImpl {
 
@@ -65,39 +62,13 @@ class MindBombEffect extends OneShotEffect {
         if (controller == null || sourceObject == null) {
             return false;
         }
-        Map<UUID, Cards> cardsToDiscard = new HashMap<>();
-
-        // choose
-        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            Cards cards = new CardsImpl();
-            Target target = new TargetDiscard(0, 3, new FilterCard(), playerId);
-            player.chooseTarget(Outcome.Discard, target, source, game);
-            cards.addAll(target.getTargets());
-            cardsToDiscard.put(playerId, cards);
-        }
-
-        // discard
-        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-            Player player = game.getPlayer(playerId);
+        Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
+                game, source, TargetController.ANY, 0, 3, false, null
+        );
+        for (Map.Entry<UUID, Cards> entry : discarded.entrySet()) {
+            Player player = game.getPlayer(entry.getKey());
             if (player != null) {
-                Cards cardsPlayer = cardsToDiscard.get(playerId);
-                cardsToDiscard.put(playerId, player.discard(cardsPlayer, false, source, game));
-            }
-        }
-
-        // damage
-        for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
-            Player player = game.getPlayer(playerId);
-            if (player == null) {
-                continue;
-            }
-            Cards cardsPlayer = cardsToDiscard.get(playerId);
-            if (cardsPlayer != null) {
-                player.damage(3 - cardsPlayer.size(), source.getSourceId(), source, game);
+                player.damage(3 - entry.getValue().size(), source.getSourceId(), source, game);
             }
         }
         return true;

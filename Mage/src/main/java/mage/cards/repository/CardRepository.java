@@ -38,7 +38,7 @@ public enum CardRepository {
 
     // TODO: delete db version from cards and expansions due un-used (cause dbs re-created on each update now)
     private static final String VERSION_ENTITY_NAME = "card";
-    private static final long CARD_DB_VERSION = 54; // raise this if db structure was changed
+    private static final long CARD_DB_VERSION = 57; // raise this if db structure was changed
     private static final long CARD_CONTENT_VERSION = 241; // raise this if new cards were added to the server
 
     private Dao<CardInfo, Object> cardsDao;
@@ -125,33 +125,27 @@ public enum CardRepository {
         }
     }
 
-    private void addNewNames(CardInfo card, Set<String> namesList) {
-        // require before call: qb.distinct().selectColumns("name", "doubleFacedSecondSideName"...);
+    private static final String[] NAME_QUERY_COLUMNS = {
+            "name", "types", "supertypes",
+            "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName",
+            "alternativeTypes", "alternativeSupertypes"
+    };
 
-        // normal names
-        int result = card.getName().indexOf(" // ");
-        if (result > 0) {
-            namesList.add(card.getName().substring(0, result));
-            namesList.add(card.getName().substring(result + 4));
-        } else {
-            namesList.add(card.getName());
+    private void addMatchingNames(CardInfo card, Set<String> namesList, boolean includeMain, boolean includeAlt) {
+        if (includeMain) {
+            int result = card.getName().indexOf(" // ");
+            if (result > 0) {
+                namesList.add(card.getName().substring(0, result));
+                namesList.add(card.getName().substring(result + 4));
+            } else {
+                namesList.add(card.getName());
+            }
         }
-
-        // additional names from double side cards
-        if (card.getSecondSideName() != null && !card.getSecondSideName().isEmpty()) {
-            namesList.add(card.getSecondSideName());
-        }
-        if (card.getDoubleFacedSecondSideName() != null && !card.getDoubleFacedSecondSideName().isEmpty()) {
-            namesList.add(card.getDoubleFacedSecondSideName());
-        }
-        if (card.getFlipCardName() != null && !card.getFlipCardName().isEmpty()) {
-            namesList.add(card.getFlipCardName());
-        }
-        if (card.getMeldsToCardName() != null && !card.getMeldsToCardName().isEmpty()) {
-            namesList.add(card.getMeldsToCardName());
-        }
-        if (card.getSpellOptionCardName() != null && !card.getSpellOptionCardName().isEmpty()) {
-            namesList.add(card.getSpellOptionCardName());
+        if (includeAlt) {
+            String altName = card.getAlternativeName();
+            if (altName != null && !altName.isEmpty()) {
+                namesList.add(altName);
+            }
         }
     }
 
@@ -166,10 +160,11 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "flipCardName", "spellOptionCardName");
+            qb.where().eq("splitCard", false);
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
-                addNewNames(card, names);
+                addMatchingNames(card, names, true, true);
             }
         } catch (SQLException e) {
             Logger.getLogger(CardRepository.class).error("Error getting names from DB, possible low memory: " + e, e);
@@ -185,11 +180,20 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
-            qb.where().like("types", new SelectArg('%' + CardType.LAND.name() + '%'));
+            qb.distinct().selectColumns(NAME_QUERY_COLUMNS);
+            Where<CardInfo, Object> where = qb.where();
+            where.and(
+                    where.eq("splitCard", false),
+                    where.or(
+                            where.like("types", new SelectArg('%' + CardType.LAND.name() + '%')),
+                            where.like("alternativeTypes", new SelectArg('%' + CardType.LAND.name() + '%'))
+                    )
+            );
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
-                addNewNames(card, names);
+                addMatchingNames(card, names,
+                        card.hasType(CardType.LAND),
+                        card.hasAlternativeType(CardType.LAND));
             }
         } catch (SQLException e) {
             Logger.getLogger(CardRepository.class).error("Error getting land names from DB, possible low memory: " + e, e);
@@ -205,11 +209,23 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
-            qb.where().not().like("types", new SelectArg('%' + CardType.LAND.name() + '%'));
+            qb.distinct().selectColumns(NAME_QUERY_COLUMNS);
+            Where<CardInfo, Object> where = qb.where();
+            where.and(
+                    where.eq("splitCard", false),
+                    where.or(
+                            where.not().like("types", new SelectArg('%' + CardType.LAND.name() + '%')),
+                            where.and(
+                                    where.ne("alternativeTypes", new SelectArg("")),
+                                    where.not().like("alternativeTypes", new SelectArg('%' + CardType.LAND.name() + '%'))
+                            )
+                    )
+            );
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
-                addNewNames(card, names);
+                addMatchingNames(card, names,
+                        !card.hasType(CardType.LAND),
+                        !card.hasAlternativeType(CardType.LAND));
             }
         } catch (SQLException e) {
             Logger.getLogger(CardRepository.class).error("Error getting non-land names from DB, possible low memory: " + e, e);
@@ -225,18 +241,29 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns(NAME_QUERY_COLUMNS);
             Where<CardInfo, Object> where = qb.where();
             where.and(
-                    where.not().like("supertypes", '%' + SuperType.BASIC.name() + '%'),
-                    where.like("types", '%' + CardType.LAND.name() + '%')
+                    where.eq("splitCard", false),
+                    where.or(
+                            where.and(
+                                    where.not().like("supertypes", '%' + SuperType.BASIC.name() + '%'),
+                                    where.like("types", '%' + CardType.LAND.name() + '%')
+                            ),
+                            where.and(
+                                    where.not().like("alternativeSupertypes", '%' + SuperType.BASIC.name() + '%'),
+                                    where.like("alternativeTypes", '%' + CardType.LAND.name() + '%')
+                            )
+                    )
             );
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
-                addNewNames(card, names);
+                addMatchingNames(card, names,
+                        card.hasType(CardType.LAND) && !card.hasSupertype(SuperType.BASIC),
+                        card.hasAlternativeType(CardType.LAND) && !card.hasAlternativeSupertype(SuperType.BASIC));
             }
         } catch (SQLException e) {
-            Logger.getLogger(CardRepository.class).error("Error getting non-land names from DB, possible low memory: " + e, e);
+            Logger.getLogger(CardRepository.class).error("Error getting nonbasic land names from DB, possible low memory: " + e, e);
             processMemoryErrors(e);
         }
         return names;
@@ -249,14 +276,30 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
-            qb.where().not().like("supertypes", new SelectArg('%' + SuperType.BASIC.name() + '%'));
+            qb.distinct().selectColumns(NAME_QUERY_COLUMNS);
+            Where<CardInfo, Object> where = qb.where();
+            where.and(
+                    where.eq("splitCard", false),
+                    where.or(
+                            where.not().like("supertypes", new SelectArg('%' + SuperType.BASIC.name() + '%')),
+                            where.not().like("types", new SelectArg('%' + CardType.LAND.name() + '%')),
+                            where.and(
+                                    where.ne("alternativeTypes", new SelectArg("")),
+                                    where.or(
+                                            where.not().like("alternativeSupertypes", new SelectArg('%' + SuperType.BASIC.name() + '%')),
+                                            where.not().like("alternativeTypes", new SelectArg('%' + CardType.LAND.name() + '%'))
+                                    )
+                            )
+                    )
+            );
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
-                addNewNames(card, names);
+                addMatchingNames(card, names,
+                        !(card.hasType(CardType.LAND) && card.hasSupertype(SuperType.BASIC)),
+                        !(card.hasAlternativeType(CardType.LAND) && card.hasAlternativeSupertype(SuperType.BASIC)));
             }
         } catch (SQLException e) {
-            Logger.getLogger(CardRepository.class).error("Error getting non-land names from DB, possible low memory: " + e, e);
+            Logger.getLogger(CardRepository.class).error("Error getting not-basic-land names from DB, possible low memory: " + e, e);
             processMemoryErrors(e);
         }
         return names;
@@ -269,11 +312,20 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
-            qb.where().like("types", new SelectArg('%' + CardType.CREATURE.name() + '%'));
+            qb.distinct().selectColumns(NAME_QUERY_COLUMNS);
+            Where<CardInfo, Object> where = qb.where();
+            where.and(
+                    where.eq("splitCard", false),
+                    where.or(
+                            where.like("types", new SelectArg('%' + CardType.CREATURE.name() + '%')),
+                            where.like("alternativeTypes", new SelectArg('%' + CardType.CREATURE.name() + '%'))
+                    )
+            );
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
-                addNewNames(card, names);
+                addMatchingNames(card, names,
+                        card.hasType(CardType.CREATURE),
+                        card.hasAlternativeType(CardType.CREATURE));
             }
         } catch (SQLException e) {
             Logger.getLogger(CardRepository.class).error("Error getting creature names from DB, possible low memory: " + e, e);
@@ -289,11 +341,20 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
-            qb.where().like("types", new SelectArg('%' + CardType.ARTIFACT.name() + '%'));
+            qb.distinct().selectColumns(NAME_QUERY_COLUMNS);
+            Where<CardInfo, Object> where = qb.where();
+            where.and(
+                    where.eq("splitCard", false),
+                    where.or(
+                            where.like("types", new SelectArg('%' + CardType.ARTIFACT.name() + '%')),
+                            where.like("alternativeTypes", new SelectArg('%' + CardType.ARTIFACT.name() + '%'))
+                    )
+            );
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
-                addNewNames(card, names);
+                addMatchingNames(card, names,
+                        card.hasType(CardType.ARTIFACT),
+                        card.hasAlternativeType(CardType.ARTIFACT));
             }
         } catch (SQLException e) {
             Logger.getLogger(CardRepository.class).error("Error getting artifact names from DB, possible low memory: " + e, e);
@@ -309,15 +370,27 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns(NAME_QUERY_COLUMNS);
             Where<CardInfo, Object> where = qb.where();
             where.and(
-                    where.not().like("types", '%' + CardType.CREATURE.name() + '%'),
-                    where.not().like("types", '%' + CardType.LAND.name() + '%')
+                    where.eq("splitCard", false),
+                    where.or(
+                            where.and(
+                                    where.not().like("types", '%' + CardType.CREATURE.name() + '%'),
+                                    where.not().like("types", '%' + CardType.LAND.name() + '%')
+                            ),
+                            where.and(
+                                    where.ne("alternativeTypes", new SelectArg("")),
+                                    where.not().like("alternativeTypes", '%' + CardType.CREATURE.name() + '%'),
+                                    where.not().like("alternativeTypes", '%' + CardType.LAND.name() + '%')
+                            )
+                    )
             );
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
-                addNewNames(card, names);
+                addMatchingNames(card, names,
+                        !card.hasType(CardType.LAND) && !card.hasType(CardType.CREATURE),
+                        !card.hasAlternativeType(CardType.LAND) && !card.hasAlternativeType(CardType.CREATURE));
             }
         } catch (SQLException e) {
             Logger.getLogger(CardRepository.class).error("Error getting non-land and non-creature names from DB, possible low memory: " + e, e);
@@ -333,15 +406,27 @@ public enum CardRepository {
         }
         try {
             QueryBuilder<CardInfo, Object> qb = cardsDao.queryBuilder();
-            qb.distinct().selectColumns("name", "doubleFacedSecondSideName", "secondSideName", "flipCardName", "spellOptionCardName");
+            qb.distinct().selectColumns(NAME_QUERY_COLUMNS);
             Where<CardInfo, Object> where = qb.where();
             where.and(
-                    where.not().like("types", '%' + CardType.ARTIFACT.name() + '%'),
-                    where.not().like("types", '%' + CardType.LAND.name() + '%')
+                    where.eq("splitCard", false),
+                    where.or(
+                            where.and(
+                                    where.not().like("types", '%' + CardType.ARTIFACT.name() + '%'),
+                                    where.not().like("types", '%' + CardType.LAND.name() + '%')
+                            ),
+                            where.and(
+                                    where.ne("alternativeTypes", new SelectArg("")),
+                                    where.not().like("alternativeTypes", '%' + CardType.ARTIFACT.name() + '%'),
+                                    where.not().like("alternativeTypes", '%' + CardType.LAND.name() + '%')
+                            )
+                    )
             );
             List<CardInfo> results = cardsDao.query(qb.prepare());
             for (CardInfo card : results) {
-                addNewNames(card, names);
+                addMatchingNames(card, names,
+                        !card.hasType(CardType.ARTIFACT) && !card.hasType(CardType.LAND),
+                        !card.hasAlternativeType(CardType.ARTIFACT) && !card.hasAlternativeType(CardType.LAND));
             }
         } catch (SQLException e) {
             Logger.getLogger(CardRepository.class).error("Error getting non-artifact non-land names from DB, possible low memory: " + e, e);
@@ -557,7 +642,6 @@ public enum CardRepository {
                     // Nothing found when looking for main name, try looking under the other names
                     queryBuilder.where()
                             .eq("flipCardName", new SelectArg(name)).or()
-                            .eq("secondSideName", new SelectArg(name)).or()
                             .eq("spellOptionCardName", new SelectArg(name)).or()
                             .eq("doubleFacedSecondSideName", new SelectArg(name));
                     results = cardsDao.query(queryBuilder.prepare());

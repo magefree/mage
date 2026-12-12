@@ -33,7 +33,6 @@ public class TheDeathOfGwenStacyTest extends CardTestCommander4Players {
         addCard(Zone.HAND, playerB, "Mountain");
 
         addTarget(playerA, "Mountain");
-        addTarget(playerD, TestPlayer.TARGET_SKIP);
         addTarget(playerC, "Mountain");
         addTarget(playerB, "Mountain");
 

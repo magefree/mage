@@ -45,11 +45,6 @@ public class TargetCardInCommandZone extends TargetCard {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
-        return this.canTarget(source == null ? null : source.getControllerId(), id, source, game);
-    }
-
-    @Override
     public Set<UUID> possibleTargets(UUID sourceControllerId, Ability source, Game game) {
         Set<UUID> possibleTargets = new HashSet<>();
         Player player = game.getPlayer(sourceControllerId);

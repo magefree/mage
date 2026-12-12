@@ -68,7 +68,7 @@ public class PlotAbility extends SpecialAction {
             // Note: if another effect changes zones where permitted, or if different card categories are permitted,
             //       it would be better to refactor this as an unique AsThoughEffect.
             //       As of now, only Fblthp, Lost on the Range changes permission of plot.
-            Player player = game.getPlayer(getControllerId());
+            Player player = game.getPlayer(playerId);
             if (player == null || !player.canPlotFromTopOfLibrary()) {
                 return ActivationStatus.getFalse();
             }

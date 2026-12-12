@@ -49,7 +49,7 @@ public class FlyingAbility extends EvasionAbility implements MageSingleton {
 
 }
 
-class FlyingEffect extends RestrictionEffect implements MageSingleton {
+class FlyingEffect extends RestrictionEffect {
 
     public FlyingEffect() {
         super(Duration.EndOfGame);

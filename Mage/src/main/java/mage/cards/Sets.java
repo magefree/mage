@@ -8,6 +8,7 @@ import mage.constants.CardType;
 import mage.constants.ColoredManaSymbol;
 import mage.constants.Rarity;
 import mage.filter.FilterMana;
+import mage.util.CardUtil;
 import mage.util.ClassScanner;
 import mage.util.RandomUtil;
 import org.apache.log4j.Logger;
@@ -207,28 +208,53 @@ public class Sets extends HashMap<String, ExpansionSet> {
     }
 
     public static ExpansionSet.SetCardInfo findCardByClass(Class<?> clazz, String preferredSetCode, String preferredCardNumber) {
-        ExpansionSet.SetCardInfo info = null;
+        // lookup single set
         if (instance.containsKey(preferredSetCode)) {
-            info = instance.get(preferredSetCode).findCardInfoByClass(clazz)
-                    .stream()
-                    .filter(card -> preferredCardNumber.isEmpty() || card.getCardNumber().equals(preferredCardNumber))
-                    .findFirst()
-                    .orElse(null);
-        }
-
-        if (info == null) {
-            for (Map.Entry<String, ExpansionSet> entry : instance.entrySet()) {
-                info = entry.getValue().findCardInfoByClass(clazz)
-                        .stream()
-                        .filter(card -> preferredCardNumber.isEmpty() || card.getCardNumber().equals(preferredCardNumber))
-                        .findFirst()
-                        .orElse(null);
-                if (info != null) {
-                    break;
-                }
+            List<ExpansionSet.SetCardInfo> setCards = instance.get(preferredSetCode).findCardInfoByClass(clazz);
+            if (!setCards.isEmpty()) {
+                ExpansionSet.SetCardInfo matched = findMatchingCardNumber(setCards, preferredCardNumber);
+                return matched != null ? matched : setCards.get(0);
             }
         }
 
-        return info;
+        // lookup all sets
+        for (ExpansionSet set : instance.values()) {
+            List<ExpansionSet.SetCardInfo> setCards = set.findCardInfoByClass(clazz);
+            if (!setCards.isEmpty()) {
+                ExpansionSet.SetCardInfo matched = findMatchingCardNumber(setCards, preferredCardNumber);
+                return matched != null ? matched : setCards.get(0);
+            }
+        }
+
+        return null;
+    }
+
+    private static ExpansionSet.SetCardInfo findMatchingCardNumber(List<ExpansionSet.SetCardInfo> cards, String preferredCardNumber) {
+        // lookup any card
+        if (preferredCardNumber.isEmpty()) {
+            return cards.get(0);
+        }
+
+        // lookup by card number
+        for (ExpansionSet.SetCardInfo card : cards) {
+            if (card.getCardNumber().equals(preferredCardNumber)) {
+                return card;
+            }
+        }
+
+        // lookup by smart card number
+        // meld cards share the primary half's number with a "b" suffix (e.g. "15" -> "15b", "15s" -> "15bs", "1336" -> "1336b")
+        String backNumber = preferredCardNumber + 'b';
+        String numericPart = String.valueOf(CardUtil.parseCardNumberAsInt(preferredCardNumber));
+        String promoBackNumber = preferredCardNumber.startsWith(numericPart)
+                ? numericPart + 'b' + preferredCardNumber.substring(numericPart.length())
+                : "";
+        for (ExpansionSet.SetCardInfo card : cards) {
+            if (card.getCardNumber().equals(backNumber) || card.getCardNumber().equals(promoBackNumber)) {
+                return card;
+            }
+        }
+
+        return null;
     }
 }

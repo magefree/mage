@@ -86,7 +86,7 @@ public class TargetOpponentsChoicePermanent extends TargetPermanent {
                 for (Permanent perm : game.getBattlefield().getActivePermanents(opp.getId(), game)) {
                     if (!targets.containsKey(perm.getId())
                             && filter.match(perm, opp.getId(), source, game)
-                            && perm.canBeTargetedBy(sourceObject, sourceControllerId, source, game)) {
+                            && (isNotTarget() || perm.canBeTargetedBy(sourceObject, sourceControllerId, source, game))) {
                         counter++;
                         if (counter >= minNumberOfTargets) {
                             return true;

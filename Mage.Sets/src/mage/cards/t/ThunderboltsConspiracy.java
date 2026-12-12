@@ -1,5 +1,6 @@
 package mage.cards.t;
 
+import java.util.Set;
 import java.util.UUID;
 
 import mage.abilities.Ability;
@@ -10,6 +11,7 @@ import mage.abilities.keyword.FlashAbility;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
@@ -75,24 +77,26 @@ class ThunderboltsConspiracyEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (controller == null || card == null || !card.isPermanent(game)) {
+        Set<Card> cards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
+        cards.removeIf(card -> !card.isPermanent(game));
+        if (controller == null || cards.isEmpty()) {
             return false;
         }
 
-        Player owner = game.getPlayer(card.getOwnerId());
-        if (owner == null) {
-            return false;
+        for (Card card : cards) {
+            Counters countersToAdd = new Counters();
+            countersToAdd.addCounter(CounterType.FINALITY.createInstance());
+            game.setEnterWithCounters(card.getId(), countersToAdd);
         }
-
-        Counters countersToAdd = new Counters();
-        countersToAdd.addCounter(CounterType.FINALITY.createInstance());
-        game.setEnterWithCounters(card.getId(), countersToAdd);
-        owner.moveCards(card, Zone.BATTLEFIELD, source, game);
-        Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
-        game.addEffect(new AddCardSubTypeTargetEffect(
-            SubType.HERO, Duration.Custom
-        ).setTargetPointer(new FixedTarget(permanent, game)), source);
+        controller.moveCards(cards, Zone.BATTLEFIELD, source, game, false, false, true, null);
+        for (Card card : cards) {
+            Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
+            if (permanent != null) {
+                game.addEffect(new AddCardSubTypeTargetEffect(
+                        SubType.HERO, Duration.Custom
+                ).setTargetPointer(new FixedTarget(permanent, game)), source);
+            }
+        }
 
         return true;
     }

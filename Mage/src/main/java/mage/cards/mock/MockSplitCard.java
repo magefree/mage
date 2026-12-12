@@ -40,10 +40,6 @@ public class MockSplitCard extends SplitCard implements MockableCard {
 
         this.nightCard = card.isNightCard();
 
-        if (card.getSecondSideName() != null && !card.getSecondSideName().isEmpty()) {
-            this.secondSideCard = new MockCard(CardRepository.instance.findCardWithPreferredSetAndNumber(card.getSecondSideName(), card.getSetCode(), card.getCardNumber()));
-        }
-
         this.flipCardName = card.getFlipCardName();
 
         for (String ruleText : card.getRules()) {

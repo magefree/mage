@@ -86,7 +86,9 @@ class JangoFettEffect extends OneShotEffect {
         if (defenderId != null) {
             FilterCreaturePermanent bountyFilter = new FilterCreaturePermanent("creatures defending player controls with a bounty counter");
             bountyFilter.add(CounterType.BOUNTY.getPredicate());
-            count = game.getBattlefield().countAll(bountyFilter, defenderId, game);
+            // use LKI on lookup info from leave player due 800.4i
+            Game lkiGame = game.getGameOrLKI(defenderId);
+            count = lkiGame.getBattlefield().countAll(bountyFilter, defenderId, lkiGame);
         }
 
         if (count == 0) {

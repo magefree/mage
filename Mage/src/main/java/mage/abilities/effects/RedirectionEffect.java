@@ -48,7 +48,7 @@ public abstract class RedirectionEffect extends ReplacementEffectImpl {
 
     protected RedirectionEffect(final RedirectionEffect effect) {
         super(effect);
-        this.redirectTarget = effect.redirectTarget;
+        this.redirectTarget = effect.redirectTarget == null ? null : effect.redirectTarget.copy();
         this.amountToRedirect = effect.amountToRedirect;
         this.usageType = effect.usageType;
         this.applyEffectsCounter = effect.applyEffectsCounter;

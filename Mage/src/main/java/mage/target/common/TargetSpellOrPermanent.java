@@ -74,24 +74,31 @@ public class TargetSpellOrPermanent extends TargetImpl {
     }
 
     @Override
-    public boolean canTarget(UUID id, Ability source, Game game) {
+    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
         Permanent permanent = game.getPermanent(id);
         if (permanent != null) {
             if (source != null) {
-                return (isNotTarget() || permanent.canBeTargetedBy(game.getObject(source), source.getControllerId(), source, game))
-                        && filter.match(permanent, source.getControllerId(), source, game);
+                return (isNotTarget() || permanent.canBeTargetedBy(game.getObject(source), playerId, source, game))
+                        && filter.match(permanent, playerId, source, game);
+            } else if (playerId != null) {
+                return filter.match(permanent, playerId, null, game);
             } else {
                 return filter.match(permanent, game);
             }
         }
         Spell spell = game.getStack().getSpell(id);
-        // 114.4. A spell or ability on the stack is an illegal target for itself.
-        return spell != null && !source.getSourceId().equals(id) && filter.match(spell, game);
-    }
-
-    @Override
-    public boolean canTarget(UUID playerId, UUID id, Ability source, Game game) {
-        return canTarget(id, source, game);
+        if (spell == null) {
+            return false;
+        }
+        if (source != null) {
+            // 114.4. A spell or ability on the stack is an illegal target for itself.
+            if (source.getId().equals(id)
+                    || (source.getSourceId() != null && (source.getSourceId().equals(id) || source.getSourceId().equals(spell.getSourceId())))) {
+                return false;
+            }
+            return filter.match(spell, playerId, source, game);
+        }
+        return playerId != null ? filter.match(spell, playerId, null, game) : filter.match(spell, game);
     }
 
     /**
@@ -120,8 +127,9 @@ public class TargetSpellOrPermanent extends TargetImpl {
                 }
             }
         }
-        for (Permanent permanent : game.getBattlefield().getActivePermanents(filter.getPermanentFilter(), sourceControllerId, game)) {
-            if (permanent.canBeTargetedBy(targetSource, sourceControllerId, source, game) && filter.match(permanent, sourceControllerId, source, game)) {
+        for (Permanent permanent : game.getBattlefield().getActivePermanents(filter.getPermanentFilter(), sourceControllerId, source, game)) {
+            if ((isNotTarget() || permanent.canBeTargetedBy(targetSource, sourceControllerId, source, game))
+                    && filter.match(permanent, sourceControllerId, source, game)) {
                 count++;
                 if (count >= this.minNumberOfTargets) {
                     return true;
@@ -178,7 +186,7 @@ public class TargetSpellOrPermanent extends TargetImpl {
                 possibleTargets.add(spell.getId());
             }
         }
-        for (Permanent permanent : game.getBattlefield().getActivePermanents(filter.getPermanentFilter(), sourceControllerId, game)) {
+        for (Permanent permanent : game.getBattlefield().getActivePermanents(filter.getPermanentFilter(), sourceControllerId, source, game)) {
             if (filter.match(permanent, sourceControllerId, source, game)) {
                 possibleTargets.add(permanent.getId());
             }
