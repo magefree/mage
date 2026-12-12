@@ -52,9 +52,10 @@ public class ManaOptions extends LinkedHashSet<Mana> {
             //if there is only one mana option available add it to all the existing options
             List<Mana> netManas = abilities.get(0).getNetMana(game);
             if (netManas.size() == 1) {
-                checkManaReplacementAndTriggeredMana(abilities.get(0), game, netManas.get(0));
-                addMana(netManas.get(0));
-                addTriggeredMana(game, abilities.get(0));
+                if (checkManaReplacementAndTriggeredMana(abilities.get(0), game, netManas.get(0))) {
+                    addMana(netManas.get(0));
+                    addTriggeredMana(game, abilities.get(0));
+                }
             } else if (netManas.size() > 1) {
                 addManaVariation(netManas, abilities.get(0), game);
             }
@@ -65,7 +66,9 @@ public class ManaOptions extends LinkedHashSet<Mana> {
             this.clear();
             for (ActivatedManaAbilityImpl ability : abilities) {
                 for (Mana netMana : ability.getNetMana(game)) {
-                    checkManaReplacementAndTriggeredMana(ability, game, netMana);
+                    if (!checkManaReplacementAndTriggeredMana(ability, game, netMana)) {
+                        continue;
+                    }
                     for (Mana triggeredManaVariation : getTriggeredManaVariations(game, ability, netMana)) {
                         SkipAddMana:
                         for (Mana mana : copy) {
@@ -89,6 +92,9 @@ public class ManaOptions extends LinkedHashSet<Mana> {
 
                 }
             }
+            if (this.isEmpty()) {
+                this.addAll(copy);
+            }
         }
     }
 
@@ -98,6 +104,9 @@ public class ManaOptions extends LinkedHashSet<Mana> {
         List<Mana> copy = new ArrayList<>(this);
         this.clear();
         for (Mana netMana : netManas) {
+            if (netMana == null || netMana.count() == 0) {
+                continue;
+            }
             for (Mana mana : copy) {
                 if (!ability.hasTapCost() || checkManaReplacementAndTriggeredMana(ability, game, netMana)) {
                     newMana = mana.copy();
@@ -105,6 +114,9 @@ public class ManaOptions extends LinkedHashSet<Mana> {
                     this.add(newMana);
                 }
             }
+        }
+        if (this.isEmpty()) {
+            this.addAll(copy);
         }
     }
 
@@ -125,9 +137,13 @@ public class ManaOptions extends LinkedHashSet<Mana> {
      * @param ability
      * @param game
      * @param mana
-     * @return false if mana production was completely replaced
+     * @return false if no mana was produced or mana production was completely replaced
      */
     private boolean checkManaReplacementAndTriggeredMana(Ability ability, Game game, Mana mana) {
+        // "tapped for mana" triggers and replacement effects apply only when mana is produced (106.12a / 106.12b), see #15362
+        if (mana == null || mana.count() == 0) {
+            return false;
+        }
         if (ability.hasTapCost()) {
             ManaEvent event = new TappedForManaEvent(ability.getSourceId(), ability, ability.getControllerId(), mana, game);
             if (game.replaceEvent(event)) {
@@ -161,14 +177,17 @@ public class ManaOptions extends LinkedHashSet<Mana> {
                     // The ability has no mana costs
                     if (ability.getManaCosts().isEmpty()) { // No mana costs, so no mana to subtract from available
                         if (netManas.size() == 1) {
-                            checkManaReplacementAndTriggeredMana(ability, game, netManas.get(0));
-                            addMana(netManas.get(0));
-                            addTriggeredMana(game, ability);
+                            if (checkManaReplacementAndTriggeredMana(ability, game, netManas.get(0))) {
+                                addMana(netManas.get(0));
+                                addTriggeredMana(game, ability);
+                            }
                         } else {
                             List<Mana> copy = new ArrayList<>(this);
                             this.clear();
                             for (Mana netMana : netManas) {
-                                checkManaReplacementAndTriggeredMana(ability, game, netMana);
+                                if (!checkManaReplacementAndTriggeredMana(ability, game, netMana)) {
+                                    continue;
+                                }
                                 for (Mana triggeredManaVariation : getTriggeredManaVariations(game, ability, netMana)) {
                                     for (Mana mana : copy) {
                                         Mana newMana = mana.copy();
@@ -178,13 +197,18 @@ public class ManaOptions extends LinkedHashSet<Mana> {
                                     }
                                 }
                             }
+                            if (this.isEmpty()) {
+                                this.addAll(copy);
+                            }
                         }
                     } else {// The ability has mana costs
                         List<Mana> copy = new ArrayList<>(this);
                         this.clear();
                         Mana manaCosts = ability.getManaCosts().getMana();
                         for (Mana netMana : netManas) {
-                            checkManaReplacementAndTriggeredMana(ability, game, netMana);
+                            if (!checkManaReplacementAndTriggeredMana(ability, game, netMana)) {
+                                continue;
+                            }
                             for (Mana triggeredManaVariation : getTriggeredManaVariations(game, ability, netMana)) {
                                 for (Mana startingMana : copy) {
                                     if (startingMana.includesMana(manaCosts)) { // can pay the mana costs to use the ability
@@ -200,6 +224,9 @@ public class ManaOptions extends LinkedHashSet<Mana> {
                                 }
                             }
                         }
+                        if (this.isEmpty()) {
+                            this.addAll(copy);
+                        }
                     }
                 }
             } else {
@@ -210,7 +237,9 @@ public class ManaOptions extends LinkedHashSet<Mana> {
                     List<Mana> netManas = ability.getNetMana(game);
                     if (ability.getManaCosts().isEmpty()) {
                         for (Mana netMana : netManas) {
-                            checkManaReplacementAndTriggeredMana(ability, game, netMana);
+                            if (!checkManaReplacementAndTriggeredMana(ability, game, netMana)) {
+                                continue;
+                            }
                             for (Mana triggeredManaVariation : getTriggeredManaVariations(game, ability, netMana)) {
                                 for (Mana mana : copy) {
                                     Mana newMana = mana.copy();
@@ -222,7 +251,9 @@ public class ManaOptions extends LinkedHashSet<Mana> {
                         }
                     } else {
                         for (Mana netMana : netManas) {
-                            checkManaReplacementAndTriggeredMana(ability, game, netMana);
+                            if (!checkManaReplacementAndTriggeredMana(ability, game, netMana)) {
+                                continue;
+                            }
                             for (Mana triggeredManaVariation : getTriggeredManaVariations(game, ability, netMana)) {
                                 for (Mana previousMana : copy) {
                                     for (Mana manaOption : ability.getManaCosts().getManaOptions()) {
@@ -236,6 +267,9 @@ public class ManaOptions extends LinkedHashSet<Mana> {
                         }
                     }
 
+                }
+                if (this.isEmpty()) {
+                    this.addAll(copy);
                 }
             }
         }
