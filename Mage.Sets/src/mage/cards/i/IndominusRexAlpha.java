@@ -155,7 +155,8 @@ class IndominusRexAlphaCountersEffect extends OneShotEffect {
         }
 
         for (Ability abilityToCopy : abilitiesToAdd) {
-            permanent.addCounters(new AbilityCounter(abilityToCopy, 1), source.getControllerId(), source, game, appliedEffects);
+            permanent.addCounters(new AbilityCounter(abilityToCopy, 1), source.getControllerId(), source, game,
+                    appliedEffects == null ? null : new ArrayList<>(appliedEffects));
         }
         return !abilitiesToAdd.isEmpty();
     }

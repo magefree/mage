@@ -261,4 +261,25 @@ public class IndominusRexAlphaTests extends CardTestPlayerBase {
 
     }
 
+    @Test
+    public void testDoublingSeason() {
+        addCard(Zone.BATTLEFIELD, playerA, "Doubling Season", 1);
+        addCard(Zone.HAND, playerA, "Indominus Rex, Alpha", 1);
+        addCard(Zone.HAND, playerA, "Gurmag Swiftwing", 1);
+        addCard(Zone.LIBRARY, playerA, "Swamp", 20);
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 3);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Indominus Rex, Alpha", true);
+        setChoice(playerA, "Gurmag Swiftwing");
+
+        setStopAt(1, PhaseStep.END_TURN);
+        setStrictChooseMode(true);
+        execute();
+
+        assertCounterCount(playerA, "Indominus Rex, Alpha", CounterType.FLYING, 2);
+        assertCounterCount(playerA, "Indominus Rex, Alpha", CounterType.FIRST_STRIKE, 2);
+        assertCounterCount(playerA, "Indominus Rex, Alpha", CounterType.HASTE, 2);
+    }
+
 }
