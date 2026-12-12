@@ -37,6 +37,7 @@ public enum SubType {
     MINE("Mine", SubTypeSet.NonBasicLandType),
     PLANET("Planet", SubTypeSet.NonBasicLandType),
     POWER_PLANT("Power-Plant", SubTypeSet.NonBasicLandType),
+    REEF("Reef", SubTypeSet.NonBasicLandType),
     SPHERE("Sphere", SubTypeSet.NonBasicLandType),
     TOWER("Tower", SubTypeSet.NonBasicLandType),
     TOWN("Town", SubTypeSet.NonBasicLandType),
