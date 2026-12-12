@@ -2197,6 +2197,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Shadowheart, Dark Justiciar", 2483, Rarity.RARE, mage.cards.s.ShadowheartDarkJusticiar.class));
         cards.add(new SetCardInfo("Shadowspear", 1505, Rarity.RARE, mage.cards.s.Shadowspear.class));
         cards.add(new SetCardInfo("Shadrix Silverquill", 2130, Rarity.MYTHIC, mage.cards.s.ShadrixSilverquill.class));
+        cards.add(new SetCardInfo("Shai-Hulud", 2920, Rarity.MYTHIC, mage.cards.s.ShaiHulud.class));
         cards.add(new SetCardInfo("Shalai, Voice of Plenty", 244, Rarity.RARE, mage.cards.s.ShalaiVoiceOfPlenty.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Shalai, Voice of Plenty", 2433, Rarity.RARE, mage.cards.s.ShalaiVoiceOfPlenty.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Shaman of the Pack", 789, Rarity.RARE, mage.cards.s.ShamanOfThePack.class));
