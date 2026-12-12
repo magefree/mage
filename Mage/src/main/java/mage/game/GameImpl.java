@@ -2183,6 +2183,8 @@ public abstract class GameImpl implements Game {
             ability.setSourceId(newPlane.getId());
         }
         state.addCommandObject(newPlane);
+        // remember it, so planeswalking doesn't send the players to a plane they have already visited
+        state.addSeenPlane(newPlane, this, toPlayerId);
 
         informPlayers("You have planeswalked to " + newPlane.getLogName());
 
