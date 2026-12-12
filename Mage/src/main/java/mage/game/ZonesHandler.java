@@ -1,6 +1,9 @@
 package mage.game;
 
 import mage.abilities.Ability;
+import mage.abilities.SpellAbility;
+import mage.abilities.effects.AuraReplacementEffect;
+import mage.abilities.keyword.BestowAbility;
 import mage.abilities.keyword.SneakAbility;
 import mage.cards.*;
 import mage.constants.AbilityType;
@@ -71,6 +74,9 @@ public final class ZonesHandler {
             }
         }
 
+        // keep all attempted moves so one-shot flags can be cleared at the end
+        List<ZoneChangeInfo> allZoneChangeInfos = new ArrayList<>(zoneChangeInfos);
+
         // double-faced cards support
         for (ListIterator<ZoneChangeInfo> itr = zoneChangeInfos.listIterator(); itr.hasNext(); ) {
             ZoneChangeInfo info = itr.next();
@@ -123,6 +129,42 @@ public final class ZonesHandler {
             }
         }
 
+        // aura support
+        //
+        // 303.4g
+        // If an Aura is entering the battlefield and there is no legal object or player for it to enchant,
+        // the Aura remains in its current zone, unless that zone is the stack. In that case, the Aura is put
+        // into its owner's graveyard instead of entering the battlefield. If the Aura is a token, it isn't created.
+        for (ListIterator<ZoneChangeInfo> itr = zoneChangeInfos.listIterator(); itr.hasNext(); ) {
+            ZoneChangeInfo info = itr.next();
+            if (!info.event.getToZone().equals(Zone.BATTLEFIELD)) {
+                continue;
+            }
+            Card card = game.getCard(info.event.getTargetId());
+            if (card == null) {
+                continue;
+            }
+            Card auraCard = AuraReplacementEffect.findEnteringAura(game, card, info.faceDown);
+            if (auraCard != null && !(source instanceof BestowAbility)) {
+                SpellAbility auraSpellAbility;
+                if (source instanceof SpellAbility && auraCard.getAbilities(game).contains(source)) {
+                    // cast aura - use source ability
+                    auraSpellAbility = (SpellAbility) source;
+                } else {
+                    // put to battlefield by another effect - use default spell
+                    auraSpellAbility = auraCard.getSpellAbility();
+                }
+                if (auraSpellAbility != null) {
+                    if (auraSpellAbility.getTargets().isEmpty()) {
+                        throw new IllegalArgumentException("Something wrong, found etb aura with empty spell ability or without any targets: " + auraCard + ", source: " + source);
+                    }
+                    if (!auraSpellAbility.getTargets().get(0).copy().withNotTarget(true).canChooseOrAlreadyChosen(info.event.getPlayerId(), source, game)) {
+                        itr.remove();
+                    }
+                }
+            }
+        }
+
         zoneChangeInfos.removeIf(zoneChangeInfo -> !maybeRemoveFromSourceZone(zoneChangeInfo, game, source));
         int createOrder = 0;
         for (ZoneChangeInfo zoneChangeInfo : zoneChangeInfos) {
@@ -150,6 +192,19 @@ public final class ZonesHandler {
             game.applyEffects();
             game.getCombat().addEnteringAttackers(enteringAttackers, game);
         }
+
+        // cleanup un-used flags and other data for non-moved objects (example: transform flags)
+        // so next tries will not see it
+        // (removed by 303.4g, restricted by 712.11a / 712.11b, prevented by a replacement effect, or failed)
+        if (zoneChangeInfos.size() < allZoneChangeInfos.size()) {
+            for (ZoneChangeInfo info : allZoneChangeInfos) {
+                if (!zoneChangeInfos.contains(info)) {
+                    // doubled-faced cards - etb with transform
+                    DoubleFacedCard.clearEnterTransformed(game, getTargetCard(game, info.event.getTargetId()));
+                }
+            }
+        }
+
         return zoneChangeInfos;
     }
 

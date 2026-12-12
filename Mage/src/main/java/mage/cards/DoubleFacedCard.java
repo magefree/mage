@@ -421,6 +421,16 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
     }
 
     /**
+     * Clear the enter-transformed mark for a card at its current zone change counter.
+     */
+    public static void clearEnterTransformed(Game game, Card card) {
+        if (card == null) {
+            return;
+        }
+        game.getState().removeValue(makeEnterTransformedKey(game, card));
+    }
+
+    /**
      * Check whether a card is marked to enter the battlefield transformed (back face up).
      */
     public static boolean isEnterTransformed(Game game, Card card) {
