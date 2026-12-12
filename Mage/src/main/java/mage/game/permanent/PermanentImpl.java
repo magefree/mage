@@ -716,6 +716,14 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     }
 
     @Override
+    public boolean turnFaceDown(Ability source, Game game, UUID playerId) {
+        if (!BecomesFaceDownCreatureEffect.canBeTurnedFaceDown(this, game)) {
+            return false;
+        }
+        return super.turnFaceDown(source, game, playerId);
+    }
+
+    @Override
     public boolean isFlipped() {
         return flipped;
     }

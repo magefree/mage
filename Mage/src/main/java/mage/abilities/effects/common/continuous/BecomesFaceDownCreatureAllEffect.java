@@ -17,26 +17,35 @@ import java.util.*;
 /**
  * TODO: must be reworked to use same face down logic as BecomesFaceDownCreatureEffect
  *
- * @author LevelX2
+ * @author LevelX2, JayDi85
  */
 
 public class BecomesFaceDownCreatureAllEffect extends ContinuousEffectImpl {
 
     protected Map<UUID, Ability> turnFaceUpAbilityMap = new HashMap<>();
     protected FilterPermanent filter;
+    protected List<SubType> additionalSubTypes = new ArrayList<>();
 
     public BecomesFaceDownCreatureAllEffect(FilterPermanent filter) {
+        this(filter, new SubType[0]);
+    }
+
+    public BecomesFaceDownCreatureAllEffect(FilterPermanent filter, SubType... additionalSubTypes) {
         super(Duration.EndOfGame, Outcome.BecomeCreature);
         this.filter = filter;
+        if (additionalSubTypes != null) {
+            this.additionalSubTypes.addAll(Arrays.asList(additionalSubTypes));
+        }
         staticText = "turn all " + filter.getMessage() + " face down. (They're 2/2 creatures.)";
     }
 
     protected BecomesFaceDownCreatureAllEffect(final BecomesFaceDownCreatureAllEffect effect) {
         super(effect);
         for (Map.Entry<UUID, Ability> entry : effect.turnFaceUpAbilityMap.entrySet()) {
-            this.turnFaceUpAbilityMap.put(entry.getKey(), entry.getValue());
+            this.turnFaceUpAbilityMap.put(entry.getKey(), entry.getValue().copy());
         }
         this.filter = effect.filter.copy();
+        this.additionalSubTypes.addAll(effect.additionalSubTypes);
     }
 
     @Override
@@ -50,9 +59,8 @@ public class BecomesFaceDownCreatureAllEffect extends ContinuousEffectImpl {
 
         // save permanents to become face down (one time usage on resolve)
         for (Permanent perm : game.getBattlefield().getActivePermanents(filter, source.getControllerId(), source, game)) {
-            if (!perm.isFaceDown(game) && BecomesFaceDownCreatureEffect.canBeTurnedFaceDown(perm)) {
+            if (perm.turnFaceDown(source, game, source.getControllerId())) {
                 affectedObjectList.add(new MageObjectReference(perm, game));
-                perm.setFaceDown(true, game);
                 // check for Morph
                 Card card = game.getCard(perm.getId());
                 if (card != null) {
@@ -81,6 +89,9 @@ public class BecomesFaceDownCreatureAllEffect extends ContinuousEffectImpl {
                         permanent.removeAllCardTypes(game);
                         permanent.addCardType(game, CardType.CREATURE);
                         permanent.removeAllSubTypes(game);
+                        for (SubType subType : additionalSubTypes) {
+                            permanent.addSubType(game, subType);
+                        }
                         permanent.getManaCost().clear();
                         break;
                     case ColorChangingEffects_5:
