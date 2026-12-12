@@ -50,7 +50,11 @@ public class AddManaOfTwoDifferentColorsEffect extends ManaEffect {
 
     @Override
     public List<Mana> getNetMana(Game game, Ability source) {
-        return netMana;
+        List<Mana> netManaCopy = new ArrayList<>(netMana.size());
+        for (Mana mana : netMana) {
+            netManaCopy.add(mana.copy());
+        }
+        return netManaCopy;
     }
 
     @Override

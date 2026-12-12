@@ -49,7 +49,13 @@ public class LimitedTimesPerTurnActivatedManaAbility extends ActivatedManaAbilit
 
     public LimitedTimesPerTurnActivatedManaAbility(Zone zone, ManaEffect effect, Cost cost, int maxActivationPerTurn, List<Mana> mana) {
         super(zone, effect, cost);
-        this.netMana.addAll(mana);
+        if (mana != null) {
+            for (Mana m : mana) {
+                if (m != null) {
+                    this.netMana.add(m.copy());
+                }
+            }
+        }
         this.maxActivationsPerTurn = maxActivationPerTurn;
     }
 

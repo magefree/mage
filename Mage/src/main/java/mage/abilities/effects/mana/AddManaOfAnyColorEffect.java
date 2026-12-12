@@ -45,7 +45,9 @@ public class AddManaOfAnyColorEffect extends BasicManaEffect {
     protected AddManaOfAnyColorEffect(final AddManaOfAnyColorEffect effect) {
         super(effect);
         this.amount = effect.amount;
-        this.netMana.addAll(effect.netMana);
+        for (Mana mana : effect.netMana) {
+            this.netMana.add(mana.copy());
+        }
         this.setFlag = effect.setFlag;
         if (effect.netAmount == null) {
             this.netAmount = null;
@@ -72,7 +74,11 @@ public class AddManaOfAnyColorEffect extends BasicManaEffect {
                 return possibleNetMana;
             }
         }
-        return new ArrayList<>(this.netMana);
+        List<Mana> netManaCopy = new ArrayList<>(this.netMana.size());
+        for (Mana mana : this.netMana) {
+            netManaCopy.add(mana.copy());
+        }
+        return netManaCopy;
     }
 
     @Override

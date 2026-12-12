@@ -18,7 +18,7 @@ public class ConditionalColoredManaAbility extends ActivatedManaAbilityImpl {
 
     public ConditionalColoredManaAbility(Cost cost, Mana mana, ConditionalManaBuilder manaBuilder) {
         super(Zone.BATTLEFIELD, new AddConditionalManaEffect(mana, manaBuilder), cost);
-        this.netMana.add(mana);
+        this.netMana.add(mana.copy());
     }
 
     protected ConditionalColoredManaAbility(final ConditionalColoredManaAbility ability) {
