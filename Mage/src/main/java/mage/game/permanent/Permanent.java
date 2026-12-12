@@ -11,6 +11,7 @@ import mage.game.Controllable;
 import mage.game.Game;
 import mage.game.GameState;
 import mage.game.stack.Spell;
+import mage.players.Player;
 import mage.util.CardUtil;
 
 import java.util.List;
@@ -218,10 +219,24 @@ public interface Permanent extends Card, Controllable {
     }
 
     default int damageWithExcess(int damage, UUID attackerId, Ability source, Game game) {
+        return this.damageWithExcess(damage, attackerId, source, game, false);
+    }
+
+    default int damageWithExcess(int damage, UUID attackerId, Ability source, Game game, boolean redirectExcessToController) {
         int lethal = getLethalDamage(attackerId, game);
         int excess = Math.max(CardUtil.overflowDec(damage, lethal), 0);
-        int dealt = Math.min(lethal, damage);
-        this.damage(dealt, attackerId, source, game);
+        int dealt = redirectExcessToController
+                ? Math.min(Math.max(lethal, 0), Math.max(damage, 0))
+                : damage;
+        if (dealt > 0) {
+            this.damage(dealt, attackerId, source, game);
+        }
+        if (redirectExcessToController && excess > 0) {
+            Player controller = game.getPlayer(this.getControllerId());
+            if (controller != null) {
+                controller.damage(excess, attackerId, source, game);
+            }
+        }
         return excess;
     }
 

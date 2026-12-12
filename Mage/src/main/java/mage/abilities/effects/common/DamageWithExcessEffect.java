@@ -6,11 +6,8 @@ import mage.abilities.dynamicvalue.DynamicValue;
 import mage.abilities.dynamicvalue.common.StaticValue;
 import mage.abilities.effects.OneShotEffect;
 import mage.constants.Outcome;
-import mage.game.Controllable;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
-
-import java.util.Optional;
 
 /**
  * @author TheElk801
@@ -49,13 +46,7 @@ public class DamageWithExcessEffect extends OneShotEffect {
             return false;
         }
         int damage = amount.calculate(game, source, this);
-        int excess = permanent.damageWithExcess(damage, source, game);
-        if (excess > 0) {
-            Optional.ofNullable(permanent)
-                    .map(Controllable::getControllerId)
-                    .map(game::getPlayer)
-                    .ifPresent(player -> player.damage(excess, source, game));
-        }
+        permanent.damageWithExcess(damage, source.getSourceId(), source, game, true);
         return true;
     }
 }

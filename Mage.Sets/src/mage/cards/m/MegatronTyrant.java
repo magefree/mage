@@ -200,13 +200,9 @@ class MegatronDestructiveForceReflexiveEffect extends OneShotEffect {
         if (permanent == null) {
             return false;
         }
-        int excess = permanent.damageWithExcess(value, source, game);
+        int excess = permanent.damageWithExcess(value, source.getSourceId(), source, game, true);
         if (excess < 1) {
             return true;
-        }
-        Player player = game.getPlayer(permanent.getControllerId());
-        if (player != null) {
-            player.damage(excess, source, game);
         }
         new TransformSourceEffect().apply(game, source);
         return true;

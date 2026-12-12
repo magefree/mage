@@ -172,6 +172,53 @@ public class ExcessDamageTest extends CardTestPlayerBase {
     }
 
     @Test
+    public void testDeathtouchExcessIsAllButOne() {
+        // Deathtouch: any positive amount of damage is lethal, so all damage beyond the first point is excess.
+        // Toralf deals damage equal to the excess, so 4 damage with deathtouch must redirect 3.
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 5);
+        addCard(Zone.BATTLEFIELD, playerA, spirit); // instant and sorcery spells you control have deathtouch
+        addCard(Zone.BATTLEFIELD, playerA, "Toralf, God of Fury");
+        addCard(Zone.HAND, playerA, "Lacerate Flesh"); // 4 damage
+        addCard(Zone.BATTLEFIELD, playerB, bear); // 2/2
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lacerate Flesh", bear);
+        addTarget(playerA, playerB); // Toralf's damage
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertGraveyardCount(playerB, bear, 1);
+        assertLife(playerB, 20 - 3);
+    }
+
+    @Test
+    public void testContestOfClawsDeathtouchDiscover() {
+        // Target creature you control deals damage equal to its power to another target creature.
+        // If excess damage was dealt this way, discover X, where X is that excess damage.
+        // With deathtouch, Gifted Aetherborn (2/3) deals 2 and only 1 is lethal, so X = 1.
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Gifted Aetherborn"); // 2/3 deathtouch
+        addCard(Zone.HAND, playerA, "Contest of Claws");
+        addCard(Zone.BATTLEFIELD, playerB, bear); // 2/2
+
+        skipInitShuffling();
+        addCard(Zone.LIBRARY, playerA, "Elite Vanguard"); // mv 1, on top, found by discover 1
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Contest of Claws", "Gifted Aetherborn^" + bear);
+        setChoice(playerA, false); // don't cast the discovered card
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertGraveyardCount(playerB, bear, 1);
+        // discover 1 happens only if excess damage was dealt (deathtouch: 1 excess),
+        // so Elite Vanguard is revealed and ends up in hand
+        assertHandCount(playerA, "Elite Vanguard", 1);
+    }
+
+    @Test
     public void testMagmaticGalleon() {
         String mg = "Magmatic Galleon";
         // Whenever one or more creatures your opponents control are dealt excess noncombat damage, create a Treasure token.
