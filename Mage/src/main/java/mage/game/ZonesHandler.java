@@ -3,6 +3,7 @@ package mage.game;
 import mage.abilities.Ability;
 import mage.abilities.keyword.SneakAbility;
 import mage.cards.*;
+import mage.constants.AbilityType;
 import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
@@ -47,6 +48,7 @@ public final class ZonesHandler {
     }
 
     public static List<ZoneChangeInfo> moveCards(List<ZoneChangeInfo> zoneChangeInfos, Ability source, Game game) {
+        // meld cards support
         // handle unmelded meld cards (when a previously melded card reference is moved again, move its remaining halves)
         for (ListIterator<ZoneChangeInfo> itr = zoneChangeInfos.listIterator(); itr.hasNext(); ) {
             ZoneChangeInfo info = itr.next();
@@ -69,39 +71,55 @@ public final class ZonesHandler {
             }
         }
 
-        // process Modal Double Faces cards (e.g. put card from hand)
-        // rules:
-        // If an effect puts a double-faced card onto the battlefield, it enters with its front face up.
-        // If that front face can’t be put onto the battlefield, it doesn’t enter the battlefield.
-        // For example, if an effect exiles Sejiri Glacier and returns it to the battlefield,
-        // it remains in exile because an instant can’t be put onto the battlefield.
+        // double-faced cards support
         for (ListIterator<ZoneChangeInfo> itr = zoneChangeInfos.listIterator(); itr.hasNext(); ) {
             ZoneChangeInfo info = itr.next();
-            if (info.event.getToZone().equals(Zone.BATTLEFIELD)) {
-                Card card = game.getCard(info.event.getTargetId());
-                if (card instanceof DoubleFacedCard || card instanceof DoubleFacedCardHalf) {
-                    boolean forceToMainSide = false;
-                    boolean enterTransformed = DoubleFacedCard.isEnterTransformed(game, card);
-
-                    // if effect put half mdf card to battlefield then it must be the main side only (example: return targeted half card to battle)
-                    if (card instanceof DoubleFacedCardHalf && !source.getAbilityType().isPlayCardAbility() && !enterTransformed) {
-                        forceToMainSide = true;
-                    }
-
-                    // if effect put mdf card to battlefield then it must be main side only
-                    if (card instanceof DoubleFacedCard) {
-                        forceToMainSide = true;
-                    }
-
-                    if (forceToMainSide) {
-                        info.event.setTargetId(((DoubleFacedCard) card.getMainCard()).getLeftHalfCard().getId());
-                    }
-
-                    // if left half is being moved, but entering transformed, change to transformed side
-                    if (enterTransformed && card instanceof DoubleFacedCardHalf && !((DoubleFacedCardHalf) card).isBackSide()) {
-                        info.event.setTargetId(((DoubleFacedCardHalf) card).getOtherSide().getId());
-                    }
-                }
+            if (!info.event.getToZone().equals(Zone.BATTLEFIELD)) {
+                continue;
+            }
+            Card card = game.getCard(info.event.getTargetId());
+            if (!(card instanceof DoubleFacedCard) && !(card instanceof DoubleFacedCardHalf)) {
+                continue;
+            }
+            DoubleFacedCard mainCard = (DoubleFacedCard) card.getMainCard();
+            if (info.faceDown) {
+                // as face down - as front face (712.12a)
+                //
+                // 712.12a
+                // While face down, a double-faced permanent can't transform or convert. If it's turned face up,
+                // it will have its front face up.
+                info.event.setTargetId(mainCard.getLeftHalfCard().getId());
+            } else if (DoubleFacedCard.isEnterTransformed(game, mainCard)) {
+                // as transformed - as back face (712.11a, 712.8a)
+                //
+                // 712.11a
+                // If a spell or ability puts a double-faced card onto the battlefield "transformed" or
+                // "converted," it enters the battlefield with its back face up. If a player is instructed to put a card
+                // that isn't a double-faced card onto the battlefield transformed or converted, that card stays in its
+                // current zone.
+                // 712.8a
+                // If a double-faced card or a copy of a double-faced card is cast as a spell "transformed" or
+                // "converted," it's put on the stack with its back face up.
+                info.event.setTargetId(mainCard.getRightHalfCard().getId());
+            } else if (card instanceof DoubleFacedCardHalf
+                    && source != null
+                    && (source.getAbilityType() == AbilityType.PLAY_LAND
+                    || (source.getAbilityType() == AbilityType.SPELL && info.event.getFromZone() == Zone.STACK))) {
+                // from stack - as chosen face (712.9, 712.10)
+                //
+                // 712.9
+                // A player playing a modal double-faced card or a copy of a modal double-faced card as a land
+                // chooses one of its faces that's a land before putting it onto the battlefield. It enters the
+                // battlefield with that face up. See rule 305, "Lands."
+                // 712.10
+                // By default, a resolving double-faced spell that becomes a permanent is put onto the battlefield
+                // with the same face up that was face up on the stack. (See rule 701.27j.)
+            } else {
+                // from non-stack - as front face (712.11)
+                //
+                // 712.11. A double-faced card put onto the battlefield from a zone other than the stack enters the
+                // battlefield with its front face up by default.
+                info.event.setTargetId(mainCard.getLeftHalfCard().getId());
             }
         }
 
@@ -373,20 +391,27 @@ public final class ZonesHandler {
 
         boolean isGoodToMove = false;
         if (info.faceDown) {
-            // any card can be moved as face down (doubled faced cards also support face down)
+            // any card can be moved as face down (doubled-faced cards also support face down)
             isGoodToMove = true;
         } else if (event.getToZone().equals(Zone.BATTLEFIELD)) {
-            // non-permanents can't move to battlefield
             // TODO: possible bug with Nightbound, search all usage of DoubleFacedCard.isEnterTransformed and insert additional check Ability.checkCard
-            /*
-             * 712.14a. If a spell or ability puts a double-faced card onto the battlefield "transformed" or "converted,"
-             * it enters the battlefield with its back face up. If a player is instructed to put a card that isn't a double-faced card
-             * onto the battlefield transformed or converted, that card stays in its current zone.
-             */
             boolean wantToTransform = DoubleFacedCard.isEnterTransformed(game, card);
             if (wantToTransform && !(card instanceof DoubleFacedCardHalf)) {
-                isGoodToMove = card.isTransformable() && card.getSecondCardFace().isPermanent(game);
+                // on non double-faced card - restrict etb
+                //
+                // 712.11a
+                // If a spell or ability puts a double-faced card onto the battlefield "transformed" or
+                // "converted," it enters the battlefield with its back face up. If a player is instructed to put a card
+                // that isn't a double-faced card onto the battlefield transformed or converted, that card stays in its
+                // current zone.
+                isGoodToMove = false;
             } else {
+                // on non permanent - restrict etb
+                //
+                // 712.11b
+                // If a player is instructed to put a double-faced card onto the battlefield with an instant or
+                // sorcery face up, that card stays in its current zone. If that zone is the stack, that card is put into
+                // its owner's graveyard instead.
                 isGoodToMove = card.isPermanent(game);
             }
         } else {

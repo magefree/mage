@@ -5,7 +5,6 @@ import mage.cards.Card;
 import mage.cards.Cards;
 import mage.cards.CardsImpl;
 import mage.cards.DoubleFacedCard;
-import mage.cards.TransformingDoubleFacedCard;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
@@ -96,9 +95,6 @@ public enum PutCards {
             case SHUFFLE:
                 return player.shuffleCardsToLibrary(card, game, source);
             case BATTLEFIELD_TRANSFORMED:
-                if (card instanceof TransformingDoubleFacedCard) {
-                    card = ((TransformingDoubleFacedCard) card).getRightHalfCard();
-                }
                 DoubleFacedCard.setEnterTransformed(game, card);
             case BATTLEFIELD:
             case EXILED:
