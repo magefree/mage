@@ -21,5 +21,6 @@ public final class NauctisTheSunkenRealmCommander extends ExpansionSet {
 
         cards.add(new SetCardInfo("Crucible of Worlds", 345, Rarity.MYTHIC, mage.cards.c.CrucibleOfWorlds.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Crucible of Worlds", 365, Rarity.MYTHIC, mage.cards.c.CrucibleOfWorlds.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("The Noble Serpent", 6, Rarity.MYTHIC, mage.cards.t.TheNobleSerpent.class));
     }
 }
