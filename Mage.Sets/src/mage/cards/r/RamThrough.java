@@ -2,12 +2,12 @@ package mage.cards.r;
 
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.DamageWithExcessEffect;
 import mage.abilities.keyword.TrampleAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Outcome;
-import mage.game.Controllable;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.target.TargetPermanent;
@@ -16,7 +16,6 @@ import mage.target.targetpointer.EachTargetPointer;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -85,13 +84,7 @@ class RamThroughEffect extends OneShotEffect {
         if (!permanent.hasAbility(TrampleAbility.getInstance(), game)) {
             return creature.damage(power, permanent.getId(), source, game) > 0;
         }
-        int excess = creature.damageWithExcess(power, permanent.getId(), source, game);
-        if (excess > 0) {
-            Optional.ofNullable(creature)
-                    .map(Controllable::getControllerId)
-                    .map(game::getPlayer)
-                    .ifPresent(player -> player.damage(excess, permanent.getId(), source, game));
-        }
+        DamageWithExcessEffect.doDamageWithExcessToController(creature, power, permanent.getId(), source, game);
         return true;
     }
 }

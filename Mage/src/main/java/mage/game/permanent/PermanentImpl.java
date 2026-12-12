@@ -1399,7 +1399,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
                 lethal = toughness.getValue();
             }
             lethal = Math.max(lethal - this.damage, 0);
-            Card attacker = game.getPermanent(attackerId);
+            Card attacker = game.getPermanentOrLKIBattlefield(attackerId);
             if (attacker == null) {
                 attacker = game.getCard(attackerId);
             }
