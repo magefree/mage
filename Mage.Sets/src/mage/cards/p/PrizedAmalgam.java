@@ -92,7 +92,7 @@ class PrizedAmalgamTriggerdAbility extends EntersBattlefieldAllTriggeredAbility 
                 CastFromGraveyardWatcher watcher = game.getState().getWatcher(CastFromGraveyardWatcher.class);
                 if (watcher != null) {
                     int zcc = game.getState().getZoneChangeCounter(event.getSourceId());
-                    result = watcher.spellWasCastFromGraveyard(event.getSourceId(), zcc - 1);
+                    result = watcher.spellWasCastFromGraveyard(event.getSourceId(), zcc - 1, game);
                 }
             }
         }

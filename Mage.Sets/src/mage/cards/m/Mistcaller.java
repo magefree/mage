@@ -8,7 +8,6 @@ import mage.abilities.effects.ReplacementEffectImpl;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
-import mage.cards.DoubleFacedCard;
 import mage.constants.*;
 import mage.game.Game;
 import mage.game.events.GameEvent;
@@ -87,14 +86,9 @@ class ContainmentPriestReplacementEffect extends ReplacementEffectImpl {
     public boolean applies(GameEvent event, Ability source, Game game) {
         if (((ZoneChangeEvent) event).getToZone() == Zone.BATTLEFIELD) {
             Card card = game.getCard(event.getTargetId());
-            if (card != null) {
-                if (DoubleFacedCard.isEnterTransformed(game, card) && card.getSecondCardFace() != null) {
-                    card = card.getSecondCardFace();
-                }
-                if (card != null && card.isCreature(game)) { // TODO: Bestow Card cast as Enchantment probably not handled correctly
-                    PermanentWasCastWatcher watcher = game.getState().getWatcher(PermanentWasCastWatcher.class);
-                    return watcher != null && !watcher.wasPermanentCastThisTurn(event.getTargetId());
-                }
+            if (card != null && card.isCreature(game)) { // TODO: Bestow Card cast as Enchantment probably not handled correctly
+                PermanentWasCastWatcher watcher = game.getState().getWatcher(PermanentWasCastWatcher.class);
+                return watcher != null && !watcher.wasPermanentCastThisTurn(event.getTargetId(), game);
             }
         }
         return false;

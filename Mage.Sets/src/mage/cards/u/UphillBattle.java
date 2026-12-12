@@ -101,7 +101,7 @@ class UphillBattleTapEffect extends ReplacementEffectImpl {
         PlayCreatureLandWatcher landWatcher = game.getState().getWatcher(PlayCreatureLandWatcher.class);
 
         if (target != null
-                && ((creatureSpellWatcher != null && creatureSpellWatcher.wasPermanentCastThisTurn(target.getId()))
+                && ((creatureSpellWatcher != null && creatureSpellWatcher.wasPermanentCastThisTurn(target.getId(), game))
                 || (landWatcher != null && landWatcher.wasLandPlayed(target.getId())))) {
             target.setTapped(true);
         }

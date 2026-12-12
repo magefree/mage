@@ -142,6 +142,6 @@ class BosiumStripReplacementEffect extends ReplacementEffectImpl {
         CastFromGraveyardWatcher watcher = game.getState().getWatcher(CastFromGraveyardWatcher.class);
         return watcher != null
                 && watcher.spellWasCastFromGraveyard(event.getTargetId(),
-                game.getState().getZoneChangeCounter(event.getTargetId()));
+                game.getState().getZoneChangeCounter(event.getTargetId()), game);
     }
 }

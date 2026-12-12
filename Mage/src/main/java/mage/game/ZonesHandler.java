@@ -520,7 +520,7 @@ public final class ZonesHandler {
 
                 // if need prototyped or sneaked version
                 if (Zone.STACK == event.getFromZone()) {
-                    Spell spell = game.getStack().getSpell(event.getTargetId());
+                    Spell spell = game.getSpellOrLKIStack(event.getTargetId());
                     if (spell != null) {
                         permanent.setPrototyped(spell.isPrototyped());
                         // TODO: if more sneak style mechanics arrive then combine to shared logic and methods like CardUtil.getForcedAttackingDefenders(Game game, Ability source)
@@ -610,7 +610,7 @@ public final class ZonesHandler {
         card = card.copy();
         if (Zone.STACK == event.getFromZone()) {
             // TODO: wtf, why only colors!? Must research and remove colors workaround or add all other data like types too
-            Spell spell = game.getStack().getSpell(event.getTargetId());
+            Spell spell = game.getSpellOrLKIStack(event.getTargetId());
 
             // old version
             if (false && spell != null && !spell.isFaceDown(game)) {

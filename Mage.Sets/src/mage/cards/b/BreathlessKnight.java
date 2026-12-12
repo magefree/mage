@@ -84,7 +84,7 @@ class BreathlessKnightTriggeredAbility extends TriggeredAbilityImpl {
                 }
                 CastFromGraveyardWatcher watcher = game.getState().getWatcher(CastFromGraveyardWatcher.class);
                 int zcc = game.getState().getZoneChangeCounter(entersEvent.getSourceId());
-                return watcher != null && watcher.spellWasCastFromGraveyard(entersEvent.getSourceId(), zcc - 1);
+                return watcher != null && watcher.spellWasCastFromGraveyard(entersEvent.getSourceId(), zcc - 1, game);
             }
         }
         return false;

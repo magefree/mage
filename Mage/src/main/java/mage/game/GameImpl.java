@@ -777,6 +777,15 @@ public abstract class GameImpl implements Game {
     public Spell getSpellOrLKIStack(UUID spellOrSourceId) {
         // by spell
         Spell spell = getSpell(spellOrSourceId);
+        if (spell == null) {
+            // by card parts on stack (e.g. entering transformed permanent or room card)
+            for (StackObject stackObject : state.getStack()) {
+                if (stackObject instanceof Spell && CardUtil.getObjectParts(stackObject).contains(spellOrSourceId)) {
+                    spell = (Spell) stackObject;
+                    break;
+                }
+            }
+        }
 
         if (spell == null) {
             // by source id
@@ -3895,11 +3904,11 @@ public abstract class GameImpl implements Game {
             }
             for (MageObject mageObject : lkiMap.values()) {
                 if (mageObject instanceof Spell) {
-                    if (((Spell) mageObject).getCard().getId().equals(objectId)) {
+                    if (((Spell) mageObject).getCard().getId().equals(objectId)
+                            || CardUtil.getObjectParts(mageObject).contains(objectId)) {
                         return mageObject;
                     }
                 }
-
             }
         }
         return null;
