@@ -1,10 +1,12 @@
 package mage.abilities.effects.common;
 
 import mage.abilities.Ability;
+import mage.abilities.Mode;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
 import mage.cards.Cards;
 import mage.cards.CardsImpl;
+import mage.cards.DoubleFacedCard;
 import mage.cards.MeldCard;
 import mage.constants.Outcome;
 import mage.constants.Zone;
@@ -12,15 +14,18 @@ import mage.game.Game;
 import mage.players.Player;
 import mage.util.CardUtil;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * @author noxx
+ * @author noxx, JayDi85
  */
 public class ReturnToBattlefieldUnderYourControlTargetEffect extends OneShotEffect {
 
-    private boolean returnFromExileZoneOnly;
-    private boolean tapped;
+    private final boolean returnFromExileZoneOnly;
+    private final boolean tapped;
+    private final String description;
+    private boolean transformed = false;
 
     public ReturnToBattlefieldUnderYourControlTargetEffect() {
         this(false);
@@ -43,18 +48,25 @@ public class ReturnToBattlefieldUnderYourControlTargetEffect extends OneShotEffe
         super(Outcome.Benefit);
         this.returnFromExileZoneOnly = returnFromExileZoneOnly;
         this.tapped = tapped;
-        staticText = "return " + description + " to the battlefield " + (tapped ? "tapped " : "") + "under your control";
+        this.description = description;
     }
 
     protected ReturnToBattlefieldUnderYourControlTargetEffect(final ReturnToBattlefieldUnderYourControlTargetEffect effect) {
         super(effect);
         this.returnFromExileZoneOnly = effect.returnFromExileZoneOnly;
         this.tapped = effect.tapped;
+        this.description = effect.description;
+        this.transformed = effect.transformed;
     }
 
     @Override
     public ReturnToBattlefieldUnderYourControlTargetEffect copy() {
         return new ReturnToBattlefieldUnderYourControlTargetEffect(this);
+    }
+
+    public ReturnToBattlefieldUnderYourControlTargetEffect withTransformed(boolean transformed) {
+        this.transformed = transformed;
+        return this;
     }
 
     @Override
@@ -85,11 +97,36 @@ public class ReturnToBattlefieldUnderYourControlTargetEffect extends OneShotEffe
             } else {
                 cardsToBattlefield.addAll(getTargetPointer().getTargets(game, source));
             }
-            if (!cardsToBattlefield.isEmpty()) {
-                controller.moveCards(cardsToBattlefield.getCards(game), Zone.BATTLEFIELD, source, game, tapped, false, false, null);
+            Set<Card> cards = cardsToBattlefield.getCards(game);
+            if (!cards.isEmpty()) {
+                if (transformed) {
+                    cards.forEach(card -> DoubleFacedCard.setEnterTransformed(game, card));
+                }
+                controller.moveCards(cards, Zone.BATTLEFIELD, source, game, tapped, false, false, null);
             }
             return true;
         }
         return false;
+    }
+
+    @Override
+    public String getText(Mode mode) {
+        if (staticText != null && !staticText.isEmpty()) {
+            return staticText;
+        }
+        StringBuilder sb = new StringBuilder("return ");
+        sb.append(description);
+        sb.append(" to the battlefield");
+        if (tapped) {
+            sb.append(" tapped");
+        }
+        if (transformed) {
+            if (tapped) {
+                sb.append(" and");
+            }
+            sb.append(" transformed");
+        }
+        sb.append(" under your control");
+        return sb.toString();
     }
 }

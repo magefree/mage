@@ -3,6 +3,7 @@ package mage.game;
 import mage.abilities.Ability;
 import mage.abilities.SpellAbility;
 import mage.abilities.effects.AuraReplacementEffect;
+import mage.abilities.effects.common.AttachEffect;
 import mage.abilities.keyword.BestowAbility;
 import mage.abilities.keyword.SneakAbility;
 import mage.cards.*;
@@ -210,7 +211,7 @@ public final class ZonesHandler {
             game.getCombat().addEnteringAttackers(enteringAttackers, game);
         }
 
-        // cleanup un-used flags and other data for non-moved objects (example: transform flags)
+        // cleanup un-used flags and other data for non-moved objects (example: transform flags, attach target)
         // so next tries will not see it
         // (removed by 303.4g, restricted by 712.11a / 712.11b, prevented by a replacement effect, or failed)
         if (zoneChangeInfos.size() < allZoneChangeInfos.size()) {
@@ -218,6 +219,8 @@ public final class ZonesHandler {
                 if (!zoneChangeInfos.contains(info)) {
                     // doubled-faced cards - etb with transform
                     DoubleFacedCard.clearEnterTransformed(game, getTargetCard(game, info.event.getTargetId()));
+                    // aura - etb attach target
+                    AttachEffect.pollAttachTo(game, info.event.getTargetId());
                 }
             }
         }

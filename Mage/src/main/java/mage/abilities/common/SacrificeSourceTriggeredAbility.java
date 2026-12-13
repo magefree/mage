@@ -5,7 +5,10 @@ import mage.abilities.effects.Effect;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
+import mage.game.permanent.Permanent;
 import mage.target.targetpointer.FixedTarget;
+import mage.target.targetpointer.FixedTargets;
+import mage.util.CardUtil;
 
 /**
  * @author LevelX2
@@ -51,7 +54,14 @@ public class SacrificeSourceTriggeredAbility extends TriggeredAbilityImpl {
             return false;
         }
         if (this.setTargetPointer) {
-            this.getEffects().setTargetPointer(new FixedTarget(event.getTargetId(), game));
+            Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());
+            if (permanent != null) {
+                this.getEffects().setTargetPointer(new FixedTargets(
+                        CardUtil.getAllCardsFromPermanentLeftBattlefield(permanent, game), game
+                ));
+            } else {
+                this.getEffects().setTargetPointer(new FixedTarget(event.getTargetId(), game));
+            }
         }
         return true;
     }
