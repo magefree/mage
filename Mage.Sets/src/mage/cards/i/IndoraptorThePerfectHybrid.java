@@ -19,6 +19,8 @@ import mage.constants.CardType;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetSacrifice;
@@ -88,13 +90,17 @@ class IndoraptorThePerfectHybridBloodthirstEffect extends OneShotEffect {
         if (player == null || watcher == null || permanent == null) {
             return false;
         }
-        List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects"); // the basic event is the EntersBattlefieldEvent, so use already applied replacement effects from that event
+        GameEvent event = (GameEvent) this.getValue("replaceEvent"); // the basic event is the EntersBattlefieldEvent, so use already applied replacement effects from that event
         int amount = 0;
         for (UUID opponentId : game.getOpponents(player.getId(), false)) {
             MageObjectReference mor = new MageObjectReference(opponentId, game);
             amount += watcher.getDamagedObjects().getOrDefault(mor, 0);
         }
-        permanent.addCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source, game, appliedEffects);
+        if (event instanceof EntersTheBattlefieldEvent) {
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source);
+        } else {
+            permanent.addCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source, game);
+        }
         return true;
     }
 

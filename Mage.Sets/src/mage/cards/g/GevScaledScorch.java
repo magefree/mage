@@ -104,7 +104,7 @@ class GevScaledScorchEntersEffect extends ReplacementEffectImpl {
                 .map(x -> x > 0 ? 1 : 0)
                 .sum();
         if (num > 0) {
-            creature.addCounters(CounterType.P1P1.createInstance(num), source.getControllerId(), source, game);
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(num), source.getControllerId(), source);
         }
         return false;
     }

@@ -17,6 +17,7 @@ import mage.filter.FilterPermanent;
 import mage.filter.predicate.Predicates;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.target.TargetPermanent;
 
@@ -85,7 +86,13 @@ class MeliraTheLivingCureReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmount(1);
+        boolean first = true;
+        for (AddCountersEvent.CounterEntry entry : ((AddCountersEvent) event).getCounters()) {
+            if (CounterType.POISON.getName().equals(entry.getCounterName()) && entry.getCount() > 0) {
+                entry.setCount(first ? 1 : 0);
+                first = false;
+            }
+        }
         game.addEffect(new MeliraTheLivingCurePreventionEffect(), source);
         return false;
     }
@@ -98,8 +105,7 @@ class MeliraTheLivingCureReplacementEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         return source.isControlledBy(event.getTargetId())
-                && CounterType.POISON.getName().equals(event.getData())
-                && event.getAmount() > 0;
+                && ((AddCountersEvent) event).hasCounters(CounterType.POISON);
     }
 
     @Override
@@ -120,7 +126,13 @@ class MeliraTheLivingCurePreventionEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        return true;
+        AddCountersEvent addEvent = (AddCountersEvent) event;
+        for (AddCountersEvent.CounterEntry entry : addEvent.getCounters()) {
+            if (CounterType.POISON.getName().equals(entry.getCounterName())) {
+                entry.setCount(0);
+            }
+        }
+        return !addEvent.hasCounters();
     }
 
     @Override
@@ -131,8 +143,7 @@ class MeliraTheLivingCurePreventionEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         return source.isControlledBy(event.getTargetId())
-                && CounterType.POISON.getName().equals(event.getData())
-                && event.getAmount() > 0;
+                && ((AddCountersEvent) event).hasCounters(CounterType.POISON);
     }
 
     @Override

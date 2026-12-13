@@ -11,6 +11,7 @@ import mage.constants.Zone;
 import mage.filter.common.FilterCreaturePlayerOrPlaneswalker;
 import mage.filter.common.FilterPermanentOrPlayer;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
@@ -67,7 +68,8 @@ class AllWillBeOneTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (!isControlledBy(event.getPlayerId())) {
+        int amount = ((CountersAddedEvent) event).getAmount(null, getControllerId());
+        if (amount <= 0) {
             return false;
         }
         Player player = game.getPlayer(event.getTargetId());
@@ -80,7 +82,7 @@ class AllWillBeOneTriggeredAbility extends TriggeredAbilityImpl {
                 }
             }
         }
-        getEffects().setValue("damage", event.getAmount());
+        getEffects().setValue("damage", amount);
         return true;
     }
 

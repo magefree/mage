@@ -14,6 +14,8 @@ import mage.constants.Outcome;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.Target;
@@ -78,7 +80,12 @@ class CankerAbominationEffect extends OneShotEffect {
                 game.informPlayers(cankerAbomination.getName() + ": " + controller.getLogName() + " has chosen " + opponent.getLogName());
                 int amount = game.getBattlefield().getAllActivePermanents(StaticFilters.FILTER_PERMANENT_CREATURE, opponent.getId(), game).size();
                 if (amount > 0) {
-                    cankerAbomination.addCounters(CounterType.M1M1.createInstance(amount), source.getControllerId(), source, game);
+                    GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                    if (event instanceof EntersTheBattlefieldEvent) {
+                        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.M1M1.createInstance(amount), source.getControllerId(), source);
+                    } else {
+                        cankerAbomination.addCounters(CounterType.M1M1.createInstance(amount), source.getControllerId(), source, game);
+                    }
                 }
                 return true;
             }

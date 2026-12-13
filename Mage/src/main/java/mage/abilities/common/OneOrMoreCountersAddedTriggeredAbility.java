@@ -5,6 +5,7 @@ import mage.abilities.effects.Effect;
 import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 
 public class OneOrMoreCountersAddedTriggeredAbility extends TriggeredAbilityImpl {
@@ -43,8 +44,7 @@ public class OneOrMoreCountersAddedTriggeredAbility extends TriggeredAbilityImpl
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        return event.getData().equals(counterType.getName())
-                && event.getAmount() > 0
+        return ((CountersAddedEvent) event).hasCounters(counterType)
                 && event.getTargetId().equals(this.getSourceId());
     }
 }

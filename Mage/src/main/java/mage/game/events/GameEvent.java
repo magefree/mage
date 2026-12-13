@@ -568,12 +568,16 @@ public class GameEvent implements Serializable {
         STAY_ATTACHED,
         /* CAN_ADD_COUNTERS
            ADD_COUNTER, COUNTER_ADDED,
-           ADD_COUNTERS, COUNTERS_ADDED,
          targetId    id of the permanent or player getting counter(s)
          sourceId    id of the ability adding them
          playerId    player who is adding the counter(s)
          amount      number of counters being added
          data        name of the counter(s) being added
+
+         ADD_COUNTERS (AddCountersEvent), COUNTERS_ADDED (CountersAddedEvent):
+         targetId    id of the permanent or player getting counter(s)
+         playerId    affected object's controller/owner or affected player (CR 616.1 chooser)
+         counters    list of CounterEntry (counter, playerId adding them, source, isEffect)
 
          NOTE: only use CAN_ADD_COUNTERS to check whether a permanent can have counters added (e.g. for paying a cost),
                otherwise use ADD_COUNTER/ADD_COUNTERS to modify how many counters are added (e.g. doubling or reducing)
@@ -918,16 +922,6 @@ public class GameEvent implements Serializable {
     public void addAppliedEffects(List<UUID> appliedEffects) {
         if (appliedEffects != null) {
             this.appliedEffects.addAll(appliedEffects);
-        }
-    }
-
-    public void setAppliedEffects(List<UUID> appliedEffects) {
-        if (appliedEffects != null) {
-            if (this.appliedEffects.isEmpty()) {
-                this.appliedEffects = appliedEffects; // Use object reference to handle that an replacement effect can only be once applied to an event
-            } else {
-                this.appliedEffects.addAll(appliedEffects);
-            }
         }
     }
 

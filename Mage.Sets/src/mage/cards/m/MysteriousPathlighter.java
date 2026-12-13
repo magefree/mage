@@ -80,7 +80,7 @@ class MysteriousPathlighterEffect extends ReplacementEffectImpl {
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         Permanent target = ((EntersTheBattlefieldEvent) event).getTarget();
         if (target != null) {
-            target.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game, event.getAppliedEffects());
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source);
         }
         return false;
     }

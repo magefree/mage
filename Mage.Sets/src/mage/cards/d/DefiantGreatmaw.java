@@ -16,6 +16,7 @@ import mage.counters.CounterType;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetControlledCreaturePermanent;
@@ -79,8 +80,7 @@ class DefiantGreatmawTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        return event.getData().equals(CounterType.M1M1.getName())
-                && isControlledBy(event.getPlayerId())
+        return ((CountersAddedEvent) event).hasCounters(CounterType.M1M1, getControllerId())
                 && event.getTargetId().equals(getSourceId());
     }
 

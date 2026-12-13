@@ -94,6 +94,8 @@ class RescuerSphinxEffect extends OneShotEffect {
         if (permanent == null || !player.moveCards(permanent, Zone.HAND, source, game)) {
             return false;
         }
-        return new AddCountersSourceEffect(CounterType.P1P1.createInstance()).apply(game, source);
+        AddCountersSourceEffect effect = new AddCountersSourceEffect(CounterType.P1P1.createInstance());
+        effect.setValue("replaceEvent", this.getValue("replaceEvent"));
+        return effect.apply(game, source);
     }
 }

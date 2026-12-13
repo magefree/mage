@@ -11,9 +11,9 @@ import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
-import mage.util.CardUtil;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -57,7 +57,7 @@ class LoadingZoneEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowMultiply(event.getAmount(), 2), true);
+        ((AddCountersEvent) event).multiply(null, null, 2);
         return false;
     }
 
@@ -68,7 +68,7 @@ class LoadingZoneEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        if (event.getAmount() < 1) {
+        if (!((AddCountersEvent) event).hasCounters()) {
             return false;
         }
         Permanent permanent = Optional

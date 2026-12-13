@@ -13,9 +13,9 @@ import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.players.Player;
-import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -63,7 +63,7 @@ class WindingConstrictorPlayerEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowInc(event.getAmount(), 1), true);
+        ((AddCountersEvent) event).addPerCounterType(null, null, 1);
         return false;
     }
 
@@ -75,7 +75,8 @@ class WindingConstrictorPlayerEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Player player = game.getPlayer(event.getTargetId());
-        return player != null && player.getId().equals(source.getControllerId()) && event.getAmount() > 0;
+        return player != null && player.getId().equals(source.getControllerId())
+                && ((AddCountersEvent) event).hasCounters();
     }
 
     @Override

@@ -14,9 +14,9 @@ import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
-import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -75,7 +75,7 @@ class PrairieDogReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowInc(event.getAmount(), 1), true);
+        ((AddCountersEvent) event).addPerCounterType(CounterType.P1P1, source.getControllerId(), 1);
         return false;
     }
 
@@ -87,11 +87,12 @@ class PrairieDogReplacementEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Permanent permanent = game.getPermanent(event.getTargetId());
-        return event.getAmount() > 0
-                && source.isControlledBy(event.getPlayerId())
+        if (permanent == null) {
+            permanent = game.getPermanentEntering(event.getTargetId());
+        }
+        return ((AddCountersEvent) event).hasCounters(CounterType.P1P1, source.getControllerId())
                 && permanent != null
                 && permanent.isCreature(game)
-                && permanent.isControlledBy(source.getControllerId())
-                && event.getData().equals(CounterType.P1P1.getName());
+                && permanent.isControlledBy(source.getControllerId());
     }
 }

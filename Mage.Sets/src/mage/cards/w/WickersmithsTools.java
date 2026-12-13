@@ -16,6 +16,7 @@ import mage.constants.CardType;
 import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.ScarecrowToken;
@@ -82,8 +83,7 @@ class WickersmithsToolsTriggeredAbility extends TriggeredAbilityImpl {
         Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());
         if (permanent == null
                 || !permanent.isCreature(game)
-                || !event.getData().equals(CounterType.M1M1.getName())
-                || event.getAmount() < 1) {
+                || !((CountersAddedEvent) event).hasCounters(CounterType.M1M1)) {
             return false;
         }
         return true;

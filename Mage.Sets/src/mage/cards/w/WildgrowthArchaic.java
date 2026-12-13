@@ -114,8 +114,7 @@ class WildgrowthArchaicEffect extends ReplacementEffectImpl {
         int colorCount = ColorsOfManaSpentToCastCount.countColors(
             spell.getSpellAbility().getManaCostsToPay().getUsedManaToPay()
         );
-        creature.addCounters(CounterType.P1P1.createInstance(colorCount),
-            source.getControllerId(), source, game, event.getAppliedEffects());
+        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(colorCount), source.getControllerId(), source);
         return false; // Must return false, otherwise creature doesn't enter battlefield
     }
 }

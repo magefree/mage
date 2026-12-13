@@ -14,6 +14,7 @@ import mage.constants.SuperType;
 import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.target.common.TargetOpponent;
@@ -77,8 +78,8 @@ class ShalaiAndHallarTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (!event.getData().equals(CounterType.P1P1.getName())
-                || event.getAmount() < 1) {
+        int amount = ((CountersAddedEvent) event).getAmount(CounterType.P1P1);
+        if (amount < 1) {
             return false;
         }
         Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());
@@ -90,7 +91,7 @@ class ShalaiAndHallarTriggeredAbility extends TriggeredAbilityImpl {
                 || !permanent.isCreature(game)) {
             return false;
         }
-        this.getEffects().setValue("damage", event.getAmount());
+        this.getEffects().setValue("damage", amount);
         return true;
     }
 

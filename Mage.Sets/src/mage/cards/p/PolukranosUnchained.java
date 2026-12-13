@@ -20,11 +20,11 @@ import mage.filter.FilterPermanent;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.target.TargetPermanent;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -101,8 +101,12 @@ class PolukranosUnchainedEffect extends OneShotEffect {
                 || permanent.getZoneChangeCounter(game) != spellAbility.getStackMomentSourceZCC()) {
             counters = 6;
         }
-        List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects");
-        permanent.addCounters(CounterType.P1P1.createInstance(counters), source.getControllerId(), source, game, appliedEffects);
+        GameEvent event = (GameEvent) this.getValue("replaceEvent");
+        if (event instanceof EntersTheBattlefieldEvent) {
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(counters), source.getControllerId(), source);
+        } else {
+            permanent.addCounters(CounterType.P1P1.createInstance(counters), source.getControllerId(), source, game);
+        }
         return true;
     }
 

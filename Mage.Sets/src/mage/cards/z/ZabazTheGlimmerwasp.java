@@ -16,6 +16,7 @@ import mage.constants.*;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.stack.StackObject;
@@ -25,7 +26,7 @@ import mage.util.CardUtil;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class ZabazTheGlimmerwasp extends CardImpl {
 
@@ -78,7 +79,11 @@ class ZabazTheGlimmerwaspEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowInc(event.getAmount(), 1), true);
+        for (AddCountersEvent.CounterEntry entry : ((AddCountersEvent) event).getCounters()) {
+            if (isModularCounter(entry, game)) {
+                entry.setAmountForCounters(CardUtil.overflowInc(entry.getCount(), 1), true);
+            }
+        }
         return false;
     }
 
@@ -89,11 +94,14 @@ class ZabazTheGlimmerwaspEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        if (!event.getData().equals(CounterType.P1P1.getName()) || event.getAmount() < 1) {
-            return false;
+        boolean hasModularCounter = false;
+        for (AddCountersEvent.CounterEntry entry : ((AddCountersEvent) event).getCounters()) {
+            if (isModularCounter(entry, game)) {
+                hasModularCounter = true;
+                break;
+            }
         }
-        StackObject stackAbility = game.getStack().getStackObject(event.getSourceId());
-        if (stackAbility == null || !(stackAbility.getStackAbility() instanceof ModularAbility)) {
+        if (!hasModularCounter) {
             return false;
         }
         Permanent permanent = game.getPermanent(event.getTargetId());
@@ -103,6 +111,14 @@ class ZabazTheGlimmerwaspEffect extends ReplacementEffectImpl {
         return permanent != null
                 && permanent.isControlledBy(source.getControllerId())
                 && permanent.isCreature(game);
+    }
+
+    private static boolean isModularCounter(AddCountersEvent.CounterEntry entry, Game game) {
+        if (!CounterType.P1P1.getName().equals(entry.getCounterName()) || entry.getCount() < 1 || entry.getSourceId() == null) {
+            return false;
+        }
+        StackObject stackAbility = game.getStack().getStackObject(entry.getSourceId());
+        return stackAbility != null && stackAbility.getStackAbility() instanceof ModularAbility;
     }
 
     @Override

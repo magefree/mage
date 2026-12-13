@@ -134,10 +134,7 @@ class TorgalAFineHoundEffect extends ReplacementEffectImpl {
         if (creature == null || count < 1) {
             return false;
         }
-        creature.addCounters(
-                CounterType.P1P1.createInstance(count), source.getControllerId(),
-                source, game, event.getAppliedEffects()
-        );
+        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(count), source.getControllerId(), source);
         discard();
         return false;
     }

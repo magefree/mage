@@ -18,11 +18,11 @@ import mage.counters.CounterType;
 import mage.filter.common.FilterControlledPermanent;
 import mage.filter.predicate.permanent.CounterAnyPredicate;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetControlledCreaturePermanent;
-import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -89,7 +89,7 @@ class InnkeepersTalentEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowMultiply(event.getAmount(), 2), true);
+        ((AddCountersEvent) event).multiply(null, source.getControllerId(), 2);
         return false;
     }
 
@@ -111,7 +111,7 @@ class InnkeepersTalentEffect extends ReplacementEffectImpl {
             return false;
         }
 
-        return source.isControlledBy(event.getPlayerId());
+        return ((AddCountersEvent) event).hasCounters(null, source.getControllerId());
     }
 
     @Override

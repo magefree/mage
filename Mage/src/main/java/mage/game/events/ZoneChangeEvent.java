@@ -29,9 +29,7 @@ public class ZoneChangeEvent extends GameEvent {
         this.setToZone(toZone);
         this.target = target;
         this.source = source;
-        if (appliedEffects != null) {
-            this.appliedEffects = appliedEffects;
-        }
+        this.addAppliedEffects(appliedEffects);
     }
 
     public ZoneChangeEvent(UUID targetId, Ability source, UUID playerId, Zone fromZone, Zone toZone) {
@@ -43,9 +41,7 @@ public class ZoneChangeEvent extends GameEvent {
         this.fromZone = fromZone;
         this.setToZone(toZone);
         this.source = source;
-        if (appliedEffects != null) {
-            this.appliedEffects = appliedEffects;
-        }
+        this.addAppliedEffects(appliedEffects);
     }
 
     public Zone getFromZone() {

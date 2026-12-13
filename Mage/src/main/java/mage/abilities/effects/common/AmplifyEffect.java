@@ -130,7 +130,7 @@ public class AmplifyEffect extends ReplacementEffectImpl {
             Cards cards = new CardsImpl();
             cards.addAll(target.getTargets());
             int amountCounters = cards.size() * amplifyFactor.getFactor();
-            sourceCreature.addCounters(CounterType.P1P1.createInstance(amountCounters), source.getControllerId(), source, game);
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(amountCounters), source.getControllerId(), source);
             controller.revealCards(sourceCreature.getIdName(), cards, game);
         }
         return false;

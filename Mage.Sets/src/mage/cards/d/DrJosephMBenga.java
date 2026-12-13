@@ -16,9 +16,9 @@ import mage.constants.SuperType;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.permanent.CounterAnyPredicate;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
-import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -84,7 +84,7 @@ class DrJosephMBengaEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        if (!source.isControlledBy(event.getPlayerId()) || event.getAmount() <= 0) {
+        if (!((AddCountersEvent) event).hasCounters(null, source.getControllerId())) {
             return false;
         }
         Permanent permanent = game.getPermanent(event.getTargetId());
@@ -97,7 +97,7 @@ class DrJosephMBengaEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowMultiply(event.getAmount(), 2), true);
+        ((AddCountersEvent) event).multiply(null, source.getControllerId(), 2);
         return false;
     }
 }

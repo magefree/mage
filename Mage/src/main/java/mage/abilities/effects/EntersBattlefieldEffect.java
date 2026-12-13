@@ -121,7 +121,7 @@ public class EntersBattlefieldEffect extends ReplacementEffectImpl {
                 if (entersBySpell != null) {
                     effect.setValue(SOURCE_CAST_SPELL_ABILITY, entersBySpell.getSpellAbility());
                 }
-                effect.setValue("appliedEffects", event.getAppliedEffects());
+                effect.setValue("replaceEvent", event);
                 effect.apply(game, source);
             }
         }

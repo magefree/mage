@@ -7,6 +7,8 @@ import mage.abilities.effects.OneShotEffect;
 import mage.constants.Outcome;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.Target;
@@ -88,6 +90,10 @@ class TributeEffect extends OneShotEffect {
                             game.informPlayers(opponent.getLogName() + " pays tribute to " + sourcePermanent.getLogName());
                         }
                         game.getState().setValue("tributeValue" + source.getSourceId(), "yes");
+                        GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                        if (event instanceof EntersTheBattlefieldEvent) {
+                            return ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(tributeValue), opponent.getId(), source);
+                        }
                         return sourcePermanent.addCounters(CounterType.P1P1.createInstance(tributeValue), opponent.getId(), source, game);
                     } else {
                         if (!game.isSimulation()) {

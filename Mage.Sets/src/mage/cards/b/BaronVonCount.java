@@ -87,7 +87,9 @@ class BaronVonCountPutCounterEffect extends OneShotEffect {
                 // but it can still be proliferated to put an additional doom counter on itself (the new counters can be removed and aren't placed on the "numbers" - i.e. they don't influence the card's 
                 // functionality in any direct way). To simplify things, I merely put a do-nothing Doom counter on Baron that can be proliferated, etc., in addition to the value that tracks the 
                 // the placement of the functional "counter". This only has fringe incorrect interactions with a few cards like Thief of Blood which now gets an extra counter from Baron.
-                new AddCountersSourceEffect(CounterType.DOOM.createInstance()).apply(game, source);
+                AddCountersSourceEffect effect = new AddCountersSourceEffect(CounterType.DOOM.createInstance());
+                effect.setValue("replaceEvent", this.getValue("replaceEvent"));
+                effect.apply(game, source);
             }
             return true;
         }

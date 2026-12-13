@@ -9,6 +9,7 @@ import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.CreateTokenEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
@@ -92,7 +93,11 @@ class DoublingSeasonCounterEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowMultiply(event.getAmount(), 2), true);
+        for (AddCountersEvent.CounterEntry entry : ((AddCountersEvent) event).getCounters()) {
+            if (entry.getCount() > 0 && entry.isEffect()) {
+                entry.setAmountForCounters(CardUtil.overflowMultiply(entry.getCount(), 2), true);
+            }
+        }
         return false;
     }
 
@@ -103,10 +108,17 @@ class DoublingSeasonCounterEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        Permanent permanent = game.getPermanent(event.getTargetId());
-        if (!event.getFlag()) {
+        boolean hasEffectCounters = false;
+        for (AddCountersEvent.CounterEntry entry : ((AddCountersEvent) event).getCounters()) {
+            if (entry.getCount() > 0 && entry.isEffect()) {
+                hasEffectCounters = true;
+                break;
+            }
+        }
+        if (!hasEffectCounters) {
             return false;
         }
+        Permanent permanent = game.getPermanent(event.getTargetId());
         if (permanent == null) {
             permanent = game.getPermanentEntering(event.getTargetId());
             if (permanent != null && permanent.isLand(game)) {
@@ -114,8 +126,7 @@ class DoublingSeasonCounterEffect extends ReplacementEffectImpl {
             }
         }
         return permanent != null
-                && permanent.isControlledBy(source.getControllerId())
-                && event.getAmount() > 0;
+                && permanent.isControlledBy(source.getControllerId());
     }
 
     @Override

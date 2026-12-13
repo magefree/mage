@@ -118,7 +118,7 @@ public class DevourEffect extends ReplacementEffectImpl {
         } else {
             amountCounters = devouredCreatures * devourFactor;
         }
-        creature.addCounters(CounterType.P1P1.createInstance(amountCounters), source.getControllerId(), source, game);
+        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(amountCounters), source.getControllerId(), source);
         game.getState().setValue(creature.getId().toString() + "devoured", creaturesDevoured);
         return false;
     }

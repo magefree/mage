@@ -16,6 +16,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 
 /**
@@ -71,7 +72,7 @@ class BrotherhoodScribeAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (event.getData().equals(CounterType.ENERGY.getName()) && game.isActivePlayer(this.getControllerId())) {
+        if (((CountersAddedEvent) event).hasCounters(CounterType.ENERGY) && game.isActivePlayer(this.getControllerId())) {
             return Objects.equals(event.getTargetId(), this.getControllerId());
         }
         return false;

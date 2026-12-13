@@ -21,6 +21,8 @@ import mage.filter.FilterPermanent;
 import mage.filter.predicate.Predicates;
 import mage.filter.predicate.permanent.CounterAnyPredicate;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
@@ -126,10 +128,15 @@ class SinUnendingCataclysmEffect extends OneShotEffect {
             return false;
         }
         Counter counter = CounterType.P1P1.createInstance(2 * count);
-        Optional.ofNullable(source)
-                .map(Ability::getSourceId)
-                .map(game::getPermanentEntering)
-                .ifPresent(permanent -> permanent.addCounters(counter, source, game));
+        GameEvent event = (GameEvent) this.getValue("replaceEvent");
+        if (event instanceof EntersTheBattlefieldEvent) {
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(counter, source.getControllerId(), source);
+        } else {
+            Optional.ofNullable(source)
+                    .map(Ability::getSourceId)
+                    .map(game::getPermanentEntering)
+                    .ifPresent(permanent -> permanent.addCounters(counter, source, game));
+        }
         return true;
     }
 }

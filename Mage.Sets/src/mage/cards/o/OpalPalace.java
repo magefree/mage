@@ -130,7 +130,7 @@ class OpalPalaceEntersBattlefieldEffect extends ReplacementEffectImpl {
             CommanderPlaysCountWatcher watcher = game.getState().getWatcher(CommanderPlaysCountWatcher.class);
             int castCount = watcher.getPlaysCount(permanent.getId());
             if (castCount > 0) {
-                permanent.addCounters(CounterType.P1P1.createInstance(castCount), source.getControllerId(), source, game);
+                ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(castCount), source.getControllerId(), source);
             }
         }
         return false;

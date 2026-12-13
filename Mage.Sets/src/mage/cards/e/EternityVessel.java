@@ -13,6 +13,8 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 
@@ -60,7 +62,12 @@ class EternityVesselEffect extends OneShotEffect {
         if (vessel != null && controller != null) {
             int amount = controller.getLife();
             if (amount > 0) {
-                vessel.addCounters(CounterType.CHARGE.createInstance(amount), source.getControllerId(), source, game);
+                GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                if (event instanceof EntersTheBattlefieldEvent) {
+                    ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.CHARGE.createInstance(amount), source.getControllerId(), source);
+                } else {
+                    vessel.addCounters(CounterType.CHARGE.createInstance(amount), source.getControllerId(), source, game);
+                }
 
             }
             return true;

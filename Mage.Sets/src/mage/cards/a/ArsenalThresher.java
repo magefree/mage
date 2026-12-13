@@ -16,12 +16,12 @@ import mage.counters.CounterType;
 import mage.filter.common.FilterArtifactCard;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetCardInHand;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -82,8 +82,12 @@ class ArsenalThresherEffect extends OneShotEffect {
                 Cards cards = new CardsImpl(target.getTargets());
                 if (arsenalThresher != null) {
                     controller.revealCards(arsenalThresher.getIdName(), cards, game);
-                    List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects"); // the basic event is the EntersBattlefieldEvent, so use already applied replacement effects from that event
-                    arsenalThresher.addCounters(CounterType.P1P1.createInstance(cards.size()), source.getControllerId(), source, game, appliedEffects);
+                    GameEvent event = (GameEvent) this.getValue("replaceEvent"); // the basic event is the EntersBattlefieldEvent, so use already applied replacement effects from that event
+                    if (event instanceof EntersTheBattlefieldEvent) {
+                        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(cards.size()), source.getControllerId(), source);
+                    } else {
+                        arsenalThresher.addCounters(CounterType.P1P1.createInstance(cards.size()), source.getControllerId(), source, game);
+                    }
                 }
             }
             return true;

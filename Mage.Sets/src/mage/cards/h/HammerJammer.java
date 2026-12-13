@@ -16,12 +16,11 @@ import mage.counters.Counter;
 import mage.counters.CounterType;
 import mage.game.Game;
 import mage.game.events.DieRolledEvent;
+import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -71,8 +70,12 @@ class HammerJammerEntersEffect extends EntersBattlefieldWithXCountersEffect {
         Permanent permanent = game.getPermanentEntering(source.getSourceId());
         if (controller != null && permanent != null) {
             int amount = controller.rollDice(outcome, source, game, 6);
-            List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects"); // the basic event is the EntersBattlefieldEvent, so use already applied replacement effects from that event
-            permanent.addCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source, game, appliedEffects);
+            GameEvent event = (GameEvent) this.getValue("replaceEvent"); // the basic event is the EntersBattlefieldEvent, so use already applied replacement effects from that event
+            if (event instanceof EntersTheBattlefieldEvent) {
+                ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source);
+            } else {
+                permanent.addCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source, game);
+            }
             return super.apply(game, source);
         }
         return false;

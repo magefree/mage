@@ -10,6 +10,7 @@ import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.TreasureToken;
@@ -71,7 +72,7 @@ class AxgardArtisanTriggeredAbility extends TriggeredAbilityImpl {
         Permanent permanent = game.getPermanent(event.getTargetId());
         return permanent != null
                 && this.getSourceId().equals(event.getTargetId())
-                && event.getData().equals(CounterType.P1P1.getName())
+                && ((CountersAddedEvent) event).hasCounters(CounterType.P1P1)
                 && BoostCountersAddedFirstTimeWatcher.checkEvent(event, permanent, game, 0);
     }
 }
