@@ -1,36 +1,36 @@
 package mage.cards.s;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.UUID;
-
 import mage.abilities.Ability;
-import mage.abilities.condition.Condition;
-import mage.abilities.decorator.ConditionalOneShotEffect;
-import mage.abilities.effects.common.DrawCardSourceControllerEffect;
+import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.ExileThenReturnTargetEffect;
-import mage.cards.*;
+import mage.cards.CardImpl;
+import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.Outcome;
 import mage.constants.SubType;
+import mage.filter.FilterPermanent;
+import mage.filter.predicate.Predicates;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
+import mage.players.Player;
 import mage.target.common.TargetControlledCreaturePermanent;
 
+import java.util.Objects;
+import java.util.UUID;
+
 /**
- *
- * @author jimga150
+ * @author jimga150, JayDi85
  */
 public final class SplashPortal extends CardImpl {
 
     public SplashPortal(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.SORCERY}, "{U}");
-        
 
         // Exile target creature you control, then return it to the battlefield under its owner's control.
         // If that creature is a Bird, Frog, Otter, or Rat, draw a card.
         this.getSpellAbility().addTarget(new TargetControlledCreaturePermanent());
         this.getSpellAbility().addEffect(new ExileThenReturnTargetEffect(false, false).withAfterEffect(
-                new ConditionalOneShotEffect(new DrawCardSourceControllerEffect(1), new SplashPortalCondition())
+                new SplashPortalDrawEffect()
         ));
     }
 
@@ -44,28 +44,44 @@ public final class SplashPortal extends CardImpl {
     }
 }
 
-// Based on TargetHasSubtypeCondition
-class SplashPortalCondition implements Condition {
+class SplashPortalDrawEffect extends OneShotEffect {
 
-    private static final List<SubType> checkedSubTypes = Arrays.asList(
-            SubType.BIRD, SubType.FROG, SubType.OTTER, SubType.RAT
-    );
+    private static final FilterPermanent filter = new FilterPermanent();
 
-    @Override
-    public boolean apply(Game game, Ability source) {
-        if (source.getTargets().isEmpty()) {
-            return false;
-        }
-        Permanent permanent = game.getPermanent(source.getFirstTarget());
-        if (permanent == null) {
-            return false;
-        }
-        return checkedSubTypes.stream()
-                .anyMatch(subType -> permanent.hasSubtype(subType, game));
+    static {
+        filter.add(Predicates.or(
+                SubType.BIRD.getPredicate(),
+                SubType.FROG.getPredicate(),
+                SubType.OTTER.getPredicate(),
+                SubType.RAT.getPredicate()
+        ));
+    }
+
+    SplashPortalDrawEffect() {
+        super(Outcome.DrawCard);
+        staticText = "if that creature is a Bird, Frog, Otter, or Rat, draw a card";
+    }
+
+    private SplashPortalDrawEffect(final SplashPortalDrawEffect effect) {
+        super(effect);
     }
 
     @Override
-    public String toString() {
-        return "If that creature is a Bird, Frog, Otter, or Rat";
+    public SplashPortalDrawEffect copy() {
+        return new SplashPortalDrawEffect(this);
+    }
+
+    @Override
+    public boolean apply(Game game, Ability source) {
+        Player controller = game.getPlayer(source.getControllerId());
+        if (controller == null) {
+            return false;
+        }
+        boolean matched = getTargetPointer().getTargets(game, source)
+                .stream()
+                .map(game::getPermanent)
+                .filter(Objects::nonNull)
+                .anyMatch(permanent -> filter.match(permanent, game));
+        return matched && controller.drawCards(1, source, game) > 0;
     }
 }
