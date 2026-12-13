@@ -135,6 +135,17 @@ public final class ZonesHandler {
             }
         }
 
+        // room cards support (only the main room card can enter the battlefield)
+        for (ZoneChangeInfo info : zoneChangeInfos) {
+            if (!info.event.getToZone().equals(Zone.BATTLEFIELD)) {
+                continue;
+            }
+            Card card = game.getCard(info.event.getTargetId());
+            if (card instanceof RoomCardHalf) {
+                info.event.setTargetId(card.getMainCard().getId());
+            }
+        }
+
         // aura support
         //
         // 303.4g
@@ -381,11 +392,7 @@ public final class ZonesHandler {
         }
 
         // update zone in main
-        if (targetCard instanceof RoomCardHalf && (toZone == Zone.BATTLEFIELD)) {
-            game.setZone(event.getTargetId(), Zone.OUTSIDE);
-        } else {
-            game.setZone(event.getTargetId(), event.getToZone());
-        }
+        game.setZone(event.getTargetId(), event.getToZone());
 
         // update zone in other parts (meld cards, mdf half cards)
         cardsToUpdate.entrySet().forEach(entry -> {
@@ -500,8 +507,8 @@ public final class ZonesHandler {
                 if (card instanceof MeldCard) {
                     permanent = new PermanentMeld(card, event.getPlayerId(), game);
                 } else if (card instanceof RoomCardHalf) {
-                    // Only the main room card can etb
-                    permanent = new PermanentCard(card.getMainCard(), event.getPlayerId(), game);
+                    // main room card must be processed before that call (e.g. only main room card can be moved to battlefield)
+                    throw new IllegalStateException("Unexpected trying of move room half card to battlefield instead main");
                 } else if (card instanceof DoubleFacedCard) {
                     // main mdf card must be processed before that call (e.g. only halves can be moved to battlefield)
                     throw new IllegalStateException("Unexpected trying of move mdf card to battlefield instead half");
@@ -624,7 +631,8 @@ public final class ZonesHandler {
             if (true && spell != null && spell.getSpellAbility() != null) {
                 Card characteristics = spell.getSpellAbility().getCharacteristics(game);
                 if (!characteristics.isFaceDown(game)) {
-                    if (!card.getColor(game).equals(characteristics.getColor(game))) {
+                    if (!spell.getCard().getColor(game).equals(characteristics.getColor(game))
+                            && !card.getColor(game).equals(characteristics.getColor(game))) {
                         // TODO: don't work with prototyped spells (setColor can't set colorless color)
                         card.getColor(game).setColor(characteristics.getColor(game));
                     }
