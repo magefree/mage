@@ -14,6 +14,9 @@ public class ShaiHuludTest extends CardTestCommander4Players {
 
     @Test
     public void testDistinctControllersAndIndestructible() {
+        skipInitShuffling();
+        removeAllCardsFromLibrary(playerA);
+
         addCard(Zone.BATTLEFIELD, playerA, "Forest", 9);
         addCard(Zone.HAND, playerA, SHAI_HULUD);
         addCard(Zone.BATTLEFIELD, playerA, "Sol Ring");
@@ -27,6 +30,7 @@ public class ShaiHuludTest extends CardTestCommander4Players {
         addCard(Zone.LIBRARY, playerA, "Plains");
         addCard(Zone.LIBRARY, playerA, "Desert");
         addCard(Zone.LIBRARY, playerA, "Island");
+        addCard(Zone.LIBRARY, playerA, "Grizzly Bears", 2); // drawn on turn 1 (multiplayer draw step + Howling Mine)
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, SHAI_HULUD);
         addTarget(playerA, "Plains");
@@ -53,6 +57,9 @@ public class ShaiHuludTest extends CardTestCommander4Players {
 
     @Test
     public void testNoPermanentsDestroyed() {
+        skipInitShuffling();
+        removeAllCardsFromLibrary(playerA);
+
         addCard(Zone.BATTLEFIELD, playerA, "Forest", 9);
         addCard(Zone.HAND, playerA, SHAI_HULUD);
         addCard(Zone.BATTLEFIELD, playerB, "Darksteel Citadel");
@@ -60,6 +67,7 @@ public class ShaiHuludTest extends CardTestCommander4Players {
         // The unchanged life total verifies that no search occurs.
         addCard(Zone.BATTLEFIELD, playerB, "Ob Nixilis, Unshackled");
         addCard(Zone.LIBRARY, playerA, "Plains");
+        addCard(Zone.LIBRARY, playerA, "Grizzly Bears"); // drawn on turn 1 (multiplayer draw step)
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, SHAI_HULUD);
 
@@ -75,6 +83,9 @@ public class ShaiHuludTest extends CardTestCommander4Players {
 
     @Test
     public void testCountsControllerNotOwner() {
+        skipInitShuffling();
+        removeAllCardsFromLibrary(playerA);
+
         addCard(Zone.BATTLEFIELD, playerA, "Forest", 9);
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 3);
         addCard(Zone.BATTLEFIELD, playerA, "Sol Ring");
@@ -83,6 +94,7 @@ public class ShaiHuludTest extends CardTestCommander4Players {
         addCard(Zone.HAND, playerA, SHAI_HULUD);
         addCard(Zone.LIBRARY, playerA, "Plains");
         addCard(Zone.LIBRARY, playerA, "Island");
+        addCard(Zone.LIBRARY, playerA, "Grizzly Bears"); // drawn on turn 1 (multiplayer draw step)
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Act of Treason", "Ornithopter");
         castSpell(1, PhaseStep.POSTCOMBAT_MAIN, playerA, SHAI_HULUD);
