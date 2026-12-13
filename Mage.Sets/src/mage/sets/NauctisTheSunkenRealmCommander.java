@@ -19,6 +19,7 @@ public final class NauctisTheSunkenRealmCommander extends ExpansionSet {
         super("Nauctis: The Sunken Realm Commander", "NAC", ExpansionSet.buildDate(2027, 2, 5), SetType.SUPPLEMENTAL);
         this.hasBasicLands = false;
 
+        cards.add(new SetCardInfo("Turbulent Fields", 56, Rarity.RARE, mage.cards.t.TurbulentFields.class));
         cards.add(new SetCardInfo("Crucible of Worlds", 345, Rarity.MYTHIC, mage.cards.c.CrucibleOfWorlds.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Crucible of Worlds", 365, Rarity.MYTHIC, mage.cards.c.CrucibleOfWorlds.class, NON_FULL_USE_VARIOUS));
     }
