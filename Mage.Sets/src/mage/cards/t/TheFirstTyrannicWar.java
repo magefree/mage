@@ -122,9 +122,9 @@ class TheFirstTyrannicWarReplacementEffect extends ReplacementEffectImpl {
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
         if (creature != null) {
-            creature.addCounters(CounterType.P1P1.createInstance(
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(
                     LandsYouControlCount.instance.calculate(game, source, this)
-            ), source.getControllerId(), source, game, event.getAppliedEffects());
+            ), source.getControllerId(), source);
             discard();
         }
         return false;

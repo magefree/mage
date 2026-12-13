@@ -86,10 +86,7 @@ class BioengineeredFutureEffect extends ReplacementEffectImpl {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
         int count = BioengineeredFutureWatcher.getCount(game, source);
         if (creature != null && count > 0) {
-            creature.addCounters(
-                    CounterType.P1P1.createInstance(count), source.getControllerId(),
-                    source, game, event.getAppliedEffects()
-            );
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(count), source.getControllerId(), source);
         }
         return false;
     }

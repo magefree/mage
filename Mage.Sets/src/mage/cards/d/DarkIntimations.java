@@ -136,7 +136,7 @@ class DarkIntimationsReplacementEffect extends ReplacementEffectImpl {
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
         if (creature != null) {
-            creature.addCounters(CounterType.LOYALTY.createInstance(), source.getControllerId(), source, game);
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.LOYALTY.createInstance(), source.getControllerId(), source);
         }
         return false;
     }

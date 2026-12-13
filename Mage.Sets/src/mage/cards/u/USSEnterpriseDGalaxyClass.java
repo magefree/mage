@@ -12,6 +12,7 @@ import mage.abilities.effects.common.ExileTopXMayPlayUntilEffect;
 import mage.constants.Duration;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.watchers.Watcher;
@@ -89,7 +90,7 @@ class USSEnterpriseDGalaxyClassTriggeredAbility extends TriggeredAbilityImpl {
         Permanent permanent = game.getPermanent(event.getTargetId());
         return permanent != null
                 && this.getSourceId().equals(event.getTargetId())
-                && event.getData().equals(CounterType.CHARGE.getName())
+                && ((CountersAddedEvent) event).hasCounters(CounterType.CHARGE)
                 && ChargeCountersAddedFirstTimeWatcher.checkEvent(event, permanent, game, 0);
     }
 }
@@ -113,7 +114,7 @@ class ChargeCountersAddedFirstTimeWatcher extends Watcher {
             permanent = game.getPermanentEntering(event.getTargetId());
             offset++;
         }
-        if (permanent != null && event.getData().equals(CounterType.CHARGE.getName())) {
+        if (permanent != null && ((CountersAddedEvent) event).hasCounters(CounterType.CHARGE)) {
             map.putIfAbsent(new MageObjectReference(permanent, game, offset), event.getId());
         }
     }

@@ -74,7 +74,7 @@ class ArwenWeaverOfHopeEffect extends ReplacementEffectImpl {
         if (sourceCreature != null && creature != null) {
             int toughness = sourceCreature.getToughness().getValue();
             if (toughness > 0) {
-                creature.addCounters(CounterType.P1P1.createInstance(toughness), source.getControllerId(), source, game);
+                ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(toughness), source.getControllerId(), source);
             }
         }
         return false;

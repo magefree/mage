@@ -15,14 +15,15 @@ import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.constants.Zone;
-import mage.counters.CounterType;
+import mage.counters.Counters;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 
 /**
  *
- * @author muz
+ * @author muz, JayDi85
  */
 public final class CaptainMarvelApexAvenger extends CardImpl {
 
@@ -76,7 +77,11 @@ class CaptainMarvelApexAvengerTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (!isControlledBy(event.getPlayerId()) || event.getTargetId().equals(getSourceId())) {
+        if (event.getTargetId().equals(getSourceId())) {
+            return false;
+        }
+        Counters added = ((CountersAddedEvent) event).getCountersForPlayer(getControllerId());
+        if (added.isEmpty()) {
             return false;
         }
 
@@ -88,8 +93,7 @@ class CaptainMarvelApexAvengerTriggeredAbility extends TriggeredAbilityImpl {
             return false;
         }
 
-        getEffects().setValue("counterType", event.getData());
-        getEffects().setValue("counterAmount", event.getAmount());
+        getEffects().setValue("counters", added);
         return true;
     }
 
@@ -124,11 +128,10 @@ class CaptainMarvelApexAvengerEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Permanent permanent = source.getSourcePermanentIfItStillExists(game);
-        CounterType counterType = CounterType.findByName((String) getValue("counterType"));
-        Integer amount = (Integer) getValue("counterAmount");
+        Counters added = (Counters) getValue("counters");
         return permanent != null
-                && counterType != null
-                && amount != null
-                && permanent.addCounters(counterType.createInstance(amount), source.getControllerId(), source, game);
+                && added != null
+                && !added.isEmpty()
+                && permanent.addCounters(added, source.getControllerId(), source, game);
     }
 }

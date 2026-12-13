@@ -15,11 +15,11 @@ import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -85,12 +85,16 @@ class TizerusChargerEffect extends OneShotEffect {
                 || permanent.getZoneChangeCounter(game) != spellAbility.getStackMomentSourceZCC()) {
             return false;
         }
-        List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects");
+        GameEvent event = (GameEvent) this.getValue("replaceEvent");
         CounterType counterType = player.chooseUse(
                 outcome, "Choose +1/+1 or flying", null,
                 "+1/+1", "Flying", source, game
         ) ? CounterType.P1P1 : CounterType.FLYING;
-        permanent.addCounters(counterType.createInstance(), source.getControllerId(), source, game, appliedEffects);
+        if (event instanceof EntersTheBattlefieldEvent) {
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(counterType.createInstance(), source.getControllerId(), source);
+        } else {
+            permanent.addCounters(counterType.createInstance(), source.getControllerId(), source, game);
+        }
         return true;
     }
 }

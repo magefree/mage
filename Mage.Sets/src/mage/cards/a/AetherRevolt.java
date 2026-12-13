@@ -13,6 +13,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.DamageEvent;
 import mage.game.events.GameEvent;
 import mage.players.Player;
@@ -117,11 +118,10 @@ class AetherRevoltTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (!event.getData().equals(CounterType.ENERGY.getName())
-                || !getControllerId().equals(event.getTargetId())) {
+        if (!getControllerId().equals(event.getTargetId())) {
             return false;
         }
-        int amount = event.getAmount();
+        int amount = ((CountersAddedEvent) event).getAmount(CounterType.ENERGY);
         if (amount <= 0) {
             return false;
         }

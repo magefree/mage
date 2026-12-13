@@ -14,6 +14,8 @@ import mage.constants.SubType;
 import mage.constants.Outcome;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.Target;
@@ -68,7 +70,12 @@ class SixyBeastEffect extends OneShotEffect {
         Player controller = game.getPlayer(source.getControllerId());
         if (permanent != null && controller != null) {
             int counterAmount = controller.getAmount(0, 6, "Secretly put up to six counters on " + permanent.getName(), source, game);
-            permanent.addCounters(CounterType.P1P1.createInstance(counterAmount), source.getControllerId(), source, game);
+            GameEvent event = (GameEvent) this.getValue("replaceEvent");
+            if (event instanceof EntersTheBattlefieldEvent) {
+                ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(counterAmount), source.getControllerId(), source);
+            } else {
+                permanent.addCounters(CounterType.P1P1.createInstance(counterAmount), source.getControllerId(), source, game);
+            }
             Player opponent = null;
             Set<UUID> opponents = game.getOpponents(source.getControllerId());
             if (!opponents.isEmpty()) {

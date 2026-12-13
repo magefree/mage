@@ -104,7 +104,7 @@ class GormaTheGulletEffect extends ReplacementEffectImpl {
         }
         int num = CreaturesYouControlDiedCount.instance.calculate(game, source, this);
         if (num > 0) {
-            creature.addCounters(CounterType.P1P1.createInstance(num), source.getControllerId(), source, game);
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(num), source.getControllerId(), source);
         }
         return false;
     }

@@ -74,9 +74,8 @@ class AddCounterNextSpellEffect extends ReplacementEffectImpl {
         if (creature == null) {
             return false;
         }
-        creature.addCounters(
-                CounterType.P1P1.createInstance(amount), source.getControllerId(),
-                source, game, event.getAppliedEffects()
+        ((EntersTheBattlefieldEvent) event).addEnteringCounters(
+                CounterType.P1P1.createInstance(amount), source.getControllerId(), source
         );
         discard();
         return false;

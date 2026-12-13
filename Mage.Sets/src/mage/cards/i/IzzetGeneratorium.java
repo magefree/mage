@@ -18,8 +18,8 @@ import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
-import mage.util.CardUtil;
 import mage.watchers.Watcher;
 import mage.watchers.common.EnergySpentOrLostWatcher;
 
@@ -72,7 +72,7 @@ class IzzetGeneratoriumReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowInc(event.getAmount(), 1), true);
+        ((AddCountersEvent) event).addPerCounterType(CounterType.ENERGY, null, 1);
         return false;
     }
 
@@ -84,8 +84,7 @@ class IzzetGeneratoriumReplacementEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         return source.isControlledBy(event.getTargetId())
-                && CounterType.ENERGY.getName().equals(event.getData())
-                && event.getAmount() > 0;
+                && ((AddCountersEvent) event).hasCounters(CounterType.ENERGY);
     }
 
     @Override

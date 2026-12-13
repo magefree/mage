@@ -13,6 +13,7 @@ import mage.constants.CardType;
 import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 
@@ -68,7 +69,7 @@ class StockingThePantryTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (!event.getData().equals(CounterType.P1P1.getName()) || !isControlledBy(event.getPlayerId())) {
+        if (!((CountersAddedEvent) event).hasCounters(CounterType.P1P1, getControllerId())) {
             return false;
         }
         Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());

@@ -16,6 +16,7 @@ import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 
@@ -105,7 +106,8 @@ class BioessenceHydraTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (event.getData().equals(CounterType.LOYALTY.getName()) && event.getAmount() > 0) {
+        int loyaltyAdded = ((CountersAddedEvent) event).getAmount(CounterType.LOYALTY);
+        if (loyaltyAdded > 0) {
             Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());
             if (permanent == null) {
                 permanent = game.getPermanentEntering(event.getTargetId());
@@ -115,9 +117,7 @@ class BioessenceHydraTriggeredAbility extends TriggeredAbilityImpl {
                     && permanent.isPlaneswalker(game)
                     && permanent.isControlledBy(this.getControllerId())) {
                 this.getEffects().clear();
-                if (event.getAmount() > 0) {
-                    this.addEffect(new AddCountersSourceEffect(CounterType.P1P1.createInstance(event.getAmount())));
-                }
+                this.addEffect(new AddCountersSourceEffect(CounterType.P1P1.createInstance(loyaltyAdded)));
                 return true;
             }
         }

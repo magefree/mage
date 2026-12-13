@@ -99,7 +99,9 @@ class DralnusPetEffect extends OneShotEffect {
                         cmc = ((DiscardCardCost) cost).getCards().get(0).getManaValue();
                     }
                     if (cmc > 0) {
-                        return new AddCountersSourceEffect(CounterType.P1P1.createInstance(cmc)).apply(game, source);
+                        AddCountersSourceEffect effect = new AddCountersSourceEffect(CounterType.P1P1.createInstance(cmc));
+                        effect.setValue("replaceEvent", this.getValue("replaceEvent"));
+                        return effect.apply(game, source);
                     }
                 }
             }

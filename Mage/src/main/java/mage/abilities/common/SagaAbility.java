@@ -14,6 +14,8 @@ import mage.counters.CounterType;
 import mage.filter.FilterPermanent;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
+import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.stack.StackAbility;
@@ -199,8 +201,12 @@ class SagaLoreCountersEffect extends OneShotEffect {
         if (permanent == null) {
             return false;
         }
+        GameEvent event = (GameEvent) this.getValue("replaceEvent");
         if (!permanent.hasAbility(ReadAheadAbility.getInstance(), game)
                 && !GainReadAheadAbility.checkForAbility(game, source)) {
+            if (event instanceof EntersTheBattlefieldEvent) {
+                return ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.LORE.createInstance(), source.getControllerId(), source);
+            }
             return permanent.addCounters(CounterType.LORE.createInstance(), source, game);
         }
         Player player = game.getPlayer(source.getControllerId());
@@ -211,6 +217,9 @@ class SagaLoreCountersEffect extends OneShotEffect {
                 1, maxChapter.getNumber(),
                 "Choose the number of lore counters to enter with", source, game
         );
+        if (event instanceof EntersTheBattlefieldEvent) {
+            return ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.LORE.createInstance(counters), source.getControllerId(), source);
+        }
         return permanent.addCounters(CounterType.LORE.createInstance(counters), source, game);
     }
 }
@@ -238,8 +247,8 @@ class ChapterTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (!event.getTargetId().equals(getSourceId())
-                || !event.getData().equals(CounterType.LORE.getName())) {
+        int loreAdded = ((CountersAddedEvent) event).getAmount(CounterType.LORE);
+        if (!event.getTargetId().equals(getSourceId()) || loreAdded <= 0) {
             return false;
         }
         Permanent permanent = getSourcePermanentIfItStillExists(game);
@@ -252,7 +261,7 @@ class ChapterTriggeredAbility extends TriggeredAbilityImpl {
                 || GainReadAheadAbility.checkForAbility(game, this))) {
             return chapterFrom.getNumber() == loreCounters;
         }
-        return loreCounters - event.getAmount() < chapterFrom.getNumber()
+        return loreCounters - loreAdded < chapterFrom.getNumber()
                 && chapterFrom.getNumber() <= loreCounters;
     }
 

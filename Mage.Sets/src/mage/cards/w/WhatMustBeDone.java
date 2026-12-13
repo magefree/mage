@@ -98,7 +98,7 @@ class WhatMustBeDoneReplacementEffect extends ReplacementEffectImpl {
         if (permanent == null || !permanent.isCreature(game)) {
             return false;
         }
-        permanent.addCounters(CounterType.P1P1.createInstance(2), source.getControllerId(), source, game, event.getAppliedEffects());
+        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(2), source.getControllerId(), source);
         discard();
         return false;
     }

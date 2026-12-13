@@ -15,6 +15,7 @@ import mage.constants.Duration;
 import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 
 /**
@@ -68,7 +69,7 @@ class TerritorialGorgerTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (event.getData().equals(CounterType.ENERGY.getName())) {
+        if (((CountersAddedEvent) event).hasCounters(CounterType.ENERGY)) {
             return Objects.equals(event.getTargetId(), this.getControllerId());
         }
         return false;

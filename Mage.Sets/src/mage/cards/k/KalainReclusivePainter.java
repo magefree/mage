@@ -87,10 +87,7 @@ class KalainReclusivePainterEffect extends ReplacementEffectImpl {
         if (manaPaid < 1) {
             return false;
         }
-        creature.addCounters(
-                CounterType.P1P1.createInstance(manaPaid),
-                source.getControllerId(), source, game, event.getAppliedEffects()
-        );
+        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(manaPaid), source.getControllerId(), source);
         return false;
     }
 

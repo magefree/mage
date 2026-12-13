@@ -125,9 +125,9 @@ class CommunalBrewingCountersEffect extends ReplacementEffectImpl {
         if (permanent == null || creature == null) {
             return false;
         }
-        creature.addCounters(CounterType.P1P1.createInstance(
+        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(
                 permanent.getCounters(game).getCount(CounterType.INGREDIENT)
-        ), source.getControllerId(), source, game, event.getAppliedEffects());
+        ), source.getControllerId(), source);
         return false; // Must return false, otherwise creature doesn't enter battlefield
     }
 }

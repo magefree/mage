@@ -96,7 +96,7 @@ class GiadaFontOfHopeEntersBattlefieldEffect extends ReplacementEffectImpl {
                                 && perm.isControlledBy(source.getControllerId()); // perm is Controlled by player
                     }).count();
             if (amount > 0)
-                permanent.addCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source, game);
+                ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source);
         }
         return false;
 

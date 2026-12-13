@@ -6,12 +6,10 @@ import mage.constants.AbilityType;
 import mage.constants.Outcome;
 import mage.counters.Counter;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.util.CardUtil;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 /**
  * Use this effect only (I guess) with EntersBattlefieldAbility like abilities
@@ -61,8 +59,12 @@ public class EntersBattlefieldWithXCountersEffect extends OneShotEffect {
             if (amount > 0) {
                 Counter counterToAdd = counter.copy();
                 counterToAdd.add(amount - counter.getCount());
-                List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects");
-                permanent.addCounters(counterToAdd, source.getControllerId(), source, game, appliedEffects);
+                GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                if (event instanceof EntersTheBattlefieldEvent) {
+                    ((EntersTheBattlefieldEvent) event).addEnteringCounters(counterToAdd, source.getControllerId(), source);
+                } else {
+                    permanent.addCounters(counterToAdd, source.getControllerId(), source, game);
+                }
             }
         }
         return true;

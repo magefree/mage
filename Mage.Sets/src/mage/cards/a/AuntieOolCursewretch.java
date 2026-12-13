@@ -12,6 +12,7 @@ import mage.constants.*;
 import mage.counters.CounterType;
 import mage.game.Controllable;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 
@@ -75,8 +76,7 @@ class AuntieOolCursewretchTriggeredAbility extends TriggeredAbilityImpl {
         Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());
         if (permanent == null
                 || !permanent.isCreature(game)
-                || !event.getData().equals(CounterType.M1M1.getName())
-                || event.getAmount() < 1) {
+                || !((CountersAddedEvent) event).hasCounters(CounterType.M1M1)) {
             return false;
         }
         this.getEffects().setValue("creature", permanent);

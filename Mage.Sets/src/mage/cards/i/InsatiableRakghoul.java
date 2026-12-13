@@ -14,6 +14,7 @@ import mage.constants.Outcome;
 import mage.constants.WatcherScope;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.Permanent;
@@ -66,7 +67,12 @@ class InsatiableRakghoulEffect extends OneShotEffect {
             if (watcher != null && watcher.conditionMet()) {
                 Permanent permanent = game.getPermanentEntering(source.getSourceId());
                 if (permanent != null) {
-                    permanent.addCounters(CounterType.P1P1.createInstance(1), source.getControllerId(), source, game);
+                    GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                    if (event instanceof EntersTheBattlefieldEvent) {
+                        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(1), source.getControllerId(), source);
+                    } else {
+                        permanent.addCounters(CounterType.P1P1.createInstance(1), source.getControllerId(), source, game);
+                    }
                 }
             }
             return true;

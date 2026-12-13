@@ -80,7 +80,7 @@ class MasterBiomancerEntersBattlefieldEffect extends ReplacementEffectImpl {
         if (sourceCreature != null && creature != null) {
             int power = sourceCreature.getPower().getValue();
             if (power > 0) {
-                creature.addCounters(CounterType.P1P1.createInstance(power), source.getControllerId(), source, game);
+                ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(power), source.getControllerId(), source);
             }
             ContinuousEffect effect = new AddCardSubTypeTargetEffect(SubType.MUTANT, Duration.Custom);
             effect.setTargetPointer(new FixedTarget(creature.getId(), creature.getZoneChangeCounter(game) + 1));

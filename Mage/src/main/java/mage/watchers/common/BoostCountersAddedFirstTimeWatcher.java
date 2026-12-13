@@ -4,6 +4,7 @@ import mage.MageObjectReference;
 import mage.constants.WatcherScope;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.watchers.Watcher;
@@ -34,7 +35,7 @@ public class BoostCountersAddedFirstTimeWatcher extends Watcher {
             permanent = game.getPermanentEntering(event.getTargetId());
             offset++;
         }
-        if (permanent != null && event.getData().equals(CounterType.P1P1.getName())) {
+        if (permanent != null && ((CountersAddedEvent) event).hasCounters(CounterType.P1P1)) {
             map.putIfAbsent(new MageObjectReference(permanent, game, offset), event.getId());
         }
     }
