@@ -9,23 +9,25 @@ import org.mage.test.serverside.base.CardTestPlayerBase;
 
 /**
  * 702.145b
- * Daybound is found on the front faces of some double-faced cards and represents three static abilities.
- * "Daybound" means "If it is night and this permanent is represented by a double-faced card, it enters
- * transformed," "As it becomes night, if this permanent is front face up, transform it," and "This
- * permanent can't transform except due to its daybound ability." See rule 732, "Day and Night."
+ * Daybound is found on the front faces of some double-faced cards and represents three static
+ * abilities. “Daybound” means “If it is night and this permanent is represented by a double-faced
+ * card, it enters transformed,” “As it becomes night, if this permanent is front face up,
+ * transform it,” and “This permanent can’t transform except due to its daybound ability.” See
+ * rule 732, “Day and Night.”
  * <p>
  * 709.5d
- * A permanent with a shared type line is given the "left half unlocked" designation as it enters the
- * battlefield if its left half was cast as a spell. It is given the "right half unlocked" designation
- * as it enters the battlefield if its right half was a cast as a spell. If it's entering the
- * battlefield and neither half was cast as a spell, it enters with neither unlocked designation.
+ * A permanent with a shared type line is given the “left half unlocked” designation as it enters
+ * the battlefield if its left half was cast as a spell. It is given the “right half unlocked”
+ * designation as it enters the battlefield if its right half was a cast as a spell. If it’s
+ * entering the battlefield and neither half was cast as a spell, it enters with neither unlocked
+ * designation.
  *
  * @author JayDi85
  */
 public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
 
     @Test
-    public void test_CastDayboundAtNight_ContainmentPriest_NotExiled() {
+    public void test_CastDayboundAtNight_ContainmentPriest() {
         // Containment Priest ruling:
         // Containment Priest's last ability won't affect any creatures that were cast, including ones
         // cast from unusual zones such as your graveyard.
@@ -35,8 +37,8 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // If a nontoken creature would enter and it wasn't cast, exile it instead.
         addCard(Zone.BATTLEFIELD, playerB, "Containment Priest");
         //
-        // Front face: Tavern Ruffian {3}{R} 2/5 - Daybound.
-        // Back face: Tavern Smasher 6/5 - Nightbound.
+        // Front face: Tavern Ruffian — Daybound.
+        // Back face: Tavern Smasher — Nightbound.
         addCard(Zone.HAND, playerA, "Tavern Ruffian"); // {3}{R}
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
 
@@ -51,7 +53,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastDayboundAuraAtNight_ContainmentPriest_NotExiled() {
+    public void test_CastDayboundAuraAtNight_ContainmentPriest() {
         // Containment Priest ruling:
         // Containment Priest's last ability won't affect any creatures that were cast, including ones
         // cast from unusual zones such as your graveyard.
@@ -61,8 +63,8 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // If a nontoken creature would enter and it wasn't cast, exile it instead.
         addCard(Zone.BATTLEFIELD, playerB, "Containment Priest");
         //
-        // Front face: Curse of Leeches {2}{B} Enchantment — Aura Curse. Enchant player. Daybound.
-        // Back face: Leeching Lurker 4/4 Creature — Leech Horror. Lifelink. Nightbound.
+        // Front face: Curse of Leeches — Enchantment — Aura Curse. Enchant player. Daybound.
+        // Back face: Leeching Lurker — Creature — Leech Horror. Nightbound.
         addCard(Zone.HAND, playerA, "Curse of Leeches"); // {2}{B}
         addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
 
@@ -77,7 +79,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_PutDayboundAuraWithoutCastingAtNight_ContainmentPriest_Exiled() {
+    public void test_PutDayboundAuraWithoutCastingAtNight_ContainmentPriest() {
         // Containment Priest ruling:
         // If a noncreature card wasn't cast and is entering the battlefield as a creature (due to an
         // effect such as that of March of the Machines), it will be exiled. Conversely, if a creature
@@ -89,8 +91,8 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // If a nontoken creature would enter and it wasn't cast, exile it instead.
         addCard(Zone.BATTLEFIELD, playerB, "Containment Priest");
         //
-        // Front face: Curse of Leeches {2}{B} Enchantment — Aura Curse. Daybound.
-        // Back face: Leeching Lurker 4/4 Creature — Leech Horror. Nightbound.
+        // Front face: Curse of Leeches — Enchantment — Aura Curse. Daybound.
+        // Back face: Leeching Lurker — Creature — Leech Horror. Nightbound.
         addCard(Zone.GRAVEYARD, playerA, "Curse of Leeches");
         //
         // Return all enchantment cards from your graveyard to the battlefield.
@@ -109,7 +111,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CounteredThenReanimatedSameTurn_ContainmentPriest_Exiled() {
+    public void test_CounteredThenReanimatedSameTurn_ContainmentPriest() {
         // Containment Priest ruling:
         // Containment Priest's last ability won't affect any creatures that were cast, including ones
         // cast from unusual zones such as your graveyard.
@@ -118,7 +120,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // If a nontoken creature would enter and it wasn't cast, exile it instead.
         addCard(Zone.BATTLEFIELD, playerB, "Containment Priest");
         //
-        // Creature cast, countered, and then reanimated on the same turn.
+        // 2/2 creature
         addCard(Zone.HAND, playerA, "Grizzly Bears"); // {1}{G}
         addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
         //
@@ -148,9 +150,9 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastDayboundAtNight_Mistcaller_NotExiled() {
+    public void test_CastDayboundAtNight_Mistcaller() {
         // Mistcaller ruling:
-        // Mistcaller's ability won't affect any nontoken creatures that were cast, including ones
+        // Mistcaller’s ability won’t affect any nontoken creatures that were cast, including ones
         // cast from unusual zones such as your graveyard.
         // (2018-07-13)
 
@@ -159,13 +161,14 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // wasn't cast, exile it instead.
         addCard(Zone.BATTLEFIELD, playerB, "Mistcaller");
         //
-        // Front face: Tavern Ruffian {3}{R} 2/5 - Daybound.
-        // Back face: Tavern Smasher 6/5 - Nightbound.
+        // Front face: Tavern Ruffian — Daybound.
+        // Back face: Tavern Smasher — Nightbound.
         addCard(Zone.HAND, playerA, "Tavern Ruffian"); // {3}{R}
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
 
         activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerB, "Sacrifice");
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Tavern Ruffian");
 
         setStrictChooseMode(true);
@@ -177,9 +180,9 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastDayboundAtNight_HallowedMoonlight_NotExiled() {
+    public void test_CastDayboundAtNight_HallowedMoonlight() {
         // Hallowed Moonlight ruling:
-        // Hallowed Moonlight won't affect any creature that was cast, no matter which zone it was cast
+        // Hallowed Moonlight won’t affect any creature that was cast, no matter which zone it was cast
         // from and whether or not its mana cost was paid.
         // (2015-06-22)
 
@@ -188,12 +191,13 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         addCard(Zone.HAND, playerB, "Hallowed Moonlight"); // {1}{W}
         addCard(Zone.BATTLEFIELD, playerB, "Plains", 2);
         //
-        // Front face: Tavern Ruffian {3}{R} 2/5 - Daybound.
-        // Back face: Tavern Smasher 6/5 - Nightbound.
+        // Front face: Tavern Ruffian — Daybound.
+        // Back face: Tavern Smasher — Nightbound.
         addCard(Zone.HAND, playerA, "Tavern Ruffian"); // {3}{R}
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
 
         castSpell(1, PhaseStep.UPKEEP, playerB, "Hallowed Moonlight");
+
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Tavern Ruffian");
 
         setStrictChooseMode(true);
@@ -205,7 +209,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastDayboundAtNight_UphillBattle_EntersTapped() {
+    public void test_CastDayboundAtNight_UphillBattle() {
         // Tavern Ruffian // Tavern Smasher ruling:
         // If you cast a spell with daybound during night, that spell will be front face up (that is,
         // daybound face up) on the stack. However, it will enter the battlefield with its back face
@@ -217,8 +221,8 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // Creatures played by your opponents enter tapped.
         addCard(Zone.BATTLEFIELD, playerB, "Uphill Battle");
         //
-        // Front face: Tavern Ruffian {3}{R} 2/5 - Daybound.
-        // Back face: Tavern Smasher 6/5 - Nightbound.
+        // Front face: Tavern Ruffian — Daybound.
+        // Back face: Tavern Smasher — Nightbound.
         addCard(Zone.HAND, playerA, "Tavern Ruffian"); // {3}{R}
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
 
@@ -233,7 +237,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastDayboundAtNight_PrestonTheVanisher_DoesNotTrigger() {
+    public void test_CastDayboundAtNight_PrestonTheVanisher() {
         // Tavern Ruffian // Tavern Smasher ruling:
         // If you cast a spell with daybound during night, that spell will be front face up (that is,
         // daybound face up) on the stack. However, it will enter the battlefield with its back face
@@ -246,8 +250,8 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // a copy of it, except it's a 0/1 white Illusion.
         addCard(Zone.BATTLEFIELD, playerA, "Preston, the Vanisher");
         //
-        // Front face: Tavern Ruffian {3}{R} 2/5 - Daybound.
-        // Back face: Tavern Smasher 6/5 - Nightbound.
+        // Front face: Tavern Ruffian — Daybound.
+        // Back face: Tavern Smasher — Nightbound.
         addCard(Zone.HAND, playerA, "Tavern Ruffian"); // {3}{R}
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
 
@@ -261,7 +265,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastDayboundFromHandAtNight_ChainerNightmareAdept_NoHaste() {
+    public void test_CastDayboundFromHandAtNight_ChainerNightmareAdept() {
         // Chainer, Nightmare Adept ruling:
         // Chainer's last ability triggers if the entering creature was cast from a zone other than
         // your hand, or if it wasn't cast at all and is entering the battlefield from anywhere
@@ -273,8 +277,8 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // gains haste until your next turn.
         addCard(Zone.BATTLEFIELD, playerA, "Chainer, Nightmare Adept");
         //
-        // Front face: Tavern Ruffian {3}{R} 2/5 - Daybound.
-        // Back face: Tavern Smasher 6/5 - Nightbound.
+        // Front face: Tavern Ruffian — Daybound.
+        // Back face: Tavern Smasher — Nightbound.
         addCard(Zone.HAND, playerA, "Tavern Ruffian"); // {3}{R}
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
 
@@ -289,7 +293,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastDayboundFromHandAtNight_WildPair_Triggers() {
+    public void test_CastDayboundFromHandAtNight_WildPair() {
         // Wild Pair ruling:
         // The game checks the power and toughness of the creature that just entered as it exists on
         // the battlefield. That might mean it's impossible to get another copy of that same card. For
@@ -303,17 +307,17 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // a creature card with the same total power and toughness, put it onto the battlefield, then shuffle.
         addCard(Zone.BATTLEFIELD, playerA, "Wild Pair");
         //
-        // Front face: Tavern Ruffian {3}{R} 2/5 - Daybound.
-        // Back face: Tavern Smasher 6/5 (total power and toughness = 11) - Nightbound.
+        // Front face: Tavern Ruffian (2/5) — Daybound.
+        // Back face: Tavern Smasher (6/5, total power and toughness 11) — Nightbound.
         addCard(Zone.HAND, playerA, "Tavern Ruffian"); // {3}{R}
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
         //
-        // 6/5 creature (total power and toughness = 11) in library to find with Wild Pair.
+        // 6/5 creature (total power and toughness 11)
         addCard(Zone.LIBRARY, playerA, "Tusked Colossodon");
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Tavern Ruffian");
         setChoice(playerA, true); // use Wild Pair
-        addTarget(playerA, "Tusked Colossodon");
+        addTarget(playerA, "Tusked Colossodon"); // creature with total power and toughness 11
 
         setStrictChooseMode(true);
         setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
@@ -324,7 +328,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastDayboundFromGraveyardAtNight_BreathlessKnight_Triggers() {
+    public void test_CastDayboundFromGraveyardAtNight_BreathlessKnight() {
         // Tavern Ruffian // Tavern Smasher ruling:
         // If you cast a spell with daybound during night, that spell will be front face up (that is,
         // daybound face up) on the stack. However, it will enter the battlefield with its back face
@@ -333,16 +337,16 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // (2021-09-24)
 
         currentGame.setDaytime(false);
-        // Whenever this creature or another creature you control enters, if that creature entered
+        // 2/2. Whenever this creature or another creature you control enters, if that creature entered
         // from a graveyard or you cast it from a graveyard, put a +1/+1 counter on this creature.
-        addCard(Zone.BATTLEFIELD, playerA, "Breathless Knight"); // 2/2
+        addCard(Zone.BATTLEFIELD, playerA, "Breathless Knight");
         //
         // During each of your turns, you may play a land and cast a permanent spell of each permanent
         // type from your graveyard.
         addCard(Zone.BATTLEFIELD, playerA, "Muldrotha, the Gravetide");
         //
-        // Front face: Tavern Ruffian {3}{R} 2/5 - Daybound.
-        // Back face: Tavern Smasher 6/5 - Nightbound.
+        // Front face: Tavern Ruffian — Daybound.
+        // Back face: Tavern Smasher — Nightbound.
         addCard(Zone.GRAVEYARD, playerA, "Tavern Ruffian"); // {3}{R}
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
 
@@ -357,25 +361,26 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastRoomCardAsCreature_HallowedMoonlight_NotExiled() {
+    public void test_CastRoomAsCreature_HallowedMoonlight() {
         // Hallowed Moonlight ruling:
-        // Hallowed Moonlight won't affect any creature that was cast, no matter which zone it was cast
+        // Hallowed Moonlight won’t affect any creature that was cast, no matter which zone it was cast
         // from and whether or not its mana cost was paid.
         // (2015-06-22)
 
-        // Each other non-Aura enchantment is a creature in addition to its other types and has base
-        // power and base toughness each equal to its mana value.
-        addCard(Zone.BATTLEFIELD, playerA, "Opalescence");
-        //
         // Until end of turn, if a creature would enter and it wasn't cast, exile it instead. Draw a card.
         addCard(Zone.HAND, playerB, "Hallowed Moonlight"); // {1}{W}
         addCard(Zone.BATTLEFIELD, playerB, "Plains", 2);
         //
-        // Split Room card: cast left half Funeral Room {2}{B}, enters battlefield as main Room card.
-        addCard(Zone.HAND, playerA, "Funeral Room // Awakening Hall");
+        // Each other non-Aura enchantment is a creature in addition to its other types and has base
+        // power and base toughness each equal to its mana value.
+        addCard(Zone.BATTLEFIELD, playerA, "Opalescence");
+        //
+        // Funeral Room {2}{B}: Enchantment — Room
+        addCard(Zone.HAND, playerA, "Funeral Room // Awakening Hall"); // {2}{B} // {6}{B}{B}
         addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
 
         castSpell(1, PhaseStep.UPKEEP, playerB, "Hallowed Moonlight");
+
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Funeral Room");
 
         setStrictChooseMode(true);
@@ -387,7 +392,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastDayboundAtNightColorChangedOnStack_SpellStackLookup_KeepsColor() {
+    public void test_CastDayboundAtNightWithColorChange_Purelace() {
         // Tavern Ruffian // Tavern Smasher ruling:
         // If you cast a spell with daybound during night, that spell will be front face up (that is,
         // daybound face up) on the stack. However, it will enter the battlefield with its back face
@@ -396,8 +401,8 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
         // (2021-09-24)
 
         currentGame.setDaytime(false);
-        // Front face: Tavern Ruffian {3}{R} 2/5 (Red) - Daybound.
-        // Back face: Tavern Smasher 6/5 (Red) - Nightbound.
+        // Front face: Tavern Ruffian (red) — Daybound.
+        // Back face: Tavern Smasher (red) — Nightbound.
         addCard(Zone.HAND, playerA, "Tavern Ruffian"); // {3}{R}
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
         //
@@ -407,6 +412,7 @@ public class CastPermanentMultiPartEnterTest extends CardTestPlayerBase {
 
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {R}", 4);
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Tavern Ruffian");
+
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 1);
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Purelace", "Tavern Ruffian", "Tavern Ruffian");
 

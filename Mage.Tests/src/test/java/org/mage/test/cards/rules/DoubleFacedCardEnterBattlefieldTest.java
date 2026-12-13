@@ -16,15 +16,15 @@ import org.mage.test.serverside.base.CardTestPlayerBase;
 
 /**
  * 303.4g
- * If an Aura is entering the battlefield and there is no legal object or player for it to enchant,
- * the Aura remains in its current zone, unless that zone is the stack. In that case, the Aura is
- * put into its owner's graveyard instead of entering the battlefield. If the Aura is a token, it
- * isn't created.
+ * If an Aura is entering the battlefield and there is no legal object or player for it to
+ * enchant, the Aura remains in its current zone, unless that zone is the stack. In that case, the
+ * Aura is put into its owner’s graveyard instead of entering the battlefield. If the Aura is a
+ * token, it isn’t created.
  * <p>
  * 712.9
  * A player playing a modal double-faced card or a copy of a modal double-faced card as a land
- * chooses one of its faces that's a land before putting it onto the battlefield. It enters the
- * battlefield with that face up. See rule 305, "Lands."
+ * chooses one of its faces that’s a land before putting it onto the battlefield. It enters the
+ * battlefield with that face up. See rule 305, “Lands.”
  * <p>
  * 712.10
  * By default, a resolving double-faced spell that becomes a permanent is put onto the battlefield
@@ -35,26 +35,26 @@ import org.mage.test.serverside.base.CardTestPlayerBase;
  * battlefield with its front face up by default.
  * <p>
  * 712.11a
- * If a spell or ability puts a double-faced card onto the battlefield "transformed" or
- * "converted," it enters the battlefield with its back face up. If a player is instructed to put a
- * card that isn't a double-faced card onto the battlefield transformed or converted, that card
+ * If a spell or ability puts a double-faced card onto the battlefield “transformed” or
+ * “converted,” it enters the battlefield with its back face up. If a player is instructed to put
+ * a card that isn’t a double-faced card onto the battlefield transformed or converted, that card
  * stays in its current zone.
  * <p>
  * 712.11b
  * If a player is instructed to put a double-faced card onto the battlefield with an instant or
  * sorcery face up, that card stays in its current zone. If that zone is the stack, that card is
- * put into its owner's graveyard instead.
+ * put into its owner’s graveyard instead.
  * <p>
  * 712.12a
- * While face down, a double-faced permanent can't transform or convert. If it's turned face up, it
- * will have its front face up.
+ * While face down, a double-faced permanent can’t transform or convert. If it’s turned face up,
+ * it will have its front face up.
  *
  * @author JayDi85
  */
 public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
 
     @Test
-    public void test_PutTransformed_TransformingDoubleFaced_EntersBackFaceUp() {
+    public void test_PutTransformed_JaceVrynsProdigy() {
         // Jace, Vryn's Prodigy ruling:
         // A double-faced card enters the battlefield with its front face up by default, unless a spell
         // or ability instructs you to put it onto the battlefield transformed, in which case it enters
@@ -65,11 +65,13 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         // exile Jace, then return him to the battlefield transformed under his owner's control.
         addCard(Zone.BATTLEFIELD, playerA, "Jace, Vryn's Prodigy");
         //
+        // Four cards already in graveyard to reach five after discarding
         addCard(Zone.GRAVEYARD, playerA, "Grizzly Bears", 4);
+        // Card to discard
         addCard(Zone.HAND, playerA, "Mountain");
 
         activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Draw a card");
-        setChoice(playerA, "Mountain"); // discard 5th card to graveyard
+        setChoice(playerA, "Mountain"); // card to discard
 
         setStrictChooseMode(true);
         setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
@@ -81,7 +83,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_PutTransformed_ModalDoubleFaced_EntersBackFaceUp() {
+    public void test_PutTransformedModalDoubleFaced_EddieBrock() {
         // Eddie Brock ruling:
         // A modal double-faced card can be transformed or be put onto the battlefield transformed. This
         // is a change from previous rules. If an effect instructs you to transform a modal double-faced
@@ -92,8 +94,8 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         // it will simply stay in its current zone.
         // (2025-09-19)
 
-        // Front face: Eddie Brock {2}{B} (Creature - Human Hero Villain)
-        // Back face: Venom, Lethal Protector {3}{B}{R}{G} (Creature - Symbiote Hero Villain)
+        // Front face: Eddie Brock (Creature — Human Hero Villain)
+        // Back face: Venom, Lethal Protector (Creature — Symbiote Hero Villain)
         addCard(Zone.BATTLEFIELD, playerA, "Eddie Brock");
         //
         // Enchant creature. As this Aura enters, choose a creature.
@@ -104,7 +106,10 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         // {T}: Draw a card, then discard a card. If there are five or more cards in your graveyard,
         // exile Jace, then return him to the battlefield transformed under his owner's control.
         addCard(Zone.BATTLEFIELD, playerB, "Jace, Vryn's Prodigy");
+        //
+        // Four cards already in graveyard to reach five after discarding
         addCard(Zone.GRAVEYARD, playerA, "Grizzly Bears", 4);
+        // Card to discard
         addCard(Zone.HAND, playerA, "Mountain");
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Metamorphic Alteration", "Eddie Brock");
@@ -112,7 +117,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
 
         activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Draw a card");
-        setChoice(playerA, "Mountain"); // discard 5th card to graveyard
+        setChoice(playerA, "Mountain"); // card to discard
 
         setStrictChooseMode(true);
         setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
@@ -124,7 +129,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_PutTransformed_ModalDoubleFacedInstantBackFace_StaysInExile() {
+    public void test_PutTransformedModalDoubleFacedInstantBackFace_FlamescrollCelebrant() {
         // Eddie Brock ruling:
         // A modal double-faced card can be transformed or be put onto the battlefield transformed. This
         // is a change from previous rules. If an effect instructs you to transform a modal double-faced
@@ -147,7 +152,10 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         // {T}: Draw a card, then discard a card. If there are five or more cards in your graveyard,
         // exile Jace, then return him to the battlefield transformed under his owner's control.
         addCard(Zone.BATTLEFIELD, playerB, "Jace, Vryn's Prodigy");
+        //
+        // Four cards already in graveyard to reach five after discarding
         addCard(Zone.GRAVEYARD, playerA, "Grizzly Bears", 4);
+        // Card to discard
         addCard(Zone.HAND, playerA, "Mountain");
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Metamorphic Alteration", "Flamescroll Celebrant");
@@ -155,7 +163,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
 
         activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Draw a card");
-        setChoice(playerA, "Mountain"); // discard 5th card to graveyard
+        setChoice(playerA, "Mountain"); // card to discard
 
         setStrictChooseMode(true);
         setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
@@ -167,7 +175,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_PutTransformed_NonDoubleFaced_StaysInExile() {
+    public void test_PutTransformedNonDoubleFaced_AlteredEgo() {
         // Altered Ego ruling:
         // If you copy a double-faced creature, Altered Ego will be a copy of the face that's up when
         // Altered Ego enters. Because Altered Ego is not a double-faced card, it won't be able to
@@ -190,6 +198,8 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         // {4}{U}{B}{R}: Exile Nicol Bolas, the Ravager, then return him to the battlefield transformed
         // under his owner's control. Activate only as a sorcery.
         addCard(Zone.BATTLEFIELD, playerB, "Nicol Bolas, the Ravager");
+        //
+        // Mana to activate copied {4}{U}{B}{R} ability
         addCard(Zone.BATTLEFIELD, playerA, "Island", 5);
         addCard(Zone.BATTLEFIELD, playerA, "Swamp", 1);
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
@@ -215,7 +225,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_PutTransformed_MultipleCards_DoubleFacedAndNonDoubleFaced() {
+    public void test_PutTransformedMultipleCards_DoubleFacedAndNonDoubleFaced() {
         // Eddie Brock ruling:
         // A modal double-faced card can be transformed or be put onto the battlefield transformed. This
         // is a change from previous rules. If an effect instructs you to transform a modal double-faced
@@ -245,13 +255,13 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
                 new GenericManaCost(0)
         ));
         //
-        // Nonmodal DFC: Delver of Secrets // Insectile Aberration (permanent back face)
+        // Transforming double-faced card: Delver of Secrets // Insectile Aberration (creature back face)
         addCard(Zone.GRAVEYARD, playerA, "Delver of Secrets");
-        // Modal DFC: Eddie Brock // Venom, Lethal Protector (permanent back face)
+        // Modal double-faced card: Eddie Brock // Venom, Lethal Protector (creature back face)
         addCard(Zone.GRAVEYARD, playerA, "Eddie Brock");
-        // Modal DFC: Flamescroll Celebrant // Revel in Silence (instant back face)
+        // Modal double-faced card: Flamescroll Celebrant // Revel in Silence (instant back face)
         addCard(Zone.GRAVEYARD, playerA, "Flamescroll Celebrant");
-        // Non-DFC creature
+        // Single-faced creature
         addCard(Zone.GRAVEYARD, playerA, "Grizzly Bears");
 
         activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{0}:");
@@ -271,19 +281,19 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_InstantSpellFlicker_BackFaceDoubleFaced_EntersFrontFaceUp() {
+    public void test_FlickerBackFaceDoubleFaced_AlrundGodOfTheCosmos() {
         // Alrund, God of the Cosmos ruling:
         // If an effect puts a double-faced card onto the battlefield, it enters with its front face
         // up. If that front face can't be put onto the battlefield, it doesn't enter the battlefield.
         // (2021-02-05)
 
-        // Front face: Alrund, God of the Cosmos {3}{U}{U} (Creature)
+        // Front face: Alrund, God of the Cosmos (Creature)
         // Back face: Hakka, Whispering Raven {1}{U} (Creature)
-        addCard(Zone.HAND, playerA, "Alrund, God of the Cosmos"); // cast back face {1}{U}
+        addCard(Zone.HAND, playerA, "Alrund, God of the Cosmos"); // {1}{U} back face
         addCard(Zone.BATTLEFIELD, playerA, "Island", 2);
         //
         // Exile target creature you control, then return that card to the battlefield under its
-        // owner's control. If a Pirate was exiled this way, draw a card.
+        // owner's control.
         addCard(Zone.HAND, playerA, "Siren's Ruse"); // {1}{U}
         addCard(Zone.BATTLEFIELD, playerA, "Island", 2);
 
@@ -303,7 +313,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_PlayModalDoubleFacedLand_BackFace_EntersBackFaceUp() {
+    public void test_PlayModalDoubleFacedLandBackFace_SejiriShelter() {
         // Sejiri Shelter ruling:
         // To determine whether it is legal to play a modal double-faced card, consider only the
         // characteristics of the face you're playing and ignore the other face's characteristics.
@@ -325,15 +335,15 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_CastModalDoubleFacedPermanentSpell_BackFace_EntersBackFaceUp() {
+    public void test_CastModalDoubleFacedPermanentBackFace_ToralfGodOfFury() {
         // Toralf, God of Fury ruling:
         // To determine whether it is legal to play a modal double-faced card, consider only the
         // characteristics of the face you're playing and ignore the other face's characteristics.
         // (2021-02-05)
 
-        // Front face: Toralf, God of Fury {2}{R}{R} (Creature)
-        // Back face: Toralf's Hammer {1}{R} (Artifact - Equipment)
-        addCard(Zone.HAND, playerA, "Toralf, God of Fury"); // back face {1}{R}
+        // Front face: Toralf, God of Fury (Creature)
+        // Back face: Toralf's Hammer {1}{R} (Artifact — Equipment)
+        addCard(Zone.HAND, playerA, "Toralf, God of Fury"); // {1}{R} back face
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2);
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Toralf's Hammer");
@@ -347,7 +357,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_FlickerModalDoubleFaced_InstantFrontFace_StaysInExile() {
+    public void test_FlickerModalDoubleFacedInstantFrontFace_SejiriShelter() {
         // Sejiri Shelter ruling:
         // If an effect puts a double-faced card onto the battlefield, it enters with its front face
         // up. If that front face can't be put onto the battlefield, it doesn't enter the battlefield.
@@ -374,7 +384,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_ManifestDoubleFaced_EntersFaceDown_TurnsFaceUpFrontFace() {
+    public void test_ManifestDoubleFacedAndTurnFaceUp_DelverOfSecrets() {
         // Manifest Dread ruling:
         // If a double-faced card is manifested, it will be put onto the battlefield face down. While
         // face down, it can't transform. If the front face of the card is a creature card, you can
@@ -387,17 +397,18 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         addCard(Zone.HAND, playerA, "Manifest Dread"); // {1}{G}
         addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
         //
+        // Second card on top of library to put into graveyard
+        addCard(Zone.LIBRARY, playerA, "Plains");
         // Front face: Delver of Secrets {U} (Creature)
         // Back face: Insectile Aberration (Creature)
-        addCard(Zone.LIBRARY, playerA, "Plains");
-        addCard(Zone.LIBRARY, playerA, "Delver of Secrets"); // top of library
-        addCard(Zone.BATTLEFIELD, playerA, "Island", 1); // to turn manifested Delver face up
+        addCard(Zone.LIBRARY, playerA, "Delver of Secrets"); // {U} to turn face up
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1);
 
         skipInitShuffling();
 
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {G}", 2);
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Manifest Dread");
-        setChoice(playerA, "Delver of Secrets"); // manifest Delver, mill Plains
+        setChoice(playerA, "Delver of Secrets"); // card to manifest
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
         checkPermanentCount("face down", 1, PhaseStep.PRECOMBAT_MAIN, playerA, EmptyNames.FACE_DOWN_CREATURE.getTestCommand(), 1);
 
@@ -413,7 +424,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_PutTransformedFailed_NonDoubleFaced_ReanimateLater() {
+    public void test_PutTransformedFailedThenReanimate_AlteredEgo() {
         // Altered Ego ruling:
         // If you copy a double-faced creature, Altered Ego will be a copy of the face that's up when
         // Altered Ego enters. Because Altered Ego is not a double-faced card, it won't be able to
@@ -459,9 +470,8 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         setChoice(playerA, "Loyal Cathar"); // sacrifice Altered Ego copying Loyal Cathar
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
 
-        // Turn 1 end step: Loyal Cathar's delayed trigger tries to return Altered Ego transformed,
-        // fails per 712.11a, and leaves Altered Ego in graveyard at the same ZCC.
-        // Turn 3: Reanimate must still be able to return Altered Ego normally.
+        // Turn 1 end step: delayed trigger fails to return Altered Ego transformed (712.11a)
+        // Turn 3: Reanimate returns Altered Ego normally
         checkGraveyardCount("still in graveyard after failed transformed return", 3, PhaseStep.PRECOMBAT_MAIN, playerA, "Altered Ego", 1);
         castSpell(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Reanimate", "Altered Ego");
         setChoice(playerA, true); // enter as copy
@@ -477,7 +487,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_PutTransformedFailed_InstantBackFace_ReanimateLater() {
+    public void test_PutTransformedFailedInstantBackFaceThenReanimate_FlamescrollCelebrant() {
         // Eddie Brock ruling:
         // A modal double-faced card can be transformed or be put onto the battlefield transformed. This
         // is a change from previous rules. If an effect instructs you to transform a modal double-faced
@@ -514,15 +524,14 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         setChoice(playerA, "Harvest Hand"); // creature to copy
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
 
-        // Sacrifice Flamescroll Celebrant (copying Harvest Hand): return transformed fails
-        // per 712.11b because Revel in Silence is an instant, leaving it in graveyard at same ZCC.
+        // Return transformed fails per 712.11b because Revel in Silence is an instant
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {B}", 1);
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Village Rites");
         setChoice(playerA, "Harvest Hand"); // sacrifice Flamescroll Celebrant copying Harvest Hand
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
         checkGraveyardCount("stayed in graveyard", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Flamescroll Celebrant", 1);
 
-        // Reanimate must return Flamescroll Celebrant front-face up (712.11)
+        // Reanimate returns Flamescroll Celebrant front face up (712.11)
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Reanimate", "Flamescroll Celebrant");
 
         setStrictChooseMode(true);
@@ -535,12 +544,13 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_PutTransformedPrevented_GrafdiggersCage_ReanimateLater() {
-        // Jace, Vryn's Prodigy ruling:
-        // A double-faced card enters the battlefield with its front face up by default, unless a spell
-        // or ability instructs you to put it onto the battlefield transformed, in which case it enters
-        // with its back face up.
-        // (2015-06-22)
+    public void test_PutTransformedPreventedThenReanimate_LoyalCathar() {
+        // Grafdigger's Cage ruling:
+        // Look at the card as it exists in your graveyard to determine whether it can enter the
+        // battlefield. For example, Sculpting Steel can be put onto the battlefield as a copy of a
+        // creature, but Phyrexian Metamorph can't be put onto the battlefield, even if it would copy a
+        // noncreature artifact.
+        // (2019-07-12)
 
         // When this creature dies, return it to the battlefield transformed under your control at the
         // beginning of the next end step.
@@ -566,9 +576,8 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Murder", "Loyal Cathar");
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
 
-        // Turn 1 end step: Loyal Cathar's delayed trigger tries to return it transformed, prevented
-        // by Grafdigger's Cage; card stays in graveyard at the same ZCC.
-        // Turn 3: destroy Grafdigger's Cage, then Reanimate must return Loyal Cathar front-face up.
+        // Turn 1 end step: return transformed is prevented by Grafdigger's Cage
+        // Turn 3: destroy Grafdigger's Cage, then Reanimate returns Loyal Cathar front face up (712.11)
         checkGraveyardCount("prevented by cage", 3, PhaseStep.PRECOMBAT_MAIN, playerA, "Loyal Cathar", 1);
         activateManaAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 2);
         castSpell(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Disenchant", "Grafdigger's Cage");
@@ -587,15 +596,9 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
     }
 
     @Test
-    public void test_PutTransformedFailed_AuraBackFaceNoLegalObject_ReanimateLater() {
-        // Jace, Vryn's Prodigy ruling:
-        // A double-faced card enters the battlefield with its front face up by default, unless a spell
-        // or ability instructs you to put it onto the battlefield transformed, in which case it enters
-        // with its back face up.
-        // (2015-06-22)
-
-        // Front face: Lantern Bearer {U} (Creature - Spirit)
-        // Back face: Lanterns' Lift (Enchantment - Aura, Enchant creature)
+    public void test_PutTransformedFailedAuraNoLegalTargetThenReanimate_LanternBearer() {
+        // Front face: Lantern Bearer {U} (Creature — Spirit)
+        // Back face: Lanterns' Lift (Enchantment — Aura, Enchant creature)
         addCard(Zone.BATTLEFIELD, playerA, "Lantern Bearer");
         //
         // Enchant creature. As this Aura enters, choose a creature.
@@ -610,7 +613,7 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         addCard(Zone.HAND, playerA, "Wrath of God"); // {2}{W}{W}
         addCard(Zone.BATTLEFIELD, playerA, "Plains", 4);
         //
-        // Creature to make Lanterns' Lift legal later if a stale transformed mark persisted.
+        // Creature on the battlefield so Lanterns' Lift would have a legal object to enchant
         addCard(Zone.HAND, playerA, "Grizzly Bears"); // {1}{G}
         addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
         //
@@ -624,15 +627,13 @@ public class DoubleFacedCardEnterBattlefieldTest extends CardTestPlayerBase {
         setChoice(playerA, "Harvest Hand"); // creature to copy
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
 
-        // Destroy all creatures: Lantern Bearer's copied Harvest Hand trigger tries to return it
-        // transformed as Lanterns' Lift (Aura - Enchant creature), but no creature exists (303.4g),
-        // so Lantern Bearer stays in graveyard at the same ZCC.
+        // Return transformed as Lanterns' Lift fails per 303.4g because no creature is on the battlefield
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 4);
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Wrath of God");
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
         checkGraveyardCount("stayed in graveyard", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lantern Bearer", 1);
 
-        // Put a creature on the battlefield, then Reanimate Lantern Bearer: must return front-face up.
+        // Put a creature on the battlefield, then Reanimate returns Lantern Bearer front face up (712.11)
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {G}", 2);
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Grizzly Bears");
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);

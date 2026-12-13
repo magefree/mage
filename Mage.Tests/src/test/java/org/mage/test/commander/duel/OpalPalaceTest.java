@@ -46,7 +46,7 @@ public class OpalPalaceTest extends CardTestCommanderDuelBase {
     }
 
     @Test
-    public void test_CastDoubleFacedCommander_Day_EntersWithCounters() {
+    public void test_DayboundCommanderAtDay_EntersWithCounter() {
         // Opal Palace ruling:
         // The "number of times it's been cast from the command zone" includes the most recent time. For
         // example, the first time you cast your commander from the command zone in a game, if you spent
@@ -55,20 +55,22 @@ public class OpalPalaceTest extends CardTestCommanderDuelBase {
         // (2020-11-10)
 
         currentGame.setDaytime(true);
-        // Front face: Tovolar, Dire Overlord {1}{R}{G} 3/3 - Daybound.
-        // Back face: Tovolar, the Midnight Scourge 4/4 - Nightbound.
-        addCard(Zone.COMMAND, playerA, "Tovolar, Dire Overlord");
-        //
         // {1}, {T}: Add one mana of any color in your commander's color identity. If you spend this mana
         // to cast your commander, it enters with a number of additional +1/+1 counters on it equal to the
         // number of times it's been cast from the command zone this game.
         addCard(Zone.BATTLEFIELD, playerA, "Opal Palace");
-        addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 1);
+        //
+        // Front face: Tovolar, Dire Overlord (3/3) — Daybound.
+        // Back face: Tovolar, the Midnight Scourge (4/4) — Nightbound.
+        addCard(Zone.COMMAND, playerA, "Tovolar, Dire Overlord"); // {1}{R}{G}
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 1);
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
 
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {G}");
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{1}, {T}");
-        setChoice(playerA, "Red");
+        setChoice(playerA, "Red"); // mana color
+
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {G}");
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {R}");
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Tovolar, Dire Overlord");
@@ -83,7 +85,7 @@ public class OpalPalaceTest extends CardTestCommanderDuelBase {
     }
 
     @Test
-    public void test_CastDayboundCommanderAtNight_EntersWithCounters() {
+    public void test_DayboundCommanderAtNight_EntersWithCounter() {
         // Opal Palace ruling:
         // The "number of times it's been cast from the command zone" includes the most recent time. For
         // example, the first time you cast your commander from the command zone in a game, if you spent
@@ -92,20 +94,22 @@ public class OpalPalaceTest extends CardTestCommanderDuelBase {
         // (2020-11-10)
 
         currentGame.setDaytime(false);
-        // Front face: Tovolar, Dire Overlord {1}{R}{G} 3/3 - Daybound.
-        // Back face: Tovolar, the Midnight Scourge 4/4 - Nightbound.
-        addCard(Zone.COMMAND, playerA, "Tovolar, Dire Overlord");
-        //
         // {1}, {T}: Add one mana of any color in your commander's color identity. If you spend this mana
         // to cast your commander, it enters with a number of additional +1/+1 counters on it equal to the
         // number of times it's been cast from the command zone this game.
         addCard(Zone.BATTLEFIELD, playerA, "Opal Palace");
-        addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 1);
+        //
+        // Front face: Tovolar, Dire Overlord (3/3) — Daybound.
+        // Back face: Tovolar, the Midnight Scourge (4/4) — Nightbound.
+        addCard(Zone.COMMAND, playerA, "Tovolar, Dire Overlord"); // {1}{R}{G}
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 1);
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
 
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {G}");
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{1}, {T}");
-        setChoice(playerA, "Red");
+        setChoice(playerA, "Red"); // mana color
+
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {G}");
         activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {R}");
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Tovolar, Dire Overlord");
