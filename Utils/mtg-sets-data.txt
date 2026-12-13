@@ -257,6 +257,7 @@ Rivals of Ixalan|RIX|
 Saviors of Kamigawa|SOK|
 Scars of Mirrodin|SOM|
 Scourge|SCG|
+Secret Lair Countdown|SLC|
 Secret Lair Drop|SLD|
 Secret Lair Promo|SLP|
 Secrets of Strixhaven Commander|SOC|
