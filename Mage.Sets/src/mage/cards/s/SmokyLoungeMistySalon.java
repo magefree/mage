@@ -1,30 +1,26 @@
 package mage.cards.s;
 
 import mage.ConditionalMana;
-import mage.MageObject;
 import mage.Mana;
 import mage.abilities.Ability;
-import mage.abilities.SpellAbility;
 import mage.abilities.common.RoomUnlockAbility;
 import mage.abilities.common.UnlockThisDoorTriggeredAbility;
 import mage.abilities.condition.Condition;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.mana.AddConditionalManaEffect;
 import mage.abilities.mana.builder.ConditionalManaBuilder;
+import mage.abilities.mana.conditional.SpellCastManaCondition;
 import mage.abilities.triggers.BeginningOfFirstMainTriggeredAbility;
-import mage.cards.Card;
 import mage.cards.CardSetInfo;
 import mage.cards.RoomCard;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.filter.FilterPermanent;
+import mage.filter.FilterSpell;
 import mage.filter.common.FilterControlledPermanent;
 import mage.game.Game;
-import mage.game.command.Commander;
 import mage.game.permanent.token.SpiritBlueToken;
 import mage.game.permanent.token.Token;
-import mage.game.stack.Spell;
-import mage.game.stack.StackObject;
 
 import java.util.UUID;
 
@@ -83,24 +79,19 @@ class SmokyLoungeConditionalMana extends ConditionalMana {
 
 class SmokyLoungeManaCondition implements Condition {
 
+    private static final FilterSpell filter = new FilterSpell("Room spells");
+
+    static {
+        filter.add(SubType.ROOM.getPredicate());
+    }
+
+    private static final SpellCastManaCondition spellCondition = new SpellCastManaCondition(filter);
+
     @Override
     public boolean apply(Game game, Ability source) {
         // cast Room spells
-        if (source instanceof SpellAbility && !source.isActivated()) {
-            MageObject object = game.getObject(source);
-            if ((object instanceof StackObject)) {
-                return object.hasSubtype(SubType.ROOM, game);
-            }
-            // checking mana without real cast
-            if (game.inCheckPlayableState()) {
-                Spell spell = null;
-                if (object instanceof Card) {
-                    spell = new Spell((Card) object, (SpellAbility) source, source.getControllerId(), game.getState().getZone(source.getSourceId()), game);
-                } else if (object instanceof Commander) {
-                    spell = new Spell(((Commander) object).getSourceObject(), (SpellAbility) source, source.getControllerId(), game.getState().getZone(source.getSourceId()), game);
-                }
-                return spell != null && spell.hasSubtype(SubType.ROOM, game);
-            }
+        if (spellCondition.apply(game, source)) {
+            return true;
         }
         // unlock doors
         return source instanceof RoomUnlockAbility;

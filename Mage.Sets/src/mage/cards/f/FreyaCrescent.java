@@ -2,10 +2,8 @@ package mage.cards.f;
 
 import mage.ConditionalMana;
 import mage.MageInt;
-import mage.MageObject;
 import mage.Mana;
 import mage.abilities.Ability;
-import mage.abilities.SpellAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.condition.Condition;
 import mage.abilities.condition.common.MyTurnCondition;
@@ -15,7 +13,7 @@ import mage.abilities.keyword.EquipAbility;
 import mage.abilities.keyword.FlyingAbility;
 import mage.abilities.mana.ConditionalColoredManaAbility;
 import mage.abilities.mana.builder.ConditionalManaBuilder;
-import mage.cards.Card;
+import mage.abilities.mana.conditional.SpellCastManaCondition;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
@@ -23,9 +21,6 @@ import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.filter.FilterSpell;
 import mage.game.Game;
-import mage.game.command.Commander;
-import mage.game.stack.Spell;
-import mage.game.stack.StackObject;
 
 import java.util.UUID;
 
@@ -93,6 +88,8 @@ enum FreyaCrescentCondition implements Condition {
         filter.add(SubType.EQUIPMENT.getPredicate());
     }
 
+    private static final SpellCastManaCondition spellCondition = new SpellCastManaCondition(filter);
+
     @Override
     public boolean apply(Game game, Ability source) {
         if (source.isActivated()) {
@@ -101,23 +98,6 @@ enum FreyaCrescentCondition implements Condition {
         if (source instanceof EquipAbility) {
             return true;
         }
-        if (source instanceof SpellAbility) {
-            MageObject object = game.getObject(source);
-            if ((object instanceof StackObject)) {
-                return filter.match((StackObject) object, source.getControllerId(), source, game);
-            }
-
-            // checking mana without real cast
-            if (game.inCheckPlayableState()) {
-                Spell spell = null;
-                if (object instanceof Card) {
-                    spell = new Spell((Card) object, (SpellAbility) source, source.getControllerId(), game.getState().getZone(source.getSourceId()), game);
-                } else if (object instanceof Commander) {
-                    spell = new Spell(((Commander) object).getSourceObject(), (SpellAbility) source, source.getControllerId(), game.getState().getZone(source.getSourceId()), game);
-                }
-                return filter.match(spell, source.getControllerId(), source, game);
-            }
-        }
-        return false;
+        return spellCondition.apply(game, source);
     }
 }

@@ -2,25 +2,21 @@ package mage.cards.c;
 
 import mage.ConditionalMana;
 import mage.MageInt;
-import mage.MageObject;
 import mage.Mana;
 import mage.abilities.Ability;
-import mage.abilities.SpellAbility;
 import mage.abilities.common.RoomUnlockAbility;
 import mage.abilities.common.TurnFaceUpAbility;
 import mage.abilities.condition.Condition;
 import mage.abilities.mana.ConditionalColoredManaAbility;
 import mage.abilities.mana.builder.ConditionalManaBuilder;
-import mage.cards.Card;
+import mage.abilities.mana.conditional.SpellCastManaCondition;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
+import mage.filter.StaticFilters;
 import mage.game.Game;
-import mage.game.command.Commander;
 import mage.game.permanent.Permanent;
-import mage.game.stack.Spell;
-import mage.game.stack.StackObject;
 
 import java.util.UUID;
 
@@ -74,24 +70,13 @@ class CreepingPeeperConditionalMana extends ConditionalMana {
 
 class CreepingPeeperManaCondition implements Condition {
 
+    private static final SpellCastManaCondition spellCondition = new SpellCastManaCondition(StaticFilters.FILTER_SPELL_AN_ENCHANTMENT);
+
     @Override
     public boolean apply(Game game, Ability source) {
         // cast an enchantment
-        if (source instanceof SpellAbility && !source.isActivated()) {
-            MageObject object = game.getObject(source);
-            if ((object instanceof StackObject)) {
-                return object.isEnchantment(game);
-            }
-            // checking mana without real cast
-            if (game.inCheckPlayableState()) {
-                Spell spell = null;
-                if (object instanceof Card) {
-                    spell = new Spell((Card) object, (SpellAbility) source, source.getControllerId(), game.getState().getZone(source.getSourceId()), game);
-                } else if (object instanceof Commander) {
-                    spell = new Spell(((Commander) object).getSourceObject(), (SpellAbility) source, source.getControllerId(), game.getState().getZone(source.getSourceId()), game);
-                }
-                return spell != null && spell.isEnchantment(game);
-            }
+        if (spellCondition.apply(game, source)) {
+            return true;
         }
         // unlock a door
         if (source instanceof RoomUnlockAbility) {
