@@ -18,6 +18,7 @@ import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
+import mage.util.CardUtil;
 import mage.watchers.Watcher;
 
 import java.util.*;
@@ -130,7 +131,7 @@ class SavageSummoningWatcher extends Watcher {
                 Spell spell = game.getStack().getSpell(event.getTargetId());
                 if (spell != null && spell.isCreature(game)) {
                     spellsCastWithSavageSummoning.put(spell.getId(), new HashSet<>(savageSummoningSpells));
-                    String cardKey = spell.getCard().getId().toString() + '_' + spell.getCard().getZoneChangeCounter(game);
+                    String cardKey = CardUtil.getMainCardId(game, spell.getCard().getId()).toString() + '_' + spell.getCard().getZoneChangeCounter(game);
                     cardsCastWithSavageSummoning.put(cardKey, new HashSet<>(savageSummoningSpells));
                     savageSummoningSpells.clear();
                 }
@@ -154,7 +155,7 @@ class SavageSummoningWatcher extends Watcher {
     }
 
     public boolean isCardCastWithThisSavageSummoning(Card card, UUID cardId, int zoneChangeCounter, Game game) {
-        String creatureCardKey = card.getId().toString() + '_' + (card.getZoneChangeCounter(game));
+        String creatureCardKey = CardUtil.getMainCardId(game, card.getId()).toString() + '_' + (card.getZoneChangeCounter(game));
         // add one because card is now gone to battlefield as creature
         String cardKey = cardId.toString() + '_' + zoneChangeCounter;
         Set<String> savageSpells = cardsCastWithSavageSummoning.get(creatureCardKey);

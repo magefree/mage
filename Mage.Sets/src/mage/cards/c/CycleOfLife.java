@@ -19,8 +19,10 @@ import mage.filter.predicate.ObjectSourcePlayerPredicate;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.target.TargetPermanent;
+import mage.util.CardUtil;
 import mage.watchers.common.SpellsCastWatcher;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -69,7 +71,10 @@ enum CycleOfLifePredicate implements ObjectSourcePlayerPredicate<Permanent> {
         return watcher != null && watcher
                 .getSpellsCastThisTurn(input.getPlayerId())
                 .stream()
-                .anyMatch(spell -> spell.getSourceId().equals(input.getObject().getId())
+                .anyMatch(spell -> Objects.equals(
+                                CardUtil.getMainCardId(game, spell.getSourceId()),
+                                CardUtil.getMainCardId(game, input.getObject().getId())
+                        )
                         && spell.getZoneChangeCounter(game) + 1 == input.getObject().getZoneChangeCounter(game)
                 );
     }

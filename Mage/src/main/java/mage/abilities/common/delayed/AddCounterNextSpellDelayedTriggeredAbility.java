@@ -14,6 +14,8 @@ import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
 import mage.util.CardUtil;
 
+import java.util.Objects;
+
 /**
  * @author TheElk801
  */
@@ -65,7 +67,10 @@ class AddCounterNextSpellEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Spell spell = (Spell) getValue("spellCast");
-        return spell != null && event.getTargetId().equals(spell.getCard().getId());
+        return spell != null && Objects.equals(
+                CardUtil.getMainCardId(game, event.getTargetId()),
+                CardUtil.getMainCardId(game, spell.getSourceId())
+        );
     }
 
     @Override
