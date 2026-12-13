@@ -23,6 +23,8 @@ public class SecretLairCountdown extends ExpansionSet {
         cards.add(new SetCardInfo("Altar of the Brood", 1, Rarity.RARE, mage.cards.a.AltarOfTheBrood.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Altar of the Brood", 28, Rarity.RARE, mage.cards.a.AltarOfTheBrood.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Arclight Phoenix", 2018, Rarity.MYTHIC, mage.cards.a.ArclightPhoenix.class));
+        cards.add(new SetCardInfo("Beta Ray Bill", 78, Rarity.RARE, mage.cards.b.BetaRayBill.class, FULL_ART_USE_VARIOUS));
+        cards.add(new SetCardInfo("Beta Ray Bill", 109, Rarity.RARE, mage.cards.b.BetaRayBill.class, FULL_ART_USE_VARIOUS));
         cards.add(new SetCardInfo("Biorhythm", 58, Rarity.RARE, mage.cards.b.Biorhythm.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Biorhythm", 89, Rarity.RARE, mage.cards.b.Biorhythm.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Birthing Pod", 2011, Rarity.RARE, mage.cards.b.BirthingPod.class));
