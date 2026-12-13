@@ -9,6 +9,7 @@ import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.Permanent;
 import mage.util.CardUtil;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -128,10 +129,10 @@ public abstract class MeldCard extends CardImpl {
             // can this really happen?
             boolean returnState = true;
             if (hasTopHalf(game)) {
-                returnState |= topHalfCard.addCounters(counter, playerAddingCounters, source, game, appliedEffects);
+                returnState |= topHalfCard.addCounters(counter, playerAddingCounters, source, game, appliedEffects == null ? null : new ArrayList<>(appliedEffects));
             }
             if (hasBottomHalf(game)) {
-                returnState |= bottomHalfCard.addCounters(counter, playerAddingCounters, source, game, appliedEffects);
+                returnState |= bottomHalfCard.addCounters(counter, playerAddingCounters, source, game, appliedEffects == null ? null : new ArrayList<>(appliedEffects));
             }
             return returnState;
         }

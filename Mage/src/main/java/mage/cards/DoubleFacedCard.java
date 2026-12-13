@@ -188,6 +188,11 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
     }
 
     @Override
+    public boolean addCounters(Counters counters, UUID playerAddingCounters, Ability source, Game game) {
+        return leftHalfCard.addCounters(counters, playerAddingCounters, source, game);
+    }
+
+    @Override
     public void removeCounters(String counterName, int amount, Ability source, Game game) {
         leftHalfCard.removeCounters(counterName, amount, source, game);
     }

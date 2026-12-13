@@ -94,6 +94,10 @@ public class Counter implements Serializable, Copyable<Counter> {
         return count;
     }
 
+    public void setCount(int count) {
+        this.count = Math.max(0, count);
+    }
+
     /**
      * Returns a full description of this {@link Counter}, e.g. "a +1/+1 counter" or "two -1/-1 counters"
      *

@@ -7,6 +7,7 @@ import mage.constants.Outcome;
 import mage.counters.CounterType;
 import mage.filter.FilterPermanent;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.util.CardUtil;
@@ -36,7 +37,7 @@ public class ModifyCountersAddedEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowInc(event.getAmount(), 1), true);
+        ((AddCountersEvent) event).addPerCounterType(counterType, null, 1);
         return false;
     }
 
@@ -47,7 +48,7 @@ public class ModifyCountersAddedEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        if ((counterType != null && !event.getData().equals(counterType.getName())) || event.getAmount() <= 0) {
+        if (!((AddCountersEvent) event).hasCounters(counterType)) {
             return false;
         }
         Permanent permanent = game.getPermanent(event.getTargetId());
