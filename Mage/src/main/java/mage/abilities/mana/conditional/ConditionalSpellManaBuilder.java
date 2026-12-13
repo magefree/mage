@@ -83,10 +83,19 @@ class SpellCastManaCondition extends ManaCondition implements Condition {
             // checking mana without real cast
             if (game.inCheckPlayableState()) {
                 Spell spell = null;
+                Card cardToCast = ((SpellAbility) source).getCharacteristics(game);
                 if (object instanceof Card) {
-                    spell = new Spell((Card) object, (SpellAbility) source, source.getControllerId(), game.getState().getZone(source.getSourceId()), game);
+                    spell = new Spell(
+                            cardToCast != null ? cardToCast : (Card) object,
+                            (SpellAbility) source.copy(), source.getControllerId(),
+                            game.getState().getZone(source.getSourceId()), game
+                    );
                 } else if (object instanceof Commander) {
-                    spell = new Spell(((Commander) object).getSourceObject(), (SpellAbility) source, source.getControllerId(), game.getState().getZone(source.getSourceId()), game);
+                    spell = new Spell(
+                            cardToCast != null ? cardToCast : ((Commander) object).getSourceObject(),
+                            (SpellAbility) source.copy(), source.getControllerId(),
+                            game.getState().getZone(source.getSourceId()), game
+                    );
                 }
                 return filter.match(spell, source.getControllerId(), source, game);
             }

@@ -64,8 +64,8 @@ public enum SpellAbilityCastMode {
 
     public Card getTypeModifiedCardObjectCopy(Card card, SpellAbility spellAbility, Game game) {
         Card cardCopy = card.copy();
-        if (this.isTransformed) {
-            Card tmp = card.getSecondCardFace();
+        if (this.isTransformed && !(card instanceof Spell)) {
+            Card tmp = card.getMainCard().getSecondCardFace();
             if (tmp != null) {
                 cardCopy = tmp.copy();
             }

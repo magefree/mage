@@ -48,6 +48,9 @@ public abstract class TransformingDoubleFacedCard extends DoubleFacedCard {
 
     @Override
     public boolean cast(Game game, Zone fromZone, SpellAbility ability, UUID controllerId) {
+        if (ability.getSpellAbilityCastMode().isTransformed()) {
+            return this.rightHalfCard.cast(game, fromZone, ability, controllerId);
+        }
         if (ability.getSpellAbilityType() == SpellAbilityType.BASE) {
             return this.leftHalfCard.cast(game, fromZone, ability, controllerId);
         }
