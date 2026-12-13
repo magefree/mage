@@ -20,6 +20,7 @@ import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetCardInHand;
+import mage.util.CardUtil;
 import mage.watchers.Watcher;
 
 import java.util.UUID;
@@ -133,20 +134,21 @@ class LightstallInquisitorAsThoughEffect extends AsThoughEffectImpl {
             discard();
             return false;
         }
-        if (!this.cardMOR.refersTo(objectId, game)
+        if (!this.cardMOR.refersTo(CardUtil.getMainCardId(game, objectId), game)
                 || !playerId.equals(affectedControllerId)) {
             return false;
         }
+        Card cardToPlay = game.getCard(objectId);
         Player player = game.getPlayer(affectedControllerId);
-        if (player == null) {
+        if (cardToPlay == null || player == null) {
             return false;
         }
-        if (card.getSpellAbility() != null) {
+        if (cardToPlay.getSpellAbility() != null) {
             ManaCosts<ManaCost> newManaCosts = new ManaCostsImpl<>();
-            newManaCosts.addAll(card.getManaCost());
+            newManaCosts.addAll(cardToPlay.getManaCost());
             newManaCosts.add(new GenericManaCost(1));
             player.setCastSourceIdWithAlternateMana(
-                    card.getId(), newManaCosts, card.getSpellAbility().getCosts(),
+                    cardToPlay.getId(), newManaCosts, cardToPlay.getSpellAbility().getCosts(),
                     MageIdentifier.LightstallInquisitorAlternateCast
             );
         }

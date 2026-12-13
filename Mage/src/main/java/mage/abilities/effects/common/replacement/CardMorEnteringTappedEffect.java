@@ -10,6 +10,9 @@ import mage.game.Game;
 import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
+import mage.util.CardUtil;
+
+import java.util.Objects;
 
 /**
  * Used to affect a card that will enter the battlefield (land played, or card put into play by effect).
@@ -52,7 +55,10 @@ public class CardMorEnteringTappedEffect extends ReplacementEffectImpl {
             discard();
             return false;
         }
-        return event.getTargetId().equals(morCard.getId());
+        return Objects.equals(
+                CardUtil.getMainCardId(game, event.getTargetId()),
+                CardUtil.getMainCardId(game, morCard.getId())
+        );
     }
 
     @Override
