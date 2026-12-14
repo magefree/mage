@@ -32,7 +32,7 @@ public enum CastFromHandSourcePermanentCondition implements Condition {
                 return false;
             }
             CastFromHandWatcher watcher = game.getState().getWatcher(CastFromHandWatcher.class);
-            if (watcher != null && watcher.spellWasCastFromHand(source.getSourceId())) {
+            if (watcher != null && watcher.spellWasCastFromHand(source.getSourceId(), game)) {
                 return true;
             }
         }

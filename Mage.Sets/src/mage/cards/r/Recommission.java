@@ -1,5 +1,6 @@
 package mage.cards.r;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import mage.abilities.Ability;
@@ -19,6 +20,7 @@ import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
+import mage.util.CardUtil;
 
 /**
  *
@@ -103,7 +105,11 @@ class RecommissionCounterEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        return getTargetPointer().getTargets(game, source).contains(event.getTargetId());
+        UUID mainCardId = CardUtil.getMainCardId(game, event.getTargetId());
+        return getTargetPointer().getTargets(game, source)
+                .stream()
+                .map(id -> CardUtil.getMainCardId(game, id))
+                .anyMatch(id -> Objects.equals(id, mainCardId));
     }
 
     @Override

@@ -9,7 +9,7 @@ import mage.abilities.condition.common.SourceHasCounterCondition;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.abilities.effects.ContinuousEffectImpl;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect;
 import mage.abilities.effects.common.TransformSourceEffect;
 import mage.abilities.effects.common.counter.RemoveCounterSourceEffect;
 import mage.abilities.keyword.FlyingAbility;
@@ -21,7 +21,6 @@ import mage.cards.TransformingDoubleFacedCard;
 import mage.cards.n.NarsetTranscendent;
 import mage.constants.*;
 import mage.counters.CounterType;
-import mage.counters.Counters;
 import mage.filter.FilterSpell;
 import mage.game.Game;
 import mage.game.stack.Spell;
@@ -60,7 +59,13 @@ public final class OjerPakpatiqDeepestEpoch extends TransformingDoubleFacedCard 
         ));
 
         // When Ojer Pakpatiq dies, return it to the battlefield tapped and transformed under its owner's control with three time counters on it.
-        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(new OjerPakpatiqDeepestEpochTrigger()));
+        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(
+                new ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect(
+                        CounterType.TIME.createInstance(3), false, true, false
+                ).withTransformed(true).setText(
+                        "return it to the battlefield tapped and transformed under its owner's control with three time counters on it"
+                ), false, SetTargetPointer.CARD
+        ));
 
         // Temple of Cyclical Time
         // {T}: Add {U}. Remove a time counter from Temple of Cyclical Time.
@@ -139,36 +144,5 @@ class OjerPakpatiqDeepestEpochGainReboundEffect extends ContinuousEffectImpl {
             Ability ability = new ReboundAbility();
             game.getState().addOtherAbility(card, ability);
         }
-    }
-}
-
-// Inspired by Edgar, Charmed Groom
-class OjerPakpatiqDeepestEpochTrigger extends OneShotEffect {
-
-    OjerPakpatiqDeepestEpochTrigger() {
-        super(Outcome.Benefit);
-        staticText = "return it to the battlefield tapped and transformed under its owner's control with three time counters on it";
-    }
-
-    private OjerPakpatiqDeepestEpochTrigger(final OjerPakpatiqDeepestEpochTrigger effect) {
-        super(effect);
-    }
-
-    @Override
-    public OjerPakpatiqDeepestEpochTrigger copy() {
-        return new OjerPakpatiqDeepestEpochTrigger(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        Card card = source.getSourceCardIfItStillExists(game);
-        if (controller == null || card == null) {
-            return false;
-        }
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + source.getSourceId() + card.getZoneChangeCounter(game), Boolean.TRUE);
-        game.setEnterWithCounters(card.getId(), new Counters().addCounter(CounterType.TIME.createInstance(3)));
-        controller.moveCards(card, Zone.BATTLEFIELD, source, game, true, false, true, null);
-        return true;
     }
 }

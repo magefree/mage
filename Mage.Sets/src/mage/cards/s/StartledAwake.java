@@ -10,8 +10,8 @@ import mage.abilities.effects.common.ReturnToHandSourceEffect;
 import mage.abilities.keyword.SkulkAbility;
 import mage.cards.Card;
 import mage.cards.CardSetInfo;
+import mage.cards.DoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
-import mage.cards.TransformingDoubleFacedCardHalf;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
@@ -91,12 +91,9 @@ class StartledAwakeReturnTransformedEffect extends OneShotEffect {
         if (game.getState().getZone(source.getSourceId()) != Zone.GRAVEYARD) {
             return true;
         }
-        Card backSide = ((TransformingDoubleFacedCardHalf) card).getOtherSide();
-        if (backSide == null) {
-            return true;
-        }
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + backSide.getId() + backSide.getZoneChangeCounter(game), true);
-        controller.moveCards(backSide, Zone.BATTLEFIELD, source, game);
+        Card mainCard = card.getMainCard();
+        DoubleFacedCard.setEnterTransformed(game, mainCard);
+        controller.moveCards(mainCard, Zone.BATTLEFIELD, source, game);
         return true;
     }
 }

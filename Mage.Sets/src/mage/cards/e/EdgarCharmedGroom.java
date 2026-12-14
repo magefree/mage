@@ -6,22 +6,19 @@ import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.condition.Condition;
 import mage.abilities.condition.common.SourceHasCounterCondition;
 import mage.abilities.decorator.ConditionalOneShotEffect;
-import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.CreateTokenEffect;
 import mage.abilities.effects.common.RemoveAllCountersSourceEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderOwnerControlTargetEffect;
 import mage.abilities.effects.common.TransformSourceEffect;
 import mage.abilities.effects.common.continuous.BoostControlledEffect;
 import mage.abilities.effects.common.counter.AddCountersSourceEffect;
 import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
-import mage.cards.Card;
 import mage.cards.CardSetInfo;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.*;
 import mage.counters.CounterType;
 import mage.filter.common.FilterCreaturePermanent;
-import mage.game.Game;
 import mage.game.permanent.token.EdgarMarkovsCoffinVampireToken;
-import mage.players.Player;
 
 import java.util.UUID;
 
@@ -49,7 +46,12 @@ public final class EdgarCharmedGroom extends TransformingDoubleFacedCard {
         )));
 
         // When Edgar, Charmed Groom dies, return it to the battlefield transformed under its owner's control.
-        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(new EdgarCharmedGroomEffect()));
+        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(
+                new ReturnToBattlefieldUnderOwnerControlTargetEffect(false, false)
+                        .withTransformed(true)
+                        .setText("return it to the battlefield transformed under its owner's control"),
+                false, SetTargetPointer.CARD
+        ));
 
         // Edgar Markov's Coffin
 
@@ -70,34 +72,5 @@ public final class EdgarCharmedGroom extends TransformingDoubleFacedCard {
     @Override
     public EdgarCharmedGroom copy() {
         return new EdgarCharmedGroom(this);
-    }
-}
-
-class EdgarCharmedGroomEffect extends OneShotEffect {
-
-    EdgarCharmedGroomEffect() {
-        super(Outcome.Benefit);
-        staticText = "return it to the battlefield transformed under its owner's control";
-    }
-
-    private EdgarCharmedGroomEffect(final EdgarCharmedGroomEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public EdgarCharmedGroomEffect copy() {
-        return new EdgarCharmedGroomEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        Card card = source.getSourceCardIfItStillExists(game);
-        if (controller == null || card == null) {
-            return false;
-        }
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + source.getSourceId() + card.getZoneChangeCounter(game), Boolean.TRUE);
-        controller.moveCards(card, Zone.BATTLEFIELD, source, game, false, false, true, null);
-        return true;
     }
 }

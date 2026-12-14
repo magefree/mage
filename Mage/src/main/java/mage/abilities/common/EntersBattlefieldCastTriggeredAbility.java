@@ -35,7 +35,7 @@ public class EntersBattlefieldCastTriggeredAbility extends EntersBattlefieldCont
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
         PermanentWasCastWatcher watcher = game.getState().getWatcher(PermanentWasCastWatcher.class);
-        return watcher != null && watcher.wasPermanentCastThisTurn(event.getTargetId()) == this.mustCast
+        return watcher != null && watcher.wasPermanentCastThisTurn(event.getTargetId(), game) == this.mustCast
                 && super.checkTrigger(event, game);
     }
 

@@ -180,7 +180,7 @@ class ChainerNightmareAdeptTriggeredAbility extends EntersBattlefieldControlledT
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
         CastFromHandWatcher watcher = game.getState().getWatcher(CastFromHandWatcher.class);
-        return watcher != null && !watcher.spellWasCastFromHand(event.getTargetId())
+        return watcher != null && !watcher.spellWasCastFromHand(event.getTargetId(), game)
                 && super.checkTrigger(event, game);
     }
 

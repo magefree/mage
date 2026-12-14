@@ -6,6 +6,7 @@ import mage.ObjectColor;
 import mage.abilities.*;
 import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.costs.mana.ManaCosts;
+import mage.abilities.keyword.NightboundAbility;
 import mage.constants.*;
 import mage.counters.Counter;
 import mage.counters.Counters;
@@ -22,6 +23,8 @@ import java.util.UUID;
  * @author JayDi85 - originally from ModalDoubleFaceCard
  */
 public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves {
+
+    private static final String VALUE_KEY_ENTER_TRANSFORMED = "EnterTransformed";
 
     protected DoubleFacedCardHalf leftHalfCard; // main card in all zone
     protected DoubleFacedCardHalf rightHalfCard; // second side card, can be only in stack and battlefield zones
@@ -71,8 +74,14 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
             case STACK:
                 throw new IllegalArgumentException("Wrong code usage: you must put to battlefield/stack only real side card (half), not main");
             default:
-                game.setZone(leftHalfCard.getId(), mainZone);
-                game.setZone(rightHalfCard.getId(), mainZone);
+                if (this instanceof ModalDoubleFacedCard) {
+                    // TODO: mdfc - put both sides cause need cost reduction to work (must be reworked someday)
+                    game.setZone(leftHalfCard.getId(), mainZone);
+                    game.setZone(rightHalfCard.getId(), mainZone);
+                } else {
+                    game.setZone(leftHalfCard.getId(), mainZone);
+                    game.setZone(rightHalfCard.getId(), Zone.OUTSIDE);
+                }
                 break;
         }
         checkGoodZones(game, this);
@@ -117,12 +126,12 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
 
         // runtime check:
         // * in battlefield and stack - card + one of the sides (another side in outside zone)
-        // * in other zones - card + both sides (need both sides due cost reductions, spell and other access before put to stack)
+        // * in other zones - card + front side; for modal DFC also back side (needed for cost reductions, spell and other access before put to stack)
         //
-        // 712.8a While a double-faced card is outside the game or in a zone other than the battlefield or stack,
+        // 712.6a While a double-faced card is outside the game or in a zone other than the battlefield or stack,
         // it has only the characteristics of its front face.
         //
-        // 712.8f While a modal double-faced spell is on the stack or a modal double-faced permanent is on the battlefield,
+        // 712.6e While a modal double-faced spell is on the stack or a modal double-faced permanent is on the battlefield,
         // it has only the characteristics of the face that’s up.
         Zone needZoneLeft;
         Zone needZoneRight;
@@ -142,8 +151,14 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
                 }
                 break;
             default:
-                needZoneLeft = zoneMain;
-                needZoneRight = zoneMain;
+                if (card instanceof ModalDoubleFacedCard) {
+                    // TODO: mdfc - put both sides cause need cost reduction to work (must be reworked someday)
+                    needZoneLeft = zoneMain;
+                    needZoneRight = zoneMain;
+                } else {
+                    needZoneLeft = zoneMain;
+                    needZoneRight = Zone.OUTSIDE;
+                }
                 break;
         }
 
@@ -410,5 +425,50 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
     @Override
     public MageInt getToughness() {
         return leftHalfCard.getToughness();
+    }
+
+    /**
+     * Mark a card to enter the battlefield transformed (back face up).
+     * Must be called before the card's move.
+     */
+    public static void setEnterTransformed(Game game, Card card) {
+        if (card == null) {
+            return;
+        }
+        game.getState().setValue(makeEnterTransformedKey(game, card), Boolean.TRUE);
+    }
+
+    /**
+     * Clear the enter-transformed mark for a card at its current zone change counter.
+     */
+    public static void clearEnterTransformed(Game game, Card card) {
+        if (card == null) {
+            return;
+        }
+        game.getState().removeValue(makeEnterTransformedKey(game, card));
+    }
+
+    /**
+     * Check whether a card will enter the battlefield transformed (back face up),
+     * either due to an explicit effect (712.11a) or daybound during night (702.145b).
+     */
+    public static boolean isEnterTransformed(Game game, Card card) {
+        if (card == null) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(game.getState().getValue(makeEnterTransformedKey(game, card)))) {
+            return true;
+        }
+        // 702.145b
+        // Daybound is found on the front faces of some double-faced cards and represents three static abilities.
+        // "Daybound" means "If it is night and this permanent is represented by a double-faced card, it enters
+        // transformed," "As it becomes night, if this permanent is front face up, transform it," and "This
+        // permanent can't transform except due to its daybound ability." See rule 732, "Day and Night."
+        return NightboundAbility.checkCard(card, game);
+    }
+
+    private static String makeEnterTransformedKey(Game game, Card card) {
+        Card mainCard = card.getMainCard();
+        return VALUE_KEY_ENTER_TRANSFORMED + mainCard.getId() + mainCard.getZoneChangeCounter(game);
     }
 }

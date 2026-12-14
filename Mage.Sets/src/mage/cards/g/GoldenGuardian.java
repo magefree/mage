@@ -5,14 +5,13 @@ import mage.abilities.DelayedTriggeredAbility;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.costs.mana.GenericManaCost;
-import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.CreateDelayedTriggeredAbilityEffect;
 import mage.abilities.effects.common.CreateTokenEffect;
 import mage.abilities.effects.common.FightTargetSourceEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderYourControlTargetEffect;
 import mage.abilities.effects.mana.AddManaOfAnyColorEffect;
 import mage.abilities.keyword.DefenderAbility;
 import mage.abilities.mana.SimpleManaAbility;
-import mage.cards.Card;
 import mage.cards.CardSetInfo;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.*;
@@ -20,9 +19,11 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
+import mage.game.permanent.Permanent;
 import mage.game.permanent.token.GoldForgeGarrisonGolemToken;
-import mage.players.Player;
 import mage.target.TargetPermanent;
+import mage.target.targetpointer.FixedTargets;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -73,7 +74,8 @@ public final class GoldenGuardian extends TransformingDoubleFacedCard {
 class GoldenGuardianDelayedTriggeredAbility extends DelayedTriggeredAbility {
 
     GoldenGuardianDelayedTriggeredAbility() {
-        super(new GoldenGuardianReturnTransformedEffect(), Duration.EndOfTurn);
+        super(new ReturnToBattlefieldUnderYourControlTargetEffect(false, false, "it")
+                .withTransformed(true), Duration.EndOfTurn);
         setTriggerPhrase("When {this} dies this turn, ");
     }
 
@@ -93,37 +95,17 @@ class GoldenGuardianDelayedTriggeredAbility extends DelayedTriggeredAbility {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        return ((ZoneChangeEvent) event).isDiesEvent() && event.getTargetId().equals(getSourceId());
-    }
-}
-
-class GoldenGuardianReturnTransformedEffect extends OneShotEffect {
-
-    GoldenGuardianReturnTransformedEffect() {
-        super(Outcome.PutCardInPlay);
-        this.staticText = "return it to the battlefield transformed under your control";
-    }
-
-    private GoldenGuardianReturnTransformedEffect(final GoldenGuardianReturnTransformedEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public GoldenGuardianReturnTransformedEffect copy() {
-        return new GoldenGuardianReturnTransformedEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        if (controller == null || game.getState().getZone(source.getSourceId()) != Zone.GRAVEYARD) {
-            return false;
+        ZoneChangeEvent zEvent = (ZoneChangeEvent) event;
+        Permanent permanent = zEvent.getTarget();
+        if (zEvent.isDiesEvent()
+                && permanent != null
+                && event.getTargetId().equals(getSourceId())
+                && permanent.getZoneChangeCounter(game) == getStackMomentSourceZCC()) {
+            getEffects().setTargetPointer(new FixedTargets(
+                    CardUtil.getAllCardsFromPermanentLeftBattlefield(permanent, game), game
+            ));
+            return true;
         }
-        Card card = game.getCard(source.getSourceId());
-        if (card == null) {
-            return false;
-        }
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + source.getSourceId() + card.getZoneChangeCounter(game), Boolean.TRUE);
-        return controller.moveCards(card, Zone.BATTLEFIELD, source, game);
+        return false;
     }
 }

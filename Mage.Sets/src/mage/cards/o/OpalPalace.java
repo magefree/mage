@@ -18,6 +18,7 @@ import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
 import mage.players.Player;
+import mage.util.CardUtil;
 import mage.watchers.Watcher;
 import mage.watchers.common.CommanderPlaysCountWatcher;
 
@@ -66,8 +67,8 @@ class OpalPalaceWatcher extends Watcher {
         this.originalId = originalId;
     }
 
-    public boolean manaUsedToCastCommanderPart(UUID id) {
-        return commanderPartsId.contains(id);
+    public boolean manaUsedToCastCommanderPart(UUID id, Game game) {
+        return commanderPartsId.contains(CardUtil.getMainCardId(game, id));
     }
 
     @Override
@@ -83,7 +84,7 @@ class OpalPalaceWatcher extends Watcher {
                             if (player != null) {
                                 // need check all card parts (example: mdf cards)
                                 if (game.getCommandersIds(player, CommanderCardType.COMMANDER_OR_OATHBREAKER, true).contains(card.getId())) {
-                                    commanderPartsId.add(card.getId());
+                                    commanderPartsId.add(CardUtil.getMainCardId(game, card.getId()));
                                     break;
                                 }
                             }
@@ -120,7 +121,7 @@ class OpalPalaceEntersBattlefieldEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         OpalPalaceWatcher watcher = game.getState().getWatcher(OpalPalaceWatcher.class, source.getSourceId());
-        return watcher != null && watcher.manaUsedToCastCommanderPart(event.getTargetId());
+        return watcher != null && watcher.manaUsedToCastCommanderPart(event.getTargetId(), game);
     }
 
     @Override
@@ -128,7 +129,7 @@ class OpalPalaceEntersBattlefieldEffect extends ReplacementEffectImpl {
         Permanent permanent = ((EntersTheBattlefieldEvent) event).getTarget();
         if (permanent != null) {
             CommanderPlaysCountWatcher watcher = game.getState().getWatcher(CommanderPlaysCountWatcher.class);
-            int castCount = watcher.getPlaysCount(permanent.getId());
+            int castCount = watcher.getPlaysCount(permanent.getMainCard().getId());
             if (castCount > 0) {
                 ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(castCount), source.getControllerId(), source);
             }

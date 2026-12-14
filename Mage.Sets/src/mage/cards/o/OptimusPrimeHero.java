@@ -6,6 +6,7 @@ import mage.abilities.DelayedTriggeredAbility;
 import mage.abilities.common.AttacksWithCreaturesTriggeredAbility;
 import mage.abilities.common.DiesSourceTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderOwnerControlTargetEffect;
 import mage.abilities.effects.common.TransformSourceEffect;
 import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
 import mage.abilities.effects.keyword.BolsterEffect;
@@ -13,16 +14,13 @@ import mage.abilities.keyword.LivingMetalAbility;
 import mage.abilities.keyword.MoreThanMeetsTheEyeAbility;
 import mage.abilities.keyword.TrampleAbility;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
-import mage.cards.Card;
 import mage.cards.CardSetInfo;
 import mage.cards.TransformingDoubleFacedCard;
-import mage.cards.TransformingDoubleFacedCardHalf;
 import mage.constants.*;
 import mage.game.Game;
 import mage.game.events.DamagedPlayerEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
-import mage.players.Player;
 
 import java.util.UUID;
 
@@ -47,7 +45,12 @@ public final class OptimusPrimeHero extends TransformingDoubleFacedCard {
         this.getLeftHalfCard().addAbility(new BeginningOfEndStepTriggeredAbility(TargetController.ANY, new BolsterEffect(1), false));
 
         // When Optimus Prime dies, return it to the battlefield converted under its owner’s control.
-        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(new OptimusPrimeHeroEffect()));
+        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(
+                new ReturnToBattlefieldUnderOwnerControlTargetEffect(false, false)
+                        .withTransformed(true)
+                        .setText("return it to the battlefield converted under its owner's control"),
+                false, SetTargetPointer.CARD
+        ));
 
         // Optimus Prime, Autobot Leader
 
@@ -72,42 +75,6 @@ public final class OptimusPrimeHero extends TransformingDoubleFacedCard {
     @Override
     public OptimusPrimeHero copy() {
         return new OptimusPrimeHero(this);
-    }
-}
-
-class OptimusPrimeHeroEffect extends OneShotEffect {
-
-    OptimusPrimeHeroEffect() {
-        super(Outcome.Benefit);
-        staticText = "return it to the battlefield converted under its owner's control.";
-    }
-
-    private OptimusPrimeHeroEffect(final OptimusPrimeHeroEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public OptimusPrimeHeroEffect copy() {
-        return new OptimusPrimeHeroEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        Card card = source.getSourceCardIfItStillExists(game);
-        if (controller == null || card == null) {
-            return false;
-        }
-        if (game.getState().getZone(source.getSourceId()) != Zone.GRAVEYARD) {
-            return true;
-        }
-        Card backSide = ((TransformingDoubleFacedCardHalf) card).getOtherSide();
-        if (backSide == null) {
-            return true;
-        }
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + backSide.getId() + backSide.getZoneChangeCounter(game), true);
-        controller.moveCards(backSide, Zone.BATTLEFIELD, source, game);
-        return true;
     }
 }
 

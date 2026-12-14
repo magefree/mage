@@ -6,6 +6,7 @@ import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.stack.Spell;
+import mage.util.CardUtil;
 import mage.watchers.Watcher;
 
 import java.util.*;
@@ -33,15 +34,17 @@ public class CastFromGraveyardWatcher extends Watcher {
         if (event.getType() == GameEvent.EventType.SPELL_CAST && event.getZone() == Zone.GRAVEYARD) {
             Spell spell = (Spell) game.getObject(event.getTargetId());
             if (spell != null) {
-                Set<Integer> zcc = spellsCastFromGraveyard.computeIfAbsent(spell.getSourceId(), k -> new HashSet<>());
+                Set<Integer> zcc = spellsCastFromGraveyard.computeIfAbsent(
+                        CardUtil.getMainCardId(game, spell.getSourceId()), k -> new HashSet<>()
+                );
                 zcc.add(spell.getZoneChangeCounter(game));
             }
 
         }
     }
 
-    public boolean spellWasCastFromGraveyard(UUID sourceId, int zcc) {
-        Set zccSet = spellsCastFromGraveyard.get(sourceId);
+    public boolean spellWasCastFromGraveyard(UUID sourceId, int zcc, Game game) {
+        Set<Integer> zccSet = spellsCastFromGraveyard.get(CardUtil.getMainCardId(game, sourceId));
         return zccSet != null && zccSet.contains(zcc);
 
     }

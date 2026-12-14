@@ -117,7 +117,10 @@ public class GainAbilityTargetEffect extends ContinuousEffectImpl {
                         continue;
                     } else {
                         // start waiting a spell's permanent (example: Tyvar Kell's emblem)
-                        Permanent perm = game.getPermanent(mor.getSourceId());
+                        Card cardForPerm = game.getCard(mor.getSourceId());
+                        Permanent perm = cardForPerm != null
+                                ? CardUtil.getPermanentFromCardPutToBattlefield(cardForPerm, game)
+                                : game.getPermanent(mor.getSourceId());
                         if (perm != null) {
                             perm.addAbility(ability, source.getSourceId(), game);
                             affectedTargets++;

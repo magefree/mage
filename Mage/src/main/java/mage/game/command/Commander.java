@@ -64,6 +64,8 @@ public class Commander extends CommandObjectImpl {
                     case SPLIT_AFTERMATH: // only from graveyard
                     case VENGEANCE_SPELL: // only from graveyard
                     case PREPARE_SPELL: // only from exile when main card is Prepared
+                    case TRANSFORMED: // main card placeholder (front face uses TRANSFORMED_LEFT)
+                    case TRANSFORMED_RIGHT: // back face can't be cast directly from command zone
                         // can't use from command zone
                         break;
                     default:

@@ -22,7 +22,9 @@ import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.target.common.TargetCardInYourGraveyard;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -128,7 +130,10 @@ class KaldringTheRimestaffGraveyardEffect extends AsThoughEffectImpl {
 
     @Override
     public boolean applies(UUID objectId, Ability source, UUID affectedControllerId, Game game) {
-        return objectId.equals(this.getTargetPointer().getFirst(game, source)) && affectedControllerId.equals(source.getControllerId());
+        return Objects.equals(
+                CardUtil.getMainCardId(game, objectId),
+                CardUtil.getMainCardId(game, this.getTargetPointer().getFirst(game, source))
+        ) && affectedControllerId.equals(source.getControllerId());
     }
 }
 
@@ -167,6 +172,9 @@ class KaldringTheRimestaffTapEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        return event.getTargetId().equals(cardId);
+        return Objects.equals(
+                CardUtil.getMainCardId(game, event.getTargetId()),
+                CardUtil.getMainCardId(game, cardId)
+        );
     }
 }

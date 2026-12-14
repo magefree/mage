@@ -4,8 +4,8 @@ import mage.abilities.Ability;
 import mage.abilities.SpellAbility;
 import mage.abilities.effects.common.AttachEffect;
 import mage.cards.Card;
+import mage.cards.DoubleFacedCard;
 import mage.cards.DoubleFacedCardHalf;
-import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.*;
 import mage.game.Game;
 import mage.game.events.GameEvent;
@@ -223,7 +223,7 @@ public class AuraReplacementEffect extends ReplacementEffectImpl {
 
         // as transformed (dfc)
         Card enteringCard;
-        boolean enterTransformed = Boolean.TRUE.equals(game.getState().getValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game)));
+        boolean enterTransformed = DoubleFacedCard.isEnterTransformed(game, card);
         if (enterTransformed && card instanceof DoubleFacedCardHalf) {
             // side of a transformable card enters with its back face up, same as in ZonesHandler
             enteringCard = ((DoubleFacedCardHalf) card).isBackSide() ? card : ((DoubleFacedCardHalf) card).getOtherSide();

@@ -1,23 +1,21 @@
 package mage.cards.b;
 
-import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.common.SacrificeSourceTriggeredAbility;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.common.delayed.AtTheBeginOfNextEndStepDelayedTriggeredAbility;
 import mage.abilities.costs.common.SacrificeTargetCost;
-import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.CreateDelayedTriggeredAbilityEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderOwnerControlTargetEffect;
 import mage.abilities.effects.common.combat.CantBeBlockedSourceEffect;
 import mage.abilities.effects.keyword.ScryEffect;
 import mage.abilities.keyword.DefenderAbility;
-import mage.cards.Card;
 import mage.cards.CardSetInfo;
 import mage.cards.TransformingDoubleFacedCard;
-import mage.constants.*;
+import mage.constants.CardType;
+import mage.constants.Duration;
+import mage.constants.SubType;
 import mage.filter.common.FilterControlledPermanent;
-import mage.game.Game;
-import mage.players.Player;
 
 import java.util.UUID;
 
@@ -46,7 +44,11 @@ public final class BiolumeEgg extends TransformingDoubleFacedCard {
 
         // When you sacrifice Biolume Egg, return it to the battlefield transformed under its owner's control at the beginning of the next end step.
         this.getLeftHalfCard().addAbility(new SacrificeSourceTriggeredAbility(new CreateDelayedTriggeredAbilityEffect(
-                new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new BiolumeEggEffect()), true
+                new AtTheBeginOfNextEndStepDelayedTriggeredAbility(
+                        new ReturnToBattlefieldUnderOwnerControlTargetEffect(false, false)
+                                .withTransformed(true)
+                                .setText("return it to the battlefield transformed under its owner's control")
+                )
         ).setText("return it to the battlefield transformed under its owner's control at the beginning of the next end step"), false, true));
 
         // Biolume Serpent
@@ -66,36 +68,5 @@ public final class BiolumeEgg extends TransformingDoubleFacedCard {
     @Override
     public BiolumeEgg copy() {
         return new BiolumeEgg(this);
-    }
-}
-
-class BiolumeEggEffect extends OneShotEffect {
-
-    BiolumeEggEffect() {
-        super(Outcome.PutCardInPlay);
-        this.staticText = "return it to the battlefield transformed under your control";
-    }
-
-    private BiolumeEggEffect(final BiolumeEggEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public BiolumeEggEffect copy() {
-        return new BiolumeEggEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        if (controller == null) {
-            return false;
-        }
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (card != null) {
-            game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game), Boolean.TRUE);
-            controller.moveCards(card, Zone.BATTLEFIELD, source, game, false, false, true, null);
-        }
-        return true;
     }
 }

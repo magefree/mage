@@ -2603,6 +2603,19 @@ public class VerifyCardDataTest {
             fail(card, "abilities", "legendary nonpermanent cards need to have LegendarySpellAbility");
         }
 
+        // special check: spectacle copies the main spell ability, so it must be added after all spell ability effects, targets, and modes
+        for (Ability ability : card.getAbilities()) {
+            if (ability instanceof SpectacleAbility) {
+                SpellAbility mainSpell = card.getSpellAbility();
+                if (mainSpell == null
+                        || ability.getEffects().size() != mainSpell.getEffects().size()
+                        || ability.getTargets().size() != mainSpell.getTargets().size()
+                        || ability.getModes().size() != mainSpell.getModes().size()) {
+                    fail(card, "abilities", "SpectacleAbility must be added after all spell ability effects, targets, and modes");
+                }
+            }
+        }
+
         // special check: some new creature's ETB must use When this creature enters instead When {this} enters
         if (EntersBattlefieldTriggeredAbility.ENABLE_TRIGGER_PHRASE_AUTO_FIX) {
             if (etbTriggerPhrases.isEmpty()) {

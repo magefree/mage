@@ -104,7 +104,7 @@ class MythUnboundCostReductionEffect extends CostModificationEffectImpl {
         Ability spellAbility = abilityToModify;
         if (spellAbility != null) {
             CommanderPlaysCountWatcher watcher = game.getState().getWatcher(CommanderPlaysCountWatcher.class);
-            int castCount = watcher.getPlaysCount(abilityToModify.getSourceId());
+            int castCount = watcher.getPlaysCount(CardUtil.getMainCardId(game, abilityToModify.getSourceId()));
             CardUtil.reduceCost(spellAbility, castCount);
             return true;
         }

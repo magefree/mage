@@ -10,6 +10,7 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.stack.Spell;
 import mage.game.turn.Step;
+import mage.util.CardUtil;
 import mage.watchers.Watcher;
 
 public class CastFromHandWatcher extends Watcher {
@@ -40,13 +41,13 @@ public class CastFromHandWatcher extends Watcher {
             }
             Spell spell = (Spell) game.getObject(event.getTargetId());
             if (spell != null) {
-                spellsCastFromHand.add(spell.getSourceId());
+                spellsCastFromHand.add(CardUtil.getMainCardId(game, spell.getSourceId()));
             }
         }
     }
 
-    public boolean spellWasCastFromHand(UUID sourceId) {
-        return spellsCastFromHand.contains(sourceId);
+    public boolean spellWasCastFromHand(UUID sourceId, Game game) {
+        return spellsCastFromHand.contains(CardUtil.getMainCardId(game, sourceId));
     }
 
     @Override

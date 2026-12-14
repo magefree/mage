@@ -1,22 +1,16 @@
 package mage.cards.l;
 
-import mage.abilities.Ability;
 import mage.abilities.common.CantBlockAbility;
 import mage.abilities.common.DiesSourceTriggeredAbility;
 import mage.abilities.common.delayed.AtTheBeginOfNextEndStepDelayedTriggeredAbility;
-import mage.abilities.effects.Effect;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.CreateDelayedTriggeredAbilityEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderYourControlTargetEffect;
 import mage.abilities.keyword.VigilanceAbility;
-import mage.cards.Card;
 import mage.cards.CardSetInfo;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.CardType;
-import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
-import mage.constants.Zone;
-import mage.game.Game;
-import mage.players.Player;
-import mage.target.targetpointer.FixedTarget;
 
 import java.util.UUID;
 
@@ -36,7 +30,15 @@ public final class LoyalCathar extends TransformingDoubleFacedCard {
         this.getLeftHalfCard().addAbility(VigilanceAbility.getInstance());
 
         // When Loyal Cathar dies, return it to the battlefield transformed under your control at the beginning of the next end step.
-        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(new LoyalCatharEffect()));
+        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(
+                new CreateDelayedTriggeredAbilityEffect(
+                        new AtTheBeginOfNextEndStepDelayedTriggeredAbility(
+                                new ReturnToBattlefieldUnderYourControlTargetEffect(false, false, "it")
+                                        .withTransformed(true)
+                        )
+                ).setText("return it to the battlefield transformed under your control at the beginning of the next end step"),
+                false, SetTargetPointer.CARD
+        ));
 
         // Unhallowed Cathar
         this.getRightHalfCard().setPT(2, 1);
@@ -52,67 +54,5 @@ public final class LoyalCathar extends TransformingDoubleFacedCard {
     @Override
     public LoyalCathar copy() {
         return new LoyalCathar(this);
-    }
-}
-
-class LoyalCatharEffect extends OneShotEffect {
-
-    private static final String effectText = "return it to the battlefield transformed under your control at the beginning of the next end step";
-
-    LoyalCatharEffect() {
-        super(Outcome.Benefit);
-        staticText = effectText;
-    }
-
-    private LoyalCatharEffect(final LoyalCatharEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        //create delayed triggered ability
-        if (Zone.GRAVEYARD == game.getState().getZone(source.getSourceId())) {
-            Effect effect = new ReturnLoyalCatharEffect();
-            effect.setTargetPointer(new FixedTarget(source.getSourceId(), game.getState().getZoneChangeCounter(source.getSourceId())));
-            game.addDelayedTriggeredAbility(new AtTheBeginOfNextEndStepDelayedTriggeredAbility(effect), source);
-        }
-        return true;
-    }
-
-    @Override
-    public LoyalCatharEffect copy() {
-        return new LoyalCatharEffect(this);
-    }
-
-}
-
-class ReturnLoyalCatharEffect extends OneShotEffect {
-
-    ReturnLoyalCatharEffect() {
-        super(Outcome.PutCardInPlay);
-        this.staticText = "return it to the battlefield transformed under your control";
-    }
-
-    private ReturnLoyalCatharEffect(final ReturnLoyalCatharEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public ReturnLoyalCatharEffect copy() {
-        return new ReturnLoyalCatharEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        if (controller == null) {
-            return false;
-        }
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (card != null) {
-            game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game), Boolean.TRUE);
-            controller.moveCards(card, Zone.BATTLEFIELD, source, game);
-        }
-        return true;
     }
 }

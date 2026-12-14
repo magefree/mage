@@ -2,10 +2,8 @@ package mage.cards.r;
 
 import mage.ConditionalMana;
 import mage.MageInt;
-import mage.MageObject;
 import mage.Mana;
 import mage.abilities.Ability;
-import mage.abilities.SpellAbility;
 import mage.abilities.common.ActivateAsSorceryActivatedAbility;
 import mage.abilities.condition.Condition;
 import mage.abilities.costs.common.*;
@@ -13,7 +11,7 @@ import mage.abilities.effects.common.continuous.BoostTargetEffect;
 import mage.abilities.keyword.EquipAbility;
 import mage.abilities.mana.ConditionalAnyColorManaAbility;
 import mage.abilities.mana.builder.ConditionalManaBuilder;
-import mage.cards.Card;
+import mage.abilities.mana.conditional.SpellCastManaCondition;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
@@ -21,9 +19,6 @@ import mage.filter.FilterSpell;
 import mage.filter.common.FilterControlledPermanent;
 import mage.filter.predicate.permanent.AttachedToSourcePredicate;
 import mage.game.Game;
-import mage.game.command.Commander;
-import mage.game.stack.Spell;
-import mage.game.stack.StackObject;
 import mage.target.common.TargetCreaturePermanent;
 
 import java.util.UUID;
@@ -122,6 +117,8 @@ enum RoninShadowStalkerEquipCondition implements Condition {
         filter.add(SubType.EQUIPMENT.getPredicate());
     }
 
+    private static final SpellCastManaCondition spellCondition = new SpellCastManaCondition(filter);
+
     @Override
     public boolean apply(Game game, Ability source) {
         if (source.isActivated()) {
@@ -130,22 +127,6 @@ enum RoninShadowStalkerEquipCondition implements Condition {
         if (source instanceof EquipAbility) {
             return true;
         }
-        if (source instanceof SpellAbility) {
-            MageObject object = game.getObject(source);
-            if (object instanceof StackObject) {
-                return filter.match((StackObject) object, source.getControllerId(), source, game);
-            }
-            // checking mana without real cast
-            if (game.inCheckPlayableState()) {
-                Spell spell = null;
-                if (object instanceof Card) {
-                    spell = new Spell((Card) object, (SpellAbility) source, source.getControllerId(), game.getState().getZone(source.getSourceId()), game);
-                } else if (object instanceof Commander) {
-                    spell = new Spell(((Commander) object).getSourceObject(), (SpellAbility) source, source.getControllerId(), game.getState().getZone(source.getSourceId()), game);
-                }
-                return filter.match(spell, source.getControllerId(), source, game);
-            }
-        }
-        return false;
+        return spellCondition.apply(game, source);
     }
 }

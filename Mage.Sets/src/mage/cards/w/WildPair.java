@@ -107,6 +107,6 @@ enum WildPairCastFromHandPredicate implements Predicate<Permanent> {
     @Override
     public boolean apply(Permanent permanent, Game game) {
         CastFromHandWatcher watcher = game.getState().getWatcher(CastFromHandWatcher.class);
-        return watcher != null && watcher.spellWasCastFromHand(permanent.getId());
+        return watcher != null && watcher.spellWasCastFromHand(permanent.getId(), game);
     }
 }

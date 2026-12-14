@@ -84,7 +84,7 @@ class HallowedMoonlightEffect extends ReplacementEffectImpl {
         EntersTheBattlefieldEvent entersTheBattlefieldEvent = (EntersTheBattlefieldEvent) event;
         if (entersTheBattlefieldEvent.getTarget().isCreature(game)) {
             PermanentWasCastWatcher watcher = game.getState().getWatcher(PermanentWasCastWatcher.class);
-            if (watcher != null && !watcher.wasPermanentCastThisTurn(event.getTargetId())) {
+            if (watcher != null && !watcher.wasPermanentCastThisTurn(event.getTargetId(), game)) {
                 return true;
             }
         }

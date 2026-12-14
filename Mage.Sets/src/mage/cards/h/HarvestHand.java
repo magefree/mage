@@ -1,22 +1,18 @@
 package mage.cards.h;
 
-import mage.abilities.Ability;
 import mage.abilities.common.DiesSourceTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.condition.Condition;
 import mage.abilities.condition.common.EquippedHasSubtypeCondition;
 import mage.abilities.decorator.ConditionalContinuousEffect;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderYourControlTargetEffect;
 import mage.abilities.effects.common.continuous.BoostEquippedEffect;
 import mage.abilities.effects.common.continuous.GainAbilityAttachedEffect;
 import mage.abilities.keyword.EquipAbility;
 import mage.abilities.keyword.MenaceAbility;
-import mage.cards.Card;
 import mage.cards.CardSetInfo;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.*;
-import mage.game.Game;
-import mage.players.Player;
 
 import java.util.UUID;
 
@@ -38,7 +34,11 @@ public final class HarvestHand extends TransformingDoubleFacedCard {
         this.getLeftHalfCard().setPT(2, 2);
 
         // When Harvest Hand dies, return it to the battlefield transformed under your control.
-        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(new HarvestHandReturnTransformedEffect()));
+        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(
+                new ReturnToBattlefieldUnderYourControlTargetEffect(false, false, "it")
+                        .withTransformed(true),
+                false, SetTargetPointer.CARD
+        ));
 
         // Scrounged Scythe
         // Equipped creature gets +1/+1.
@@ -62,34 +62,5 @@ public final class HarvestHand extends TransformingDoubleFacedCard {
     @Override
     public HarvestHand copy() {
         return new HarvestHand(this);
-    }
-}
-
-class HarvestHandReturnTransformedEffect extends OneShotEffect {
-
-    HarvestHandReturnTransformedEffect() {
-        super(Outcome.PutCardInPlay);
-        this.staticText = "return it to the battlefield transformed under your control";
-    }
-
-    private HarvestHandReturnTransformedEffect(final HarvestHandReturnTransformedEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public HarvestHandReturnTransformedEffect copy() {
-        return new HarvestHandReturnTransformedEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        Card card = source.getSourceCardIfItStillExists(game);
-        if (controller == null || card == null) {
-            return false;
-        }
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + source.getSourceId() + card.getZoneChangeCounter(game), Boolean.TRUE);
-        controller.moveCards(card, Zone.BATTLEFIELD, source, game);
-        return true;
     }
 }

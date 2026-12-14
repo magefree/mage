@@ -64,7 +64,7 @@ class BanishIntoFableTriggeredAbility extends CastSourceTriggeredAbility {
             return false;
         }
         CastFromHandWatcher watcher = game.getState().getWatcher(CastFromHandWatcher.class);
-        if (watcher == null || !watcher.spellWasCastFromHand(event.getSourceId())) {
+        if (watcher == null || !watcher.spellWasCastFromHand(event.getSourceId(), game)) {
             return false;
         }
         Spell spell = game.getState().getStack().getSpell(event.getSourceId());

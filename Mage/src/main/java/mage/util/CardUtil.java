@@ -1322,12 +1322,21 @@ public final class CardUtil {
     }
 
     /**
-     * If a card object is moved to the battlefield, object id can be different (e.g. MDFC).
+     * If a card object is moved to the battlefield, object id can be different (e.g. MDFC or transformed DFC).
      * Use this method to get the permanent object from the card object after move to battlefield.
      * Can return null if not found on the battlefield.
      */
     public static Permanent getPermanentFromCardPutToBattlefield(Card card, Game game) {
-        return game.getPermanent(CardUtil.getDefaultCardSideForBattlefield(game, card).getId());
+        if (card == null) {
+            return null;
+        }
+        for (UUID partId : CardUtil.getObjectParts(card)) {
+            Permanent permanent = game.getPermanent(partId);
+            if (permanent != null) {
+                return permanent;
+            }
+        }
+        return null;
     }
 
     public static Set<Card> getAllCardsFromPermanentLeftBattlefield(Permanent target, Game game) {

@@ -12,8 +12,10 @@ import mage.abilities.effects.common.cost.CostModificationEffectImpl;
 import mage.abilities.effects.common.cost.SpellsCostModificationThatTargetSourceEffect;
 import mage.abilities.keyword.EnchantAbility;
 import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
+import mage.cards.Card;
 import mage.cards.CardSetInfo;
-import mage.cards.DoubleFacedCardHalf;
+import mage.cards.CardsImpl;
+import mage.cards.DoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.*;
 import mage.filter.FilterCard;
@@ -25,12 +27,13 @@ import mage.target.TargetPlayer;
 import mage.target.common.TargetOpponent;
 import mage.util.CardUtil;
 
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * @author halljared
+ * @author halljared, JayDi85
  */
 public final class AccursedWitch extends TransformingDoubleFacedCard {
 
@@ -49,7 +52,7 @@ public final class AccursedWitch extends TransformingDoubleFacedCard {
         );
 
         // When Accursed Witch dies, return it to the battlefield transformed under your control attached to target opponent.
-        Ability ability = new DiesSourceTriggeredAbility(new AccursedWitchReturnTransformedEffect());
+        Ability ability = new DiesSourceTriggeredAbility(new AccursedWitchReturnTransformedEffect(), false, SetTargetPointer.CARD);
         ability.addTarget(new TargetOpponent());
         this.getLeftHalfCard().addAbility(ability);
 
@@ -101,20 +104,40 @@ class AccursedWitchReturnTransformedEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
-        Player attachTo = game.getPlayer(getTargetPointer().getFirst(game, source));
-        if (controller == null || !(game.getState().getZone(source.getSourceId()) == Zone.GRAVEYARD) || attachTo == null) {
+        Player attachTo = game.getPlayer(source.getFirstTarget());
+        if (controller == null || attachTo == null) {
             return false;
         }
 
-        DoubleFacedCardHalf card = (DoubleFacedCardHalf) game.getCard(source.getSourceId());
-        if (card == null) {
+        Set<Card> cardsToReturn = new LinkedHashSet<>();
+        for (Card card : new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game)) {
+            if (!(card instanceof DoubleFacedCard)) {
+                continue;
+            }
+            Card backFace = ((DoubleFacedCard) card).getRightHalfCard();
+            if (backFace.hasSubtype(SubType.AURA, game)) {
+                if (attachTo.hasProtectionFrom(backFace, game)
+                        || backFace.getSpellAbility() == null
+                        || backFace.getSpellAbility().getTargets().isEmpty()
+                        || !backFace.getSpellAbility().getTargets().get(0).copy().withNotTarget(true)
+                        .canTarget(controller.getId(), attachTo.getId(), source, game)) {
+                    continue;
+                }
+                AttachEffect.setAttachTo(game, card.getId(), attachTo.getId());
+            }
+            DoubleFacedCard.setEnterTransformed(game, card);
+            cardsToReturn.add(card);
+        }
+        if (cardsToReturn.isEmpty()) {
             return false;
         }
 
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + source.getSourceId() + card.getZoneChangeCounter(game), Boolean.TRUE);
-        AttachEffect.setAttachTo(game, card.getOtherSide().getId(), attachTo.getId());
-        if (controller.moveCards(card, Zone.BATTLEFIELD, source, game)) {
-            attachTo.addAttachment(card.getOtherSide().getId(), source, game);
+        controller.moveCards(cardsToReturn, Zone.BATTLEFIELD, source, game);
+        for (Card card : cardsToReturn) {
+            Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
+            if (permanent != null && permanent.hasSubtype(SubType.AURA, game)) {
+                attachTo.addAttachment(permanent.getId(), source, game);
+            }
         }
         return true;
     }

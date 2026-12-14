@@ -2,6 +2,7 @@ package org.mage.test.cards.abilities.keywords;
 
 import mage.cards.Card;
 import mage.cards.DoubleFacedCard;
+import mage.constants.EmptyNames;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
 import mage.game.permanent.Permanent;
@@ -12,7 +13,24 @@ import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
 /**
- * @author TheElk801
+ * 702.145b
+ * Daybound is found on the front faces of some double-faced cards and represents three static
+ * abilities. “Daybound” means “If it is night and this permanent is represented by a double-faced
+ * card, it enters transformed,” “As it becomes night, if this permanent is front face up,
+ * transform it,” and “This permanent can’t transform except due to its daybound ability.” See
+ * rule 732, “Day and Night.”
+ * <p>
+ * 704.5p
+ * If a battle or creature is attached to an object or player, it becomes unattached and remains
+ * on the battlefield. Similarly, if any nonbattle, noncreature permanent that’s neither an Aura,
+ * an Equipment, nor a Fortification is attached to an object or player, it becomes unattached and
+ * remains on the battlefield.
+ * <p>
+ * 712.12a
+ * While face down, a double-faced permanent can’t transform or convert. If it’s turned face up,
+ * it will have its front face up.
+ *
+ * @author TheElk801, JayDi85
  */
 public class DayNightTest extends CardTestPlayerBase {
 
@@ -413,5 +431,352 @@ public class DayNightTest extends CardTestPlayerBase {
         execute();
 
         Assert.assertEquals(TEST_MAX_TURN, currentGame.getTurnNum());
+    }
+
+    @Test
+    public void test_DayboundCastAtNight_BrutalCathar() {
+        // Brutal Cathar // Moonrage Brute ruling:
+        // If you cast a spell with daybound during night, that spell will be front face up (that is,
+        // daybound face up) on the stack. However, it will enter the battlefield with its back face
+        // up (that is, with its nightbound face up). It won't enter with its daybound face up and
+        // then transform.
+        // (2021-09-24)
+
+        currentGame.setDaytime(false);
+        // Front face: Brutal Cathar — Whenever this creature enters or transforms into Brutal Cathar,
+        // exile target creature an opponent controls until this creature leaves the battlefield. Daybound.
+        // Back face: Moonrage Brute — Nightbound.
+        addCard(Zone.HAND, playerA, "Brutal Cathar"); // {2}{W}
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3);
+        //
+        // Whenever a permanent you control transforms into a non-Human creature, create a 2/2 green
+        // Wolf creature token.
+        addCard(Zone.BATTLEFIELD, playerA, "Cult of the Waxing Moon");
+        //
+        // Opponent's creature (must not be exiled)
+        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Brutal Cathar");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertDayNight(false);
+        assertPermanentCount(playerA, "Moonrage Brute", 1);
+        assertPermanentCount(playerA, "Brutal Cathar", 0);
+        assertPermanentCount(playerA, "Wolf Token", 0);
+        assertPermanentCount(playerB, "Grizzly Bears", 1);
+    }
+
+    @Test
+    public void test_DayboundCastAtNight_GraveyardTrespasser() {
+        // Graveyard Trespasser // Graveyard Glutton ruling:
+        // If you cast a spell with daybound during night, that spell will be front face up (that is,
+        // daybound face up) on the stack. However, it will enter the battlefield with its back face
+        // up (that is, with its nightbound face up). It won't enter with its daybound face up and
+        // then transform.
+        // (2021-09-24)
+
+        currentGame.setDaytime(false);
+        // Front face: Graveyard Trespasser — Daybound.
+        // Back face: Graveyard Glutton — Whenever this creature enters or attacks, exile up to two
+        // target cards from graveyards. For each creature card exiled this way, each opponent loses
+        // 1 life and you gain 1 life. Nightbound.
+        addCard(Zone.HAND, playerA, "Graveyard Trespasser"); // {2}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+        //
+        // Creature cards in opponent's graveyard
+        addCard(Zone.GRAVEYARD, playerB, "Grizzly Bears");
+        addCard(Zone.GRAVEYARD, playerB, "Runeclaw Bear");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Graveyard Trespasser");
+        addTarget(playerA, "Grizzly Bears^Runeclaw Bear"); // cards to exile
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertDayNight(false);
+        assertPermanentCount(playerA, "Graveyard Glutton", 1);
+        assertPermanentCount(playerA, "Graveyard Trespasser", 0);
+        assertExileCount(playerB, "Grizzly Bears", 1);
+        assertExileCount(playerB, "Runeclaw Bear", 1);
+        assertLife(playerB, 20 - 2);
+        assertLife(playerA, 20 + 2);
+    }
+
+    @Test
+    public void test_DayboundCastAtNight_TavernRuffian() {
+        // Tavern Ruffian // Tavern Smasher ruling:
+        // If you cast a spell with daybound during night, that spell will be front face up (that is,
+        // daybound face up) on the stack. However, it will enter the battlefield with its back face
+        // up (that is, with its nightbound face up). It won't enter with its daybound face up and
+        // then transform.
+        // (2021-09-24)
+
+        currentGame.setDaytime(false);
+        // Front face: Tavern Ruffian (2/5) — Daybound.
+        // Back face: Tavern Smasher (6/5) — Nightbound.
+        addCard(Zone.HAND, playerA, "Tavern Ruffian"); // {3}{R}
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
+        //
+        // Whenever a creature you control with power 3 or greater enters, draw a card.
+        addCard(Zone.BATTLEFIELD, playerA, "Elemental Bond");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Tavern Ruffian");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertRuffianSmasher(false);
+        assertHandCount(playerA, 1);
+    }
+
+    @Test
+    public void test_DayboundPutWithoutCastingAtNight_BrutalCathar() {
+        // Brutal Cathar // Moonrage Brute ruling:
+        // If it is night, permanents with daybound that enter the battlefield without being cast
+        // will enter with their nightbound faces up.
+        // (2021-09-24)
+
+        currentGame.setDaytime(false);
+        // Front face: Brutal Cathar {2}{W} — Whenever this creature enters or transforms into Brutal
+        // Cathar, exile target creature an opponent controls until this creature leaves the
+        // battlefield. Daybound.
+        // Back face: Moonrage Brute — Nightbound.
+        addCard(Zone.GRAVEYARD, playerA, "Brutal Cathar");
+        //
+        // Put target creature card from a graveyard onto the battlefield under your control. You
+        // lose life equal to that card's mana value.
+        addCard(Zone.HAND, playerA, "Reanimate"); // {B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 1);
+        //
+        // Whenever a permanent you control transforms into a non-Human creature, create a 2/2 green
+        // Wolf creature token.
+        addCard(Zone.BATTLEFIELD, playerA, "Cult of the Waxing Moon");
+        //
+        // Opponent's creature (must not be exiled)
+        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Reanimate", "Brutal Cathar");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertDayNight(false);
+        assertPermanentCount(playerA, "Moonrage Brute", 1);
+        assertPermanentCount(playerA, "Brutal Cathar", 0);
+        assertPermanentCount(playerA, "Wolf Token", 0);
+        assertPermanentCount(playerB, "Grizzly Bears", 1);
+        assertLife(playerA, 20 - 3);
+    }
+
+    @Test
+    public void test_DayboundManifestFaceDownAtNight_TavernRuffian() {
+        // Manifest Dread ruling:
+        // If a double-faced card is manifested, it will be put onto the battlefield face down. While
+        // face down, it can't transform. If the front face of the card is a creature card, you can
+        // turn it face up by paying its mana cost. If you do, its front face will be up.
+        // (2024-09-20)
+
+        currentGame.setDaytime(false);
+        skipInitShuffling();
+        // Front face: Tavern Ruffian — Daybound.
+        // Back face: Tavern Smasher — Nightbound.
+        addCard(Zone.LIBRARY, playerA, "Tavern Ruffian");
+        //
+        // Look at the top two cards of your library. Put one onto the battlefield face down as a
+        // 2/2 creature and the other into your graveyard.
+        addCard(Zone.HAND, playerA, "Manifest Dread"); // {1}{G}
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Manifest Dread");
+        setChoice(playerA, "Tavern Ruffian"); // card to manifest
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertDayNight(false);
+        assertPermanentCount(playerA, EmptyNames.FACE_DOWN_CREATURE.getTestCommand(), 1);
+        assertPermanentCount(playerA, "Tavern Ruffian", 0);
+        assertPermanentCount(playerA, "Tavern Smasher", 0);
+    }
+
+    @Test
+    public void test_DayboundAuraCastAtNight_CurseOfLeeches() {
+        // Curse of Leeches // Leeching Lurker ruling:
+        // If you cast Curse of Leeches while it is night, you must still choose a target player, and
+        // that player must be a legal target as Curse of Leeches resolves. It enters the battlefield
+        // transformed and is not attached to that player.
+        // (2021-09-24)
+
+        currentGame.setDaytime(false);
+        // Front face: Curse of Leeches — Enchantment — Aura Curse. Enchant player. Daybound.
+        // Back face: Leeching Lurker — Creature — Leech Horror. Nightbound.
+        addCard(Zone.HAND, playerA, "Curse of Leeches"); // {2}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+        //
+        // Whenever you cast an enchantment spell, draw a card.
+        addCard(Zone.BATTLEFIELD, playerA, "Enchantress's Presence");
+        //
+        // Constellation — Whenever this creature or another enchantment you control enters, draw a card.
+        addCard(Zone.BATTLEFIELD, playerA, "Eidolon of Blossoms");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Curse of Leeches", playerB);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertDayNight(false);
+        assertPermanentCount(playerA, "Curse of Leeches", 0);
+        assertPermanentCount(playerA, "Leeching Lurker", 1);
+        Permanent lurkerPerm = getPermanent("Leeching Lurker", playerA);
+        Assert.assertNull("Leeching Lurker must not be attached to any player", lurkerPerm.getAttachedTo());
+        Assert.assertTrue("playerB must have no attachments", playerB.getAttachments().isEmpty());
+        // Only Enchantress's Presence drew (1 card), not Eidolon of Blossoms
+        assertHandCount(playerA, 1);
+    }
+
+    @Test
+    public void test_DayboundAuraCastAtNightIllegalTarget_CurseOfLeeches() {
+        // Curse of Leeches // Leeching Lurker ruling:
+        // If you cast Curse of Leeches while it is night, you must still choose a target player, and
+        // that player must be a legal target as Curse of Leeches resolves. It enters the battlefield
+        // transformed and is not attached to that player.
+        // (2021-09-24)
+
+        currentGame.setDaytime(false);
+        // Front face: Curse of Leeches — Enchantment — Aura Curse. Enchant player. Daybound.
+        // Back face: Leeching Lurker — Creature — Leech Horror. Nightbound.
+        addCard(Zone.HAND, playerA, "Curse of Leeches"); // {2}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+        //
+        // You and permanents you control gain hexproof until end of turn.
+        addCard(Zone.HAND, playerB, "Surge of Salvation"); // {W}
+        addCard(Zone.BATTLEFIELD, playerB, "Plains", 1);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Curse of Leeches", playerB);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerB, "Surge of Salvation", null, "Curse of Leeches");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertDayNight(false);
+        assertPermanentCount(playerA, "Curse of Leeches", 0);
+        assertPermanentCount(playerA, "Leeching Lurker", 0);
+        assertGraveyardCount(playerA, "Curse of Leeches", 1);
+    }
+
+    @Test
+    public void test_DayboundAuraPutWithoutCastingAtNight_CurseOfLeeches() {
+        // Curse of Leeches // Leeching Lurker ruling:
+        // If it is night, permanents with daybound that enter the battlefield without being cast
+        // will enter with their nightbound faces up.
+        // (2021-09-24)
+
+        currentGame.setDaytime(false);
+        // Front face: Curse of Leeches — Enchantment — Aura Curse. Enchant player. Daybound.
+        // Back face: Leeching Lurker — Creature — Leech Horror. Nightbound.
+        addCard(Zone.GRAVEYARD, playerA, "Curse of Leeches");
+        //
+        // Return all enchantment cards from your graveyard to the battlefield.
+        addCard(Zone.HAND, playerA, "Replenish"); // {3}{W}
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 4);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Replenish");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertDayNight(false);
+        assertPermanentCount(playerA, "Curse of Leeches", 0);
+        assertPermanentCount(playerA, "Leeching Lurker", 1);
+        Permanent lurkerPerm = getPermanent("Leeching Lurker", playerA);
+        Assert.assertNull("Leeching Lurker must not be attached to any player", lurkerPerm.getAttachedTo());
+        Assert.assertTrue("playerA must have no attachments", playerA.getAttachments().isEmpty());
+        Assert.assertTrue("playerB must have no attachments", playerB.getAttachments().isEmpty());
+    }
+
+    @Test
+    public void test_DayboundAuraTransformsToCreature_CurseOfLeeches() {
+        // Curse of Leeches // Leeching Lurker ruling:
+        // After Curse of Leeches transforms into Leeching Lurker, it will become unattached from the
+        // player it's attached to as a state-based action.
+        // (2021-09-24)
+
+        // Front face: Curse of Leeches — Enchantment — Aura Curse. Enchant player. Daybound.
+        // Back face: Leeching Lurker — Creature — Leech Horror. Nightbound.
+        addCard(Zone.HAND, playerA, "Curse of Leeches"); // {2}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Curse of Leeches", playerB);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        runCode("attached during day", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, p, game) -> {
+            Permanent cursePerm = getPermanent("Curse of Leeches", playerA);
+            Assert.assertTrue("Curse of Leeches must be attached to playerB", cursePerm.isAttachedTo(playerB.getId()));
+        });
+
+        setDayNight(1, PhaseStep.POSTCOMBAT_MAIN, false);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertDayNight(false);
+        assertPermanentCount(playerA, "Curse of Leeches", 0);
+        assertPermanentCount(playerA, "Leeching Lurker", 1);
+        Permanent lurkerPerm = getPermanent("Leeching Lurker", playerA);
+        Assert.assertNull("Leeching Lurker must not be attached to any player", lurkerPerm.getAttachedTo());
+        Assert.assertTrue("playerB must have no attachments", playerB.getAttachments().isEmpty());
+    }
+
+    @Test
+    public void test_DayboundCreatureTransformsToAuraWithHexproofOpponent_CurseOfLeeches() {
+        // Curse of Leeches // Leeching Lurker ruling:
+        // Attaching Curse of Leeches as it transforms doesn't target a player, so it can be attached
+        // to a player with hexproof this way.
+        // (2021-09-24)
+
+        currentGame.setDaytime(false);
+        // Front face: Curse of Leeches — Enchantment — Aura Curse. Enchant player.
+        // As this permanent transforms into Curse of Leeches, attach it to a player.
+        // At the beginning of enchanted player's upkeep, they lose 1 life and you gain 1 life. Daybound.
+        // Back face: Leeching Lurker — Creature — Leech Horror. Nightbound.
+        addCard(Zone.HAND, playerA, "Curse of Leeches"); // {2}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+        //
+        // You have hexproof.
+        addCard(Zone.BATTLEFIELD, playerB, "Leyline of Sanctity");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Curse of Leeches", playerA);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        runCode("unattached at night", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, p, game) -> {
+            Permanent lurkerPerm = getPermanent("Leeching Lurker", playerA);
+            Assert.assertNull("Leeching Lurker must not be attached to any player", lurkerPerm.getAttachedTo());
+        });
+
+        // Switch to day: transforms into Curse of Leeches and attaches to playerB despite hexproof
+        setChoice(playerA, playerB.getName()); // player to attach to
+        setDayNight(1, PhaseStep.POSTCOMBAT_MAIN, true);
+
+        setStrictChooseMode(true);
+        setStopAt(2, PhaseStep.PRECOMBAT_MAIN);
+        execute();
+
+        assertDayNight(true);
+        assertPermanentCount(playerA, "Curse of Leeches", 1);
+        assertPermanentCount(playerA, "Leeching Lurker", 0);
+        Permanent cursePerm = getPermanent("Curse of Leeches", playerA);
+        Assert.assertTrue("Curse of Leeches must be attached to playerB", cursePerm.isAttachedTo(playerB.getId()));
+        Assert.assertTrue("playerB attachments must contain Curse of Leeches", playerB.getAttachments().contains(cursePerm.getId()));
+        assertLife(playerB, 20 - 1);
+        assertLife(playerA, 20 + 1);
     }
 }

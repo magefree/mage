@@ -34,7 +34,10 @@ public class TransformingDoubleFacedCardHalf extends DoubleFacedCardHalf {
 
     @Override
     public boolean cast(Game game, Zone fromZone, SpellAbility ability, UUID controllerId) {
-        if (ability.getSpellAbilityCastMode() == SpellAbilityCastMode.DISTURB && !isBackSide()) {
+        // 712.8a
+        // If a double-faced card or a copy of a double-faced card is cast as a spell "transformed" or
+        // "converted," it's put on the stack with its back face up.
+        if (ability.getSpellAbilityCastMode().isTransformed() && !isBackSide()) {
             return getOtherSide().cast(game, fromZone, ability, controllerId);
         }
         return super.cast(game, fromZone, ability, controllerId);

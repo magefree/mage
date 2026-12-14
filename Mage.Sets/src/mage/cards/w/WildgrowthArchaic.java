@@ -1,7 +1,9 @@
 package mage.cards.w;
 
+import java.util.Objects;
 import java.util.UUID;
 import mage.MageInt;
+import mage.util.CardUtil;
 import mage.constants.SubType;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
@@ -98,7 +100,10 @@ class WildgrowthArchaicEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Spell spell = game.getSpellOrLKIStack(getTargetPointer().getFirst(game, source));
-        return spell != null && event.getTargetId().equals(spell.getSourceId());
+        return spell != null && Objects.equals(
+                CardUtil.getMainCardId(game, event.getTargetId()),
+                CardUtil.getMainCardId(game, spell.getSourceId())
+        );
     }
 
     @Override

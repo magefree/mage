@@ -22,7 +22,9 @@ import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
+import mage.util.CardUtil;
 
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -86,7 +88,6 @@ class ValkyriesCallEffect extends OneShotEffect {
         }
         for (Card card : cards) {
             game.addEffect(new ValkyriesCallCounterEffect(card, game), source);
-            game.addEffect(new ValkyriesCallContinuousEffect(card, game), source);
         }
         return player.moveCards(cards, Zone.BATTLEFIELD, source, game, false, false, true, null);
     }
@@ -114,7 +115,11 @@ class ValkyriesCallCounterEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
-        return creature != null && mor.refersTo(creature, game);
+        return creature != null
+                && Objects.equals(
+                CardUtil.getMainCardId(game, creature.getId()),
+                CardUtil.getMainCardId(game, mor.getSourceId())
+        ) && mor.getZoneChangeCounter() == creature.getZoneChangeCounter(game);
     }
 
     @Override
@@ -122,6 +127,7 @@ class ValkyriesCallCounterEffect extends ReplacementEffectImpl {
         Permanent creature = ((EntersTheBattlefieldEvent) event).getTarget();
         if (creature != null) {
             ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source);
+            game.addEffect(new ValkyriesCallContinuousEffect(creature, game), source);
             discard();
         }
         return false;

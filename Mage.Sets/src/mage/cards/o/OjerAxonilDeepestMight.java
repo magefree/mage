@@ -9,13 +9,12 @@ import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.condition.Condition;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.costs.mana.ManaCostsImpl;
-import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.ReplacementEffectImpl;
+import mage.abilities.effects.common.ReturnToBattlefieldUnderOwnerControlTargetEffect;
 import mage.abilities.effects.common.TransformSourceEffect;
 import mage.abilities.hint.Hint;
 import mage.abilities.keyword.TrampleAbility;
 import mage.abilities.mana.RedManaAbility;
-import mage.cards.Card;
 import mage.cards.CardSetInfo;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.*;
@@ -55,7 +54,12 @@ public final class OjerAxonilDeepestMight extends TransformingDoubleFacedCard {
         this.getLeftHalfCard().addAbility(new SimpleStaticAbility(new OjerAxonilDeepestMightReplacementEffect()));
 
         // When Ojer Axonil dies, return it to the battlefield tapped and transformed under its owner's control.
-        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(new OjerAxonilDeepestMightTransformEffect()));
+        this.getLeftHalfCard().addAbility(new DiesSourceTriggeredAbility(
+                new ReturnToBattlefieldUnderOwnerControlTargetEffect(true, false)
+                        .withTransformed(true)
+                        .setText("return it to the battlefield tapped and transformed under its owner's control"),
+                false, SetTargetPointer.CARD
+        ));
 
         // Temple of Power
         // {T}: Add {R}.
@@ -77,36 +81,6 @@ public final class OjerAxonilDeepestMight extends TransformingDoubleFacedCard {
     @Override
     public OjerAxonilDeepestMight copy() {
         return new OjerAxonilDeepestMight(this);
-    }
-}
-
-// Inspired by Edgar, Charmed Groom
-class OjerAxonilDeepestMightTransformEffect extends OneShotEffect {
-
-    OjerAxonilDeepestMightTransformEffect() {
-        super(Outcome.Benefit);
-        staticText = "return it to the battlefield tapped and transformed under its owner's control";
-    }
-
-    private OjerAxonilDeepestMightTransformEffect(final OjerAxonilDeepestMightTransformEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public OjerAxonilDeepestMightTransformEffect copy() {
-        return new OjerAxonilDeepestMightTransformEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        Card card = source.getSourceCardIfItStillExists(game);
-        if (controller == null || card == null) {
-            return false;
-        }
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + source.getSourceId() + card.getZoneChangeCounter(game), Boolean.TRUE);
-        controller.moveCards(card, Zone.BATTLEFIELD, source, game, true, false, true, null);
-        return true;
     }
 }
 

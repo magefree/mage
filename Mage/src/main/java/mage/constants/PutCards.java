@@ -4,7 +4,7 @@ import mage.abilities.Ability;
 import mage.cards.Card;
 import mage.cards.Cards;
 import mage.cards.CardsImpl;
-import mage.cards.TransformingDoubleFacedCard;
+import mage.cards.DoubleFacedCard;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
@@ -95,10 +95,7 @@ public enum PutCards {
             case SHUFFLE:
                 return player.shuffleCardsToLibrary(card, game, source);
             case BATTLEFIELD_TRANSFORMED:
-                if (card instanceof TransformingDoubleFacedCard) {
-                    card = ((TransformingDoubleFacedCard) card).getRightHalfCard();
-                }
-                game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game), Boolean.TRUE);
+                DoubleFacedCard.setEnterTransformed(game, card);
             case BATTLEFIELD:
             case EXILED:
             case HAND:
@@ -136,7 +133,7 @@ public enum PutCards {
             case SHUFFLE:
                 return player.shuffleCardsToLibrary(cards, game, source);
             case BATTLEFIELD_TRANSFORMED:
-                cards.stream().forEach(uuid -> game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + uuid + cards.get(uuid, game).getZoneChangeCounter(game), Boolean.TRUE));
+                cards.getCards(game).forEach(card -> DoubleFacedCard.setEnterTransformed(game, card));
             case BATTLEFIELD:
             case EXILED:
             case HAND:

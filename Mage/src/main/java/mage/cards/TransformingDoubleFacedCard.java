@@ -8,9 +8,6 @@ import java.util.UUID;
 
 public abstract class TransformingDoubleFacedCard extends DoubleFacedCard {
 
-    // this state value controls if a permanent enters the battlefield already transformed
-    public static final String VALUE_KEY_ENTER_TRANSFORMED = "EnterTransformed";
-
     public TransformingDoubleFacedCard(
             UUID ownerId, CardSetInfo setInfo,
             CardType[] typesLeft, SubType[] subTypesLeft, String costsLeft,
@@ -51,6 +48,9 @@ public abstract class TransformingDoubleFacedCard extends DoubleFacedCard {
 
     @Override
     public boolean cast(Game game, Zone fromZone, SpellAbility ability, UUID controllerId) {
+        if (ability.getSpellAbilityCastMode().isTransformed()) {
+            return this.rightHalfCard.cast(game, fromZone, ability, controllerId);
+        }
         if (ability.getSpellAbilityType() == SpellAbilityType.BASE) {
             return this.leftHalfCard.cast(game, fromZone, ability, controllerId);
         }

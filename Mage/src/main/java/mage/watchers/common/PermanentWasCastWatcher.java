@@ -11,6 +11,7 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.game.stack.Spell;
+import mage.util.CardUtil;
 import mage.watchers.Watcher;
 
 /**
@@ -32,21 +33,21 @@ public class PermanentWasCastWatcher extends Watcher {
             if (spell != null) {
                 Card card = game.getCard(spell.getSourceId());
                 if (card != null && card.isPermanent(game)) {
-                    permanentsCasted.add(card.getId());
+                    permanentsCasted.add(CardUtil.getMainCardId(game, card.getId()));
                 }
             }
         }
-        if (event.getType() == GameEvent.EventType.ZONE_CHANGE
-                && ((ZoneChangeEvent) event).getFromZone() == Zone.BATTLEFIELD) {
-            Card card = game.getCard(event.getTargetId());
-            if (card != null && card.isPermanent(game)) {
-                permanentsCasted.remove(card.getId());
+        if (event.getType() == GameEvent.EventType.ZONE_CHANGE) {
+            ZoneChangeEvent zEvent = (ZoneChangeEvent) event;
+            if (zEvent.getFromZone() == Zone.BATTLEFIELD
+                    || (zEvent.getFromZone() == Zone.STACK && zEvent.getToZone() != Zone.BATTLEFIELD)) {
+                permanentsCasted.remove(CardUtil.getMainCardId(game, event.getTargetId()));
             }
         }
     }
 
-    public boolean wasPermanentCastThisTurn(UUID permanentSourceId) {
-        return permanentsCasted.contains(permanentSourceId);
+    public boolean wasPermanentCastThisTurn(UUID permanentSourceId, Game game) {
+        return permanentsCasted.contains(CardUtil.getMainCardId(game, permanentSourceId));
     }
 
     @Override

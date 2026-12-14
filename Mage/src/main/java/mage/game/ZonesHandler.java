@@ -1,8 +1,13 @@
 package mage.game;
 
 import mage.abilities.Ability;
+import mage.abilities.SpellAbility;
+import mage.abilities.effects.AuraReplacementEffect;
+import mage.abilities.effects.common.AttachEffect;
+import mage.abilities.keyword.BestowAbility;
 import mage.abilities.keyword.SneakAbility;
 import mage.cards.*;
+import mage.constants.AbilityType;
 import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
@@ -47,6 +52,7 @@ public final class ZonesHandler {
     }
 
     public static List<ZoneChangeInfo> moveCards(List<ZoneChangeInfo> zoneChangeInfos, Ability source, Game game) {
+        // meld cards support
         // handle unmelded meld cards (when a previously melded card reference is moved again, move its remaining halves)
         for (ListIterator<ZoneChangeInfo> itr = zoneChangeInfos.listIterator(); itr.hasNext(); ) {
             ZoneChangeInfo info = itr.next();
@@ -69,40 +75,109 @@ public final class ZonesHandler {
             }
         }
 
-        // process Modal Double Faces cards (e.g. put card from hand)
-        // rules:
-        // If an effect puts a double-faced card onto the battlefield, it enters with its front face up.
-        // If that front face can’t be put onto the battlefield, it doesn’t enter the battlefield.
-        // For example, if an effect exiles Sejiri Glacier and returns it to the battlefield,
-        // it remains in exile because an instant can’t be put onto the battlefield.
+        // keep all attempted moves so one-shot flags can be cleared at the end
+        List<ZoneChangeInfo> allZoneChangeInfos = new ArrayList<>(zoneChangeInfos);
+
+        // double-faced cards support
         for (ListIterator<ZoneChangeInfo> itr = zoneChangeInfos.listIterator(); itr.hasNext(); ) {
             ZoneChangeInfo info = itr.next();
-            if (info.event.getToZone().equals(Zone.BATTLEFIELD)) {
-                Card card = game.getCard(info.event.getTargetId());
-                if (card instanceof DoubleFacedCard || card instanceof DoubleFacedCardHalf) {
-                    boolean forceToMainSide = false;
-                    Boolean enterTransformed = (Boolean) game.getState().getValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game));
-                    if (enterTransformed == null) {
-                        enterTransformed = false;
-                    }
+            if (!info.event.getToZone().equals(Zone.BATTLEFIELD)) {
+                continue;
+            }
+            Card card = game.getCard(info.event.getTargetId());
+            if (!(card instanceof DoubleFacedCard) && !(card instanceof DoubleFacedCardHalf)) {
+                continue;
+            }
+            DoubleFacedCard mainCard = (DoubleFacedCard) card.getMainCard();
+            if (info.faceDown) {
+                // as face down - as front face (712.12a)
+                //
+                // 712.12a
+                // While face down, a double-faced permanent can't transform or convert. If it's turned face up,
+                // it will have its front face up.
+                info.event.setTargetId(mainCard.getLeftHalfCard().getId());
+            } else if (DoubleFacedCard.isEnterTransformed(game, mainCard)) {
+                // as transformed - as back face (712.11a, 712.8a, 702.145b)
+                //
+                // 712.11a
+                // If a spell or ability puts a double-faced card onto the battlefield "transformed" or
+                // "converted," it enters the battlefield with its back face up. If a player is instructed to put a card
+                // that isn't a double-faced card onto the battlefield transformed or converted, that card stays in its
+                // current zone.
+                // 712.8a
+                // If a double-faced card or a copy of a double-faced card is cast as a spell "transformed" or
+                // "converted," it's put on the stack with its back face up.
+                // 702.145b
+                // Daybound is found on the front faces of some double-faced cards and represents three static
+                // abilities. "Daybound" means "If it is night and this permanent is represented by a double-faced
+                // card, it enters transformed," "As it becomes night, if this permanent is front face up, transform
+                // it," and "This permanent can't transform except due to its daybound ability." See rule 732,
+                // "Day and Night."
+                info.event.setTargetId(mainCard.getRightHalfCard().getId());
+            } else if (card instanceof DoubleFacedCardHalf
+                    && source != null
+                    && (source.getAbilityType() == AbilityType.PLAY_LAND
+                    || (source.getAbilityType() == AbilityType.SPELL && info.event.getFromZone() == Zone.STACK))) {
+                // from stack - as chosen face (712.9, 712.10)
+                //
+                // 712.9
+                // A player playing a modal double-faced card or a copy of a modal double-faced card as a land
+                // chooses one of its faces that's a land before putting it onto the battlefield. It enters the
+                // battlefield with that face up. See rule 305, "Lands."
+                // 712.10
+                // By default, a resolving double-faced spell that becomes a permanent is put onto the battlefield
+                // with the same face up that was face up on the stack. (See rule 701.27j.)
+            } else {
+                // from non-stack - as front face (712.11)
+                //
+                // 712.11. A double-faced card put onto the battlefield from a zone other than the stack enters the
+                // battlefield with its front face up by default.
+                info.event.setTargetId(mainCard.getLeftHalfCard().getId());
+            }
+        }
 
-                    // if effect put half mdf card to battlefield then it must be the main side only (example: return targeted half card to battle)
-                    if (card instanceof DoubleFacedCardHalf && !source.getAbilityType().isPlayCardAbility() && !enterTransformed) {
-                        forceToMainSide = true;
-                    }
+        // room cards support (only the main room card can enter the battlefield)
+        for (ZoneChangeInfo info : zoneChangeInfos) {
+            if (!info.event.getToZone().equals(Zone.BATTLEFIELD)) {
+                continue;
+            }
+            Card card = game.getCard(info.event.getTargetId());
+            if (card instanceof RoomCardHalf) {
+                info.event.setTargetId(card.getMainCard().getId());
+            }
+        }
 
-                    // if effect put mdf card to battlefield then it must be main side only
-                    if (card instanceof DoubleFacedCard) {
-                        forceToMainSide = true;
+        // aura support
+        //
+        // 303.4g
+        // If an Aura is entering the battlefield and there is no legal object or player for it to enchant,
+        // the Aura remains in its current zone, unless that zone is the stack. In that case, the Aura is put
+        // into its owner's graveyard instead of entering the battlefield. If the Aura is a token, it isn't created.
+        for (ListIterator<ZoneChangeInfo> itr = zoneChangeInfos.listIterator(); itr.hasNext(); ) {
+            ZoneChangeInfo info = itr.next();
+            if (!info.event.getToZone().equals(Zone.BATTLEFIELD)) {
+                continue;
+            }
+            Card card = game.getCard(info.event.getTargetId());
+            if (card == null) {
+                continue;
+            }
+            Card auraCard = AuraReplacementEffect.findEnteringAura(game, card, info.faceDown);
+            if (auraCard != null && !(source instanceof BestowAbility)) {
+                SpellAbility auraSpellAbility;
+                if (source instanceof SpellAbility && auraCard.getAbilities(game).contains(source)) {
+                    // cast aura - use source ability
+                    auraSpellAbility = (SpellAbility) source;
+                } else {
+                    // put to battlefield by another effect - use default spell
+                    auraSpellAbility = auraCard.getSpellAbility();
+                }
+                if (auraSpellAbility != null) {
+                    if (auraSpellAbility.getTargets().isEmpty()) {
+                        throw new IllegalArgumentException("Something wrong, found etb aura with empty spell ability or without any targets: " + auraCard + ", source: " + source);
                     }
-
-                    if (forceToMainSide) {
-                        info.event.setTargetId(((DoubleFacedCard) card.getMainCard()).getLeftHalfCard().getId());
-                    }
-
-                    // if left half is being moved, but entering transformed, change to transformed side
-                    if (enterTransformed && card instanceof DoubleFacedCardHalf && !((DoubleFacedCardHalf) card).isBackSide()) {
-                        info.event.setTargetId(((DoubleFacedCardHalf) card).getOtherSide().getId());
+                    if (!auraSpellAbility.getTargets().get(0).copy().withNotTarget(true).canChooseOrAlreadyChosen(info.event.getPlayerId(), source, game)) {
+                        itr.remove();
                     }
                 }
             }
@@ -135,6 +210,21 @@ public final class ZonesHandler {
             game.applyEffects();
             game.getCombat().addEnteringAttackers(enteringAttackers, game);
         }
+
+        // cleanup un-used flags and other data for non-moved objects (example: transform flags, attach target)
+        // so next tries will not see it
+        // (removed by 303.4g, restricted by 712.11a / 712.11b, prevented by a replacement effect, or failed)
+        if (zoneChangeInfos.size() < allZoneChangeInfos.size()) {
+            for (ZoneChangeInfo info : allZoneChangeInfos) {
+                if (!zoneChangeInfos.contains(info)) {
+                    // doubled-faced cards - etb with transform
+                    DoubleFacedCard.clearEnterTransformed(game, getTargetCard(game, info.event.getTargetId()));
+                    // aura - etb attach target
+                    AttachEffect.pollAttachTo(game, info.event.getTargetId());
+                }
+            }
+        }
+
         return zoneChangeInfos;
     }
 
@@ -180,7 +270,26 @@ public final class ZonesHandler {
                 // * left to battlefield
                 // * right to outside (it helps to ignore all triggers and other effects from that card)
                 switch (toZone) {
-                    case STACK:
+                    case STACK: {
+                        Card stackCard = targetCard;
+                        if (info instanceof ZoneChangeInfo.Stack && ((ZoneChangeInfo.Stack) info).spell != null) {
+                            stackCard = ((ZoneChangeInfo.Stack) info).spell.getCard();
+                        }
+                        if (stackCard.getId().equals(mdfCard.getLeftHalfCard().getId())) {
+                            // cast left
+                            cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
+                            cardsToUpdate.get(Zone.OUTSIDE).add(mdfCard.getRightHalfCard());
+                        } else if (stackCard.getId().equals(mdfCard.getRightHalfCard().getId())) {
+                            // cast right
+                            cardsToUpdate.get(toZone).add(mdfCard.getRightHalfCard());
+                            cardsToUpdate.get(Zone.OUTSIDE).add(mdfCard.getLeftHalfCard());
+                        } else {
+                            // fallback: default front face
+                            cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
+                            cardsToUpdate.get(Zone.OUTSIDE).add(mdfCard.getRightHalfCard());
+                        }
+                        break;
+                    }
                     case BATTLEFIELD:
                         if (targetCard.getId().equals(mdfCard.getLeftHalfCard().getId())) {
                             // play left
@@ -191,18 +300,19 @@ public final class ZonesHandler {
                             cardsToUpdate.get(toZone).add(mdfCard.getRightHalfCard());
                             cardsToUpdate.get(Zone.OUTSIDE).add(mdfCard.getLeftHalfCard());
                         } else {
-                            // cast mdf (only on stack)
-                            if (!toZone.equals(Zone.STACK)) {
-                                throw new IllegalStateException("Wrong mdf card move to " + toZone + " in placeInDestinationZone");
-                            }
-                            cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
-                            cardsToUpdate.get(toZone).add(mdfCard.getRightHalfCard());
+                            throw new IllegalStateException("Wrong mdf card move to " + toZone + " in placeInDestinationZone");
                         }
                         break;
                     default:
-                        // move all parts
-                        cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
-                        cardsToUpdate.get(toZone).add(mdfCard.getRightHalfCard());
+                        // move front side to destination zone; for transforming DFC keep inactive back side outside
+                        if (mdfCard instanceof ModalDoubleFacedCard) {
+                            // TODO: mdfc - put both sides cause need cost reduction to work (must be reworked someday)
+                            cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
+                            cardsToUpdate.get(toZone).add(mdfCard.getRightHalfCard());
+                        } else {
+                            cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
+                            cardsToUpdate.get(Zone.OUTSIDE).add(mdfCard.getRightHalfCard());
+                        }
                         break;
                 }
             } else if (targetCard instanceof RoomCard || targetCard instanceof RoomCardHalf) {
@@ -304,21 +414,20 @@ public final class ZonesHandler {
             }
         }
 
-        // update zone in main
-        if (targetCard instanceof RoomCardHalf && (toZone == Zone.BATTLEFIELD)) {
-            game.setZone(event.getTargetId(), Zone.OUTSIDE);
-        } else {
-            game.setZone(event.getTargetId(), event.getToZone());
-        }
+        // update zone in main (also covers tokens and meld card)
+        game.setZone(event.getTargetId(), event.getToZone());
 
-        // update zone in other parts (meld cards, mdf half cards)
-        cardsToUpdate.entrySet().forEach(entry -> {
-            for (Card card : entry.getValue().getCards(game)) {
-                if (!card.getId().equals(event.getTargetId())) {
-                    game.setZone(card.getId(), entry.getKey());
-                }
+        // update zone in all card parts (meld cards, double-faced half cards, room half cards)
+        cardsToUpdate.forEach((zone, cards) -> {
+            for (Card card : cards.getCards(game)) {
+                game.setZone(card.getId(), zone);
             }
         });
+
+        // runtime check to make sure no bad zones
+        if (targetCard instanceof DoubleFacedCard || targetCard instanceof DoubleFacedCardHalf) {
+            DoubleFacedCard.checkGoodZones(game, (DoubleFacedCard) targetCard.getMainCard());
+        }
 
         // reset meld status
         if (targetCard instanceof MeldCard) {
@@ -376,20 +485,26 @@ public final class ZonesHandler {
 
         boolean isGoodToMove = false;
         if (info.faceDown) {
-            // any card can be moved as face down (doubled faced cards also support face down)
+            // any card can be moved as face down (doubled-faced cards also support face down)
             isGoodToMove = true;
         } else if (event.getToZone().equals(Zone.BATTLEFIELD)) {
-            // non-permanents can't move to battlefield
-            // TODO: possible bug with Nightbound, search all usage of getValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED and insert additional check Ability.checkCard
-            /*
-             * 712.14a. If a spell or ability puts a double-faced card onto the battlefield "transformed" or "converted,"
-             * it enters the battlefield with its back face up. If a player is instructed to put a card that isn't a double-faced card
-             * onto the battlefield transformed or converted, that card stays in its current zone.
-             */
-            boolean wantToTransform = Boolean.TRUE.equals(game.getState().getValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + card.getId() + card.getZoneChangeCounter(game)));
+            boolean wantToTransform = DoubleFacedCard.isEnterTransformed(game, card);
             if (wantToTransform && !(card instanceof DoubleFacedCardHalf)) {
-                isGoodToMove = card.isTransformable() && card.getSecondCardFace().isPermanent(game);
+                // on non double-faced card - restrict etb
+                //
+                // 712.11a
+                // If a spell or ability puts a double-faced card onto the battlefield "transformed" or
+                // "converted," it enters the battlefield with its back face up. If a player is instructed to put a card
+                // that isn't a double-faced card onto the battlefield transformed or converted, that card stays in its
+                // current zone.
+                isGoodToMove = false;
             } else {
+                // on non permanent - restrict etb
+                //
+                // 712.11b
+                // If a player is instructed to put a double-faced card onto the battlefield with an instant or
+                // sorcery face up, that card stays in its current zone. If that zone is the stack, that card is put into
+                // its owner's graveyard instead.
                 isGoodToMove = card.isPermanent(game);
             }
         } else {
@@ -418,8 +533,8 @@ public final class ZonesHandler {
                 if (card instanceof MeldCard) {
                     permanent = new PermanentMeld(card, event.getPlayerId(), game);
                 } else if (card instanceof RoomCardHalf) {
-                    // Only the main room card can etb
-                    permanent = new PermanentCard(card.getMainCard(), event.getPlayerId(), game);
+                    // main room card must be processed before that call (e.g. only main room card can be moved to battlefield)
+                    throw new IllegalStateException("Unexpected trying of move room half card to battlefield instead main");
                 } else if (card instanceof DoubleFacedCard) {
                     // main mdf card must be processed before that call (e.g. only halves can be moved to battlefield)
                     throw new IllegalStateException("Unexpected trying of move mdf card to battlefield instead half");
@@ -437,7 +552,7 @@ public final class ZonesHandler {
 
                 // if need prototyped or sneaked version
                 if (Zone.STACK == event.getFromZone()) {
-                    Spell spell = game.getStack().getSpell(event.getTargetId());
+                    Spell spell = game.getSpellOrLKIStack(event.getTargetId());
                     if (spell != null) {
                         permanent.setPrototyped(spell.isPrototyped());
                         // TODO: if more sneak style mechanics arrive then combine to shared logic and methods like CardUtil.getForcedAttackingDefenders(Game game, Ability source)
@@ -527,7 +642,7 @@ public final class ZonesHandler {
         card = card.copy();
         if (Zone.STACK == event.getFromZone()) {
             // TODO: wtf, why only colors!? Must research and remove colors workaround or add all other data like types too
-            Spell spell = game.getStack().getSpell(event.getTargetId());
+            Spell spell = game.getSpellOrLKIStack(event.getTargetId());
 
             // old version
             if (false && spell != null && !spell.isFaceDown(game)) {
@@ -541,7 +656,8 @@ public final class ZonesHandler {
             if (true && spell != null && spell.getSpellAbility() != null) {
                 Card characteristics = spell.getSpellAbility().getCharacteristics(game);
                 if (!characteristics.isFaceDown(game)) {
-                    if (!card.getColor(game).equals(characteristics.getColor(game))) {
+                    if (!spell.getCard().getColor(game).equals(characteristics.getColor(game))
+                            && !card.getColor(game).equals(characteristics.getColor(game))) {
                         // TODO: don't work with prototyped spells (setColor can't set colorless color)
                         card.getColor(game).setColor(characteristics.getColor(game));
                     }

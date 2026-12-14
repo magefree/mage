@@ -7,8 +7,10 @@ import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.AttachEffect;
 import mage.abilities.keyword.EnchantAbility;
 import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
+import mage.cards.Card;
 import mage.cards.CardSetInfo;
-import mage.cards.DoubleFacedCardHalf;
+import mage.cards.CardsImpl;
+import mage.cards.DoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
@@ -20,12 +22,15 @@ import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
+import mage.util.CardUtil;
 
+import java.util.LinkedHashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class VengefulStrangler extends TransformingDoubleFacedCard {
 
@@ -50,7 +55,7 @@ public final class VengefulStrangler extends TransformingDoubleFacedCard {
         this.getLeftHalfCard().addAbility(new CantBlockAbility());
 
         // When Vengeful Strangler dies, return it to the battlefield transformed under your control attached to target creature or planeswalker an opponent controls.
-        Ability ability = new DiesSourceTriggeredAbility(new VengefulStranglerEffect());
+        Ability ability = new DiesSourceTriggeredAbility(new VengefulStranglerEffect(), false, SetTargetPointer.CARD);
         ability.addTarget(new TargetPermanent(filter));
         this.getLeftHalfCard().addAbility(ability);
 
@@ -96,20 +101,41 @@ class VengefulStranglerEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
         Permanent permanent = game.getPermanent(source.getFirstTarget());
-        if (controller == null || permanent == null
-                || game.getState().getZone(source.getSourceId()) != Zone.GRAVEYARD) {
+        if (controller == null || permanent == null) {
             return false;
         }
 
-        DoubleFacedCardHalf card = (DoubleFacedCardHalf) game.getCard(source.getSourceId());
-        if (card == null) {
+        Set<Card> cardsToReturn = new LinkedHashSet<>();
+        for (Card card : new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game)) {
+            if (!(card instanceof DoubleFacedCard)) {
+                continue;
+            }
+            Card backFace = ((DoubleFacedCard) card).getRightHalfCard();
+            if (backFace.hasSubtype(SubType.AURA, game)) {
+                if (permanent.cantBeAttachedBy(backFace, source, game, false)
+                        || backFace.getSpellAbility() == null
+                        || backFace.getSpellAbility().getTargets().isEmpty()
+                        || !backFace.getSpellAbility().getTargets().get(0).copy().withNotTarget(true)
+                        .canTarget(controller.getId(), permanent.getId(), source, game)) {
+                    continue;
+                }
+                AttachEffect.setAttachTo(game, card.getId(), permanent);
+            }
+            DoubleFacedCard.setEnterTransformed(game, card);
+            cardsToReturn.add(card);
+        }
+        if (cardsToReturn.isEmpty()) {
             return false;
         }
 
-        game.getState().setValue(TransformingDoubleFacedCard.VALUE_KEY_ENTER_TRANSFORMED + source.getSourceId() + card.getZoneChangeCounter(game), Boolean.TRUE);
-        AttachEffect.setAttachTo(game, card.getOtherSide().getId(), permanent);
-        if (controller.moveCards(card, Zone.BATTLEFIELD, source, game)) {
-            permanent.addAttachment(card.getOtherSide().getId(), source, game);
+        controller.moveCards(cardsToReturn, Zone.BATTLEFIELD, source, game);
+        for (Card card : cardsToReturn) {
+            Permanent attachment = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
+            if (attachment != null && (attachment.hasSubtype(SubType.AURA, game)
+                    || (attachment.hasSubtype(SubType.EQUIPMENT, game) && permanent.isCreature(game))
+                    || (attachment.hasSubtype(SubType.FORTIFICATION, game) && permanent.isLand(game)))) {
+                permanent.addAttachment(attachment.getId(), source, game);
+            }
         }
         return true;
     }

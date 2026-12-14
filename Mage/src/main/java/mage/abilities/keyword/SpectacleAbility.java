@@ -8,6 +8,7 @@ import mage.abilities.dynamicvalue.common.OpponentsLostLifeCount;
 import mage.abilities.hint.common.OpponentsLostLifeHint;
 import mage.cards.Card;
 import mage.constants.SpellAbilityType;
+import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.game.Game;
 
@@ -25,6 +26,13 @@ public class SpectacleAbility extends SpellAbility {
 
     public SpectacleAbility(Card card, ManaCost spectacleCosts) {
         super(card.getSpellAbility());
+        // verify check: spectacle copies the main spell ability, so it must be added after all spell's effects and targets
+        if (card.isInstantOrSorcery() && this.getEffects().isEmpty()) {
+            throw new IllegalArgumentException("Wrong code usage: spectacle ability must be added after spell's effects - " + card.getName());
+        }
+        if (card.hasSubtype(SubType.AURA, null) && (this.getTargets().isEmpty() || this.getEffects().isEmpty())) {
+            throw new IllegalArgumentException("Wrong code usage: spectacle ability must be added after the aura target and effects - " + card.getName());
+        }
         this.newId();
         this.setCardName(card.getName() + " with spectacle");
         zone = Zone.HAND;
