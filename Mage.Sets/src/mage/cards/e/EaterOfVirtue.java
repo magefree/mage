@@ -5,21 +5,18 @@ import mage.abilities.common.DiesAttachedTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.costs.mana.GenericManaCost;
 import mage.abilities.effects.ContinuousEffectImpl;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.ExileTargetEffect;
 import mage.abilities.effects.common.continuous.BoostEquippedEffect;
 import mage.abilities.keyword.*;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
-import mage.cards.CardsImpl;
 import mage.constants.*;
 import mage.game.ExileZone;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
-import mage.players.Player;
 import mage.util.CardUtil;
 
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -34,7 +31,9 @@ public final class EaterOfVirtue extends CardImpl {
         this.subtype.add(SubType.EQUIPMENT);
 
         // Whenever equipped creature dies, exile it.
-        this.addAbility(new DiesAttachedTriggeredAbility(new EaterOfVirtueExileEffect(), "equipped creature", false, true, SetTargetPointer.CARD));
+        this.addAbility(new DiesAttachedTriggeredAbility(
+                new ExileTargetEffect().setToSourceExileZone(true).setText("exile it"),
+                "equipped creature", false, true, SetTargetPointer.CARD));
 
         // Equipped creature gets +2/+0.
         this.addAbility(new SimpleStaticAbility(new BoostEquippedEffect(2, 0, Duration.WhileOnBattlefield)));
@@ -57,38 +56,6 @@ public final class EaterOfVirtue extends CardImpl {
     }
 }
 
-class EaterOfVirtueExileEffect extends OneShotEffect {
-
-    EaterOfVirtueExileEffect() {
-        super(Outcome.Neutral);
-        this.staticText = "exile it";
-    }
-
-    private EaterOfVirtueExileEffect(final EaterOfVirtueExileEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public EaterOfVirtueExileEffect copy() {
-        return new EaterOfVirtueExileEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        Permanent eaterOfVirtue = game.getPermanent(source.getSourceId());
-        Set<Card> exiledCards = new CardsImpl(getTargetPointer().getTargets(game, source)).getCards(game);
-        if (controller != null
-                && eaterOfVirtue != null
-                && !exiledCards.isEmpty()) {
-            UUID exileId = CardUtil.getExileZoneId(source.getSourceId().toString() + "cards exiled by Eater of Virtue", game);
-            controller.moveCardsToExile(exiledCards, source, game, true, exileId, eaterOfVirtue.getIdName());
-            return true;
-        }
-        return false;
-    }
-}
-
 class EaterOfVirtueGainAbilityAttachedEffect extends ContinuousEffectImpl {
 
     EaterOfVirtueGainAbilityAttachedEffect() {
@@ -107,54 +74,33 @@ class EaterOfVirtueGainAbilityAttachedEffect extends ContinuousEffectImpl {
 
     @Override
     public boolean apply(Game game, Ability source) {
+        Permanent eater = source.getSourcePermanentIfItStillExists(game);
         Permanent permanent = source.getPermanentSourceAttachedToIfItStillExists(game);
-        ExileZone exileZone = game.getState().getExile().getExileZone(CardUtil.getExileZoneId(source.getSourceId().toString() + "cards exiled by Eater of Virtue", game));
-        if (permanent == null || exileZone == null || exileZone.isEmpty()) {
+        if (eater == null || permanent == null) {
             return false;
         }
-        Set<Card> cardsInExile = exileZone.getCards(game);
-        for (Card card : cardsInExile) {
-            for (Ability a : card.getAbilities()) {
-                if (a instanceof FlyingAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof FirstStrikeAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof DoubleStrikeAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof DeathtouchAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof HasteAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof HexproofAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof IndestructibleAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof LifelinkAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof MenaceAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof ProtectionAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof IndestructibleAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof ReachAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof TrampleAbility) {
-                    permanent.addAbility(a, source.getSourceId(), game);
-                }
-                if (a instanceof VigilanceAbility) {
+        // Keyed by this Eater object, so a returned Eater ignores cards it exiled before.
+        ExileZone exileZone = game.getExile().getExileZone(
+                CardUtil.getExileZoneId(game, eater.getId(), eater.getZoneChangeCounter(game)));
+        if (exileZone == null) {
+            return false;
+        }
+        for (Card card : exileZone.getCards(game)) {
+            for (Ability a : card.getAbilities(game)) {
+                // HexproofBaseAbility covers "hexproof from" as well as plain hexproof.
+                if (a instanceof FlyingAbility
+                        || a instanceof FirstStrikeAbility
+                        || a instanceof DoubleStrikeAbility
+                        || a instanceof DeathtouchAbility
+                        || a instanceof HasteAbility
+                        || a instanceof HexproofBaseAbility
+                        || a instanceof IndestructibleAbility
+                        || a instanceof LifelinkAbility
+                        || a instanceof MenaceAbility
+                        || a instanceof ProtectionAbility
+                        || a instanceof ReachAbility
+                        || a instanceof TrampleAbility
+                        || a instanceof VigilanceAbility) {
                     permanent.addAbility(a, source.getSourceId(), game);
                 }
             }
