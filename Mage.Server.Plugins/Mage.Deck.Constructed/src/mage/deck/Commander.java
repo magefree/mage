@@ -23,7 +23,6 @@ public class Commander extends AbstractCommander {
         banned.add("Fastbond");
         banned.add("Flash");
         banned.add("Golos, Tireless Pilgrim");
-        banned.add("Griselbrand");
         banned.add("Hullbreacher");
         banned.add("Iona, Shield of Emeria");
         banned.add("Jeweled Lotus");
@@ -45,7 +44,6 @@ public class Commander extends AbstractCommander {
         banned.add("Recurring Nightmare");
         banned.add("Rofellos, Llanowar Emissary");
         banned.add("Sundering Titan");
-        banned.add("Sylvan Primordial");
         banned.add("Time Vault");
         banned.add("Time Walk");
         banned.add("Tinker");

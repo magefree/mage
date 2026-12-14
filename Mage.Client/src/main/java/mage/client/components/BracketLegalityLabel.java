@@ -38,7 +38,8 @@ public class BracketLegalityLabel extends LegalityLabel {
 
     private static final Logger logger = Logger.getLogger(BracketLegalityLabel.class);
 
-    private static final String GROUP_GAME_CHANGES = "Game Changers";
+    private static final String GROUP_GAME_CHANGERS = "Game Changers";
+    private static final String GROUP_FAST_MANA_GAME_CHANGERS = "Fast-Mana Game Changers";
     private static final String GROUP_INFINITE_COMBOS = "Early-game 2-Card Combos";
     private static final String GROUP_MASS_LAND_DESTRUCTION = "Mass Land Destruction";
     private static final String GROUP_EXTRA_TURN = "Extra Turns";
@@ -59,24 +60,29 @@ public class BracketLegalityLabel extends LegalityLabel {
         // Extra turn cards should only appear in low quantities and should not be chained in succession or looped.
         // Tutors should be sparse.
         // 3
-        // Up to three (3) cards from the Game Changer list.
-        // No intentional early game two-card infinite combos.
+        // Up to three (3) cards from the Game Changer list, except for Fast Mana
+        // No intentional two-card infinite combos.
         // No mass land destruction.
         // Extra turn cards should only appear in low quantities and should not be chained in succession or looped.
+        // Guideline: One extra turn card max, not strict rule.
         // 4
+        // Up to six (6) cards from the Game Changer list, and up to three (3) Fast Mana game changers
+        // No mass land destruction
         // 5
         // allow any cards
 
         // cards limits per brackets level, it's ok to use 99 as max
         // group - levels 0, 1, 2, 3, 4, 5
-        MAX_GROUP_LIMITS.put(GROUP_GAME_CHANGES,
-                Arrays.asList(0, 0, 0, 3, 99, 99));
+        MAX_GROUP_LIMITS.put(GROUP_GAME_CHANGERS,
+                Arrays.asList(0, 0, 0, 3, 6, 99));
+        MAX_GROUP_LIMITS.put(GROUP_FAST_MANA_GAME_CHANGERS,
+                Arrays.asList(0, 0, 0, 0, 3, 99));
         MAX_GROUP_LIMITS.put(GROUP_INFINITE_COMBOS,
                 Arrays.asList(0, 0, 0, 0, 99, 99));
         MAX_GROUP_LIMITS.put(GROUP_MASS_LAND_DESTRUCTION,
-                Arrays.asList(0, 0, 0, 0, 99, 99));
+                Arrays.asList(0, 0, 0, 0, 0, 99));
         MAX_GROUP_LIMITS.put(GROUP_EXTRA_TURN,
-                Arrays.asList(0, 0, 0, 3, 99, 99));
+                Arrays.asList(0, 0, 0, 2, 99, 99));
     }
 
     private static final String RESOURCE_INFINITE_COMBOS = "brackets/infinite-combos.txt";
@@ -86,12 +92,14 @@ public class BracketLegalityLabel extends LegalityLabel {
     private final int maxLevel;
 
     private final List<String> foundGameChangers = new ArrayList<>();
+    private final List<String> foundFastManaGameChangers = new ArrayList<>();
     private final List<String> foundInfiniteCombos = new ArrayList<>();
     private final List<String> foundMassLandDestruction = new ArrayList<>();
     private final List<String> foundExtraTurn = new ArrayList<>();
 
     private final List<String> badCards = new ArrayList<>();
-    private final List<String> fullGameChanges = new ArrayList<>();
+    private final List<String> fullGameChangers = new ArrayList<>();
+    private final List<String> fastManaGameChangers = new ArrayList<>();
     private final Set<String> fullInfiniteCombos = new HashSet<>(); // card1@card2, sorted by names, name must be xmage compatible
 
     public BracketLegalityLabel(String fullName, String shortName, int maxLevel) {
@@ -110,8 +118,11 @@ public class BracketLegalityLabel extends LegalityLabel {
     private void validateBracketLevel() {
         this.badCards.clear();
 
-        if (this.foundGameChangers.size() > getMaxCardsLimit(GROUP_GAME_CHANGES)) {
+        if (this.foundGameChangers.size() > getMaxCardsLimit(GROUP_GAME_CHANGERS)) {
             this.badCards.addAll(this.foundGameChangers);
+        }
+        if (this.foundFastManaGameChangers.size() > getMaxCardsLimit(GROUP_FAST_MANA_GAME_CHANGERS)) {
+            this.badCards.addAll(this.foundFastManaGameChangers);
         }
         if (this.foundInfiniteCombos.size() > getMaxCardsLimit(GROUP_INFINITE_COMBOS)) {
             this.badCards.addAll(this.foundInfiniteCombos);
@@ -154,7 +165,8 @@ public class BracketLegalityLabel extends LegalityLabel {
         }
 
         Map<String, List<String>> groups = new LinkedHashMap<>();
-        groups.put(GROUP_GAME_CHANGES + getStats(GROUP_GAME_CHANGES), this.foundGameChangers);
+        groups.put(GROUP_GAME_CHANGERS + getStats(GROUP_GAME_CHANGERS), this.foundGameChangers);
+        groups.put(GROUP_FAST_MANA_GAME_CHANGERS + getStats(GROUP_FAST_MANA_GAME_CHANGERS), this.foundFastManaGameChangers);
         groups.put(GROUP_INFINITE_COMBOS + getStats(GROUP_INFINITE_COMBOS), this.foundInfiniteCombos);
         groups.put(GROUP_MASS_LAND_DESTRUCTION + getStats(GROUP_MASS_LAND_DESTRUCTION), this.foundMassLandDestruction);
         groups.put(GROUP_EXTRA_TURN + getStats(GROUP_EXTRA_TURN), this.foundExtraTurn);
@@ -179,7 +191,7 @@ public class BracketLegalityLabel extends LegalityLabel {
     private String getStats(String groupName) {
         int currentAmount = 0;
         switch (groupName) {
-            case GROUP_GAME_CHANGES:
+            case GROUP_GAME_CHANGERS:
                 currentAmount = this.foundGameChangers.size();
                 break;
             case GROUP_INFINITE_COMBOS:
@@ -216,30 +228,31 @@ public class BracketLegalityLabel extends LegalityLabel {
     private void collectGameChangers(Deck deck) {
         this.foundGameChangers.clear();
 
-        if (fullGameChanges.isEmpty()) {
+        if (fullGameChangers.isEmpty()) {
             // https://mtg.wiki/page/Game_Changers
             // TODO: share list with AbstractCommander and edh power level
-            fullGameChanges.addAll(Arrays.asList(
+            fullGameChangers.addAll(Arrays.asList(
                     "Ad Nauseam",
-                    "Ancient Tomb",
                     "Aura Shards",
-                    "Biorhythm",
+                    "Ancient Tomb",
                     "Bolas's Citadel",
                     "Braids, Cabal Minion",
-                    "Demonic Tutor",
-                    "Drannith Magistrate",
                     "Chrome Mox",
-                    "Coalition Victory",
-                    "Consecrated Sphinx",
                     "Crop Rotation",
                     "Cyclonic Rift",
+                    "Demonic Consultation",
+                    "Demonic Tutor",
+                    "Displacer Kitten",
+                    "Drannith Magistrate",
                     "Enlightened Tutor",
+                    "Entomb",
                     "Farewell",
                     "Field of the Dead",
                     "Fierce Guardianship",
                     "Force of Will",
                     "Gaea's Cradle",
                     "Gamble",
+                    "Gemstone Caverns",
                     "Gifts Ungiven",
                     "Glacial Chasm",
                     "Grand Arbiter Augustin IV",
@@ -249,22 +262,25 @@ public class BracketLegalityLabel extends LegalityLabel {
                     "Intuition",
                     "Jeska's Will",
                     "Lion's Eye Diamond",
+                    "Mana Drain",
                     "Mana Vault",
                     "Mishra's Workshop",
+                    "Mox Amber",
                     "Mox Diamond",
+                    "Mox Opal",
                     "Mystical Tutor",
                     "Narset, Parter of Veils",
                     "Natural Order",
                     "Necropotence",
                     "Notion Thief",
-                    "Rhystic Study",
                     "Opposition Agent",
                     "Orcish Bowmasters",
-                    "Panoptic Mirror",
+                    "Rhystic Study",
                     "Seedborn Muse",
                     "Serra's Sanctum",
                     "Smothering Tithe",
                     "Survival of the Fittest",
+                    "Tainted Pact",
                     "Teferi's Protection",
                     "Tergrid, God of Fright",
                     "Thassa's Oracle",
@@ -276,11 +292,33 @@ public class BracketLegalityLabel extends LegalityLabel {
             ));
         }
 
+        if (fastManaGameChangers.isEmpty()) {
+            fastManaGameChangers.addAll(Arrays.asList(
+                    "Ancient Tomb",
+                    "Chrome Mox",
+                    "Gaea's Cradle",
+                    "Gemstone Caverns",
+                    "Grim Monolith",
+                    "Lion's Eye Diamond",
+                    "Mana Vault",
+                    "Mishra's Workshop",
+                    "Mox Amber",
+                    "Mox Diamond",
+                    "Mox Opal",
+                    "Serra's Sanctum"
+            ));
+        }
+
         Stream.concat(deck.getCards().stream(), deck.getSideboard().stream())
                 .map(MageObject::getName)
-                .filter(fullGameChanges::contains)
+                .filter(fullGameChangers::contains)
                 .sorted()
                 .forEach(this.foundGameChangers::add);
+        Stream.concat(deck.getCards().stream(), deck.getSideboard().stream())
+                .map(MageObject::getName)
+                .filter(fastManaGameChangers::contains)
+                .sorted()
+                .forEach(this.foundFastManaGameChangers::add);
     }
 
     private void collectInfiniteCombos(Deck deck) {
