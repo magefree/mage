@@ -130,7 +130,7 @@ class BosiumStripReplacementEffect extends ReplacementEffectImpl {
             return false;
         }
 
-        Card card = game.getCard(event.getSourceId());
+        Card card = game.getCard(event.getTargetId());
         if (card == null) {
             return false;
         }

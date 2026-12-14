@@ -228,7 +228,7 @@ class TheGreatWorkReplacementEffect extends ReplacementEffectImpl {
         if (Zone.GRAVEYARD != ((ZoneChangeEvent) event).getToZone()) {
             return false;
         }
-        Card card = game.getCard(event.getSourceId());
+        Card card = game.getCard(event.getTargetId());
         if (card == null || (!card.isInstant(game) && !card.isSorcery(game))) {
             return false;
         }
