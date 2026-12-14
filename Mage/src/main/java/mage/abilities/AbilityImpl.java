@@ -1333,9 +1333,13 @@ public abstract class AbilityImpl implements Ability {
             }
         }
 
+        // 113.6h
+        // An object's ability that modifies how that particular object enters the battlefield
+        // functions as that object is entering the battlefield. See rule 614.12.
+        //
         // on entering permanents must use static abilities like it already on battlefield
         // example: Tatterkite enters without counters from Mikaeus, the Unhallowed
-        if (game.getPermanentEntering(affectedSourceId) != null && zone == Zone.BATTLEFIELD) {
+        if (game.getPermanentEntering(affectedSourceId) != null && zone.match(Zone.BATTLEFIELD)) {
             return true;
         }
 
@@ -1384,6 +1388,14 @@ public abstract class AbilityImpl implements Ability {
                 // 603.10a put into a hand or library
                 // TODO: need tests and implementation?
             }
+        }
+
+        // Zone.OUTSIDE represents outside the game as well as inactive parts of multi-part cards
+        // (e.g. inactive halves of double-faced/room cards, mutated-under cards, removed copies).
+        // Abilities with Zone.ALL must not function from Zone.OUTSIDE unless explicitly declared for Zone.OUTSIDE
+        // (e.g. CompanionAbility). Characteristic-defining abilities (113.6a) bypass isInUseableZone in ContinuousEffects.
+        if (affectedObjectZone == Zone.OUTSIDE && zone != Zone.OUTSIDE) {
+            return false;
         }
 
         return zone.match(affectedObjectZone);

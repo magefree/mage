@@ -74,8 +74,14 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
             case STACK:
                 throw new IllegalArgumentException("Wrong code usage: you must put to battlefield/stack only real side card (half), not main");
             default:
-                game.setZone(leftHalfCard.getId(), mainZone);
-                game.setZone(rightHalfCard.getId(), mainZone);
+                if (this instanceof ModalDoubleFacedCard) {
+                    // TODO: mdfc - put both sides cause need cost reduction to work (must be reworked someday)
+                    game.setZone(leftHalfCard.getId(), mainZone);
+                    game.setZone(rightHalfCard.getId(), mainZone);
+                } else {
+                    game.setZone(leftHalfCard.getId(), mainZone);
+                    game.setZone(rightHalfCard.getId(), Zone.OUTSIDE);
+                }
                 break;
         }
         checkGoodZones(game, this);
@@ -120,12 +126,12 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
 
         // runtime check:
         // * in battlefield and stack - card + one of the sides (another side in outside zone)
-        // * in other zones - card + both sides (need both sides due cost reductions, spell and other access before put to stack)
+        // * in other zones - card + front side; for modal DFC also back side (needed for cost reductions, spell and other access before put to stack)
         //
-        // 712.8a While a double-faced card is outside the game or in a zone other than the battlefield or stack,
+        // 712.6a While a double-faced card is outside the game or in a zone other than the battlefield or stack,
         // it has only the characteristics of its front face.
         //
-        // 712.8f While a modal double-faced spell is on the stack or a modal double-faced permanent is on the battlefield,
+        // 712.6e While a modal double-faced spell is on the stack or a modal double-faced permanent is on the battlefield,
         // it has only the characteristics of the face that’s up.
         Zone needZoneLeft;
         Zone needZoneRight;
@@ -145,8 +151,14 @@ public abstract class DoubleFacedCard extends CardImpl implements CardWithHalves
                 }
                 break;
             default:
-                needZoneLeft = zoneMain;
-                needZoneRight = zoneMain;
+                if (card instanceof ModalDoubleFacedCard) {
+                    // TODO: mdfc - put both sides cause need cost reduction to work (must be reworked someday)
+                    needZoneLeft = zoneMain;
+                    needZoneRight = zoneMain;
+                } else {
+                    needZoneLeft = zoneMain;
+                    needZoneRight = Zone.OUTSIDE;
+                }
                 break;
         }
 

@@ -83,7 +83,6 @@ public abstract class DoubleFacedCardHalf extends CardImpl implements SubCard<Do
     public void setZone(Zone zone, Game game) {
         // see DoubleFacedCard.checkGoodZones for details
         game.setZone(parentCard.getId(), zone);
-        game.setZone(this.getId(), zone);
 
         // find another side to sync
         Card otherSide = getOtherSide();
@@ -92,10 +91,18 @@ public abstract class DoubleFacedCardHalf extends CardImpl implements SubCard<Do
             case STACK:
             case BATTLEFIELD:
                 // stack and battlefield must have only one side
+                game.setZone(this.getId(), zone);
                 game.setZone(otherSide.getId(), Zone.OUTSIDE);
                 break;
             default:
-                game.setZone(otherSide.getId(), zone);
+                if (parentCard instanceof ModalDoubleFacedCard) {
+                    // TODO: mdfc - put both sides cause need cost reduction to work (must be reworked someday)
+                    game.setZone(parentCard.getLeftHalfCard().getId(), zone);
+                    game.setZone(parentCard.getRightHalfCard().getId(), zone);
+                } else {
+                    game.setZone(parentCard.getLeftHalfCard().getId(), zone);
+                    game.setZone(parentCard.getRightHalfCard().getId(), Zone.OUTSIDE);
+                }
                 break;
         }
 

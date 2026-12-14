@@ -270,7 +270,26 @@ public final class ZonesHandler {
                 // * left to battlefield
                 // * right to outside (it helps to ignore all triggers and other effects from that card)
                 switch (toZone) {
-                    case STACK:
+                    case STACK: {
+                        Card stackCard = targetCard;
+                        if (info instanceof ZoneChangeInfo.Stack && ((ZoneChangeInfo.Stack) info).spell != null) {
+                            stackCard = ((ZoneChangeInfo.Stack) info).spell.getCard();
+                        }
+                        if (stackCard.getId().equals(mdfCard.getLeftHalfCard().getId())) {
+                            // cast left
+                            cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
+                            cardsToUpdate.get(Zone.OUTSIDE).add(mdfCard.getRightHalfCard());
+                        } else if (stackCard.getId().equals(mdfCard.getRightHalfCard().getId())) {
+                            // cast right
+                            cardsToUpdate.get(toZone).add(mdfCard.getRightHalfCard());
+                            cardsToUpdate.get(Zone.OUTSIDE).add(mdfCard.getLeftHalfCard());
+                        } else {
+                            // fallback: default front face
+                            cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
+                            cardsToUpdate.get(Zone.OUTSIDE).add(mdfCard.getRightHalfCard());
+                        }
+                        break;
+                    }
                     case BATTLEFIELD:
                         if (targetCard.getId().equals(mdfCard.getLeftHalfCard().getId())) {
                             // play left
@@ -281,18 +300,19 @@ public final class ZonesHandler {
                             cardsToUpdate.get(toZone).add(mdfCard.getRightHalfCard());
                             cardsToUpdate.get(Zone.OUTSIDE).add(mdfCard.getLeftHalfCard());
                         } else {
-                            // cast mdf (only on stack)
-                            if (!toZone.equals(Zone.STACK)) {
-                                throw new IllegalStateException("Wrong mdf card move to " + toZone + " in placeInDestinationZone");
-                            }
-                            cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
-                            cardsToUpdate.get(toZone).add(mdfCard.getRightHalfCard());
+                            throw new IllegalStateException("Wrong mdf card move to " + toZone + " in placeInDestinationZone");
                         }
                         break;
                     default:
-                        // move all parts
-                        cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
-                        cardsToUpdate.get(toZone).add(mdfCard.getRightHalfCard());
+                        // move front side to destination zone; for transforming DFC keep inactive back side outside
+                        if (mdfCard instanceof ModalDoubleFacedCard) {
+                            // TODO: mdfc - put both sides cause need cost reduction to work (must be reworked someday)
+                            cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
+                            cardsToUpdate.get(toZone).add(mdfCard.getRightHalfCard());
+                        } else {
+                            cardsToUpdate.get(toZone).add(mdfCard.getLeftHalfCard());
+                            cardsToUpdate.get(Zone.OUTSIDE).add(mdfCard.getRightHalfCard());
+                        }
                         break;
                 }
             } else if (targetCard instanceof RoomCard || targetCard instanceof RoomCardHalf) {
@@ -394,17 +414,20 @@ public final class ZonesHandler {
             }
         }
 
-        // update zone in main
+        // update zone in main (also covers tokens and meld card)
         game.setZone(event.getTargetId(), event.getToZone());
 
-        // update zone in other parts (meld cards, mdf half cards)
-        cardsToUpdate.entrySet().forEach(entry -> {
-            for (Card card : entry.getValue().getCards(game)) {
-                if (!card.getId().equals(event.getTargetId())) {
-                    game.setZone(card.getId(), entry.getKey());
-                }
+        // update zone in all card parts (meld cards, double-faced half cards, room half cards)
+        cardsToUpdate.forEach((zone, cards) -> {
+            for (Card card : cards.getCards(game)) {
+                game.setZone(card.getId(), zone);
             }
         });
+
+        // runtime check to make sure no bad zones
+        if (targetCard instanceof DoubleFacedCard || targetCard instanceof DoubleFacedCardHalf) {
+            DoubleFacedCard.checkGoodZones(game, (DoubleFacedCard) targetCard.getMainCard());
+        }
 
         // reset meld status
         if (targetCard instanceof MeldCard) {
