@@ -173,4 +173,23 @@ public class VizierOfTheMenagerieTest extends CardTestPlayerBase {
         setStopAt(1, PhaseStep.BEGIN_COMBAT);
         execute();
     }
+
+    /**
+     * Any type of mana pays only for creature spells: not for a creature's activated ability,
+     * and not for the instant half of a creature card with an adventure.
+     */
+    @Test
+    public void testAnyManaOnlyForCreatureSpells() {
+        addCard(Zone.BATTLEFIELD, playerA, "Vizier of the Menagerie");
+        addCard(Zone.BATTLEFIELD, playerA, "Frozen Shade"); // {B}: +1/+1
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3);
+        addCard(Zone.HAND, playerA, "Bonecrusher Giant"); // {2}{R} creature, Stomp {1}{R} instant
+
+        checkPlayableAbility("creature half", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cast Bonecrusher Giant", true);
+        checkPlayableAbility("instant half", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cast Stomp", false);
+        checkPlayableAbility("creature's ability", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "{B}: ", false);
+
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+    }
 }
