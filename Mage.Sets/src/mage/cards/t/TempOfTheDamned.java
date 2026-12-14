@@ -67,7 +67,9 @@ class TempOfTheDamnedEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
         if (controller != null) {
-            return new AddCountersSourceEffect(CounterType.FUNK.createInstance(controller.rollDice(Outcome.Benefit, source, game, 6))).apply(game, source);
+            AddCountersSourceEffect effect = new AddCountersSourceEffect(CounterType.FUNK.createInstance(controller.rollDice(Outcome.Benefit, source, game, 6)));
+            effect.setValue("replaceEvent", this.getValue("replaceEvent"));
+            return effect.apply(game, source);
         }
         return false;
     }

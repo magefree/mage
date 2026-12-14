@@ -18,6 +18,8 @@ import mage.counters.CounterType;
 import mage.filter.FilterCard;
 import mage.filter.FilterPermanent;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetCardInHand;
@@ -94,13 +96,23 @@ class DragonsDiscipleEffect extends OneShotEffect {
                 if (card != null) {
                     Cards revealedCards = new CardsImpl(card);
                     controller.revealCards(source, sourcePermanent.getIdName(), revealedCards, game);
-                    sourcePermanent.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game);
+                    GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                    if (event instanceof EntersTheBattlefieldEvent) {
+                        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source);
+                    } else {
+                        sourcePermanent.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game);
+                    }
                     return true;
                 }
             }
             for (Permanent permanent : game.getBattlefield().getAllActivePermanents(source.getControllerId())) {
                 if (permanent != null && permanent.hasSubtype(SubType.DRAGON, game)) {
-                    sourcePermanent.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game);
+                    GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                    if (event instanceof EntersTheBattlefieldEvent) {
+                        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source);
+                    } else {
+                        sourcePermanent.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game);
+                    }
                     return true;
                 }
             }

@@ -6,6 +6,7 @@ import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.filter.FilterPermanent;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.target.targetpointer.FixedTarget;
@@ -56,7 +57,8 @@ public class PutCounterOnPermanentTriggeredAbility extends TriggeredAbilityImpl 
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (!isControlledBy(event.getPlayerId())) {
+        int amount = ((CountersAddedEvent) event).getAmount(counterType, controllerId);
+        if (amount <= 0) {
             return false;
         }
         Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());
@@ -66,13 +68,10 @@ public class PutCounterOnPermanentTriggeredAbility extends TriggeredAbilityImpl 
         if (permanent == null || !filter.match(permanent, controllerId, this, game)) {
             return false;
         }
-        if (counterType != null && !event.getData().equals(counterType.getName())) {
-            return false;
-        }
         if (setTargetPointer) {
             getEffects().setTargetPointer(new FixedTarget(event.getTargetId(), game));
         }
-        getEffects().setValue("countersAdded", event.getAmount());
+        getEffects().setValue("countersAdded", amount);
         return true;
     }
 

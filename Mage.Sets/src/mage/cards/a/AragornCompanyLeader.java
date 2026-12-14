@@ -1,26 +1,32 @@
 package mage.cards.a;
 
 import mage.MageInt;
+import mage.abilities.Ability;
 import mage.abilities.TriggeredAbilityImpl;
 import mage.abilities.common.TheRingTemptsYouChooseAnotherTriggeredAbility;
+import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.counter.AddCounterChoiceSourceEffect;
-import mage.abilities.effects.common.counter.AddCountersTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.constants.Zone;
+import mage.counters.Counter;
 import mage.counters.CounterType;
+import mage.counters.Counters;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
+import mage.game.permanent.Permanent;
 import mage.target.TargetPermanent;
 
 import java.util.UUID;
 
 /**
- * @author TheElk801
+ * @author TheElk801, JayDi85
  */
 public final class AragornCompanyLeader extends CardImpl {
 
@@ -55,7 +61,7 @@ public final class AragornCompanyLeader extends CardImpl {
 class AragornCompanyLeaderTriggeredAbility extends TriggeredAbilityImpl {
 
     AragornCompanyLeaderTriggeredAbility() {
-        super(Zone.BATTLEFIELD, null);
+        super(Zone.BATTLEFIELD, new AragornCompanyLeaderEffect());
         this.addTarget(new TargetPermanent(0, 1, StaticFilters.FILTER_ANOTHER_TARGET_CREATURE));
     }
 
@@ -75,15 +81,14 @@ class AragornCompanyLeaderTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (!isControlledBy(event.getPlayerId()) || !event.getTargetId().equals(getSourceId())) {
+        if (!event.getTargetId().equals(getSourceId())) {
             return false;
         }
-        CounterType counterType = CounterType.findByName(event.getData());
-        if (counterType == null) {
+        Counters added = ((CountersAddedEvent) event).getCountersForPlayer(getControllerId());
+        if (added.isEmpty()) {
             return false;
         }
-        this.getEffects().clear();
-        this.addEffect(new AddCountersTargetEffect(counterType.createInstance()));
+        getEffects().setValue("counters", added);
         return true;
     }
 
@@ -91,5 +96,37 @@ class AragornCompanyLeaderTriggeredAbility extends TriggeredAbilityImpl {
     public String getRule() {
         return "Whenever you put one or more counters on {this}, " +
                 "put one of each of those kinds of counters on up to one other target creature.";
+    }
+}
+
+class AragornCompanyLeaderEffect extends OneShotEffect {
+
+    AragornCompanyLeaderEffect() {
+        super(Outcome.BoostCreature);
+    }
+
+    private AragornCompanyLeaderEffect(final AragornCompanyLeaderEffect effect) {
+        super(effect);
+    }
+
+    @Override
+    public AragornCompanyLeaderEffect copy() {
+        return new AragornCompanyLeaderEffect(this);
+    }
+
+    @Override
+    public boolean apply(Game game, Ability source) {
+        Permanent target = game.getPermanent(getTargetPointer().getFirst(game, source));
+        Counters added = (Counters) getValue("counters");
+        if (target == null || added == null || added.isEmpty()) {
+            return false;
+        }
+        Counters oneOfEach = new Counters();
+        for (Counter counter : added.values()) {
+            Counter one = counter.copy();
+            one.setCount(1);
+            oneOfEach.addCounter(one);
+        }
+        return target.addCounters(oneOfEach, source.getControllerId(), source, game);
     }
 }

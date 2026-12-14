@@ -48,11 +48,15 @@ public class AddManaFromColorChoicesEffect extends ManaEffect {
 
     @Override
     public List<Mana> getNetMana(Game game, Ability source) {
-        return netMana;
+        return getNetMana();
     }
 
     public List<Mana> getNetMana() {
-        return netMana;
+        List<Mana> netManaCopy = new ArrayList<>(this.netMana.size());
+        for (Mana mana : this.netMana) {
+            netManaCopy.add(mana.copy());
+        }
+        return netManaCopy;
     }
 
     @Override

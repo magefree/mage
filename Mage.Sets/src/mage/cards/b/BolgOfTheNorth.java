@@ -119,9 +119,7 @@ class BolgOfTheNorthEffect extends OneShotEffect {
             return false;
         }
 
-        int lethal = targetCreature.getLethalDamage(source.getSourceId(), game);
-        int dealt = targetCreature.damage(amount, source, game);
-        int excess = Math.max(dealt - lethal, 0);
+        int excess = targetCreature.damageWithExcess(amount, source, game);
         if (excess > 0) {
             new AmassEffect(excess, SubType.GOBLIN).apply(game, source);
         }

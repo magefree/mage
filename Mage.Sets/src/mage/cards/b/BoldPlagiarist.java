@@ -11,15 +11,16 @@ import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.Zone;
-import mage.counters.CounterType;
+import mage.counters.Counters;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 
 import java.util.UUID;
 
 /**
- * @author Jason Felix
+ * @author Jason Felix, JayDi85
  */
 public final class BoldPlagiarist extends CardImpl {
 
@@ -65,21 +66,22 @@ class BoldPlagiaristTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (!game.getOpponents(getControllerId()).contains(event.getPlayerId())) {
-            return false;
-        }
         Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());
         if (permanent == null) {
             permanent = game.getPermanentEntering(event.getTargetId());
         }
         if (permanent == null
                 || !permanent.isCreature(game)
-                || !permanent.isControlledBy(event.getPlayerId())) {
+                || !game.getOpponents(getControllerId()).contains(permanent.getControllerId())) {
             return false;
         }
-        getEffects().setValue("counterType", event.getData());
-        getEffects().setValue("counterAmount", event.getAmount());
-        getEffects().setValue("playerId", event.getPlayerId());
+        UUID opponentId = permanent.getControllerId();
+        Counters added = ((CountersAddedEvent) event).getCountersForPlayer(opponentId);
+        if (added.isEmpty()) {
+            return false;
+        }
+        getEffects().setValue("counters", added);
+        getEffects().setValue("playerId", opponentId);
         return true;
     }
 
@@ -113,13 +115,12 @@ class BoldPlagiaristEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Permanent permanent = source.getSourcePermanentIfItStillExists(game);
-        CounterType counterType = CounterType.findByName((String) getValue("counterType"));
-        Integer amount = (Integer) getValue("counterAmount");
+        Counters added = (Counters) getValue("counters");
         UUID playerId = (UUID) getValue("playerId");
         return permanent != null
-                && counterType != null
-                && amount != null
+                && added != null
+                && !added.isEmpty()
                 && playerId != null
-                && permanent.addCounters(counterType.createInstance(amount), playerId, source, game);
+                && permanent.addCounters(added, playerId, source, game);
     }
 }

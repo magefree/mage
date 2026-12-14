@@ -23,6 +23,7 @@ import mage.filter.common.FilterLandPermanent;
 import mage.filter.predicate.Predicates;
 import mage.filter.predicate.permanent.PermanentIdPredicate;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
@@ -195,7 +196,7 @@ class CyclopeanTombCounterWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
-        if (event.getType() == GameEvent.EventType.COUNTERS_ADDED && event.getData().equals(CounterType.MIRE.getName()) && event.getAmount() > 0) {
+        if (event.getType() == GameEvent.EventType.COUNTERS_ADDED && ((CountersAddedEvent) event).hasCounters(CounterType.MIRE)) {
             Permanent tomb = game.getPermanentOrLKIBattlefield(event.getTargetId());
             if (tomb != null) {
                 MageObjectReference cylopeanTombInstance = new MageObjectReference(tomb, game);

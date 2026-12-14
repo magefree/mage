@@ -14,6 +14,7 @@ import mage.counters.CounterType;
 import mage.filter.StaticFilters;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 
@@ -75,7 +76,13 @@ class MeliraSylvokOutcastEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        return true;
+        AddCountersEvent addEvent = (AddCountersEvent) event;
+        for (AddCountersEvent.CounterEntry entry : addEvent.getCounters()) {
+            if (CounterType.POISON.getName().equals(entry.getCounterName())) {
+                entry.setCount(0);
+            }
+        }
+        return !addEvent.hasCounters();
     }
 
     @Override
@@ -85,7 +92,8 @@ class MeliraSylvokOutcastEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        return event.getData().equals(CounterType.POISON.getName()) && event.getTargetId().equals(source.getControllerId());
+        return ((AddCountersEvent) event).hasCounters(CounterType.POISON)
+                && event.getTargetId().equals(source.getControllerId());
     }
 
 }

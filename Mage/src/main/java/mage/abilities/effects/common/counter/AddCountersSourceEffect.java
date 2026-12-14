@@ -8,6 +8,8 @@ import mage.constants.AbilityType;
 import mage.constants.Outcome;
 import mage.counters.Counter;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.util.CardUtil;
@@ -79,7 +81,8 @@ public class AddCountersSourceEffect extends OneShotEffect {
                 countersToAdd--;
             }
             newCounter.add(countersToAdd);
-            List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects");
+            GameEvent event = (GameEvent) this.getValue("replaceEvent");
+            List<UUID> appliedEffects = event == null ? null : new ArrayList<>(event.getAppliedEffects());
             card.addCounters(newCounter, source.getControllerId(), source, game, appliedEffects);
             return true;
         } else {
@@ -100,8 +103,13 @@ public class AddCountersSourceEffect extends OneShotEffect {
                         countersToAdd--;
                     }
                     newCounter.add(countersToAdd);
-                    List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects");
-                    permanent.addCounters(newCounter, source.getControllerId(), source, game, appliedEffects); // if used from a replacement effect, the basic event determines if an effect was already applied to an event
+                    GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                    if (event instanceof EntersTheBattlefieldEvent && permanent.getId().equals(event.getTargetId())) {
+                        ((EntersTheBattlefieldEvent) event).addEnteringCounters(newCounter, source.getControllerId(), source);
+                    } else {
+                        List<UUID> appliedEffects = event == null ? null : new ArrayList<>(event.getAppliedEffects());
+                        permanent.addCounters(newCounter, source.getControllerId(), source, game, appliedEffects);
+                    }
                 }
             }
         }

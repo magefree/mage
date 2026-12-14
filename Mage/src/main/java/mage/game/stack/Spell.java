@@ -19,6 +19,7 @@ import mage.game.Game;
 import mage.game.GameState;
 import mage.game.MageObjectAttribute;
 import mage.game.events.CopiedStackObjectEvent;
+import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.Token;
@@ -1100,6 +1101,11 @@ public class Spell extends StackObjectImpl implements Card {
     }
 
     @Override
+    public boolean addCounters(Counters counters, UUID playerAddingCounters, Ability source, Game game) {
+        return card.addCounters(counters, playerAddingCounters, source, game);
+    }
+
+    @Override
     public int removeCounters(String counterName, int amount, Ability source, Game game, boolean isDamage) {
         return card.removeCounters(counterName, amount, source, game, isDamage);
     }
@@ -1153,8 +1159,8 @@ public class Spell extends StackObjectImpl implements Card {
     }
 
     @Override
-    public void applyEnterWithCounters(Permanent permanent, Ability source, Game game) {
-        card.applyEnterWithCounters(permanent, source, game);
+    public void applyEnterWithCounters(Permanent permanent, Ability source, Game game, EntersTheBattlefieldEvent event) {
+        card.applyEnterWithCounters(permanent, source, game, event);
     }
 
     @Override

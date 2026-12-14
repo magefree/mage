@@ -8,6 +8,8 @@ import mage.constants.Outcome;
 import mage.counters.Counter;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.util.CardUtil;
@@ -79,6 +81,10 @@ public class AddCounterChoiceSourceEffect extends OneShotEffect {
         }
         Counter counter = counterChosen.createInstance();
 
+        GameEvent event = (GameEvent) this.getValue("replaceEvent");
+        if (event instanceof EntersTheBattlefieldEvent && permanent.getId().equals(event.getTargetId())) {
+            return ((EntersTheBattlefieldEvent) event).addEnteringCounters(counter, source.getControllerId(), source);
+        }
         return permanent.addCounters(counter, source.getControllerId(), source, game);
     }
 

@@ -13,6 +13,8 @@ import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 
 import java.util.UUID;
@@ -63,7 +65,12 @@ public final class SithLord extends CardImpl {
             if (permanent != null) {
                 int oll = OpponentsLostLifeCount.instance.calculate(game, source, this);
                 if (oll > 0) {
-                    permanent.addCounters(CounterType.P1P1.createInstance(oll), source.getControllerId(), source, game);
+                    GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                    if (event instanceof EntersTheBattlefieldEvent) {
+                        ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(oll), source.getControllerId(), source);
+                    } else {
+                        permanent.addCounters(CounterType.P1P1.createInstance(oll), source.getControllerId(), source, game);
+                    }
                 }
                 return true;
             }

@@ -13,6 +13,7 @@ import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 
 import java.util.UUID;
@@ -75,8 +76,7 @@ class ExemplarOfLightTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        return event.getData().equals(CounterType.P1P1.getName())
-                && isControlledBy(event.getPlayerId())
+        return ((CountersAddedEvent) event).hasCounters(CounterType.P1P1, getControllerId())
                 && event.getTargetId().equals(getSourceId());
     }
 

@@ -73,7 +73,7 @@ public class BecomesAttachedToCreatureSourceEffect extends ReplacementEffectImpl
             if (effect instanceof ContinuousEffect) {
                 game.addEffect((ContinuousEffect) effect, source);
             } else {
-                effect.setValue("appliedEffects", event.getAppliedEffects());
+                effect.setValue("replaceEvent", event);
                 effect.apply(game, source);
             }
         }

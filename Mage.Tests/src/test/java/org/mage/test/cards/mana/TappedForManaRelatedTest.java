@@ -44,7 +44,7 @@ public class TappedForManaRelatedTest extends CardTestPlayerBase {
 
         ManaOptions manaOptions = playerA.getAvailableManaTest(currentGame);
         Assert.assertEquals("mana variations don't fit", 1, manaOptions.size());
-        assertManaOptions("{G}{G}", manaOptions);
+        assertManaOptions("{G}", manaOptions);
 
     }
 

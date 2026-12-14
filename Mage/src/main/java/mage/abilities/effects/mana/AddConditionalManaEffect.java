@@ -26,7 +26,7 @@ public class AddConditionalManaEffect extends ManaEffect {
 
     public AddConditionalManaEffect(Mana mana, ConditionalManaBuilder manaBuilder, DynamicValue netAmount) {
         super();
-        this.mana = mana;
+        this.mana = mana.copy();
         this.manaBuilder = manaBuilder;
         this.netAmount = netAmount;
         staticText = "Add " + this.mana.toString() + ". " + manaBuilder.getRule();
@@ -72,6 +72,6 @@ public class AddConditionalManaEffect extends ManaEffect {
     }
 
     public Mana getMana() {
-        return mana;
+        return mana.copy();
     }
 }

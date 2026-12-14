@@ -7,11 +7,10 @@ import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DontUntapInControllersNextUntapStepTargetEffect;
 import mage.abilities.effects.common.TapTargetEffect;
 import mage.abilities.effects.common.continuous.BecomesFaceDownCreatureAllEffect;
-import mage.abilities.effects.common.continuous.BecomesSubtypeAllEffect;
+import mage.abilities.effects.common.continuous.BecomesFaceDownCreatureEffect;
 import mage.cards.AdventureCard;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.filter.FilterPermanent;
@@ -23,16 +22,16 @@ import mage.filter.predicate.permanent.TappedPredicate;
 import mage.filter.predicate.permanent.TokenPredicate;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
-import mage.target.Target;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCreaturePermanent;
 import mage.target.targetadjustment.XTargetsCountAdjuster;
 
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
- * @author PurpleCrowbar
+ * @author PurpleCrowbar, JayDi85
  */
 public final class IllithidHarvester extends AdventureCard {
 
@@ -94,19 +93,19 @@ class IllithidHarvesterEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Predicate<Permanent> pred = new PermanentIdPredicate(UUID.randomUUID());
-        for (Target target : source.getTargets()) {
-            for (UUID targetId : target.getTargets()) {
-                if (!game.getPermanent(targetId).isTransformable()) {
-                    pred = Predicates.or(pred, new PermanentIdPredicate(targetId));
-                }
+        List<Predicate<Permanent>> predicates = new ArrayList<>();
+        for (UUID targetId : getTargetPointer().getTargets(game, source)) {
+            Permanent permanent = game.getPermanent(targetId);
+            if (BecomesFaceDownCreatureEffect.canBeTurnedFaceDown(permanent, game)) {
+                predicates.add(new PermanentIdPredicate(targetId));
             }
         }
+        if (predicates.isEmpty()) {
+            return true;
+        }
         FilterCreaturePermanent filter = new FilterCreaturePermanent();
-        filter.add(pred);
-
-        game.addEffect(new BecomesFaceDownCreatureAllEffect(filter), source);
-        game.addEffect(new BecomesSubtypeAllEffect(Duration.WhileOnBattlefield, Arrays.asList(SubType.HORROR), filter, false), source);
+        filter.add(Predicates.or(predicates));
+        game.addEffect(new BecomesFaceDownCreatureAllEffect(filter, SubType.HORROR), source);
         return true;
     }
 }

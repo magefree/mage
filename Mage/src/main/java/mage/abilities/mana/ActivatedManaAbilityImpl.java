@@ -35,7 +35,9 @@ public abstract class ActivatedManaAbilityImpl extends ActivatedAbilityImpl impl
 
     protected ActivatedManaAbilityImpl(final ActivatedManaAbilityImpl ability) {
         super(ability);
-        this.netMana.addAll(ability.netMana);
+        for (Mana mana : ability.netMana) {
+            this.netMana.add(mana.copy());
+        }
         this.undoPossible = ability.undoPossible;
         this.poolDependant = ability.poolDependant;
     }

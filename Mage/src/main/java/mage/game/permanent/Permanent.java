@@ -210,8 +210,10 @@ public interface Permanent extends Card, Controllable {
 
     /**
      * Same arguments as regular damage method, but returns the amount of excess damage dealt instead
+     * 
+     * If you need deal damage to controller after that then call DamageWithExcessEffect.doDamageWithExcessToController insted
      *
-     * @return
+     * @return the amount of excess damage dealt to this permanent
      */
     default int damageWithExcess(int damage, Ability source, Game game) {
         return this.damageWithExcess(damage, source.getSourceId(), source, game);
@@ -219,10 +221,8 @@ public interface Permanent extends Card, Controllable {
 
     default int damageWithExcess(int damage, UUID attackerId, Ability source, Game game) {
         int lethal = getLethalDamage(attackerId, game);
-        int excess = Math.max(CardUtil.overflowDec(damage, lethal), 0);
-        int dealt = Math.min(lethal, damage);
-        this.damage(dealt, attackerId, source, game);
-        return excess;
+        int dealt = this.damage(damage, attackerId, source, game);
+        return Math.max(CardUtil.overflowDec(dealt, lethal), 0);
     }
 
     void removeAllDamage(Game game);

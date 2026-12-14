@@ -72,7 +72,7 @@ class UnleashReplacementEffect extends ReplacementEffectImpl {
                 if (!game.isSimulation()) {
                     game.informPlayers(controller.getLogName() + " unleashes " + creature.getName());
                 }
-                creature.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game, event.getAppliedEffects());
+                ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source);
             }
         }
         return false;

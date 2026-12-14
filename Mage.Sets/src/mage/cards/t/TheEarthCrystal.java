@@ -20,10 +20,10 @@ import mage.filter.FilterCard;
 import mage.filter.StaticFilters;
 import mage.filter.predicate.mageobject.ColorPredicate;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.target.common.TargetCreaturePermanentAmount;
-import mage.util.CardUtil;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -86,7 +86,7 @@ class TheEarthCrystalEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowMultiply(event.getAmount(), 2), true);
+        ((AddCountersEvent) event).multiply(CounterType.P1P1, null, 2);
         return false;
     }
 
@@ -97,7 +97,7 @@ class TheEarthCrystalEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        if (!CounterType.P1P1.getName().equals(event.getData()) || event.getAmount() < 1) {
+        if (!((AddCountersEvent) event).hasCounters(CounterType.P1P1)) {
             return false;
         }
         Permanent permanent = Optional

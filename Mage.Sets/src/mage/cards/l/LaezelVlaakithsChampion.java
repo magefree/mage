@@ -9,9 +9,9 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
-import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -60,7 +60,7 @@ class LaezelVlaakithsChampionEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowInc(event.getAmount(), 1), true);
+        ((AddCountersEvent) event).addPerCounterType(null, source.getControllerId(), 1);
         return false;
     }
 
@@ -71,7 +71,7 @@ class LaezelVlaakithsChampionEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        if (event.getAmount() <= 0 || !source.isControlledBy(event.getPlayerId())) {
+        if (!((AddCountersEvent) event).hasCounters(null, source.getControllerId())) {
             return false;
         }
         if (source.isControlledBy(event.getTargetId())) {

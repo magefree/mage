@@ -71,7 +71,11 @@ public class SimpleManaAbility extends ActivatedManaAbilityImpl {
         if (predictable) {
             return super.getNetMana(game);
         }
-        return new ArrayList<>(netMana);
+        List<Mana> netManaCopy = new ArrayList<>(netMana.size());
+        for (Mana mana : netMana) {
+            netManaCopy.add(mana.copy());
+        }
+        return netManaCopy;
     }
 
 

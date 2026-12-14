@@ -14,6 +14,8 @@ import mage.counters.CounterType;
 import mage.filter.FilterPermanent;
 import mage.filter.predicate.permanent.CounterAnyPredicate;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 
 import java.util.UUID;
@@ -77,7 +79,12 @@ class ThiefOfBloodEffect extends OneShotEffect {
         if (countersRemoved > 0) {
             Permanent sourcePermanent = game.getPermanentEntering(source.getSourceId());
             if (sourcePermanent != null) {
-                sourcePermanent.addCounters(CounterType.P1P1.createInstance(countersRemoved), source.getControllerId(), source, game);
+                GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                if (event instanceof EntersTheBattlefieldEvent) {
+                    ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(countersRemoved), source.getControllerId(), source);
+                } else {
+                    sourcePermanent.addCounters(CounterType.P1P1.createInstance(countersRemoved), source.getControllerId(), source, game);
+                }
             }
         }
         return true;

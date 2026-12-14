@@ -9,6 +9,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 
@@ -60,7 +61,7 @@ class VizierOfRemediesReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(event.getAmount() - 1, true);
+        ((AddCountersEvent) event).removePerCounterType(CounterType.M1M1, null, 1);
         return false;
     }
 
@@ -71,7 +72,7 @@ class VizierOfRemediesReplacementEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        if (event.getAmount() <= 0 || !event.getData().equals(CounterType.M1M1.getName())) {
+        if (!((AddCountersEvent) event).hasCounters(CounterType.M1M1)) {
             return false;
         }
         Permanent permanent = game.getPermanent(event.getTargetId());

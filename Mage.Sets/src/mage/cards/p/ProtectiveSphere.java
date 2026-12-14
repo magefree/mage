@@ -1,6 +1,7 @@
 
 package mage.cards.p;
 
+import mage.MageObject;
 import mage.Mana;
 import mage.ObjectColor;
 import mage.abilities.Ability;
@@ -20,7 +21,6 @@ import mage.players.Player;
 import mage.target.TargetSource;
 import mage.util.CardUtil;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -53,8 +53,7 @@ public final class ProtectiveSphere extends CardImpl {
 class ProtectiveSphereEffect extends PreventionEffectImpl {
 
     private final TargetSource target;
-    private static Mana manaUsed;
-    private static List<ObjectColor> colorsOfChosenSource = new ArrayList<>();
+    private Mana manaUsed;
 
     public ProtectiveSphereEffect() {
         super(Duration.EndOfTurn, Integer.MAX_VALUE, false, false);
@@ -67,6 +66,7 @@ class ProtectiveSphereEffect extends PreventionEffectImpl {
     private ProtectiveSphereEffect(final ProtectiveSphereEffect effect) {
         super(effect);
         this.target = effect.target.copy();
+        this.manaUsed = effect.manaUsed == null ? null : effect.manaUsed.copy();
     }
 
     @Override
@@ -79,29 +79,27 @@ class ProtectiveSphereEffect extends PreventionEffectImpl {
         super.init(source, game);
         target.withNotTarget(true);
         target.setRequired(false);
+        this.manaUsed = source.getManaCostsToPay().getUsedManaToPay();
         Player controller = game.getPlayer(source.getControllerId());
         Permanent protectiveSphere = game.getPermanent(source.getSourceId());
-        if (controller != null
-                && protectiveSphere != null) {
-            game.getState().setValue("ProtectiveSphere" 
-                    + source.getSourceId().toString(), 
-                    source.getManaCostsToPay().getUsedManaToPay()); //store the mana used to pay
-            protectiveSphere.addInfo("MANA USED", 
-                    CardUtil.addToolTipMarkTags("Last mana used for protective ability: " 
-                            + source.getManaCostsToPay().getUsedManaToPay()), game);
+        if (controller != null && protectiveSphere != null) {
+            protectiveSphere.addInfo("MANA USED",
+                    CardUtil.addToolTipMarkTags("Last mana used for protective ability: " + this.manaUsed), game);
         }
         this.target.choose(Outcome.PreventDamage, source.getControllerId(), source.getSourceId(), source, game);
     }
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        manaUsed = (Mana) game.getState().getValue("ProtectiveSphere" + source.getSourceId().toString());
-        if (super.applies(event, source, game)) {
+        if (super.applies(event, source, game) && manaUsed != null) {
             if (event.getTargetId().equals(source.getControllerId())
                     && event.getSourceId().equals(target.getFirstTarget())) {
-                colorsOfChosenSource = game.getObject(target.getFirstTarget()).getColor(game).getColors();
-                if (colorsOfChosenSource.stream().anyMatch((c) -> (manaUsed.getColor(c.getOneColoredManaSymbol()) > 0))) {
-                    return true;
+                MageObject sourceObject = game.getObject(target.getFirstTarget());
+                if (sourceObject != null) {
+                    List<ObjectColor> colorsOfChosenSource = sourceObject.getColor(game).getColors();
+                    if (colorsOfChosenSource.stream().anyMatch(c -> manaUsed.getColor(c.getOneColoredManaSymbol()) > 0)) {
+                        return true;
+                    }
                 }
             }
         }

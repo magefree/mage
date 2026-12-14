@@ -11,10 +11,10 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
 import mage.game.events.CreateTokenEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
-import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -92,7 +92,7 @@ class PrimalVigorCounterEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        event.setAmountForCounters(CardUtil.overflowMultiply(event.getAmount(), 2), true);
+        ((AddCountersEvent) event).multiply(CounterType.P1P1, null, 2);
         return false;
     }
 
@@ -103,12 +103,14 @@ class PrimalVigorCounterEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
+        if (!((AddCountersEvent) event).hasCounters(CounterType.P1P1)) {
+            return false;
+        }
         Permanent permanent = game.getPermanent(event.getTargetId());
         if (permanent == null) {
             permanent = game.getPermanentEntering(event.getTargetId());
         }
-        return permanent != null && event.getAmount() > 0 && permanent.isCreature(game)
-                && event.getData() != null && event.getData().equals(CounterType.P1P1.getName());
+        return permanent != null && permanent.isCreature(game);
     }
 
     @Override

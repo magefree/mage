@@ -78,7 +78,9 @@ class UlamogsDespoilerEffect extends OneShotEffect {
                 if (controller.chooseTarget(outcome, target, source, game)) {
                     Cards cardsToGraveyard = new CardsImpl(target.getTargets());
                     controller.moveCards(cardsToGraveyard, Zone.GRAVEYARD, source, game);
-                    return new AddCountersSourceEffect(CounterType.P1P1.createInstance(4)).apply(game, source);
+                    AddCountersSourceEffect effect = new AddCountersSourceEffect(CounterType.P1P1.createInstance(4));
+                    effect.setValue("replaceEvent", this.getValue("replaceEvent"));
+                    return effect.apply(game, source);
                 }
             }
             return true;

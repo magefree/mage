@@ -183,6 +183,14 @@ public interface MageObject extends MageItem, Serializable, Copyable<MageObject>
                 || hasSubtype(SubType.WARLOCK, game);
     }
 
+    default boolean isSeaMonster(Game game) {
+        return hasSubtype(SubType.KRAKEN, game)
+                || hasSubtype(SubType.LEVIATHAN, game)
+                || hasSubtype(SubType.OCTOPUS, game)
+                || hasSubtype(SubType.SERPENT, game)
+                || hasSubtype(SubType.WHALE, game);
+    }
+
     default boolean isCreature() {
         return isCreature(null);
     }

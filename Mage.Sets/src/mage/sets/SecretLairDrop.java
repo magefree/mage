@@ -1759,6 +1759,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Pack Rat", 1307, Rarity.RARE, mage.cards.p.PackRat.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Pack Rat", 1448, Rarity.RARE, mage.cards.p.PackRat.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Pack Rat", 35, Rarity.RARE, mage.cards.p.PackRat.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Padishah Emperor Shaddam IV", 2914, Rarity.MYTHIC, mage.cards.p.PadishahEmperorShaddamIV.class));
         cards.add(new SetCardInfo("Painful Truths", 2302, Rarity.RARE, mage.cards.p.PainfulTruths.class));
         cards.add(new SetCardInfo("Palladia-Mors", 1071, Rarity.RARE, mage.cards.p.PalladiaMors.class));
         cards.add(new SetCardInfo("Panharmonicon", 605, Rarity.RARE, mage.cards.p.Panharmonicon.class));
@@ -1912,6 +1913,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Primordial Hydra", 1330, Rarity.MYTHIC, mage.cards.p.PrimordialHydra.class));
         cards.add(new SetCardInfo("Prince of Thralls", "1549*", Rarity.MYTHIC, mage.cards.p.PrinceOfThralls.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Prince of Thralls", 1549, Rarity.MYTHIC, mage.cards.p.PrinceOfThralls.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Princess Irulan Corrino", 2919, Rarity.MYTHIC, mage.cards.p.PrincessIrulanCorrino.class));
         cards.add(new SetCardInfo("Prismatic Ending", 1868, Rarity.RARE, mage.cards.p.PrismaticEnding.class));
         cards.add(new SetCardInfo("Prismatic Omen", 1104, Rarity.RARE, mage.cards.p.PrismaticOmen.class));
         cards.add(new SetCardInfo("Prismatic Vista", 2699, Rarity.RARE, mage.cards.p.PrismaticVista.class));
@@ -2196,6 +2198,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Shadowheart, Dark Justiciar", 2483, Rarity.RARE, mage.cards.s.ShadowheartDarkJusticiar.class));
         cards.add(new SetCardInfo("Shadowspear", 1505, Rarity.RARE, mage.cards.s.Shadowspear.class));
         cards.add(new SetCardInfo("Shadrix Silverquill", 2130, Rarity.MYTHIC, mage.cards.s.ShadrixSilverquill.class));
+        cards.add(new SetCardInfo("Shai-Hulud", 2920, Rarity.MYTHIC, mage.cards.s.ShaiHulud.class));
         cards.add(new SetCardInfo("Shalai, Voice of Plenty", 244, Rarity.RARE, mage.cards.s.ShalaiVoiceOfPlenty.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Shalai, Voice of Plenty", 2433, Rarity.RARE, mage.cards.s.ShalaiVoiceOfPlenty.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Shaman of the Pack", 789, Rarity.RARE, mage.cards.s.ShamanOfThePack.class));

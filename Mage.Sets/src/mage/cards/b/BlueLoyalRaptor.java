@@ -89,8 +89,7 @@ class BlueLoyalRaptorEffect extends ReplacementEffectImpl {
         }
         Set<String> counterTypes = sourcePermanent.getCounters(game).keySet();
         for (String counterType : counterTypes) {
-            targetPermanent.addCounters(
-                    CounterType.findByName(counterType).createInstance(), source.getControllerId(), source, game);
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.findByName(counterType).createInstance(), source.getControllerId(), source);
         }
         return false;
     }

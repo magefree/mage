@@ -27,6 +27,7 @@ import mage.filter.predicate.Predicates;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.filter.predicate.permanent.TokenPredicate;
 import mage.game.Game;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
@@ -141,7 +142,7 @@ class BlasterCombatDJReplacementEffect extends ReplacementEffectImpl {
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         Permanent permanent = ((EntersTheBattlefieldEvent) event).getTarget();
         if (permanent != null) {
-            permanent.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game, event.getAppliedEffects());
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source);
         }
         return false;
     }
@@ -170,9 +171,7 @@ class BlasterCombatDJTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        return event.getData().equals(CounterType.P1P1.getName())
-                && event.getAmount() > 0
-                && isControlledBy(event.getPlayerId())
+        return ((CountersAddedEvent) event).hasCounters(CounterType.P1P1, getControllerId())
                 && event.getTargetId().equals(getSourceId());
     }
 }

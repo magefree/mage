@@ -81,7 +81,7 @@ class AddCounterSourceReplacementEffect extends ReplacementEffectImpl {
         if (creature == null) {
             return false;
         }
-        creature.addCounters(counter.copy(), source.getControllerId(), source, game, event.getAppliedEffects());
+        ((EntersTheBattlefieldEvent) event).addEnteringCounters(counter.copy(), source.getControllerId(), source);
         discard();
         return false;
     }

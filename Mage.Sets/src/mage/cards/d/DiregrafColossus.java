@@ -17,6 +17,8 @@ import mage.counters.CounterType;
 import mage.filter.FilterCard;
 import mage.filter.FilterSpell;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.ZombieToken;
 import mage.players.Player;
@@ -83,7 +85,12 @@ class DiregrafColossusEffect extends OneShotEffect {
             int amount = 0;
             amount += player.getGraveyard().count(filter, game);
             if (amount > 0) {
-                permanent.addCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source, game);
+                GameEvent event = (GameEvent) this.getValue("replaceEvent");
+                if (event instanceof EntersTheBattlefieldEvent) {
+                    ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source);
+                } else {
+                    permanent.addCounters(CounterType.P1P1.createInstance(amount), source.getControllerId(), source, game);
+                }
             }
             return true;
         }

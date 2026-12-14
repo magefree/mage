@@ -18,6 +18,8 @@ import mage.cards.CardSetInfo;
 import mage.counters.AbilityCounter;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetCard;
@@ -125,7 +127,7 @@ class IndominusRexAlphaCountersEffect extends OneShotEffect {
         game.processAction();
 
         // the basic event is the EntersBattlefieldEvent, so use already applied replacement effects from that event
-        List<UUID> appliedEffects = (ArrayList<UUID>) this.getValue("appliedEffects");
+        GameEvent event = (GameEvent) this.getValue("replaceEvent");
 
         ArrayList<Ability> abilitiesToAdd = new ArrayList<>();
 
@@ -155,7 +157,11 @@ class IndominusRexAlphaCountersEffect extends OneShotEffect {
         }
 
         for (Ability abilityToCopy : abilitiesToAdd) {
-            permanent.addCounters(new AbilityCounter(abilityToCopy, 1), source.getControllerId(), source, game, appliedEffects);
+            if (event instanceof EntersTheBattlefieldEvent) {
+                ((EntersTheBattlefieldEvent) event).addEnteringCounters(new AbilityCounter(abilityToCopy, 1), source.getControllerId(), source);
+            } else {
+                permanent.addCounters(new AbilityCounter(abilityToCopy, 1), source.getControllerId(), source, game);
+            }
         }
         return !abilitiesToAdd.isEmpty();
     }

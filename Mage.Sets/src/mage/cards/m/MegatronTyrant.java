@@ -10,6 +10,7 @@ import mage.abilities.common.delayed.ReflexiveTriggeredAbility;
 import mage.abilities.dynamicvalue.common.OpponentsLostLifeCount;
 import mage.abilities.effects.ContinuousRuleModifyingEffectImpl;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.DamageWithExcessEffect;
 import mage.abilities.effects.common.TransformSourceEffect;
 import mage.abilities.effects.mana.DynamicManaEffect;
 import mage.abilities.hint.StaticHint;
@@ -200,15 +201,10 @@ class MegatronDestructiveForceReflexiveEffect extends OneShotEffect {
         if (permanent == null) {
             return false;
         }
-        int excess = permanent.damageWithExcess(value, source, game);
-        if (excess < 1) {
-            return true;
+        int excess = DamageWithExcessEffect.doDamageWithExcessToController(permanent, value, source, game);
+        if (excess > 0) {
+            new TransformSourceEffect().apply(game, source);
         }
-        Player player = game.getPlayer(permanent.getControllerId());
-        if (player != null) {
-            player.damage(excess, source, game);
-        }
-        new TransformSourceEffect().apply(game, source);
         return true;
     }
 }

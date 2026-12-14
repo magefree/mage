@@ -36,7 +36,9 @@ public abstract class TriggeredManaAbility extends TriggeredAbilityImpl implemen
 
     protected TriggeredManaAbility(final TriggeredManaAbility ability) {
         super(ability);
-        this.netMana.addAll(ability.netMana);
+        for (Mana mana : ability.netMana) {
+            this.netMana.add(mana.copy());
+        }
         this.poolDependant = ability.poolDependant;
     }
 
@@ -58,7 +60,11 @@ public abstract class TriggeredManaAbility extends TriggeredAbilityImpl implemen
             }
             return netMana;
         }
-        return new ArrayList<>(netMana);
+        List<Mana> netManaCopy = new ArrayList<>(netMana.size());
+        for (Mana mana : netMana) {
+            netManaCopy.add(mana.copy());
+        }
+        return netManaCopy;
     }
 
     @Override

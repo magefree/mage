@@ -14,6 +14,8 @@ import mage.constants.SubType;
 import mage.counters.Counter;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.events.EntersTheBattlefieldEvent;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 
@@ -101,8 +103,17 @@ class GrimdancerEffect extends OneShotEffect {
                 counter2 = CounterType.LIFELINK.createInstance();
                 break;
         }
-        permanent.addCounters(counter1, source.getControllerId(), source, game);
-        permanent.addCounters(counter2, source.getControllerId(), source, game);
+        GameEvent event = (GameEvent) this.getValue("replaceEvent");
+        if (event instanceof EntersTheBattlefieldEvent) {
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(counter1, source.getControllerId(), source);
+        } else {
+            permanent.addCounters(counter1, source.getControllerId(), source, game);
+        }
+        if (event instanceof EntersTheBattlefieldEvent) {
+            ((EntersTheBattlefieldEvent) event).addEnteringCounters(counter2, source.getControllerId(), source);
+        } else {
+            permanent.addCounters(counter2, source.getControllerId(), source, game);
+        }
         return true;
     }
 }

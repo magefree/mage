@@ -716,6 +716,14 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     }
 
     @Override
+    public boolean turnFaceDown(Ability source, Game game, UUID playerId) {
+        if (!BecomesFaceDownCreatureEffect.canBeTurnedFaceDown(this, game)) {
+            return false;
+        }
+        return super.turnFaceDown(source, game, playerId);
+    }
+
+    @Override
     public boolean isFlipped() {
         return flipped;
     }
@@ -1210,7 +1218,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
             return 0;
         }
         DamageEvent event = new DamagePermanentEvent(objectId, attackerId, controllerId, damageAmount, preventable, combat);
-        event.setAppliedEffects(appliedEffects);
+        event.addAppliedEffects(appliedEffects);
         // Even if no damage was dealt, some watchers would need a reset next time actions are processed.
         // For instance PhantomPreventionWatcher used by the [[Phantom Wurm]] type of replacement effect.
         game.getState().addBatchDamageCouldHaveBeenFired(combat, game);
@@ -1391,7 +1399,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
                 lethal = toughness.getValue();
             }
             lethal = Math.max(lethal - this.damage, 0);
-            Card attacker = game.getPermanent(attackerId);
+            Card attacker = game.getPermanentOrLKIBattlefield(attackerId);
             if (attacker == null) {
                 attacker = game.getCard(attackerId);
             }
@@ -1449,7 +1457,9 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
         // 616.1a
         // If any of the replacement and/or prevention effects are self-replacement effects (see rule 614.15),
         // one of them must be chosen. If not, proceed to rule 616.1b.
-        if (game.replaceEvent(new EntersTheBattlefieldEvent(this, source, getControllerId(), fromZone, EnterEventType.SELF))) {
+        EntersTheBattlefieldEvent selfEvent = new EntersTheBattlefieldEvent(this, source, getControllerId(), fromZone, EnterEventType.SELF);
+        this.applyEnterWithCounters(this, source, game, selfEvent);
+        if (game.replaceEvent(selfEvent)) {
             return false;
         }
 
@@ -1467,6 +1477,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
         // 616.1d
         // Any of the applicable replacement and/or prevention effects may be chosen.
         EntersTheBattlefieldEvent event = new EntersTheBattlefieldEvent(this, source, getControllerId(), fromZone);
+        event.addEnteringCountersFrom(selfEvent);
         if (game.replaceEvent(event)) {
             return false;
         }
@@ -1485,7 +1496,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
                 countersToAdd = loyalty;
             }
             if (countersToAdd > 0) {
-                this.addCounters(CounterType.LOYALTY.createInstance(countersToAdd), source, game);
+                event.addEnteringCounters(CounterType.LOYALTY.createInstance(countersToAdd), getControllerId(), source);
             }
         }
         if (this.isBattle(game)) {
@@ -1496,8 +1507,11 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
                 defense = this.getStartingDefense();
             }
             if (defense > 0) {
-                this.addCounters(CounterType.DEFENSE.createInstance(defense), source, game);
+                event.addEnteringCounters(CounterType.DEFENSE.createInstance(defense), getControllerId(), source);
             }
+        }
+        this.applyEnteringCounters(event, game);
+        if (this.isBattle(game)) {
             this.chooseProtector(game, source);
         }
         if (!fireEvent) {
