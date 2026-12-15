@@ -124,19 +124,35 @@ class NashiMoonSagesScionWatcher extends Watcher {
             morMap.values().removeIf(Set::isEmpty);
             return;
         }
-        if (event.getType() != GameEvent.EventType.SPELL_CAST || event.getApprovingObject() == null) {
+        if (event.getApprovingObject() == null) {
             return;
         }
-        Spell spell = game.getSpell(event.getTargetId());
-        if (spell == null) {
+        Card card;
+        int zcc;
+        if (event.getType() == GameEvent.EventType.SPELL_CAST) {
+            Spell spell = game.getSpell(event.getTargetId());
+            if (spell == null) {
+                return;
+            }
+            card = spell.getMainCard();
+            zcc = spell.getZoneChangeCounter(game);
+        } else if (event.getType() == GameEvent.EventType.LAND_PLAYED) {
+            Card land = game.getCard(event.getTargetId());
+            if (land == null) {
+                return;
+            }
+            card = land.getMainCard();
+            zcc = card.getZoneChangeCounter(game);
+        } else {
             return;
         }
+        // The card has moved once since it was exiled: onto the stack or the battlefield.
         morMap.getOrDefault(
                 event.getApprovingObject().getApprovingMageObjectReference(), Collections.emptySet()
         ).removeIf(set -> set
                 .stream()
-                .anyMatch(mor -> mor.getSourceId().equals(spell.getMainCard().getId())
-                        && mor.getZoneChangeCounter() + 1 == spell.getZoneChangeCounter(game)));
+                .anyMatch(mor -> mor.getSourceId().equals(card.getId())
+                        && mor.getZoneChangeCounter() + 1 == zcc));
     }
 
     @Override

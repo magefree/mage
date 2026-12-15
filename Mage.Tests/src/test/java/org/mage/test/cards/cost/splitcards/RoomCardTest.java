@@ -222,8 +222,7 @@ public class RoomCardTest extends CardTestPlayerBase {
         assertSubtype(bottomlessPool, SubType.ROOM);
     }
 
-    // Locker room is cast. It enters, and gives a coastal piracy effect that
-    // triggers on damage.
+    // Two creatures deal combat damage to the same player.
     @Test
     public void testLockerRoomCombatDamageTrigger() {
         skipInitShuffling();
@@ -234,8 +233,8 @@ public class RoomCardTest extends CardTestPlayerBase {
         addCard(Zone.HAND, playerA, bottomlessPoolLockerRoom);
         addCard(Zone.BATTLEFIELD, playerA, "Island", 5);
 
-        // Cards to be drawn
-        addCard(Zone.LIBRARY, playerA, "Plains", 2); // Expected cards to be drawn
+        // Two, so a second trigger would draw a second card.
+        addCard(Zone.LIBRARY, playerA, "Plains", 2);
 
         // 2 attackers
         addCard(Zone.BATTLEFIELD, playerA, "Memnite", 2);
@@ -243,11 +242,9 @@ public class RoomCardTest extends CardTestPlayerBase {
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, lockerRoom);
         attack(1, playerA, "Memnite");
         attack(1, playerA, "Memnite");
-        // After combat damage, Memnites dealt combat damage to playerB (1 damage * 2).
-        // 2 Locker Room triggers should go on the stack.
-        checkStackSize("Locker Room trigger must be on the stack", 1, PhaseStep.COMBAT_DAMAGE, playerA, 2);
+        checkStackSize("Locker Room trigger must be on the stack", 1, PhaseStep.COMBAT_DAMAGE, playerA, 1);
         checkStackObject("Locker Room trigger must be correct", 1, PhaseStep.COMBAT_DAMAGE, playerA,
-                "Whenever a creature you control deals combat damage to an opponent, draw a card.", 2);
+                "Whenever one or more creatures you control deal combat damage to a player, draw a card.", 1);
 
         // Stop at the end of the combat phase to check triggers.
         setStopAt(1, PhaseStep.END_COMBAT);
@@ -263,8 +260,7 @@ public class RoomCardTest extends CardTestPlayerBase {
         setStrictChooseMode(true);
         execute(); // Resolve the Locker Room trigger.
 
-        // PlayerA should have drawn two plains cards
-        assertHandCount(playerA, "Plains", 2);
+        assertHandCount(playerA, "Plains", 1);
     }
 
     @Test

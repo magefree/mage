@@ -66,6 +66,7 @@ class DesecrationDemonEffect extends OneShotEffect {
         Player controller = game.getPlayer(source.getControllerId());
         Permanent descrationDemon = game.getPermanent(source.getSourceId());
         if (controller != null && descrationDemon != null) {
+            boolean sacrificed = false;
             for (UUID opponentId: game.getOpponents(controller.getId())) {
                 Player opponent = game.getPlayer(opponentId);
                 if (opponent != null) {
@@ -80,13 +81,17 @@ class DesecrationDemonEffect extends OneShotEffect {
                             Permanent permanent = game.getPermanent(target.getFirstTarget());
                             if (permanent != null) {
                                 permanent.sacrifice(source, game);
-                                game.informPlayers(opponent.getLogName() + " sacrifices " + permanent.getLogName() + " to tap " + descrationDemon.getLogName() + ". A +1/+1 counter was put on it");
-                                descrationDemon.tap(source, game);
-                                descrationDemon.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game);
+                                game.informPlayers(opponent.getLogName() + " sacrifices " + permanent.getLogName() + " to tap " + descrationDemon.getLogName());
+                                sacrificed = true;
                             }
                         }
                     }
                 }
+            }
+            // Per the ruling, it gets at most one counter however many players sacrifice.
+            if (sacrificed) {
+                descrationDemon.tap(source, game);
+                descrationDemon.addCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source, game);
             }
             return true;
         }
