@@ -46,7 +46,8 @@ public final class EzioAuditoreDaFirenze extends CardImpl {
         this.addAbility(new MenaceAbility(false));
 
         // Assassin spells you cast have freerunning {B}{B}.
-        this.addAbility(new SimpleStaticAbility(Zone.BATTLEFIELD, new GainAbilityControlledSpellsEffect(new FreerunningAbility("{B}{B}"), filter)));
+        this.addAbility(new SimpleStaticAbility(Zone.BATTLEFIELD, new GainAbilityControlledSpellsEffect(new FreerunningAbility("{B}{B}"), filter)),
+                FreerunningAbility.createWatcher());
         // Whenever Ezio deals combat damage to a player, you may pay {W}{U}{B}{R}{G} if that player has 10 or less life. When you do, that player loses the game.
         this.addAbility(
                 new DealsCombatDamageToAPlayerTriggeredAbility(

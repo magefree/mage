@@ -32,6 +32,10 @@ import java.util.UUID;
  */
 public class CastFromGraveyardOnceDuringEachOfYourTurnAbility extends SimpleStaticAbility {
 
+    public static Watcher createWatcher() {
+        return new CastFromGraveyardOnceWatcher();
+    }
+
     public CastFromGraveyardOnceDuringEachOfYourTurnAbility(FilterCard filter) {
         this(filter, (Cost) null);
     }

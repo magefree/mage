@@ -45,7 +45,7 @@ public final class DannyPink extends CardImpl {
                         new DannyPinkTriggeredAbility(), 
                         Duration.WhileOnBattlefield,
                         StaticFilters.FILTER_PERMANENT_CREATURES
-        )));
+        )), new CountersAddedFirstTimeWatcher());
 
     }
 
@@ -64,7 +64,6 @@ class DannyPinkTriggeredAbility extends TriggeredAbilityImpl {
     DannyPinkTriggeredAbility() {
         super(Zone.BATTLEFIELD, new DrawCardSourceControllerEffect(1), false);
         this.setTriggerPhrase("Whenever one or more counters are put on this creature for the first time each turn, ");
-        this.addWatcher(new CountersAddedFirstTimeWatcher());
     }
     
     private DannyPinkTriggeredAbility(final DannyPinkTriggeredAbility ability) {

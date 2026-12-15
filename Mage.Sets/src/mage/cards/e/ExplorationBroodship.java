@@ -48,7 +48,8 @@ public final class ExplorationBroodship extends CardImpl {
                 .withLevelAbility(new CastFromGraveyardOnceDuringEachOfYourTurnAbility(
                         filter, new SacrificeTargetCost(StaticFilters.FILTER_LAND).setText("sacrificing a land")
                 ))
-                .withPT(4, 4));
+                .withPT(4, 4),
+                CastFromGraveyardOnceDuringEachOfYourTurnAbility.createWatcher());
     }
 
     private ExplorationBroodship(final ExplorationBroodship card) {

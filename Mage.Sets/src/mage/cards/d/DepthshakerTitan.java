@@ -76,7 +76,7 @@ public final class DepthshakerTitan extends CardImpl {
                 HasteAbility.getInstance(), Duration.WhileOnBattlefield,
                 StaticFilters.FILTER_PERMANENT_ARTIFACT_CREATURE
         ).setText(", and haste"));
-        this.addAbility(ability);
+        this.addAbility(ability, MeleeAbility.createWatcher());
     }
 
     private DepthshakerTitan(final DepthshakerTitan card) {
