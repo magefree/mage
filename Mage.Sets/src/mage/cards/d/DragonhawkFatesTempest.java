@@ -118,7 +118,7 @@ class DragonhawkFatesTempestDamageEffect extends OneShotEffect {
         }
         for (UUID playerId : game.getOpponents(source.getControllerId())) {
             player = game.getPlayer(playerId);
-            if (playerId == null) {
+            if (player == null) {
                 continue;
             }
             player.damage(count * 2, source.getSourceId(), source, game);

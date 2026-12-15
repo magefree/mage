@@ -71,6 +71,9 @@ class ViviensGrizzlyEffect extends OneShotEffect {
             return false;
         }
         Card card = player.getLibrary().getFromTop(game);
+        if (card == null) {
+            return false;
+        }
         Cards cards = new CardsImpl(card);
         player.lookAtCards(source, null, cards, game);
         if ((!card.isPlaneswalker(game) && !card.isCreature(game))

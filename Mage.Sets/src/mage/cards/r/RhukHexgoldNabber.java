@@ -97,6 +97,7 @@ class RhukHexgoldNabberTriggeredAbility extends TriggeredAbilityImpl {
                 break;
             case ATTACKER_DECLARED:
                 permanent = game.getPermanent(event.getSourceId());
+                break;
             default:
                 return false;
         }
