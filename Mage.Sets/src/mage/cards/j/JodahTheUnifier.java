@@ -103,7 +103,10 @@ class JodahTheUnifierEffect extends OneShotEffect {
             controller.moveCards(card, Zone.EXILED, source, game);
             game.processAction();
             if (card.isLegendary(game) && !card.isLand(game) && card.getManaValue() < manaValue) {
-                CardUtil.castSpellWithAttributesForFree(controller, source, game, card);
+                if (!CardUtil.castSpellWithAttributesForFree(controller, source, game, card)) {
+                    // Per the ruling, a card you don't cast stays in exile.
+                    exiledCards.remove(card);
+                }
                 break;
             }
         }

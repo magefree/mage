@@ -108,9 +108,7 @@ class YotiaDeclaresWarEffect extends OneShotEffect {
                 .map(game::getPermanent)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
-        if (permanents.isEmpty()) {
-            return false;
-        }
+        // Per the ruling, tapping no artifacts still triggers the reflexive ability, for 0 damage.
         for (Permanent permanent:permanents){
             permanent.tap(source, game);
         }

@@ -22,7 +22,6 @@ import mage.constants.TargetController;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.command.emblems.ChandraTorchOfDefianceEmblem;
-import mage.players.Library;
 import mage.players.Player;
 import mage.target.common.TargetCreaturePermanent;
 import mage.util.CardUtil;
@@ -85,25 +84,25 @@ class ChandraTorchOfDefianceEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
         MageObject sourceObject = source.getSourceObject(game);
-        if (controller != null && sourceObject != null && controller.getLibrary().hasCards()) {
-            Library library = controller.getLibrary();
-            Card card = library.getFromTop(game);
-            if (card != null) {
-                boolean cardWasCast = false;
-                controller.moveCardsToExile(card, source, game, true, source.getSourceId(), sourceObject.getIdName());
-                if (!card.getManaCost().isEmpty()
-                        || !card.isLand(game)) {
-                    if (controller.chooseUse(Outcome.Benefit, "Cast " + card.getName() + "? (You still pay the costs)", source, game)
-                            && (game.getState().getZone(card.getId()) == Zone.EXILED)) { // card must be in the exile zone
-                        cardWasCast = CardUtil.castSingle(controller, source, game, card, false);
-                    }
-                }
-                if (!cardWasCast) {
-                    new DamagePlayersEffect(Outcome.Damage, StaticValue.get(2), TargetController.OPPONENT).apply(game, source);
+        if (controller == null || sourceObject == null) {
+            return false;
+        }
+        Card card = controller.getLibrary().getFromTop(game);
+        boolean cardWasCast = false;
+        if (card != null) {
+            controller.moveCardsToExile(card, source, game, true, source.getSourceId(), sourceObject.getIdName());
+            if (!card.getManaCost().isEmpty()
+                    || !card.isLand(game)) {
+                if (controller.chooseUse(Outcome.Benefit, "Cast " + card.getName() + "? (You still pay the costs)", source, game)
+                        && (game.getState().getZone(card.getId()) == Zone.EXILED)) { // card must be in the exile zone
+                    cardWasCast = CardUtil.castSingle(controller, source, game, card, false);
                 }
             }
-            return true;
         }
-        return false;
+        // An empty library means no card was cast, so the damage still happens.
+        if (!cardWasCast) {
+            new DamagePlayersEffect(Outcome.Damage, StaticValue.get(2), TargetController.OPPONENT).apply(game, source);
+        }
+        return true;
     }
 }

@@ -85,6 +85,7 @@ class AngelOfGraceReplacementEffect extends ReplacementEffectImpl {
         if (event.getPlayerId().equals(source.getControllerId())) {
             Player controller = game.getPlayer(source.getControllerId());
             if (controller != null
+                    && controller.getLife() > 0
                     && (controller.getLife() - event.getAmount()) < 1) {
                 event.setAmount(controller.getLife() - 1);
             }

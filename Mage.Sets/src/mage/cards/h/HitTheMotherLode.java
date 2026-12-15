@@ -62,12 +62,11 @@ class HitTheMotherLodeEffect extends OneShotEffect {
         }
 
         Card card = DiscoverEffect.doDiscover(controller, 10, game, source);
-        int value = card == null ? 0 : card.getManaValue();
-        if (value >= 10) {
+        if (card == null || card.getManaValue() >= 10) {
             return false;
         }
 
-        return new CreateTokenEffect(new TreasureToken(), 10 - value, true)
+        return new CreateTokenEffect(new TreasureToken(), 10 - card.getManaValue(), true)
                 .apply(game, source);
     }
 

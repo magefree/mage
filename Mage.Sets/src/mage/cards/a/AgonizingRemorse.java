@@ -69,10 +69,13 @@ class AgonizingRemorseEffect extends OneShotEffect {
         opponent.revealCards(source, opponent.getHand(), game);
         TargetCard target;
         Cards cards;
-        if (controller.chooseUse(outcome, "Exile a card from hand or graveyard?", 
-                null, "Hand", "Graveyard", source, game)) {
-            target = new TargetCard(Zone.HAND, new FilterNonlandCard("nonland card in " 
-                    + opponent.getName() + "'s hand"));
+        FilterCard handFilter = new FilterNonlandCard("nonland card in " + opponent.getName() + "'s hand");
+        // Only ask for a zone when both hold a card that can be chosen.
+        boolean handHasCard = opponent.getHand().count(handFilter, game) > 0;
+        boolean graveyardHasCard = !opponent.getGraveyard().isEmpty();
+        if (handHasCard && (!graveyardHasCard || controller.chooseUse(outcome, "Exile a card from hand or graveyard?",
+                null, "Hand", "Graveyard", source, game))) {
+            target = new TargetCard(Zone.HAND, handFilter);
             target.withNotTarget(true);
             cards = opponent.getHand();
         } else {

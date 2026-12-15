@@ -18,7 +18,9 @@ import mage.players.Player;
 import mage.target.common.TargetCardInLibrary;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -72,6 +74,8 @@ class BorderlandExplorerEffect extends OneShotEffect {
         if (controller != null && sourceObject != null) {
             // Store for each player the lands to reveal, that's important because all reveals shall happen at the same time
             Map<UUID, Cards> cardsToReveal = new HashMap<>();
+            // a player who searched shuffles even if they found nothing
+            Set<UUID> searchedPlayers = new HashSet<>();
             Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
                     game, source, TargetController.ANY, 0, 1, false, null
             );
@@ -84,6 +88,7 @@ class BorderlandExplorerEffect extends OneShotEffect {
                     if (cardsPlayer != null && !cardsPlayer.isEmpty()) {
                         TargetCardInLibrary target = new TargetCardInLibrary(0, 1, StaticFilters.FILTER_CARD_BASIC_LAND);
                         if (player.searchLibrary(target, source, game)) {
+                            searchedPlayers.add(playerId);
                             if (!target.getTargets().isEmpty()) {
                                 Cards cards = new CardsImpl(target.getTargets());
                                 cards.addAll(target.getTargets());
@@ -105,9 +110,11 @@ class BorderlandExplorerEffect extends OneShotEffect {
                             if (card != null && !cards.isEmpty()) {
                                 player.revealCards(sourceObject.getIdName() + " (" + player.getName() + ')', cards, game);
                                 player.moveCards(card, Zone.HAND, source, game);
-                                player.shuffleLibrary(source, game);
                             }
                         }
+                    }
+                    if (searchedPlayers.contains(playerId)) {
+                        player.shuffleLibrary(source, game);
                     }
                 }
             }
