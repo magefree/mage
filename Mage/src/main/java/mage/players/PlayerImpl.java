@@ -5459,33 +5459,36 @@ public abstract class PlayerImpl implements Player, Serializable {
                         .filter(Objects::nonNull)
                         .forEach(c -> c.moveToExile(exileId, exileName, source, game));
             if (!game.isSimulation()) {
-                if (card instanceof PermanentCard) {
+                Card cardToMove = card;
+                if (cardToMove instanceof PermanentCard) {
                     // in case it's face down or name was changed by copying from other permanent
-                    Card basicCard = game.getCard(card.getId());
+                    Card basicCard = game.getCard(cardToMove.getMainCard().getId());
                     if (basicCard != null) {
-                        card = basicCard;
+                        cardToMove = basicCard;
                     }
-                } else if (card instanceof Spell) {
-                    final Spell spell = (Spell) card;
+                } else if (cardToMove instanceof Spell) {
+                    final Spell spell = (Spell) cardToMove;
                     if (spell.isCopy()) {
                         // copied spell, only remove from stack
                         game.getStack().remove(spell, game);
+                    } else {
+                        cardToMove = spell.getMainCard();
                     }
                 }
-                if (Zone.EXILED.equals(game.getState().getZone(card.getId()))) { // only if target zone was not replaced
+                if (Zone.EXILED.equals(game.getState().getZone(cardToMove.getId()))) { // only if target zone was not replaced
                     String visibleName;
-                    if (withName && !(card instanceof PermanentToken)) {
+                    if (withName && !(cardToMove instanceof PermanentToken)) {
                         // warning, withName param used to forced name show of the face down card (see 708.9.)
-                        if (card.getName().isEmpty()) {
+                        if (cardToMove.getName().isEmpty()) {
                             throw new IllegalStateException("Wrong code usage: method must find real card name, but found nothing", new Throwable());
                         }
-                        visibleName = card.getLogName() + (card.isCopy() ? " (Copy)" : "");
+                        visibleName = cardToMove.getLogName() + (cardToMove.isCopy() ? " (Copy)" : "");
                     } else {
-                        visibleName = "a " + GameLog.getNeutralObjectIdName(EmptyNames.FACE_DOWN_CARD.getObjectName(), card.getId());
+                        visibleName = "a " + GameLog.getNeutralObjectIdName(EmptyNames.FACE_DOWN_CARD.getObjectName(), cardToMove.getId());
                     }
                     game.informPlayers(this.getLogName() + " moves " + visibleName
                             + (fromZone != null ? " from " + fromZone.toString().toLowerCase(Locale.ENGLISH) : "")
-                            + " to the exile zone" + CardUtil.getSourceLogName(game, source, card.getId()));
+                            + " to the exile zone" + CardUtil.getSourceLogName(game, source, cardToMove.getId()));
                 }
 
             }
