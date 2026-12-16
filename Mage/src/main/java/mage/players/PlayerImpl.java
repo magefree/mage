@@ -1368,6 +1368,11 @@ public abstract class PlayerImpl implements Player, Serializable {
                         spellAbility.clearManaCostsToPay();
                         spellAbility.addCost(alternateItem.getManaCosts().copy());
                     }
+
+                    // 118.9a Only one alternative cost can be applied to any one spell as it's being cast.
+                    // The controller of the spell announces their intentions to pay that cost as described in rule 601.2b.
+                    allowedIdentifiers = Collections.emptySet();
+
                     spellAbility.clearCosts();
                     spellAbility.addCost(alternateItem.getCosts());
                 }

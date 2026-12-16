@@ -8,6 +8,10 @@ import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
 /**
+ * 118.9a
+ * Only one alternative cost can be applied to any one spell as it's being cast. The controller
+ * of the spell announces their intentions to pay that cost as described in rule 601.2b.
+ * <p>
  * 118.9b
  * Alternative costs are generally optional. An effect that allows you to cast a spell may
  * require a certain alternative cost to be paid.
@@ -276,5 +280,138 @@ public class AlternativeCostRuleTest extends CardTestPlayerBase {
         assertPermanentCount(playerA, "Grizzly Bears", 1);
         assertLife(playerA, 1);
         assertTappedCount("Forest", true, 2);
+    }
+
+    @Test
+    public void test_AlternativeCostFromEffect_CannotCombineWithControllerAlternativeCost_FistOfSunsAndGlimpseTheCosmos() {
+        // Fist of Suns ruling:
+        // Fist of Suns's ability is an alternative cost to cast a spell. You can't combine this with other
+        // alternative costs, such as flashback. You can pay additional costs, such as kicker, in addition
+        // to this alternative cost.
+        // (2004-12-01)
+        removeAllCardsFromLibrary(playerA);
+        skipInitShuffling();
+
+        // You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast.
+        addCard(Zone.BATTLEFIELD, playerA, "Fist of Suns");
+        // Look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.
+        // As long as you control a Giant, you may cast Glimpse the Cosmos from your graveyard by paying {U} rather than paying its mana cost.
+        // If you cast Glimpse the Cosmos this way and it would be put into your graveyard, exile it instead.
+        addCard(Zone.GRAVEYARD, playerA, "Glimpse the Cosmos"); // {1}{U}
+        //
+        addCard(Zone.BATTLEFIELD, playerA, "Hill Giant"); // Creature -- Giant 3/3
+        addCard(Zone.LIBRARY, playerA, "Grizzly Bears", 1);
+        addCard(Zone.HAND, playerA, "Alpha Tyrranax"); // {4}{G}{G}, 6/5
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 1);
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 1);
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 1);
+
+        // Casting Glimpse the Cosmos from graveyard uses its {U} alternative cost; Fist of Suns must not be offered
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Glimpse the Cosmos");
+        addTarget(playerA, "Grizzly Bears");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        // Casting Alpha Tyrranax from hand has no other alternative cost, so Fist of Suns is offered and used
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Alpha Tyrranax");
+        setChoice(playerA, "Cast with alternative cost: {W}{U}{B}{R}{G}");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertExileCount(playerA, "Glimpse the Cosmos", 1);
+        assertHandCount(playerA, "Grizzly Bears", 1);
+        assertPermanentCount(playerA, "Alpha Tyrranax", 1);
+        assertTappedCount("Island", true, 2);
+    }
+
+    @Test
+    public void test_AlternativeCostFromEffect_CannotCombineWithCardAlternativeCost_AirbendAndEvoke() {
+        // Airbending Lesson ruling:
+        // Since you are using an alternative cost to cast a spell from exile this way, you can't pay any other
+        // alternative costs. You can, however, pay additional costs, such as kicker costs. If the card has any
+        // mandatory additional costs, you must pay those.
+        // (2025-10-02)
+        removeAllCardsFromLibrary(playerA);
+        skipInitShuffling();
+
+        // Airbend target nonland permanent. (Exile it. While it's exiled, its owner may cast it for {2} rather than its mana cost.)
+        // Draw a card.
+        addCard(Zone.HAND, playerA, "Airbending Lesson"); // {2}{W}
+        // When this creature enters, draw two cards.
+        // Evoke {2}{U} (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters.)
+        addCard(Zone.BATTLEFIELD, playerA, "Mulldrifter"); // {4}{U}, 2/2
+        // When this creature leaves the battlefield, create a 4/4 green Elemental creature token.
+        // Evoke {4}{G} (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters.)
+        addCard(Zone.HAND, playerA, "Walker of the Grove"); // {6}{G}{G}, 7/7
+        addCard(Zone.LIBRARY, playerA, "Grizzly Bears", 3);
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3);
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 3); // enough for Evoke {2}{U} if it were illegally offered
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 5); // enough for Evoke {4}{G}, not printed {6}{G}{G}
+
+        // Exile Mulldrifter via Airbending Lesson
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Airbending Lesson", "Mulldrifter");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        checkExileCount("Mulldrifter in exile", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Mulldrifter", 1);
+
+        // Casting airbent Mulldrifter from exile for {2} must not offer Evoke {2}{U}
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Mulldrifter");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        checkPermanentCount("airbent Mulldrifter stays on battlefield", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Mulldrifter", 1);
+
+        // Casting Walker of the Grove from hand still allows Evoke {4}{G}
+        castSpell(1, PhaseStep.POSTCOMBAT_MAIN, playerA, "Walker of the Grove");
+        setChoice(playerA, "Cast with Evoke alternative cost: {4}{G}");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertPermanentCount(playerA, "Mulldrifter", 1);
+        assertGraveyardCount(playerA, "Walker of the Grove", 1);
+        assertPermanentCount(playerA, "Elemental Token", 1);
+        assertHandCount(playerA, "Grizzly Bears", 1 + 2);
+    }
+
+    @Test
+    public void test_AlternativeCostFromEffect_AllowsOptionalAdditionalCost_AirbendAndKicker() {
+        // Airbending Lesson ruling:
+        // Since you are using an alternative cost to cast a spell from exile this way, you can't pay any other
+        // alternative costs. You can, however, pay additional costs, such as kicker costs. If the card has any
+        // mandatory additional costs, you must pay those.
+        // (2025-10-02)
+        removeAllCardsFromLibrary(playerA);
+        skipInitShuffling();
+
+        // Airbend target nonland permanent. (Exile it. While it's exiled, its owner may cast it for {2} rather than its mana cost.)
+        // Draw a card.
+        addCard(Zone.HAND, playerA, "Airbending Lesson"); // {2}{W}
+        // Kicker {R} (You may pay an additional {R} as you cast this spell.)
+        // When this creature enters, if it was kicked, creatures you control get +1/+0 and gain haste until end of turn.
+        addCard(Zone.BATTLEFIELD, playerA, "Goblin Bushwhacker"); // {R}, 1/1
+        addCard(Zone.LIBRARY, playerA, "Grizzly Bears", 1);
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3);
+        addCard(Zone.BATTLEFIELD, playerA, "Wastes", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+
+        // Exile Goblin Bushwhacker via Airbending Lesson (tap Plains explicitly to keep Mountain for Kicker)
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 3);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Airbending Lesson", "Goblin Bushwhacker");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        // Cast from exile for {2} and pay optional Kicker {R} (total {2}{R})
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Goblin Bushwhacker");
+        setChoice(playerA, true); // pay Kicker {R}
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPermanentCount(playerA, "Goblin Bushwhacker", 1);
+        assertPowerToughness(playerA, "Goblin Bushwhacker", 1 + 1, 1);
+        assertTappedCount("Wastes", true, 2);
+        assertTappedCount("Mountain", true, 1);
     }
 }
