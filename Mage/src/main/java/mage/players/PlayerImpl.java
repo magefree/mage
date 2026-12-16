@@ -1355,17 +1355,9 @@ public abstract class PlayerImpl implements Player, Serializable {
                 // ALTERNATIVE COST from dynamic effects
                 // some effects set sourceId to cast without paying mana costs or other costs
                 PlayerCastSourceIdWithAlternativeList alternateList = getCastSourceIdWithAlternateCosts().get(ability.getSourceId());
-                PlayerCastSourceIdWithAlternativeItem alternateItem = null;
-                if (alternateList != null) {
-                    MageIdentifier identifier = approvingObject == null
-                            ? MageIdentifier.Default
-                            : approvingObject.getApprovingAbility().getIdentifier();
-                    alternateItem = alternateList.get(identifier);
-                    if (alternateItem == null) {
-                        // identifier has no alternate cast entry for that sourceId, using Default instead.
-                        alternateItem = alternateList.get(MageIdentifier.Default);
-                    }
-                }
+                PlayerCastSourceIdWithAlternativeItem alternateItem = alternateList != null
+                        ? alternateList.find(approvingObject)
+                        : null;
 
                 if (alternateItem != null) {
                     Ability spellAbility = spell.getSpellAbility();
@@ -3815,65 +3807,108 @@ public abstract class PlayerImpl implements Player, Serializable {
         if (ability.isManaActivatedAbility()) {
             return false;
         }
-        ActivatedAbility copy = ability.copy(); // Copy is needed because cost reduction effects modify e.g. the mana to activate/cast the ability
-        if (!copy.canActivate(playerId, game).canActivate()) {
+        // Copy is needed because cost reduction effects modify e.g. the mana to activate/cast the ability
+        ActivatedAbility copy = ability.copy();
+        ActivationStatus activationStatus = copy.canActivate(playerId, game);
+        if (!activationStatus.canActivate()) {
             return false;
         }
 
-        // apply dynamic costs and cost modification
-        copy.adjustX(game);
-        if (availableMana != null) {
-            // TODO: need research, why it look at availableMana here - can delete condition?
-            game.getContinuousEffects().costModification(copy, game);
+        // 1. NON-SPELL ABILITIES (activated abilities, special actions, play land)
+        if (!(copy instanceof SpellAbility)) {
+            copy.adjustX(game);
+            if (availableMana != null) {
+                // TODO: need research, why it look at availableMana here - can delete condition?
+                game.getContinuousEffects().costModification(copy, game);
+            }
+            return canPayMinimumManaCost(copy, availableMana, game);
         }
-        boolean canBeCastRegularly = true;
-        Set<MageIdentifier> allowedIdentifiers = null;
-        if (copy instanceof SpellAbility) {
+
+        // 2. SPELL ABILITIES: check timing and each approving permission separately
+        Set<MageIdentifier> allowedIdentifiers = ((SpellAbility) copy).spellCanBeActivatedNow(playerId, game);
+        boolean canCheckRegularCast = activationStatus.getApprovingObjects().isEmpty();
+
+        // 2a. ALTERNATIVE COST FROM dynamic effects (matched per approving object)
+        if (!activationStatus.getApprovingObjects().isEmpty()) {
+            Player player = game.getPlayer(playerId);
+            PlayerCastSourceIdWithAlternativeList alternateList = player != null
+                    ? player.getCastSourceIdWithAlternateCosts().get(copy.getSourceId())
+                    : null;
+
+            for (ApprovingObject approvingObject : activationStatus.getApprovingObjects()) {
+                PlayerCastSourceIdWithAlternativeItem alternateItem = alternateList != null
+                        ? alternateList.find(approvingObject)
+                        : null;
+                if (alternateItem == null) {
+                    // Approving permission allows regular casting (e.g. Future Sight, or regular hand cast)
+                    canCheckRegularCast = true;
+                    continue;
+                }
+
+                // Timing check: allowed only if timing lifts for Default or this specific identifier
+                if (!(allowedIdentifiers.contains(MageIdentifier.Default)
+                        || allowedIdentifiers.contains(alternateItem.getIdentifier()))) {
+                    continue;
+                }
+
+                // Non-mana alternative costs check
+                Costs<Cost> alternateCosts = alternateItem.getCosts();
+                if (alternateCosts != null && !alternateCosts.canPay(copy, copy, playerId, game)) {
+                    continue;
+                }
+
+                // Mana alternative costs check on a fresh copy with cost modifications applied
+                ActivatedAbility altCopy = ability.copy();
+                ManaCosts<ManaCost> alternateManaCosts = alternateItem.getManaCosts();
+                if (alternateManaCosts == null) {
+                    // Cast without paying mana cost: clear manaCostsToPay, keep printed manaCosts (same as PlayerImpl.cast)
+                    altCopy.clearManaCostsToPay();
+                } else {
+                    altCopy.clearManaCosts();
+                    altCopy.clearManaCostsToPay();
+                    altCopy.addCost(alternateManaCosts.copy());
+                }
+
+                altCopy.adjustX(game);
+                if (availableMana != null) {
+                    game.getContinuousEffects().costModification(altCopy, game);
+                }
+                if (canPayMinimumManaCost(altCopy, availableMana, game)) {
+                    return true;
+                }
+            }
+        }
+
+        // 2b. REGULAR CAST AND CARD/CONTROLLER ALTERNATIVE COSTS (only when a regular cast permission exists)
+        if (canCheckRegularCast) {
+            // Apply dynamic costs and cost modification
+            copy.adjustX(game);
+            if (availableMana != null) {
+                // TODO: need research, why it look at availableMana here - can delete condition?
+                game.getContinuousEffects().costModification(copy, game);
+            }
+
+            boolean canBeCastRegularly = true;
             if (copy.getManaCosts().isEmpty() && copy.getCosts().isEmpty()) {
                 // 117.6. Some mana costs contain no mana symbols. This represents an unpayable cost...
                 // 117.6a (...) If an alternative cost is applied to an unpayable cost,
                 // including an effect that allows a player to cast a spell without paying its mana cost, the alternative cost may be paid.
                 canBeCastRegularly = false;
             }
-            allowedIdentifiers = ((SpellAbility) copy).spellCanBeActivatedNow(playerId, game);
             if (!allowedIdentifiers.contains(MageIdentifier.Default)) {
                 // If the timing restriction is lifted only for specific MageIdentifier, the default cast can not be used.
                 canBeCastRegularly = false;
             }
-        }
-        if (canBeCastRegularly && canPayMinimumManaCost(copy, availableMana, game)) {
-            return true;
-        }
+            if (canBeCastRegularly && canPayMinimumManaCost(copy, availableMana, game)) {
+                return true;
+            }
 
-        // ALTERNATIVE COST FROM dynamic effects
-        PlayerCastSourceIdWithAlternativeList alternateList = getCastSourceIdWithAlternateCosts().get(copy.getSourceId());
-        if (alternateList != null) {
-            for (PlayerCastSourceIdWithAlternativeItem alternateItem : alternateList.values()) {
-                if (allowedIdentifiers != null && !(allowedIdentifiers.contains(MageIdentifier.Default)
-                        || allowedIdentifiers.contains(alternateItem.getIdentifier()))) {
-                    continue;
-                }
-                ManaCosts<ManaCost> alternateManaCosts = alternateItem.getManaCosts();
-                Costs<Cost> alternateCosts = alternateItem.getCosts();
-
-                boolean canPutToPlay = true;
-                if (alternateManaCosts != null && !alternateManaCosts.canPay(copy, copy, playerId, game)) {
-                    canPutToPlay = false;
-                }
-                if (alternateCosts != null && !alternateCosts.canPay(copy, copy, playerId, game)) {
-                    canPutToPlay = false;
-                }
-
-                if (canPutToPlay) {
-                    return true;
-                }
+            // ALTERNATIVE COST from source card or controller (any AlternativeSourceCosts)
+            if (AbilityType.SPELL.equals(ability.getAbilityType())) {
+                return canPlayCardByAlternateCost(game.getCard(ability.getSourceId()), availableMana, copy, game);
             }
         }
 
-        // ALTERNATIVE COST from source card (any AlternativeSourceCosts)
-        if (AbilityType.SPELL.equals(ability.getAbilityType())) {
-            return canPlayCardByAlternateCost(game.getCard(ability.getSourceId()), availableMana, copy, game);
-        }
         return false;
     }
 

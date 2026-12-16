@@ -1,5 +1,6 @@
 package mage.players;
 
+import mage.ApprovingObject;
 import mage.MageIdentifier;
 import mage.util.Copyable;
 
@@ -27,5 +28,20 @@ public class PlayerCastSourceIdWithAlternativeList extends HashMap<MageIdentifie
     @Override
     public PlayerCastSourceIdWithAlternativeList copy() {
         return new PlayerCastSourceIdWithAlternativeList(this);
+    }
+
+    /**
+     * Finds the alternative cost entry matching the approving ability's identifier,
+     * falling back to MageIdentifier.Default when no specific entry exists.
+     */
+    public PlayerCastSourceIdWithAlternativeItem find(ApprovingObject approvingObject) {
+        MageIdentifier identifier = approvingObject == null
+                ? MageIdentifier.Default
+                : approvingObject.getApprovingAbility().getIdentifier();
+        PlayerCastSourceIdWithAlternativeItem item = this.get(identifier);
+        if (item == null) {
+            item = this.get(MageIdentifier.Default);
+        }
+        return item;
     }
 }
