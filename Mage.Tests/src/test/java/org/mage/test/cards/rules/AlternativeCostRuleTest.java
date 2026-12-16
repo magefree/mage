@@ -1,11 +1,23 @@
 package org.mage.test.cards.rules;
 
+import mage.abilities.SpellAbility;
+import mage.abilities.costs.AlternativeCostSourceAbility;
+import mage.abilities.costs.mana.ManaCostsImpl;
+import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.cards.Card;
+import mage.constants.CardType;
 import mage.constants.PhaseStep;
+import mage.constants.SpellAbilityType;
 import mage.constants.Zone;
+import mage.game.events.TableEvent;
 import org.junit.Assert;
 import org.junit.Test;
+import org.mage.test.player.TestPlayer;
+import org.mage.test.rollback.CanceledCost;
 import org.mage.test.serverside.base.CardTestPlayerBase;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 118.9a
@@ -413,5 +425,193 @@ public class AlternativeCostRuleTest extends CardTestPlayerBase {
         assertPowerToughness(playerA, "Goblin Bushwhacker", 1 + 1, 1);
         assertTappedCount("Wastes", true, 2);
         assertTappedCount("Mountain", true, 1);
+    }
+
+    @Test
+    public void test_AlternativeCost_CancelAndCastNormal_CustomSpell() {
+        List<String> castLogs = new ArrayList<>();
+        currentGame.addTableEventListener(event -> {
+            if (event.getEventType() == TableEvent.EventType.INFO
+                    && event.getMessage() != null
+                    && event.getMessage().matches(".*casts <[^>]+>Custom Spell<.*")) {
+                castLogs.add(event.getMessage());
+            }
+        });
+
+        // Custom sorcery {U}: draw a card, with an alternative cost whose payment always fails (emulates human cancel)
+        SpellAbility spellAbility = new SpellAbility(new ManaCostsImpl<>("{U}"), "Custom Spell", Zone.HAND, SpellAbilityType.BASE);
+        spellAbility.addEffect(new DrawCardSourceControllerEffect(1));
+        addCustomCardWithSpell("Custom Spell", playerA, spellAbility, new AlternativeCostSourceAbility(new CanceledCost()), CardType.SORCERY);
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 1);
+
+        // Attempt 1: choose the alternative cost -> CanceledCost fails and rolls back the cast
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Custom Spell");
+        setChoice(playerA, "Cast with alternative cost:");
+        setChoice(playerA, TestPlayer.SKIP_FAILED_COMMAND); // cancel alternative-cost payment and roll back cast
+
+        // Attempt 2: cast the same card for its normal {U} mana cost
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Custom Spell");
+        setChoice(playerA, TestPlayer.CHOICE_NORMAL_COST);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertGraveyardCount(playerA, "Custom Spell", 1);
+        assertHandCount(playerA, 1);
+        assertTappedCount("Island", true, 1);
+        Assert.assertEquals("Expected exactly one Custom Spell cast log", 1, castLogs.size());
+        Assert.assertFalse(
+                "Normal cast after canceled alternative cast must not log alternative casting costs, got: " + castLogs.get(0),
+                castLogs.get(0).contains("using alternative casting costs")
+        );
+    }
+
+    @Test
+    public void test_AlternativeCost_CancelAndCastNormal_Foil() {
+        List<String> castLogs = new ArrayList<>();
+        currentGame.addTableEventListener(event -> {
+            if (event.getEventType() == TableEvent.EventType.INFO
+                    && event.getMessage() != null
+                    && event.getMessage().matches(".*casts <[^>]+>Foil<.*")) {
+                castLogs.add(event.getMessage());
+            }
+        });
+
+        // You may discard an Island card and another card rather than pay this spell's mana cost.
+        // Counter target spell.
+        addCard(Zone.HAND, playerA, "Foil"); // {2}{U}{U}
+        addCard(Zone.HAND, playerA, "Island"); // only 1 other card: 2nd discard cost fails and rolls back cast
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 4); // enough for normal {2}{U}{U}
+        //
+        addCard(Zone.HAND, playerB, "Grizzly Bears"); // {1}{G}, 2/2
+        addCard(Zone.BATTLEFIELD, playerB, "Forest", 2);
+
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerB, "Grizzly Bears");
+
+        // Attempt 1: start casting Foil with its alternative cost, then fail the 2nd discard cost -> rollback
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerA, "Foil", "Grizzly Bears");
+        setChoice(playerA, "Cast with alternative cost:");
+        setChoice(playerA, "Island"); // pay 1st discard cost; 2nd discard fails and rolls back cast
+        setChoice(playerA, TestPlayer.SKIP_FAILED_COMMAND); // accept rolled-back cast command
+
+        // Attempt 2: cast Foil for its normal {2}{U}{U} mana cost
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerA, "Foil", "Grizzly Bears");
+        setChoice(playerA, TestPlayer.CHOICE_NORMAL_COST);
+
+        setStrictChooseMode(true);
+        setStopAt(2, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertGraveyardCount(playerB, "Grizzly Bears", 1);
+        assertGraveyardCount(playerA, "Foil", 1);
+        assertHandCount(playerA, "Island", 1);
+        assertTappedCount("Island", true, 4);
+        Assert.assertEquals("Expected exactly one Foil cast log", 1, castLogs.size());
+        Assert.assertFalse(
+                "Normal cast after canceled alternative cast must not log alternative casting costs, got: " + castLogs.get(0),
+                castLogs.get(0).contains("using alternative casting costs")
+        );
+    }
+
+    @Test
+    public void test_AlternativeCost_RecastFromHandNormally_Foil() {
+        List<String> castLogs = new ArrayList<>();
+        currentGame.addTableEventListener(event -> {
+            if (event.getEventType() == TableEvent.EventType.INFO
+                    && event.getMessage() != null
+                    && event.getMessage().matches(".*casts <[^>]+>Foil<.*")) {
+                castLogs.add(event.getMessage());
+            }
+        });
+
+        // You may discard an Island card and another card rather than pay this spell's mana cost.
+        // Counter target spell.
+        addCard(Zone.HAND, playerA, "Foil"); // {2}{U}{U}
+        addCard(Zone.HAND, playerA, "Island"); // discard fodder for T2 alternative cast
+        addCard(Zone.HAND, playerA, "Mountain"); // discard fodder for T2 alternative cast
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 4); // for T4 normal cast
+        // Return target card from your graveyard to your hand.
+        addCard(Zone.HAND, playerA, "Regrowth"); // {1}{G}
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
+        //
+        addCard(Zone.HAND, playerB, "Grizzly Bears", 2); // {1}{G}, 2/2
+        addCard(Zone.BATTLEFIELD, playerB, "Forest", 2);
+
+        // Turn 2: cast Foil using its alternative cost
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerB, "Grizzly Bears");
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerA, "Foil", "Grizzly Bears");
+        setChoice(playerA, "Cast with alternative cost:");
+        setChoice(playerA, "Island");
+        setChoice(playerA, "Mountain");
+
+        // Turn 3: return Foil from graveyard to hand with Regrowth
+        activateManaAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {G}", 2);
+        castSpell(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Regrowth", "Foil");
+
+        // Turn 4: recast the same Foil card for its normal {2}{U}{U} mana cost
+        castSpell(4, PhaseStep.PRECOMBAT_MAIN, playerB, "Grizzly Bears");
+        activateManaAbility(4, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {U}", 4);
+        castSpell(4, PhaseStep.PRECOMBAT_MAIN, playerA, "Foil", "Grizzly Bears");
+
+        setStrictChooseMode(true);
+        setStopAt(4, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertGraveyardCount(playerB, "Grizzly Bears", 2);
+        Assert.assertEquals("Expected two Foil cast logs, got: " + castLogs, 2, castLogs.size());
+        Assert.assertTrue(
+                "First cast (alternative cost) must log alternative casting costs, got: " + castLogs.get(0),
+                castLogs.get(0).contains("using alternative casting costs")
+        );
+        Assert.assertFalse(
+                "Second cast (normal cost) must not log alternative casting costs, got: " + castLogs.get(1),
+                castLogs.get(1).contains("using alternative casting costs")
+        );
+    }
+
+    @Test
+    public void test_AlternativeCost_FreeAlternativeCostCastNormally_ChoArrimLegate() {
+        List<String> castLogs = new ArrayList<>();
+        currentGame.addTableEventListener(event -> {
+            if (event.getEventType() == TableEvent.EventType.INFO
+                    && event.getMessage() != null
+                    && event.getMessage().contains("casts")
+                    && event.getMessage().contains("Cho-Arrim Legate")) {
+                castLogs.add(event.getMessage());
+            }
+        });
+
+        // If an opponent controls a Swamp and you control a Plains, you may cast this spell without paying its mana cost.
+        addCard(Zone.HAND, playerA, "Cho-Arrim Legate", 2); // {2}{W}, 1/2
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3);
+        //
+        addCard(Zone.HAND, playerB, "Swamp");
+
+        // Turn 1: opponent has no Swamp -> cast first Cho-Arrim Legate for normal {2}{W}
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cho-Arrim Legate");
+
+        // Turn 2: opponent plays a Swamp -> enables free alternative cost
+        playLand(2, PhaseStep.PRECOMBAT_MAIN, playerB, "Swamp");
+
+        // Turn 3: cast second Cho-Arrim Legate without paying its mana cost
+        castSpell(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Cho-Arrim Legate");
+        setChoice(playerA, "Cast without paying its mana cost");
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPermanentCount(playerA, "Cho-Arrim Legate", 2);
+        assertTappedCount("Plains", true, 0); // Turn 3 cast was free
+        Assert.assertEquals("Expected two Cho-Arrim Legate cast logs, got: " + castLogs, 2, castLogs.size());
+        Assert.assertFalse(
+                "Normal {2}{W} cast must not log 'without paying its mana costs', got: " + castLogs.get(0),
+                castLogs.get(0).contains("without paying its mana costs")
+        );
+        Assert.assertTrue(
+                "Free alternative cast must log 'without paying its mana costs', got: " + castLogs.get(1),
+                castLogs.get(1).contains("without paying its mana costs")
+        );
     }
 }
