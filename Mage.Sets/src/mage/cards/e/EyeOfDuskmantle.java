@@ -101,7 +101,7 @@ class EyeOfDuskmantlePlayEffect extends AsThoughEffectImpl {
             newCosts.addAll(card.getSpellAbility().getCosts());
             Player player = game.getPlayer(affectedControllerId);
             if (player != null) {
-                player.setCastSourceIdWithAlternateMana(card.getId(), null, newCosts, MageIdentifier.EyeOfDuskmantleAlternateCast);
+                player.setCastSourceIdWithAlternateCosts(card.getId(), null, newCosts, MageIdentifier.EyeOfDuskmantleAlternateCast);
             }
         }
         return true;

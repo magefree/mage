@@ -89,7 +89,7 @@ class FestivalOfEmbersCastEffect extends AsThoughEffectImpl {
         Costs<Cost> newCosts = new CostsImpl<>();
         newCosts.addAll(card.getSpellAbility().getCosts());
         newCosts.add(new PayLifeCost(1));
-        player.setCastSourceIdWithAlternateMana(
+        player.setCastSourceIdWithAlternateCosts(
                 card.getId(), card.getManaCost(), newCosts
         );
         return true;

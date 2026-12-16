@@ -94,7 +94,7 @@ class HelbruteEffect extends AsThoughEffectImpl {
         }
         Costs<Cost> costs = new CostsImpl<>();
         costs.add(new ExileFromGraveCost(new TargetCardInYourGraveyard(filter)));
-        controller.setCastSourceIdWithAlternateMana(
+        controller.setCastSourceIdWithAlternateCosts(
                 objectId, new ManaCostsImpl<>("{3}{B}{R}"), costs,
                 MageIdentifier.HelbruteAlternateCast
         );

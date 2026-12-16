@@ -134,7 +134,7 @@ class CastFromGraveyardOnceEffect extends AsThoughEffectImpl {
         if (additionalCost != null) {
             Costs<Cost> costs = new CostsImpl<>();
             costs.add(additionalCost);
-            controller.setCastSourceIdWithAlternateMana(
+            controller.setCastSourceIdWithAlternateCosts(
                     objectId, spellAbility.getManaCosts(),
                     costs, mageIdentifier);
         }

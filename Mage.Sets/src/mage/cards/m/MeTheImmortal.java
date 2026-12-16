@@ -169,7 +169,7 @@ class MeTheImmortalCastEffect extends AsThoughEffectImpl {
         }
         Costs<Cost> costs = new CostsImpl<>();
         costs.add(new DiscardTargetCost(new TargetCardInHand(2, StaticFilters.FILTER_CARD_CARDS)));
-        controller.setCastSourceIdWithAlternateMana(
+        controller.setCastSourceIdWithAlternateCosts(
                 objectId, new ManaCostsImpl<>("{2}{G}{U}{R}"), costs,
                 MageIdentifier.MeTheImmortalAlternateCast
         );

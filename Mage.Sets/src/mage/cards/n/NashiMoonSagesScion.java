@@ -198,7 +198,7 @@ class NashiMoonSagesScionPlayEffect extends CanPlayCardControllerEffect {
         Costs<Cost> newCosts = new CostsImpl<>();
         newCosts.add(lifeCost);
         newCosts.addAll(cardToCheck.getSpellAbility().getCosts());
-        controller.setCastSourceIdWithAlternateMana(
+        controller.setCastSourceIdWithAlternateCosts(
                 cardToCheck.getId(), null, newCosts,
                 MageIdentifier.NashiMoonSagesScionAlternateCast
         );

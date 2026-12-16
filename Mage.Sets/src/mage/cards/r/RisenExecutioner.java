@@ -109,7 +109,7 @@ class RisenExecutionerCastEffect extends AsThoughEffectImpl {
         }
         int costIncrease = controller.getGraveyard().count(filter, source.getControllerId(), source, game);
         ManaCosts<ManaCost> adjustedCost = CardUtil.adjustCost(card.getSpellAbility().getManaCostsToPay(), -costIncrease);
-        controller.setCastSourceIdWithAlternateMana(card.getId(), adjustedCost, null, MageIdentifier.RisenExectutionerAlternateCast);
+        controller.setCastSourceIdWithAlternateCosts(card.getId(), adjustedCost, null, MageIdentifier.RisenExectutionerAlternateCast);
         return true;
     }
 }

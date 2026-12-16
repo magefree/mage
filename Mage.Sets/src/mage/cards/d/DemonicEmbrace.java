@@ -99,7 +99,7 @@ class DemonicEmbracePlayEffect extends AsThoughEffectImpl {
                     Costs<Cost> costs = new CostsImpl<>();
                     costs.add(new PayLifeCost(3));
                     costs.add(new DiscardCardCost());
-                    player.setCastSourceIdWithAlternateMana(
+                    player.setCastSourceIdWithAlternateCosts(
                             sourceId, new ManaCostsImpl<>("{1}{B}{B}"), costs,
                             MageIdentifier.DemonicEmbraceAlternateCast
                     );

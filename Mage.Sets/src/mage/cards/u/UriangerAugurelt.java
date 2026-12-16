@@ -150,7 +150,7 @@ class UriangerAugureltPlayEffect extends AsThoughEffectImpl {
             if (newCost.isEmpty()) {
                 newCost.add(new GenericManaCost(0));
             }
-            controller.setCastSourceIdWithAlternateMana(
+            controller.setCastSourceIdWithAlternateCosts(
                     card.getId(), newCost, null, MageIdentifier.UriangerAugureltAlternateCast
             );
         }

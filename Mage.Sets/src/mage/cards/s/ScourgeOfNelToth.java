@@ -79,7 +79,7 @@ class ScourgeOfNelTothPlayEffect extends AsThoughEffectImpl {
                 if (player != null) {
                     Costs<Cost> costs = new CostsImpl<>();
                     costs.add(new SacrificeTargetCost(2, StaticFilters.FILTER_PERMANENT_CREATURES));
-                    player.setCastSourceIdWithAlternateMana(
+                    player.setCastSourceIdWithAlternateCosts(
                             sourceId, new ManaCostsImpl<>("{B}{B}"), costs,
                             MageIdentifier.ScourgeOfNelTothAlternateCast
                     );

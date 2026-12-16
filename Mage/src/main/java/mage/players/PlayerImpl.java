@@ -184,9 +184,7 @@ public abstract class PlayerImpl implements Player, Serializable {
     // A card may be able to cast multiple way with multiple methods.
     // The specific MageIdentifier should be checked, before checking null as a fallback.
     // TODO: must rework playable methods to static
-    protected Map<UUID, Set<MageIdentifier>> castSourceIdWithAlternateMana = new HashMap<>();
-    protected Map<UUID, Map<MageIdentifier, ManaCosts<ManaCost>>> castSourceIdManaCosts = new HashMap<>();
-    protected Map<UUID, Map<MageIdentifier, Costs<Cost>>> castSourceIdCosts = new HashMap<>();
+    protected Map<UUID, PlayerCastSourceIdWithAlternativeList> castSourceIdWithAlternateCosts = new HashMap<>();
 
     // indicates that the player is in mana payment phase
     protected boolean payManaMode = false;
@@ -297,9 +295,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.bufferTimeLeft = player.getBufferTimeLeft();
         this.reachedNextTurnAfterLeaving = player.reachedNextTurnAfterLeaving;
 
-        this.castSourceIdWithAlternateMana = CardUtil.deepCopyObject(player.castSourceIdWithAlternateMana);
-        this.castSourceIdManaCosts = CardUtil.deepCopyObject(player.castSourceIdManaCosts);
-        this.castSourceIdCosts = CardUtil.deepCopyObject(player.castSourceIdCosts);
+        this.castSourceIdWithAlternateCosts = CardUtil.deepCopyObject(player.castSourceIdWithAlternateCosts);
 
         this.payManaMode = player.payManaMode;
         this.phyrexianColors = player.getPhyrexianColors() != null ? player.phyrexianColors.copy() : null;
@@ -386,21 +382,9 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         this.reachedNextTurnAfterLeaving = player.hasReachedNextTurnAfterLeaving();
 
-        this.clearCastSourceIdManaCosts();
-        for (Entry<UUID, Set<MageIdentifier>> entry : player.getCastSourceIdWithAlternateMana().entrySet()) {
-            this.castSourceIdWithAlternateMana.put(entry.getKey(), (entry.getValue() == null ? null : new HashSet<>(entry.getValue())));
-        }
-        for (Entry<UUID, Map<MageIdentifier, ManaCosts<ManaCost>>> entry : player.getCastSourceIdManaCosts().entrySet()) {
-            this.castSourceIdManaCosts.put(entry.getKey(), new HashMap<>());
-            for (Entry<MageIdentifier, ManaCosts<ManaCost>> subEntry : entry.getValue().entrySet()) {
-                this.castSourceIdManaCosts.get(entry.getKey()).put(subEntry.getKey(), subEntry.getValue() == null ? null : subEntry.getValue().copy());
-            }
-        }
-        for (Entry<UUID, Map<MageIdentifier, Costs<Cost>>> entry : player.getCastSourceIdCosts().entrySet()) {
-            this.castSourceIdCosts.put(entry.getKey(), new HashMap<>());
-            for (Entry<MageIdentifier, Costs<Cost>> subEntry : entry.getValue().entrySet()) {
-                this.castSourceIdCosts.get(entry.getKey()).put(subEntry.getKey(), subEntry.getValue() == null ? null : subEntry.getValue().copy());
-            }
+        this.clearCastSourceIdWithAlternateCosts();
+        for (Entry<UUID, PlayerCastSourceIdWithAlternativeList> entry : player.getCastSourceIdWithAlternateCosts().entrySet()) {
+            this.castSourceIdWithAlternateCosts.put(entry.getKey(), entry.getValue() == null ? null : entry.getValue().copy());
         }
 
         this.phyrexianColors = player.getPhyrexianColors() != null ? player.getPhyrexianColors().copy() : null;
@@ -501,7 +485,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.topCardRevealed = false;
 
         this.reachedNextTurnAfterLeaving = false;
-        this.clearCastSourceIdManaCosts();
+        this.clearCastSourceIdWithAlternateCosts();
         this.payManaMode = false;
 
         // must keep
@@ -531,7 +515,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.drawsOnOpponentsTurn = false;
         this.topCardRevealed = false;
         this.alternativeSourceCosts.clear();
-        this.clearCastSourceIdManaCosts();
+        this.clearCastSourceIdWithAlternateCosts();
         this.getManaPool().clearEmptyManaPoolRules();
         this.phyrexianColors = null;
     }
@@ -1276,42 +1260,21 @@ public abstract class PlayerImpl implements Player, Serializable {
     }
 
     @Override
-    public void setCastSourceIdWithAlternateMana(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs, MageIdentifier identifier) {
-        // cost must be copied for data consistence between game simulations
-        castSourceIdWithAlternateMana
-                .computeIfAbsent(sourceId, k -> new HashSet<>())
-                .add(identifier);
-
-        castSourceIdManaCosts
-                .computeIfAbsent(sourceId, k -> new HashMap<>())
-                .put(identifier, manaCosts != null ? manaCosts.copy() : null);
-
-        castSourceIdCosts
-                .computeIfAbsent(sourceId, k -> new HashMap<>())
-                .put(identifier, costs != null ? costs.copy() : null);
-
+    public void setCastSourceIdWithAlternateCosts(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs, MageIdentifier identifier) {
+        // cost must be copied for data consistency between game simulations
+        castSourceIdWithAlternateCosts
+                .computeIfAbsent(sourceId, k -> new PlayerCastSourceIdWithAlternativeList())
+                .put(identifier, new PlayerCastSourceIdWithAlternativeItem(identifier, manaCosts, costs));
     }
 
     @Override
-    public Map<UUID, Set<MageIdentifier>> getCastSourceIdWithAlternateMana() {
-        return castSourceIdWithAlternateMana;
+    public Map<UUID, PlayerCastSourceIdWithAlternativeList> getCastSourceIdWithAlternateCosts() {
+        return castSourceIdWithAlternateCosts;
     }
 
     @Override
-    public Map<UUID, Map<MageIdentifier, Costs<Cost>>> getCastSourceIdCosts() {
-        return castSourceIdCosts;
-    }
-
-    @Override
-    public Map<UUID, Map<MageIdentifier, ManaCosts<ManaCost>>> getCastSourceIdManaCosts() {
-        return castSourceIdManaCosts;
-    }
-
-    @Override
-    public void clearCastSourceIdManaCosts() {
-        this.castSourceIdCosts.clear();
-        this.castSourceIdManaCosts.clear();
-        this.castSourceIdWithAlternateMana.clear();
+    public void clearCastSourceIdWithAlternateCosts() {
+        this.castSourceIdWithAlternateCosts.clear();
     }
 
     @Override
@@ -1391,29 +1354,32 @@ public abstract class PlayerImpl implements Player, Serializable {
 
                 // ALTERNATIVE COST from dynamic effects
                 // some effects set sourceId to cast without paying mana costs or other costs
-                MageIdentifier identifier = approvingObject == null
-                        ? MageIdentifier.Default
-                        : approvingObject.getApprovingAbility().getIdentifier();
-                if (!getCastSourceIdWithAlternateMana().getOrDefault(ability.getSourceId(), Collections.emptySet()).contains(identifier)) {
-                    // identifier has no alternate cast entry for that sourceId, using Default instead.
-                    identifier = MageIdentifier.Default;
+                PlayerCastSourceIdWithAlternativeList alternateList = getCastSourceIdWithAlternateCosts().get(ability.getSourceId());
+                PlayerCastSourceIdWithAlternativeItem alternateItem = null;
+                if (alternateList != null) {
+                    MageIdentifier identifier = approvingObject == null
+                            ? MageIdentifier.Default
+                            : approvingObject.getApprovingAbility().getIdentifier();
+                    alternateItem = alternateList.get(identifier);
+                    if (alternateItem == null) {
+                        // identifier has no alternate cast entry for that sourceId, using Default instead.
+                        alternateItem = alternateList.get(MageIdentifier.Default);
+                    }
                 }
 
-                if (getCastSourceIdWithAlternateMana().getOrDefault(ability.getSourceId(), Collections.emptySet()).contains(identifier)) {
+                if (alternateItem != null) {
                     Ability spellAbility = spell.getSpellAbility();
-                    ManaCosts alternateCosts = getCastSourceIdManaCosts().get(ability.getSourceId()).get(identifier);
-                    Costs<Cost> costs = getCastSourceIdCosts().get(ability.getSourceId()).get(identifier);
-                    if (alternateCosts == null) {
+                    if (alternateItem.getManaCosts() == null) {
                         noMana = true;
                     } else {
                         spellAbility.clearManaCosts();
                         spellAbility.clearManaCostsToPay();
-                        spellAbility.addCost(alternateCosts.copy());
+                        spellAbility.addCost(alternateItem.getManaCosts().copy());
                     }
                     spellAbility.clearCosts();
-                    spellAbility.addCost(costs);
+                    spellAbility.addCost(alternateItem.getCosts());
                 }
-                clearCastSourceIdManaCosts(); // TODO: test multiple alternative cost for different cards as same time
+                clearCastSourceIdWithAlternateCosts(); // TODO: test multiple alternative cost for different cards as same time
 
                 castEvent = GameEvent.getEvent(GameEvent.EventType.CAST_SPELL,
                         spell.getSpellAbility().getId(), spell.getSpellAbility(), playerId, approvingObject);
@@ -3880,23 +3846,27 @@ public abstract class PlayerImpl implements Player, Serializable {
         }
 
         // ALTERNATIVE COST FROM dynamic effects
-        for (MageIdentifier identifier : getCastSourceIdWithAlternateMana().getOrDefault(copy.getSourceId(), new HashSet<>())) {
-            if (allowedIdentifiers != null && !(allowedIdentifiers.contains(MageIdentifier.Default) || allowedIdentifiers.contains(identifier))) {
-                continue;
-            }
-            ManaCosts alternateCosts = getCastSourceIdManaCosts().get(copy.getSourceId()).get(identifier);
-            Costs<Cost> costs = getCastSourceIdCosts().get(copy.getSourceId()).get(identifier);
+        PlayerCastSourceIdWithAlternativeList alternateList = getCastSourceIdWithAlternateCosts().get(copy.getSourceId());
+        if (alternateList != null) {
+            for (PlayerCastSourceIdWithAlternativeItem alternateItem : alternateList.values()) {
+                if (allowedIdentifiers != null && !(allowedIdentifiers.contains(MageIdentifier.Default)
+                        || allowedIdentifiers.contains(alternateItem.getIdentifier()))) {
+                    continue;
+                }
+                ManaCosts<ManaCost> alternateManaCosts = alternateItem.getManaCosts();
+                Costs<Cost> alternateCosts = alternateItem.getCosts();
 
-            boolean canPutToPlay = true;
-            if (alternateCosts != null && !alternateCosts.canPay(copy, copy, playerId, game)) {
-                canPutToPlay = false;
-            }
-            if (costs != null && !costs.canPay(copy, copy, playerId, game)) {
-                canPutToPlay = false;
-            }
+                boolean canPutToPlay = true;
+                if (alternateManaCosts != null && !alternateManaCosts.canPay(copy, copy, playerId, game)) {
+                    canPutToPlay = false;
+                }
+                if (alternateCosts != null && !alternateCosts.canPay(copy, copy, playerId, game)) {
+                    canPutToPlay = false;
+                }
 
-            if (canPutToPlay) {
-                return true;
+                if (canPutToPlay) {
+                    return true;
+                }
             }
         }
 
@@ -4318,9 +4288,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                 //  it must be reworked (available/playable methods must be static, all play info must be stored in GameState)
                 // Current workaround to sync sim info with real game, remove here and from regexp search: asThough\(.+AsThoughEffectType.PLAY_FROM_NOT_OWN_HAND_ZONE
                 Player simPlayer = game.getPlayer(this.getId());
-                this.castSourceIdCosts = new HashMap<>(simPlayer.getCastSourceIdCosts());
-                this.castSourceIdManaCosts = new HashMap<>(simPlayer.getCastSourceIdManaCosts());
-                this.castSourceIdWithAlternateMana = new HashMap<>(simPlayer.getCastSourceIdWithAlternateMana());
+                this.castSourceIdWithAlternateCosts = new HashMap<>(simPlayer.getCastSourceIdWithAlternateCosts());
             } else {
                 // other abilities from direct zones
                 approvingObjects = new HashSet<>();

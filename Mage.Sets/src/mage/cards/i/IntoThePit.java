@@ -92,7 +92,7 @@ class IntoThePitEffect extends AsThoughEffectImpl {
         Costs<Cost> newCosts = new CostsImpl<>();
         newCosts.add(new SacrificeTargetCost(StaticFilters.FILTER_PERMANENT_NON_LAND));
         newCosts.addAll(cardToCheck.getSpellAbility().getCosts());
-        player.setCastSourceIdWithAlternateMana(
+        player.setCastSourceIdWithAlternateCosts(
                 cardToCheck.getId(), cardToCheck.getManaCost(), newCosts,
                 MageIdentifier.IntoThePitAlternateCast
         );

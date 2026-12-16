@@ -122,7 +122,7 @@ class XandersPactCastEffect extends CanPlayCardControllerEffect {
         Costs<Cost> newCosts = new CostsImpl<>();
         newCosts.add(new PayLifeCost(cardToCheck.getManaValue()));
         newCosts.addAll(cardToCheck.getSpellAbility().getCosts());
-        controller.setCastSourceIdWithAlternateMana(
+        controller.setCastSourceIdWithAlternateCosts(
                 cardToCheck.getId(), null, newCosts,
                 MageIdentifier.XandersPactAlternateCast
         );

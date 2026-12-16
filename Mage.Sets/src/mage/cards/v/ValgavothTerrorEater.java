@@ -214,7 +214,7 @@ class ValgavothTerrorEaterPlayEffect extends AsThoughEffectImpl {
             Costs newCosts = new CostsImpl();
             newCosts.add(lifeCost);
             newCosts.addAll(card.getSpellAbility().getCosts());
-            player.setCastSourceIdWithAlternateMana(card.getId(), null, newCosts, MageIdentifier.ValgavothTerrorEaterAlternateCast);
+            player.setCastSourceIdWithAlternateCosts(card.getId(), null, newCosts, MageIdentifier.ValgavothTerrorEaterAlternateCast);
         }
         return true;
     }

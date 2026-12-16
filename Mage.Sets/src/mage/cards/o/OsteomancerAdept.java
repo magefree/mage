@@ -97,7 +97,7 @@ class OsteomancerAdeptEffect extends AsThoughEffectImpl {
         Costs<Cost> newCosts = new CostsImpl<>();
         newCosts.addAll(card.getSpellAbility().getCosts());
         newCosts.add(new ForageCost());
-        player.setCastSourceIdWithAlternateMana(
+        player.setCastSourceIdWithAlternateCosts(
                 card.getId(), card.getManaCost(), newCosts,
                 MageIdentifier.OsteomancerAdeptAlternateCast
         );

@@ -111,7 +111,7 @@ class FalcoSparaPactweaverEffect extends AsThoughEffectImpl {
         Costs<Cost> newCosts = new CostsImpl<>();
         newCosts.add(new RemoveCounterCost(new TargetControlledCreaturePermanent().withNotTarget(true)));
         newCosts.addAll(cardToCheck.getSpellAbility().getCosts());
-        player.setCastSourceIdWithAlternateMana(
+        player.setCastSourceIdWithAlternateCosts(
                 cardToCheck.getId(), cardToCheck.getManaCost(), newCosts,
                 MageIdentifier.FalcoSparaPactweaverAlternateCast
         );

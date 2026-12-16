@@ -82,7 +82,7 @@ class WorldheartPhoenixPlayEffect extends AsThoughEffectImpl {
             if (game.getState().getZone(source.getSourceId()) == Zone.GRAVEYARD) {
                 Player player = game.getPlayer(affectedControllerId);
                 if (player != null) {
-                    player.setCastSourceIdWithAlternateMana(
+                    player.setCastSourceIdWithAlternateCosts(
                             sourceId, new ManaCostsImpl<>("{W}{U}{B}{R}{G}"), null,
                             MageIdentifier.WorldheartPhoenixAlternateCast
                     );

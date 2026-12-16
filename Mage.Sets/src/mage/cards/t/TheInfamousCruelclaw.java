@@ -102,7 +102,7 @@ class InfamousCruelclawEffect extends OneShotEffect {
                         Costs<Cost> newCosts = new CostsImpl<>();
                         newCosts.add(new DiscardCardCost());
                         newCosts.addAll(chosenAbility.getCosts());
-                        controller.setCastSourceIdWithAlternateMana(faceCard.getId(), null, newCosts);
+                        controller.setCastSourceIdWithAlternateCosts(faceCard.getId(), null, newCosts);
                         controller.cast(
                                 chosenAbility, game, true,
                                 new ApprovingObject(source, game)

@@ -90,7 +90,7 @@ class MaestrosAscendancyCastEffect extends AsThoughEffectImpl {
         Costs<Cost> newCosts = new CostsImpl<>();
         newCosts.addAll(card.getSpellAbility().getCosts());
         newCosts.add(new SacrificeTargetCost(StaticFilters.FILTER_PERMANENT_CREATURE));
-        player.setCastSourceIdWithAlternateMana(
+        player.setCastSourceIdWithAlternateCosts(
                 card.getId(), card.getManaCost(), newCosts,
                 MageIdentifier.MaestrosAscendencyAlternateCast
         );

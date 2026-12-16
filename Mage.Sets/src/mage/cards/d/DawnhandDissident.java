@@ -114,7 +114,7 @@ class DawnhandDissidentEffect extends AsThoughEffectImpl {
         newCosts.add(new RemoveCounterCost(
                 new TargetControlledCreaturePermanent(1, 3), null, 3
         ).setText("remove three counters from among creatures you control"));
-        player.setCastSourceIdWithAlternateMana(
+        player.setCastSourceIdWithAlternateCosts(
                 card.getId(), card.getManaCost(), newCosts
         );
         return true;

@@ -90,7 +90,7 @@ class GlimpseTheCosmosPlayEffect extends AsThoughEffectImpl {
             if (game.getState().getZone(source.getSourceId()) == Zone.GRAVEYARD) {
                 Player controller = game.getPlayer(affectedControllerId);
                 if (controller != null) {
-                    controller.setCastSourceIdWithAlternateMana(
+                    controller.setCastSourceIdWithAlternateCosts(
                             sourceId, new ManaCostsImpl<>("{U}"), null,
                             MageIdentifier.GlimpseTheCosmosWatcher
                     );

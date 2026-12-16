@@ -103,7 +103,7 @@ class SqueeDubiousMonarchEffect extends AsThoughEffectImpl {
         }
         Costs<Cost> costs = new CostsImpl<>();
         costs.add(new ExileFromGraveCost(new TargetCardInYourGraveyard(4, filter)));
-        controller.setCastSourceIdWithAlternateMana(
+        controller.setCastSourceIdWithAlternateCosts(
                 objectId, new ManaCostsImpl<>("{3}{R}"), costs,
                 MageIdentifier.SqueeDubiousMonarchAlternateCast
         );

@@ -116,7 +116,7 @@ class AnrakyrTheTravellerEffect extends OneShotEffect {
         Costs<Cost> newCosts = new CostsImpl<>();
         newCosts.add(lifeCost);
         newCosts.addAll(cardToCast.getSpellAbility().getCosts());
-        player.setCastSourceIdWithAlternateMana(cardToCast.getId(), null, newCosts);
+        player.setCastSourceIdWithAlternateCosts(cardToCast.getId(), null, newCosts);
 
         SpellAbility chosenAbility;
         chosenAbility = player.chooseAbilityForCast(cardToCast, game, true);

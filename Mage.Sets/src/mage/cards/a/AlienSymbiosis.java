@@ -93,7 +93,7 @@ class AlienSymbiosisGraveyardEffect extends AsThoughEffectImpl {
         if (controller != null) {
             Costs<Cost> costs = new CostsImpl<>();
             costs.add(new DiscardCardCost());
-            controller.setCastSourceIdWithAlternateMana(objectId, new ManaCostsImpl<>("{1}{B}"), costs,
+            controller.setCastSourceIdWithAlternateCosts(objectId, new ManaCostsImpl<>("{1}{B}"), costs,
                     MageIdentifier.AlienSymbiosisAlternateCast);
             return true;
         }

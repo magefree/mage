@@ -73,7 +73,7 @@ class RafinnesGuidancePlayEffect extends AsThoughEffectImpl {
                 Player player = game.getPlayer(affectedControllerId);
                 if (player != null) {
                     Costs<Cost> costs = new CostsImpl<>();
-                    player.setCastSourceIdWithAlternateMana(
+                    player.setCastSourceIdWithAlternateCosts(
                             sourceId, new ManaCostsImpl<>("{2}{W}"), costs,
                             MageIdentifier.RafinnesGuidanceAlternateCast
                     );

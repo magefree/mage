@@ -85,7 +85,7 @@ class WickerfolkIndomitableGraveyardEffect extends AsThoughEffectImpl {
             Costs<Cost> costs = new CostsImpl<>();
             costs.add(new PayLifeCost(2));
             costs.add(new SacrificeTargetCost(StaticFilters.FILTER_CONTROLLED_PERMANENT_ARTIFACT_OR_CREATURE));
-            controller.setCastSourceIdWithAlternateMana(objectId, new ManaCostsImpl<>("{3}{B}"), costs,
+            controller.setCastSourceIdWithAlternateCosts(objectId, new ManaCostsImpl<>("{3}{B}"), costs,
                     MageIdentifier.WickerfolkIndomitableAlternateCast);
             return true;
         }

@@ -130,7 +130,7 @@ class AccessMazeEffect extends AsThoughEffectImpl {
         }
         Costs costs = new CostsImpl();
         costs.add(new PayLifeCost(card.getManaValue()));
-        controller.setCastSourceIdWithAlternateMana(
+        controller.setCastSourceIdWithAlternateCosts(
                 source.getSourceId(), null, costs, MageIdentifier.AccessMazeWatcher
         );
         return true;

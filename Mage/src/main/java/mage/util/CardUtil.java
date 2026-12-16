@@ -1791,7 +1791,7 @@ public final class CardUtil {
         for (Card partCard : partsToCast) {
             if (manaCost != null && !partCard.isLand(game) && partCard.getSpellAbility() != null) {
                 Costs<Cost> additionalCosts = partCard.getSpellAbility().getCosts();
-                player.setCastSourceIdWithAlternateMana(partCard.getId(), manaCost, additionalCosts, MageIdentifier.Default);
+                player.setCastSourceIdWithAlternateCosts(partCard.getId(), manaCost, additionalCosts, MageIdentifier.Default);
             }
             game.getState().setValue("PlayFromNotOwnHandZone" + partCard.getId(), Boolean.TRUE);
         }

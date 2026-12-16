@@ -128,7 +128,7 @@ class InsideInformationCastEffect extends AsThoughEffectImpl {
             Costs newCosts = new CostsImpl();
             newCosts.add(lifeCost);
             newCosts.addAll(cardObject.getSpellAbility().getCosts());
-            controller.setCastSourceIdWithAlternateMana(cardObject.getId(), null, newCosts, MageIdentifier.InsideInformationAlternateCast);
+            controller.setCastSourceIdWithAlternateCosts(cardObject.getId(), null, newCosts, MageIdentifier.InsideInformationAlternateCast);
         }
         return true;
     }

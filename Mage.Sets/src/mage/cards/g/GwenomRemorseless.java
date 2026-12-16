@@ -117,7 +117,7 @@ class GwenomRemorselessPlayTopCardEffect extends AsThoughEffectImpl {
             Costs newCosts = new CostsImpl();
             newCosts.add(lifeCost);
             newCosts.addAll(cardToCheck.getSpellAbility().getCosts());
-            player.setCastSourceIdWithAlternateMana(cardToCheck.getId(), null, newCosts, MageIdentifier.GwenomRemorselessAlternateCast);
+            player.setCastSourceIdWithAlternateCosts(cardToCheck.getId(), null, newCosts, MageIdentifier.GwenomRemorselessAlternateCast);
         }
         return true;
     }

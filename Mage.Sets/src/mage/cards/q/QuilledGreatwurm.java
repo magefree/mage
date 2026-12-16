@@ -103,7 +103,7 @@ class QuilledGreatwurmEffect extends AsThoughEffectImpl {
         }
         Costs<Cost> costs = new CostsImpl<>();
         costs.add(new RemoveCounterCost(new TargetControlledPermanent(1, 6, filter, true), null, 6));
-        controller.setCastSourceIdWithAlternateMana(
+        controller.setCastSourceIdWithAlternateCosts(
                 objectId, new ManaCostsImpl<>("{4}{G}{G}"), costs,
                 MageIdentifier.QuilledGreatwurmAlternateCast
         );

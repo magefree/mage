@@ -96,7 +96,7 @@ class NoctisPrinceOfLucisEffect extends AsThoughEffectImpl {
         Costs<Cost> newCosts = new CostsImpl<>();
         newCosts.addAll(card.getSpellAbility().getCosts());
         newCosts.add(new PayLifeCost(3));
-        player.setCastSourceIdWithAlternateMana(
+        player.setCastSourceIdWithAlternateCosts(
                 card.getId(), card.getManaCost(), newCosts,
                 MageIdentifier.NoctisPrinceOfLucisAlternateCast
         );

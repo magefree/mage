@@ -13,6 +13,7 @@ import mage.constants.*;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.players.Player;
+import mage.players.PlayerCastSourceIdWithAlternativeList;
 import mage.util.CardUtil;
 
 import java.util.*;
@@ -194,11 +195,10 @@ public class SpellAbility extends ActivatedAbilityImpl {
             // Alternate spell abilities (Flashback, Overload) can't be cast with no mana to pay option
             if (getSpellAbilityType() == SpellAbilityType.BASE_ALTERNATE) {
                 Player player = game.getPlayer(playerId);
-                if (player != null
-                        && !player.getCastSourceIdWithAlternateMana()
-                        .getOrDefault(getSourceId(), Collections.emptySet())
-                        .isEmpty()
-                ) {
+                PlayerCastSourceIdWithAlternativeList alternateList = player != null
+                        ? player.getCastSourceIdWithAlternateCosts().get(getSourceId())
+                        : null;
+                if (alternateList != null && !alternateList.isEmpty()) {
                     return ActivationStatus.getFalse();
                 }
             }

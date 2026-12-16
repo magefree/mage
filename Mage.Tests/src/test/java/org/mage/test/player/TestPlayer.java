@@ -3162,28 +3162,18 @@ public class TestPlayer implements Player {
     }
 
     @Override
-    public void setCastSourceIdWithAlternateMana(UUID sourceId, ManaCosts manaCosts, Costs costs, MageIdentifier identifier) {
-        computerPlayer.setCastSourceIdWithAlternateMana(sourceId, manaCosts, costs, identifier);
+    public void setCastSourceIdWithAlternateCosts(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs, MageIdentifier identifier) {
+        computerPlayer.setCastSourceIdWithAlternateCosts(sourceId, manaCosts, costs, identifier);
     }
 
     @Override
-    public Map<UUID, Set<MageIdentifier>> getCastSourceIdWithAlternateMana() {
-        return computerPlayer.getCastSourceIdWithAlternateMana();
+    public Map<UUID, PlayerCastSourceIdWithAlternativeList> getCastSourceIdWithAlternateCosts() {
+        return computerPlayer.getCastSourceIdWithAlternateCosts();
     }
 
     @Override
-    public Map<UUID, Map<MageIdentifier, ManaCosts<ManaCost>>> getCastSourceIdManaCosts() {
-        return computerPlayer.getCastSourceIdManaCosts();
-    }
-
-    @Override
-    public Map<UUID, Map<MageIdentifier, Costs<Cost>>> getCastSourceIdCosts() {
-        return computerPlayer.getCastSourceIdCosts();
-    }
-
-    @Override
-    public void clearCastSourceIdManaCosts() {
-        computerPlayer.clearCastSourceIdManaCosts();
+    public void clearCastSourceIdWithAlternateCosts() {
+        computerPlayer.clearCastSourceIdWithAlternateCosts();
     }
 
     @Override

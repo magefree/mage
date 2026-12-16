@@ -122,7 +122,7 @@ class AirbendingCastEffect extends AsThoughEffectImpl {
         }
         Costs<Cost> newCosts = new CostsImpl<>();
         newCosts.addAll(card.getSpellAbility().getCosts());
-        player.setCastSourceIdWithAlternateMana(card.getId(), new ManaCostsImpl<>("{2}"), newCosts);
+        player.setCastSourceIdWithAlternateCosts(card.getId(), new ManaCostsImpl<>("{2}"), newCosts);
         return true;
     }
 }

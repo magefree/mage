@@ -147,7 +147,7 @@ class LightstallInquisitorAsThoughEffect extends AsThoughEffectImpl {
             ManaCosts<ManaCost> newManaCosts = new ManaCostsImpl<>();
             newManaCosts.addAll(cardToPlay.getManaCost());
             newManaCosts.add(new GenericManaCost(1));
-            player.setCastSourceIdWithAlternateMana(
+            player.setCastSourceIdWithAlternateCosts(
                     cardToPlay.getId(), newManaCosts, cardToPlay.getSpellAbility().getCosts(),
                     MageIdentifier.LightstallInquisitorAlternateCast
             );

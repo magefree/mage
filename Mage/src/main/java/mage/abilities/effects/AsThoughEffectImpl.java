@@ -43,7 +43,7 @@ public abstract class AsThoughEffectImpl extends ContinuousEffectImpl implements
 
     /**
      * Helper to check that affectedAbility is compatible for alternative cast
-     * modifications by setCastSourceIdWithAlternateMana
+     * modifications by setCastSourceIdWithAlternateCosts
      *
      * @param cardToCheck
      * @param affectedAbilityToCheck
@@ -86,26 +86,26 @@ public abstract class AsThoughEffectImpl extends ContinuousEffectImpl implements
         if (!card.isLand(game)) {
             if (card instanceof SplitCard) {
                 Card leftCard = ((SplitCard) card).getLeftHalfCard();
-                player.setCastSourceIdWithAlternateMana(leftCard.getId(), null, leftCard.getSpellAbility().getCosts(), identifier);
+                player.setCastSourceIdWithAlternateCosts(leftCard.getId(), null, leftCard.getSpellAbility().getCosts(), identifier);
                 Card rightCard = ((SplitCard) card).getRightHalfCard();
-                player.setCastSourceIdWithAlternateMana(rightCard.getId(), null, rightCard.getSpellAbility().getCosts(), identifier);
+                player.setCastSourceIdWithAlternateCosts(rightCard.getId(), null, rightCard.getSpellAbility().getCosts(), identifier);
             } else if (card instanceof DoubleFacedCard) {
                 Card leftCard = ((DoubleFacedCard) card).getLeftHalfCard();
                 Card rightCard = ((DoubleFacedCard) card).getRightHalfCard();
                 // some MDFC's are land.  IE: sea gate restoration
                 if (!leftCard.isLand(game)) {
-                    player.setCastSourceIdWithAlternateMana(leftCard.getId(), null, leftCard.getSpellAbility().getCosts(), identifier);
+                    player.setCastSourceIdWithAlternateCosts(leftCard.getId(), null, leftCard.getSpellAbility().getCosts(), identifier);
                 }
                 if (!rightCard.isLand(game)) {
-                    player.setCastSourceIdWithAlternateMana(rightCard.getId(), null, rightCard.getSpellAbility().getCosts(), identifier);
+                    player.setCastSourceIdWithAlternateCosts(rightCard.getId(), null, rightCard.getSpellAbility().getCosts(), identifier);
                 }
             } else if (card instanceof CardWithSpellOption) {
                 Card creatureCard = card.getMainCard();
                 Card spellCard = ((CardWithSpellOption) card).getSpellCard();
-                player.setCastSourceIdWithAlternateMana(creatureCard.getId(), null, creatureCard.getSpellAbility().getCosts(), identifier);
-                player.setCastSourceIdWithAlternateMana(spellCard.getId(), null, spellCard.getSpellAbility().getCosts(), identifier);
+                player.setCastSourceIdWithAlternateCosts(creatureCard.getId(), null, creatureCard.getSpellAbility().getCosts(), identifier);
+                player.setCastSourceIdWithAlternateCosts(spellCard.getId(), null, spellCard.getSpellAbility().getCosts(), identifier);
             }
-            player.setCastSourceIdWithAlternateMana(objectId, null, card.getSpellAbility().getCosts(), identifier);
+            player.setCastSourceIdWithAlternateCosts(objectId, null, card.getSpellAbility().getCosts(), identifier);
         }
         return true;
     }

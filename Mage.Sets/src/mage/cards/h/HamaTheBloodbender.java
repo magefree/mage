@@ -147,7 +147,7 @@ class HamaTheBloodbenderCastEffect extends AsThoughEffectImpl {
         }
         ManaCosts<ManaCost> manaCosts = new ManaCostsImpl<>("{0}");
         manaCosts.add(new WaterbendCost(card.getManaValue()));
-        player.setCastSourceIdWithAlternateMana(card.getId(), manaCosts, card.getSpellAbility().getCosts());
+        player.setCastSourceIdWithAlternateCosts(card.getId(), manaCosts, card.getSpellAbility().getCosts());
         return true;
     }
 }

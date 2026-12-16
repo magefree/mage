@@ -117,7 +117,7 @@ class BolassCitadelPlayTheTopCardEffect extends AsThoughEffectImpl {
             Costs newCosts = new CostsImpl();
             newCosts.add(lifeCost);
             newCosts.addAll(cardToCheck.getSpellAbility().getCosts());
-            player.setCastSourceIdWithAlternateMana(cardToCheck.getId(), null, newCosts, MageIdentifier.BolassCitadelAlternateCast);
+            player.setCastSourceIdWithAlternateCosts(cardToCheck.getId(), null, newCosts, MageIdentifier.BolassCitadelAlternateCast);
         }
         return true;
     }
