@@ -5,7 +5,6 @@ import mage.constants.CostModificationType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.game.Game;
-import mage.players.Player;
 import mage.util.CardUtil;
 import mage.watchers.common.PlanarRollWatcher;
 
@@ -30,13 +29,14 @@ public class PlanarDieRollCostIncreasingEffect extends CostModificationEffectImp
 
     @Override
     public boolean apply(Game game, Ability source, Ability abilityToModify) {
-        Player activePlayer = game.getPlayer(game.getActivePlayerId());
         PlanarRollWatcher watcher = game.getState().getWatcher(PlanarRollWatcher.class);
-        if (activePlayer == null && watcher == null) {
+        if (watcher == null) {
             return false;
         }
 
-        int rolledCounter = watcher.getNumberTimesPlanarDieRolled(activePlayer.getId());
+        // 901.9. rolling the planar die costs the rolling player an amount of mana equal to the number of times
+        // they have previously rolled it that turn
+        int rolledCounter = watcher.getNumberTimesPlanarDieRolled(abilityToModify.getControllerId());
         CardUtil.increaseCost(abilityToModify, rolledCounter);
         return true;
     }
