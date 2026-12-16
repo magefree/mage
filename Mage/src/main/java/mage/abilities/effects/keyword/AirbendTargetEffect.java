@@ -1,10 +1,8 @@
 package mage.abilities.effects.keyword;
 
+import mage.MageIdentifier;
 import mage.abilities.Ability;
 import mage.abilities.Mode;
-import mage.abilities.costs.Cost;
-import mage.abilities.costs.Costs;
-import mage.abilities.costs.CostsImpl;
 import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.abilities.effects.AsThoughEffectImpl;
 import mage.abilities.effects.OneShotEffect;
@@ -17,17 +15,25 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
+import mage.game.permanent.Permanent;
+import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.*;
 
 /**
- * @author TheElk801
+ * 701.65a
+ * Certain spells and abilities instruct a player to airbend one or more permanents and/or spells.
+ * To do so, that player exiles those objects. For each card exiled this way, for as long as it
+ * remains exiled, its owner may cast it by paying {2} rather than paying its mana cost.
+ * <p>
+ * 701.65b
+ * An ability that triggers whenever a player airbends triggers when that player exiles one or
+ * more objects as a result of an instruction to airbend.
+ *
+ * @author TheElk801, JayDi85
  */
 public class AirbendTargetEffect extends OneShotEffect {
 
@@ -50,25 +56,52 @@ public class AirbendTargetEffect extends OneShotEffect {
         if (player == null) {
             return false;
         }
-        Set<Card> objects = this
-                .getTargetPointer()
-                .getTargets(game, source)
-                .stream()
-                .map(uuid -> Optional.<Card>ofNullable(game.getPermanent(uuid))
-                        .orElseGet(() -> Optional.ofNullable(game.getSpell(uuid))
-                                .map(spell -> spell.isCopy() ? spell : spell.getCard())
-                                .orElse(null)))
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        if (objects.isEmpty()) {
+
+        // track exiling permanents and spells
+        Set<Card> cardsToExile = new LinkedHashSet<>();
+        List<Permanent> permanents = new ArrayList<>();
+        Cards cardsFromExile = new CardsImpl();
+
+        for (UUID targetId : this.getTargetPointer().getTargets(game, source)) {
+            Permanent permanent = game.getPermanent(targetId);
+            if (permanent != null) {
+                cardsToExile.add(permanent);
+                permanents.add(permanent);
+                continue;
+            }
+            Spell spell = game.getSpell(targetId);
+            if (spell != null) {
+                cardsToExile.add(spell);
+                if (!spell.isCopy()) {
+                    cardsFromExile.add(spell.getMainCard());
+                }
+            }
+        }
+
+        if (cardsToExile.isEmpty()) {
             return false;
         }
-        player.moveCards(objects, Zone.EXILED, source, game);
-        Cards cards = new CardsImpl(objects);
-        cards.retainZone(Zone.EXILED, game);
-        for (Card card : cards.getCards(game)) {
-            game.addEffect(new AirbendingCastEffect(card, game), source);
+
+        if (!player.moveCards(cardsToExile, Zone.EXILED, source, game)) {
+            return false;
         }
+
+        game.processAction();
+
+        // found really exiled cards (spells already in cardsFromExile)
+        cardsFromExile.addAllCards(CardUtil.getAllCardsFromPermanentsLeftBattlefield(permanents, game));
+        cardsFromExile.retainZone(Zone.EXILED, game);
+
+        Set<Card> exiledCards = cardsFromExile.getCards(game);
+        if (!exiledCards.isEmpty()) {
+            // split airbending cost from other card costs and effects
+            Ability castEffectSource = source.copy();
+            castEffectSource.setIdentifier(MageIdentifier.AirbendingAlternateCast);
+            for (Card card : exiledCards) {
+                game.addEffect(new AirbendingCastEffect(card, game), castEffectSource);
+            }
+        }
+
         game.fireEvent(GameEvent.getEvent(
                 GameEvent.EventType.AIRBENDED, source.getSourceId(),
                 source, source.getControllerId()
@@ -108,21 +141,29 @@ class AirbendingCastEffect extends AsThoughEffectImpl {
 
     @Override
     public boolean applies(UUID objectId, Ability source, UUID affectedControllerId, Game game) {
-        Card card = game.getCard(getTargetPointer().getFirst(game, source));
-        if (card == null) {
+        Card mainCard = game.getCard(getTargetPointer().getFirst(game, source));
+        if (mainCard == null) {
             discard();
             return false;
         }
-        if (!card.getId().equals(objectId) || !card.isOwnedBy(affectedControllerId)) {
+
+        Card cardToCast = game.getCard(objectId);
+        if (cardToCast == null
+                || cardToCast.getSpellAbility() == null
+                || !mainCard.getId().equals(cardToCast.getMainCard().getId())
+                || !mainCard.isOwnedBy(affectedControllerId)) {
             return false;
         }
+
         Player player = game.getPlayer(affectedControllerId);
         if (player == null) {
             return false;
         }
-        Costs<Cost> newCosts = new CostsImpl<>();
-        newCosts.addAll(card.getSpellAbility().getCosts());
-        player.setCastSourceIdWithAlternateCosts(card.getId(), new ManaCostsImpl<>("{2}"), newCosts);
+
+        player.setCastSourceIdWithAlternateCosts(
+                cardToCast.getId(), new ManaCostsImpl<>("{2}"), cardToCast.getSpellAbility().getCosts(),
+                MageIdentifier.AirbendingAlternateCast
+        );
         return true;
     }
 }
