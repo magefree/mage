@@ -36,4 +36,24 @@ public class TheMindskinnerTest extends CardTestPlayerBase {
         assertGraveyardCount(playerB, 5);
     }
 
+    //https://github.com/magefree/mage/issues/13992
+    @Test
+    public void testDamageCantBePrevented() {
+        // Damage can't be prevented.
+        addCard(Zone.BATTLEFIELD, playerA, "Leyline of Punishment");
+        addCard(Zone.BATTLEFIELD, playerA, mindskinner);
+
+        attack(1, playerA, mindskinner, playerB);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        // damage goes through because it can't be prevented
+        assertLife(playerA, 20);
+        assertLife(playerB, 10);
+        // the mill still applies
+        assertGraveyardCount(playerB, 10);
+    }
+
 }

@@ -16,7 +16,6 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
 import mage.constants.Duration;
-import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.permanent.token.ElementalShamanToken;
@@ -100,6 +99,6 @@ class HostilityEffect extends PreventionEffectImpl {
         if (preventionEffectData.getPreventedDamage() > 0) {
             new CreateTokenEffect(new ElementalShamanToken(true), preventionEffectData.getPreventedDamage()).apply(game, source);
         }
-        return true;
+        return preventionEffectData.getPreventedDamage() > 0;
     }
 }
