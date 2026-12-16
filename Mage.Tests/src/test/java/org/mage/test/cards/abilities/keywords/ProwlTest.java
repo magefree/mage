@@ -104,4 +104,27 @@ public class ProwlTest extends CardTestPlayerBase {
         assertPermanentCount(playerA, "Hunting Velociraptor", 1);
         assertPermanentCount(playerA, "Thrasta, Tempest's Roar", 1);
     }
+
+    @Test
+    public void test_ProwlAfterHuntingVelociraptorEntersAfterCombatDamage() {
+        addCard(Zone.BATTLEFIELD, playerA, "Raptor Companion");
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 8);
+        addCard(Zone.HAND, playerA, "Hunting Velociraptor");
+        addCard(Zone.HAND, playerA, "Ripjaw Raptor");
+
+        attack(1, playerA, "Raptor Companion");
+
+        castSpell(1, PhaseStep.POSTCOMBAT_MAIN, playerA, "Hunting Velociraptor");
+        waitStackResolved(1, PhaseStep.POSTCOMBAT_MAIN);
+
+        checkPlayableAbility("prowl available", 1, PhaseStep.POSTCOMBAT_MAIN, playerA, "Cast Ripjaw Raptor", true);
+        castSpell(1, PhaseStep.POSTCOMBAT_MAIN, playerA, "Ripjaw Raptor");
+        setChoice(playerA, "Cast with Prowl alternative cost: {2}{R} (source: Ripjaw Raptor");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertPermanentCount(playerA, "Ripjaw Raptor", 1);
+    }
 }

@@ -1,7 +1,12 @@
 
 package mage.cards.r;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.common.LeavesBattlefieldTriggeredAbility;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -16,19 +21,20 @@ import mage.abilities.effects.common.SacrificeTargetEffect;
 import mage.abilities.effects.common.continuous.BoostTargetEffect;
 import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
 import mage.abilities.effects.common.replacement.DealtDamageToCreatureBySourceDies;
+import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
-import mage.constants.Zone;
+import mage.constants.WatcherScope;
 import mage.game.Game;
 import mage.game.events.GameEvent;
-import mage.game.events.GameEvent.EventType;
+import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.Permanent;
 import mage.target.common.TargetAttackingCreature;
 import mage.target.targetpointer.FixedTarget;
-import mage.watchers.common.DamagedByWatcher;
+import mage.watchers.Watcher;
 
 /**
  *
@@ -38,7 +44,7 @@ public final class Runesword extends CardImpl {
 
     public Runesword(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId,setInfo,new CardType[]{CardType.ARTIFACT},"{6}");
-        
+
         // {3}, {T}: Target attacking creature gets +2/+0 until end of turn.
         Ability ability = new SimpleActivatedAbility(new BoostTargetEffect(2, 0, Duration.EndOfTurn), new GenericManaCost(3));
         // When that creature leaves the battlefield this turn, sacrifice Runesword.
@@ -46,14 +52,13 @@ public final class Runesword extends CardImpl {
         // If the creature deals damage to a creature this turn, the creature dealt damage can't be regenerated this turn.
         ability.addEffect(new RuneswordCantBeRegeneratedEffect());
         // If a creature dealt damage by the targeted creature would die this turn, exile that creature instead.
-        SimpleStaticAbility ability2 = new SimpleStaticAbility(new DealtDamageToCreatureBySourceDies(this, Duration.Custom));
-        ability2.addWatcher(new DamagedByWatcher(false));
+        SimpleStaticAbility ability2 = new SimpleStaticAbility(new RuneswordExileDamagedCreatureEffect(this));
         ability2.setRuleVisible(false);
         ability.addEffect(new GainAbilityTargetEffect(ability2, Duration.EndOfTurn, null, false).setText(
                 "If a creature dealt damage by the targeted creature would die this turn, exile that creature instead"));
         ability.addCost(new TapSourceCost());
         ability.addTarget(new TargetAttackingCreature());
-        this.addAbility(ability);
+        this.addAbility(ability, new RuneswordWatcher());
     }
 
     private Runesword(final Runesword card) {
@@ -101,7 +106,7 @@ class RuneswordCreateTriggeredAbilityEffect extends OneShotEffect {
 }
 
 class RuneswordCantBeRegeneratedEffect extends ContinuousRuleModifyingEffectImpl {
-    
+
     private UUID targetCreatureId;
 
     public RuneswordCantBeRegeneratedEffect() {
@@ -131,13 +136,75 @@ class RuneswordCantBeRegeneratedEffect extends ContinuousRuleModifyingEffectImpl
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        if (targetCreatureId != null) {
-            DamagedByWatcher watcher = game.getState().getWatcher(DamagedByWatcher.class, targetCreatureId);
-            if (watcher != null) {
-                return watcher.wasDamaged(event.getTargetId(), game);
-            }
-        }
-        return false;
+        Permanent permanent = game.getPermanent(event.getTargetId());
+        RuneswordWatcher watcher = game.getState().getWatcher(RuneswordWatcher.class);
+        return targetCreatureId != null
+                && permanent != null
+                && watcher != null
+                && watcher.wasDamaged(targetCreatureId, permanent, game);
     }
 
+}
+
+class RuneswordExileDamagedCreatureEffect extends DealtDamageToCreatureBySourceDies {
+
+    RuneswordExileDamagedCreatureEffect(Card card) {
+        super(card, Duration.Custom);
+    }
+
+    private RuneswordExileDamagedCreatureEffect(final RuneswordExileDamagedCreatureEffect effect) {
+        super(effect);
+    }
+
+    @Override
+    public RuneswordExileDamagedCreatureEffect copy() {
+        return new RuneswordExileDamagedCreatureEffect(this);
+    }
+
+    @Override
+    public boolean applies(GameEvent event, Ability source, Game game) {
+        ZoneChangeEvent zce = (ZoneChangeEvent) event;
+        if (!zce.isDiesEvent()) {
+            return false;
+        }
+        RuneswordWatcher watcher = game.getState().getWatcher(RuneswordWatcher.class);
+        return watcher != null && watcher.wasDamaged(source.getSourceId(), zce.getTarget(), game);
+    }
+}
+
+class RuneswordWatcher extends Watcher {
+
+    private final Map<UUID, Set<MageObjectReference>> damagedBySource = new HashMap<>();
+
+    RuneswordWatcher() {
+        super(WatcherScope.GAME);
+    }
+
+    @Override
+    public void watch(GameEvent event, Game game) {
+        if (event.getType() != GameEvent.EventType.DAMAGED_PERMANENT || event.getSourceId() == null) {
+            return;
+        }
+        Permanent permanent = game.getPermanent(event.getTargetId());
+        if (permanent == null || !permanent.isCreature(game)) {
+            return;
+        }
+        damagedBySource
+                .computeIfAbsent(event.getSourceId(), x -> new HashSet<>())
+                .add(new MageObjectReference(permanent, game));
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        damagedBySource.clear();
+    }
+
+    boolean wasDamaged(UUID sourceId, Permanent permanent, Game game) {
+        if (sourceId == null || permanent == null) {
+            return false;
+        }
+        Set<MageObjectReference> damaged = damagedBySource.get(sourceId);
+        return damaged != null && damaged.contains(new MageObjectReference(permanent, game));
+    }
 }
