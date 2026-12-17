@@ -3818,6 +3818,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         if (!activationStatus.canActivate()) {
             return false;
         }
+        copy.setControllerId(playerId); // same as playAbility/cast does - controller is activating/casting player
 
         // 1. NON-SPELL ABILITIES (activated abilities, special actions, play land)
         if (!(copy instanceof SpellAbility)) {
@@ -3864,6 +3865,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
                 // Mana alternative costs check on a fresh copy with cost modifications applied
                 ActivatedAbility altCopy = ability.copy();
+                altCopy.setControllerId(playerId); // same as cast does - controller is casting player
                 ManaCosts<ManaCost> alternateManaCosts = alternateItem.getManaCosts();
                 if (alternateManaCosts == null) {
                     // Cast without paying mana cost: clear manaCostsToPay, keep printed manaCosts (same as PlayerImpl.cast)
