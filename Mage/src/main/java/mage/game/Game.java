@@ -37,6 +37,7 @@ import mage.game.turn.Turn;
 import mage.players.Player;
 import mage.players.PlayerList;
 import mage.players.Players;
+import mage.util.CardUtil;
 import mage.util.Copyable;
 import mage.util.MessageToClient;
 import mage.util.MultiAmountMessage;
@@ -800,9 +801,8 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
 
         // battlefield (need permanent card)
         if (needZones.contains(Zone.ALL) || needZones.contains(Zone.BATTLEFIELD)) {
-            needCommandersIds.stream()
-                    .map(this::getPermanent)
-                    .filter(Objects::nonNull)
+            this.getBattlefield().getAllActivePermanents().stream()
+                    .filter(permanent -> CardUtil.getObjectParts(permanent, this).stream().anyMatch(needCommandersIds::contains))
                     .forEach(res::add);
         }
 
@@ -841,18 +841,11 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      * @return
      */
     default boolean isCommanderObject(Player player, MageObject object) {
-        Set<UUID> toCheck = new HashSet<>();
-        if (object instanceof Card) {
-            toCheck.add(((Card) object).getMainCard().getId());
-            if (object instanceof Permanent) {
-                toCheck.addAll(((Permanent) object).getMutateObjects());
-            }
-        } else if (object instanceof CommandObject) {
-            toCheck.add(object.getId());
+        if (player == null || object == null) {
+            return false;
         }
-        return toCheck.stream().anyMatch(id ->
-                this.getCommandersIds(player, CommanderCardType.COMMANDER_OR_OATHBREAKER, false)
-                        .contains(id));
+        Set<UUID> commanderIds = this.getCommandersIds(player, CommanderCardType.COMMANDER_OR_OATHBREAKER, true);
+        return CardUtil.getObjectParts(object, this).stream().anyMatch(commanderIds::contains);
     }
 
     void setGameStopped(boolean gameStopped);

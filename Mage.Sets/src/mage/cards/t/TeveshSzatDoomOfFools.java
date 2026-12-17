@@ -108,10 +108,7 @@ class TeveshSzatDoomOfFoolsSacrificeEffect extends OneShotEffect {
             return false;
         }
 
-        // must check all card parts (example: mdf commander)
-        Player permanentController = game.getPlayer(permanent.getControllerId());
-        boolean isCommander = permanentController != null
-                && game.getCommandersIds(permanentController, CommanderCardType.COMMANDER_OR_OATHBREAKER, true).contains(permanent.getId());
+        boolean isCommander = CommanderPredicate.instance.apply(permanent, game);
 
         if (!permanent.sacrifice(source, game)) {
             return false;

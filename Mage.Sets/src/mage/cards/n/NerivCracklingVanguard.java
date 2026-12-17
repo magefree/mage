@@ -19,6 +19,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.common.FilterControlledPermanent;
+import mage.filter.predicate.mageobject.CommanderPredicate;
 import mage.filter.predicate.permanent.TokenPredicate;
 import mage.game.Game;
 import mage.game.permanent.token.GoblinToken;
@@ -27,11 +28,9 @@ import mage.target.targetpointer.FixedTargets;
 import mage.util.CardUtil;
 import mage.watchers.common.AttackedThisTurnWatcher;
 
-import java.util.Collection;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * @author Jmlundeen
@@ -148,18 +147,11 @@ class CommanderAttackedThisTurnCondition implements Condition {
         }
         // attacked with Commander
         // note that the MOR object doesn't work well with LKI call when checking for the subtype, thus we check the LKI permanent in the battlefield
-        Set<UUID> commanderIds = game.getPlayerList()
-                .stream()
-                .map(game::getPlayer)
-                .filter(Objects::nonNull)
-                .map(player -> game.getCommandersIds(player, CommanderCardType.COMMANDER_OR_OATHBREAKER, true))
-                .flatMap(Collection::stream)
-                .collect(Collectors.toSet());
         AttackedThisTurnWatcher watcher = game.getState().getWatcher(AttackedThisTurnWatcher.class);
         return watcher != null && watcher.getAttackedThisTurnCreaturesPermanentLKI()
                 .stream()
                 .filter(Objects::nonNull)
-                .anyMatch(permanent -> commanderIds.contains(permanent.getId()));
+                .anyMatch(permanent -> CommanderPredicate.instance.apply(permanent, game));
     }
 
     @Override

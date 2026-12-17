@@ -2161,55 +2161,96 @@ public final class CardUtil {
     }
 
     /**
-     * Collect all possible object's parts (example: all sides in mdf/split cards)
+     * Collect all possible object's parts (example: all sides in mdf/split/meld cards, permanent + its card and mutated parts)
      * <p>
-     * Works with any objects, so commander object can return four ids: commander + main card + left card + right card
-     * If you pass Card object then it return main card + all parts
+     * Works with any objects, so commander object can return four ids: commander + main card + left card + right card.
+     * For a Permanent on the battlefield it returns the permanent itself first, followed by its card parts (and mutated cards when game is provided).
+     * For a Card object it returns main card + all parts.
      *
      * @param object
      * @return
      */
     public static Set<UUID> getObjectParts(MageObject object) {
+        return getObjectParts(object, null);
+    }
+
+    public static Set<UUID> getObjectParts(MageObject object, Game game) {
         Set<UUID> res = new LinkedHashSet<>(); // set must be ordered
-        List<MageObject> allParts = getObjectPartsAsObjects(object);
-        allParts.forEach(part -> {
-            res.add(part.getId());
-        });
+        List<MageObject> allParts = getObjectPartsAsObjects(object, game);
+        allParts.forEach(part -> res.add(part.getId()));
+        if (object instanceof Permanent) {
+            // fallback when game is not provided (or mutate card could not be resolved)
+            res.addAll(((Permanent) object).getMutateObjects());
+        }
         return res;
     }
 
     public static List<MageObject> getObjectPartsAsObjects(MageObject object) {
-        List<MageObject> res = new ArrayList<>();
+        return getObjectPartsAsObjects(object, null);
+    }
+
+    public static List<MageObject> getObjectPartsAsObjects(MageObject object, Game game) {
+        Map<UUID, MageObject> res = new LinkedHashMap<>();
+        collectObjectParts(object, game, res);
+        return new ArrayList<>(res.values());
+    }
+
+    private static void collectObjectParts(MageObject object, Game game, Map<UUID, MageObject> res) {
         if (object == null) {
-            return res;
+            return;
         }
 
-        if (object instanceof SplitCard || object instanceof SplitCardHalf) {
+        if (object instanceof Permanent) {
+            // keep the permanent itself first (do not overwrite its id with its underlying blueprint card)
+            Permanent permanent = (Permanent) object;
+            addObjectPartIfAbsent(res, permanent);
+            if (permanent instanceof PermanentCard) {
+                collectObjectParts(((PermanentCard) permanent).getCard(), game, res);
+            }
+            if (game != null) {
+                for (UUID mutateId : permanent.getMutateObjects()) {
+                    Card mutateCard = game.getCard(mutateId);
+                    if (mutateCard != null) {
+                        collectObjectParts(mutateCard, game, res);
+                    }
+                }
+            }
+        } else if (object instanceof SplitCard || object instanceof SplitCardHalf) {
             SplitCard mainCard = (SplitCard) ((Card) object).getMainCard();
-            res.add(mainCard);
-            res.add(mainCard.getLeftHalfCard());
-            res.add(mainCard.getRightHalfCard());
+            addObjectPartIfAbsent(res, mainCard);
+            addObjectPartIfAbsent(res, mainCard.getLeftHalfCard());
+            addObjectPartIfAbsent(res, mainCard.getRightHalfCard());
         } else if (object instanceof DoubleFacedCard || object instanceof DoubleFacedCardHalf) {
             DoubleFacedCard mainCard = (DoubleFacedCard) ((Card) object).getMainCard();
-            res.add(mainCard);
-            res.add(mainCard.getLeftHalfCard());
-            res.add(mainCard.getRightHalfCard());
+            addObjectPartIfAbsent(res, mainCard);
+            addObjectPartIfAbsent(res, mainCard.getLeftHalfCard());
+            addObjectPartIfAbsent(res, mainCard.getRightHalfCard());
         } else if (object instanceof CardWithSpellOption || object instanceof SpellOptionCard) {
             CardWithSpellOption mainCard = (CardWithSpellOption) ((Card) object).getMainCard();
-            res.add(mainCard);
-            res.add(mainCard.getSpellCard());
+            addObjectPartIfAbsent(res, mainCard);
+            addObjectPartIfAbsent(res, mainCard.getSpellCard());
+        } else if (object instanceof MeldCard) {
+            MeldCard meldCard = (MeldCard) object;
+            addObjectPartIfAbsent(res, meldCard);
+            collectObjectParts(meldCard.getTopHalfCard(), game, res);
+            collectObjectParts(meldCard.getBottomHalfCard(), game, res);
         } else if (object instanceof Spell) {
             // example: activate Lightning Storm's ability from the spell on the stack
-            res.add(object);
-            res.addAll(getObjectPartsAsObjects(((Spell) object).getCard()));
+            addObjectPartIfAbsent(res, object);
+            collectObjectParts(((Spell) object).getCard(), game, res);
         } else if (object instanceof Commander) {
             // commander can contains double sides
-            res.add(object);
-            res.addAll(getObjectPartsAsObjects(((Commander) object).getSourceObject()));
+            addObjectPartIfAbsent(res, object);
+            collectObjectParts(((Commander) object).getSourceObject(), game, res);
         } else {
-            res.add(object);
+            addObjectPartIfAbsent(res, object);
         }
-        return res;
+    }
+
+    private static void addObjectPartIfAbsent(Map<UUID, MageObject> res, MageObject part) {
+        if (part != null) {
+            res.putIfAbsent(part.getId(), part);
+        }
     }
 
     public static int parseIntWithDefault(String value, int defaultValue) {

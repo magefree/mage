@@ -2,17 +2,13 @@ package mage.abilities.condition.common;
 
 import mage.abilities.Ability;
 import mage.abilities.condition.Condition;
-import mage.constants.CommanderCardType;
-import mage.game.Controllable;
 import mage.game.Game;
 import mage.players.Player;
-
-import java.util.Objects;
 
 /**
  * Checks if a player controls their commander.
  *
- * @author Alex-Vasile
+ * @author Alex-Vasile, JayDi85
  */
 public enum ControlYourCommanderCondition implements Condition {
     instance;
@@ -20,13 +16,13 @@ public enum ControlYourCommanderCondition implements Condition {
     @Override
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
-        return player != null && game
-                .getCommandersIds(player, CommanderCardType.COMMANDER_OR_OATHBREAKER, true)
+        if (player == null) {
+            return false;
+        }
+        return game.getBattlefield()
+                .getAllActivePermanents(source.getControllerId())
                 .stream()
-                .map(game::getPermanent)
-                .filter(Objects::nonNull)
-                .map(Controllable::getControllerId)
-                .anyMatch(source::isControlledBy);
+                .anyMatch(permanent -> game.isCommanderObject(player, permanent));
     }
 
     @Override
