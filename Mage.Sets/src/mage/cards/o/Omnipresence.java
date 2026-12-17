@@ -5,6 +5,7 @@ import java.util.UUID;
 import mage.MageObject;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.common.continuous.CastFromHandWithoutPayingManaCostEffect;
+import mage.abilities.hint.common.CreaturesYouControlHint;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
@@ -31,7 +32,8 @@ public final class Omnipresence extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{5}{G}{G}{G}");
 
         // You may cast spells with mana value less than or equal to the number of creatures you control from your hand without paying their mana costs.
-        this.addAbility(new SimpleStaticAbility(new CastFromHandWithoutPayingManaCostEffect(filter, true)));
+        this.addAbility(new SimpleStaticAbility(new CastFromHandWithoutPayingManaCostEffect(filter, true))
+                .addHint(CreaturesYouControlHint.instance));
     }
 
     private Omnipresence(final Omnipresence card) {
@@ -49,7 +51,7 @@ enum ManaValueLessThanControlledCreatureCountPredicate implements ObjectSourcePl
 
     @Override
     public boolean apply(ObjectSourcePlayer<MageObject> input, Game game) {
-        return input.getObject().getManaValue() <= game.getBattlefield().countAll(StaticFilters.FILTER_CONTROLLED_CREATURE, input.getPlayerId(), game);
+        return input.getObject().getManaValue() <= game.getBattlefield().countAll(StaticFilters.FILTER_PERMANENT_CREATURE, input.getPlayerId(), game);
     }
 
     @Override

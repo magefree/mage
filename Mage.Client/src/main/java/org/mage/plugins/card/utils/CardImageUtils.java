@@ -12,6 +12,7 @@ import net.java.truevfs.kernel.spec.FsSyncOptions;
 import net.java.truevfs.kernel.spec.FsSyncWarningException;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.CardDownloadData;
+import org.mage.plugins.card.images.DownloadLog;
 
 import java.io.File;
 import java.io.IOException;
@@ -274,6 +275,7 @@ public final class CardImageUtils {
     }
 
     public static final String DOWNLOADING_FOLDER = "downloading"; // temp files of the images download
+    private static final int MAX_LOGGED_BROKEN_FILES = 20;
 
     /**
      * Images folder must be writable for temp and images files (e.g. no access to Program Files on Windows)
@@ -320,6 +322,7 @@ public final class CardImageUtils {
             return problems;
         }
 
+        Path downloadLogPath = rootPath.resolve(DOWNLOADING_FOLDER).resolve(DownloadLog.LOG_FILE_NAME);
         Collection<Path> brokenFilesList = new ArrayList<>();
         Collection<Path> tempFilesList = new ArrayList<>();
         Collection<Path> outdatedFilesList = new ArrayList<>();
@@ -328,20 +331,27 @@ public final class CardImageUtils {
             Files.walkFileTree(rootPath, new SimpleFileVisitor<Path>() {
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                    // 1. broken files (need zero size files): delete with warning
-                    if (attrs.size() == 0) {
-                        brokenFilesList.add(file);
+                    // 0. ignore download log file (stays open during download finish and can't be deleted, see #16966)
+                    if (file.equals(downloadLogPath)) {
                         return FileVisitResult.CONTINUE;
                     }
 
-                    // 2. temp files delete without warning
+                    // 1. temp files delete without warning
                     if (file.toString().endsWith(".tmp")) {
                         tempFilesList.add(file);
+                        return FileVisitResult.CONTINUE;
                     }
 
-                    // 3. outdated files delete without warning
+                    // 2. outdated files delete without warning
                     if (file.toString().endsWith(".thumb.zip")) {
                         outdatedFilesList.add(file);
+                        return FileVisitResult.CONTINUE;
+                    }
+
+                    // 3. broken files (need zero size files): delete with warning
+                    if (attrs.size() == 0) {
+                        brokenFilesList.add(file);
+                        return FileVisitResult.CONTINUE;
                     }
 
                     // 4. archives must be readable (checks later)
@@ -372,15 +382,24 @@ public final class CardImageUtils {
         // broken files must be informed
         if (!brokenFilesList.isEmpty()) {
             LOGGER.warn("Images: found " + brokenFilesList.size() + " broken files. Trying to fix it...");
+            int loggedDeleted = 0;
             for (Path brokenFile : brokenFilesList) {
                 try {
                     Files.delete(brokenFile);
                     problems.add("deleted broken file: " + brokenFile);
+                    if (loggedDeleted < MAX_LOGGED_BROKEN_FILES) {
+                        LOGGER.warn("Images check: deleted broken file: " + brokenFile.toAbsolutePath());
+                    }
+                    loggedDeleted++;
                 } catch (Throwable e) {
                     // stop clean on any error
                     LOGGER.error("Images check: ERROR, can't delete broken file: " + brokenFile.toAbsolutePath(), e);
+                    problems.add("can't delete broken file: " + brokenFile + " - " + e.getMessage());
                     break;
                 }
+            }
+            if (loggedDeleted > MAX_LOGGED_BROKEN_FILES) {
+                LOGGER.warn("Images check: ... and " + (loggedDeleted - MAX_LOGGED_BROKEN_FILES) + " more broken files deleted");
             }
         }
 
@@ -396,6 +415,7 @@ public final class CardImageUtils {
                     problems.add("deleted broken archive: " + archive + " - " + e.getMessage());
                 } catch (Throwable e2) {
                     LOGGER.error("Images check: ERROR, can't delete broken archive: " + archive.toAbsolutePath(), e2);
+                    problems.add("can't delete broken archive: " + archive + " - " + e2.getMessage());
                 }
             }
         }
@@ -442,6 +462,7 @@ public final class CardImageUtils {
                 problems.add("deleted broken archive: " + archive + " - " + error.getCause());
             } else {
                 LOGGER.error("Images: ERROR, can't delete broken archive: " + archive);
+                problems.add("can't delete broken archive: " + archive);
             }
         }
         return problems;

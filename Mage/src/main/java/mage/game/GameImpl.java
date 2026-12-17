@@ -2310,6 +2310,11 @@ public abstract class GameImpl implements Game {
         return state.copyCard(cardToCopy, newController, this);
     }
 
+    @Override
+    public Card copyCard(Card cardToCopy, Ability source, UUID newController, Zone copyToZone) {
+        return state.copyCard(cardToCopy, newController, this, copyToZone);
+    }
+
     /**
      * For internal use only
      *

@@ -1597,7 +1597,11 @@ public class GameState implements Serializable, Copyable<GameState> {
         return copiedCard;
     }
 
-    private Card copyCard(Card mainCardToCopy, UUID newController, Game game, Zone copyToZone) {
+    public Card copyCard(Card mainCardToCopy, UUID newController, Game game, Zone copyToZone) {
+        if (copyToZone == Zone.BATTLEFIELD) {
+            throw new UnsupportedOperationException("Cards cannot be copied to the Battlefield");
+        }
+
         // runtime check
         if (!mainCardToCopy.getId().equals(mainCardToCopy.getMainCard().getId())) {
             // copyCard allows for main card only, if you catch it then check your targeting code

@@ -73,6 +73,6 @@ enum SpellstutterSpritePredicate implements ObjectSourcePlayerPredicate<MageObje
     @Override
     public boolean apply(ObjectSourcePlayer<MageObject> input, Game game) {
         return input.getObject().getManaValue() <=
-                game.getBattlefield().countAll(filter, game.getControllerId(input.getSourceId()), game);
+                game.getBattlefield().countAll(filter, input.getPlayerId(), game);
     }
 }

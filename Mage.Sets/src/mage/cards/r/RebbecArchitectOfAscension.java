@@ -67,6 +67,8 @@ enum RebbecArchitectOfAscensionPredicate implements ObjectSourcePlayerPredicate<
 
     @Override
     public boolean apply(ObjectSourcePlayer<MageObject> input, Game game) {
+        // ProtectionAbility passes the targeting/source object's controller as input.getPlayerId(),
+        // so the protected artifact's controller must be resolved from input.getSourceId() here.
         return game.getBattlefield()
                 .getActivePermanents(
                         StaticFilters.FILTER_CONTROLLED_PERMANENT_ARTIFACT,

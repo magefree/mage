@@ -73,6 +73,6 @@ enum GomaFadaVanguardPredicate implements ObjectSourcePlayerPredicate<MageObject
     @Override
     public boolean apply(ObjectSourcePlayer<MageObject> input, Game game) {
         return input.getObject().getPower().getValue() <=
-                game.getBattlefield().countAll(filter, game.getControllerId(input.getSourceId()), game);
+                game.getBattlefield().countAll(filter, input.getPlayerId(), game);
     }
 }
