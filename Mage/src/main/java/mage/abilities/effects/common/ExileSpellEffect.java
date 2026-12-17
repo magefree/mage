@@ -34,6 +34,6 @@ public class ExileSpellEffect extends OneShotEffect {
         if (controller == null || spell == null) {
             return true;
         }
-        return controller.moveCards(spell.getCard(), Zone.EXILED, source, game);
+        return controller.moveCards(spell, Zone.EXILED, source, game);
     }
 }

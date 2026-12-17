@@ -14,6 +14,7 @@ import mage.cards.*;
 import mage.constants.*;
 import mage.game.Game;
 import mage.game.events.GameEvent;
+import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.util.CardUtil;
 
@@ -116,6 +117,10 @@ public class PlotAbility extends SpecialAction {
         }
         UUID exileId = PlotAbility.getPlotExileId(owner.getId(), game);
         String exileZoneName = "Plots of " + owner.getName();
+        if (card instanceof Spell && card.isCopy()) {
+            // copied spell ceases to exist when exiled and cannot become plotted
+            return owner.moveCardsToExile(card, source, game, true, exileId, exileZoneName);
+        }
         Card mainCard = card.getMainCard();
         Zone zone = game.getState().getZone(mainCard.getId());
         if (mainCard.moveToExile(exileId, exileZoneName, source, game)) {

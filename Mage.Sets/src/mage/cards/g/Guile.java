@@ -77,14 +77,14 @@ class GuileReplacementEffect extends ReplacementEffectImpl {
         if (spell != null
                 && controller != null) {
             controller.moveCards(spell, Zone.EXILED, source, game);
-            if (!spell.isCopy()) { // copies doesn't exists in exile zone
+            if (!spell.isCopy()) { // copies don't exist in exile zone
                 Card spellCard = spell.getCard();
                 if (spellCard != null
                         && controller.chooseUse(Outcome.PlayForFree, "Play " + spellCard.getIdName() + " for free?", source, game)) {
                     controller.playCard(spellCard, game, true, new ApprovingObject(source, game));
                 }
-                return true;
             }
+            return true;
         }
         return false;
     }
