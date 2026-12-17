@@ -572,6 +572,8 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
 
     Card copyCard(Card cardToCopy, Ability source, UUID newController);
 
+    Card copyCard(Card cardToCopy, Ability source, UUID newController, Zone copyToZone);
+
     void addTriggeredAbility(TriggeredAbility ability, GameEvent triggeringEvent);
 
     UUID addDelayedTriggeredAbility(DelayedTriggeredAbility delayedAbility, Ability source);

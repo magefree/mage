@@ -3,7 +3,7 @@ package mage.cards.i;
 import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
-import mage.abilities.keyword.ParadigmAbility;
+import mage.abilities.effects.keyword.ParadigmEffect;
 import mage.cards.*;
 import mage.constants.CardType;
 import mage.constants.Outcome;
@@ -30,7 +30,8 @@ public final class ImprovisationCapstone extends CardImpl {
         this.getSpellAbility().addEffect(new ImprovisationCapstoneEffect());
 
         // Paradigm
-        this.addAbility(new ParadigmAbility());
+        this.getSpellAbility().addEffect(new ParadigmEffect());
+        this.getSpellAbility().addHint(ParadigmEffect.getHint());
     }
 
     private ImprovisationCapstone(final ImprovisationCapstone card) {
@@ -80,6 +81,7 @@ class ImprovisationCapstoneEffect extends OneShotEffect {
                 break;
             }
         }
+        cards.retainZone(Zone.EXILED, game);
         CardUtil.castMultipleWithAttributeForFree(player, source, game, cards, StaticFilters.FILTER_CARD);
         return true;
     }
