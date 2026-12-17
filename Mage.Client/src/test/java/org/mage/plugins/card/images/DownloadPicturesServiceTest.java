@@ -18,7 +18,10 @@ import net.java.truevfs.access.TFile;
 import net.java.truevfs.access.TFileInputStream;
 import net.java.truevfs.access.TFileOutputStream;
 import net.java.truevfs.access.TVFS;
+import org.apache.log4j.AppenderSkeleton;
+import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
+import org.apache.log4j.spi.LoggingEvent;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -748,6 +751,160 @@ public class DownloadPicturesServiceTest {
         Assert.assertFalse("broken archive must be deleted", brokenZip.exists());
         Assert.assertFalse("empty archive must be deleted", emptyZip.exists());
         Assert.assertEquals("must report 2 problems: " + problems, 2, problems.size());
+    }
+
+    @Test
+    public void test_CheckAndFix_DownloadLogIgnored() throws Exception {
+        // download log lives in images/downloading/last-download.log and stays open while
+        // checkAndFixImageFiles runs on download finish; on Windows NTFS FindNextFile can report
+        // size 0 for an open file being written to, so it must never be treated as a broken image file
+        File downloadingDir = new File(imagesDir, CardImageUtils.DOWNLOADING_FOLDER);
+        Assert.assertTrue(downloadingDir.mkdirs());
+        File emptyLog = new File(downloadingDir, DownloadLog.LOG_FILE_NAME);
+        Assert.assertTrue(emptyLog.createNewFile());
+        Assert.assertEquals(0, emptyLog.length());
+
+        List<String> problems = CardImageUtils.checkAndFixImageFiles();
+
+        Assert.assertTrue("empty download log must not be deleted", emptyLog.exists());
+        Assert.assertTrue("empty download log must not be reported as a problem: " + problems, problems.isEmpty());
+
+        // active open DownloadLog during check (same lifecycle as DownloadPicturesService.run)
+        DownloadLog downloadLog = new DownloadLog(downloadingDir);
+        try {
+            downloadLog.start();
+            List<String> activeProblems = CardImageUtils.checkAndFixImageFiles();
+            Assert.assertTrue("active download log must not be deleted", downloadLog.getFile().exists());
+            Assert.assertTrue("active download log must not be reported as a problem: " + activeProblems, activeProblems.isEmpty());
+        } finally {
+            downloadLog.close();
+        }
+        String logContent = new String(Files.readAllBytes(downloadLog.getFile().toPath()), StandardCharsets.UTF_8);
+        Assert.assertTrue("download log must keep start entry:\n" + logContent, logContent.contains("download started"));
+        Assert.assertTrue("download log must keep finish entry:\n" + logContent, logContent.contains("download finished"));
+    }
+
+    @Test
+    public void test_CheckAndFix_BrokenTempAndOutdatedFilesHandled() throws Exception {
+        File downloadingDir = new File(imagesDir, CardImageUtils.DOWNLOADING_FOLDER);
+        Assert.assertTrue(downloadingDir.mkdirs());
+        File emptyLog = new File(downloadingDir, DownloadLog.LOG_FILE_NAME);
+        Assert.assertTrue(emptyLog.createNewFile());
+
+        File setDir = new File(imagesDir, "TS1");
+        Assert.assertTrue(setDir.mkdirs());
+        File brokenCard = new File(setDir, "Broken Card.full.webp");
+        Assert.assertTrue(brokenCard.createNewFile());
+        File goodCard = new File(setDir, "Good Card.full.webp");
+        Files.write(goodCard.toPath(), new byte[IMAGE_SIZE_BYTES]);
+
+        File emptyTemp = new File(downloadingDir, "write-test.tmp");
+        Assert.assertTrue(emptyTemp.createNewFile());
+        File nonEmptyTemp = new File(imagesDir, "TS1.zip.0001.tmp");
+        Files.write(nonEmptyTemp.toPath(), "temp".getBytes(StandardCharsets.UTF_8));
+
+        File outdatedThumb = new File(imagesDir, "TS1.thumb.zip");
+        Files.write(outdatedThumb.toPath(), "old-thumbs".getBytes(StandardCharsets.UTF_8));
+        File emptyOutdatedThumb = new File(imagesDir, "TS2.thumb.zip");
+        Assert.assertTrue(emptyOutdatedThumb.createNewFile());
+
+        List<LoggingEvent> events = new ArrayList<>();
+        AppenderSkeleton appender = attachLogCapture(CardImageUtils.class, events);
+        List<String> problems;
+        try {
+            problems = CardImageUtils.checkAndFixImageFiles();
+        } finally {
+            Logger.getLogger(CardImageUtils.class).removeAppender(appender);
+        }
+
+        Assert.assertTrue("download log must be kept", emptyLog.exists());
+        Assert.assertTrue("valid card image must be kept", goodCard.exists());
+        Assert.assertFalse("broken card image must be deleted", brokenCard.exists());
+        Assert.assertFalse("empty temp file must be deleted", emptyTemp.exists());
+        Assert.assertFalse("temp file must be deleted", nonEmptyTemp.exists());
+        Assert.assertFalse("outdated thumb archive must be deleted", outdatedThumb.exists());
+        Assert.assertFalse("empty outdated thumb archive must be deleted", emptyOutdatedThumb.exists());
+
+        List<String> brokenProblems = problems.stream()
+                .filter(p -> p.startsWith("deleted broken file:"))
+                .collect(Collectors.toList());
+        List<String> tempOrOutdatedProblems = problems.stream()
+                .filter(p -> p.startsWith("deleted temp or outdated file:"))
+                .collect(Collectors.toList());
+        Assert.assertEquals("only the broken card image must be reported as broken: " + problems, 1, brokenProblems.size());
+        Assert.assertTrue("broken problem must name the broken card file: " + brokenProblems,
+                brokenProblems.get(0).contains("Broken Card.full.webp"));
+        Assert.assertEquals("all 4 temp/outdated files must be reported as temp/outdated: " + problems, 4, tempOrOutdatedProblems.size());
+        Assert.assertEquals("total problems count: " + problems, 5, problems.size());
+
+        List<String> warnMessages = events.stream()
+                .filter(e -> e.getLevel().equals(Level.WARN))
+                .map(LoggingEvent::getRenderedMessage)
+                .collect(Collectors.toList());
+        List<String> errorMessages = events.stream()
+                .filter(e -> e.getLevel().equals(Level.ERROR))
+                .map(LoggingEvent::getRenderedMessage)
+                .collect(Collectors.toList());
+        Assert.assertTrue("no errors expected (e.g. outdated thumb archive must not be checked as zip): " + errorMessages,
+                errorMessages.isEmpty());
+        Assert.assertTrue("console warning must report broken count: " + warnMessages,
+                warnMessages.stream().anyMatch(m -> m.contains("found 1 broken files")));
+        Assert.assertTrue("console warning must log the deleted broken file path: " + warnMessages,
+                warnMessages.stream().anyMatch(m -> m.contains("deleted broken file:") && m.contains("Broken Card.full.webp")));
+    }
+
+    @Test
+    public void test_CheckAndFix_ManyBrokenFilesLogCapped() throws Exception {
+        File setDir = new File(imagesDir, "TS1");
+        Assert.assertTrue(setDir.mkdirs());
+        int totalBroken = 25;
+        for (int i = 0; i < totalBroken; i++) {
+            File broken = new File(setDir, "Broken " + i + ".full.webp");
+            Assert.assertTrue(broken.createNewFile());
+        }
+
+        List<LoggingEvent> events = new ArrayList<>();
+        AppenderSkeleton appender = attachLogCapture(CardImageUtils.class, events);
+        List<String> problems;
+        try {
+            problems = CardImageUtils.checkAndFixImageFiles();
+        } finally {
+            Logger.getLogger(CardImageUtils.class).removeAppender(appender);
+        }
+
+        Assert.assertEquals("all broken files must be deleted and recorded in problems", totalBroken, problems.size());
+        for (int i = 0; i < totalBroken; i++) {
+            Assert.assertFalse("broken file must be deleted: " + i, new File(setDir, "Broken " + i + ".full.webp").exists());
+        }
+
+        List<String> warnMessages = events.stream()
+                .filter(e -> e.getLevel().equals(Level.WARN))
+                .map(LoggingEvent::getRenderedMessage)
+                .collect(Collectors.toList());
+        long loggedFiles = warnMessages.stream().filter(m -> m.contains("deleted broken file:")).count();
+        Assert.assertEquals("console logging of deleted broken files must be capped: " + warnMessages, 20, loggedFiles);
+        Assert.assertTrue("console warning must report remaining count: " + warnMessages,
+                warnMessages.stream().anyMatch(m -> m.contains("and 5 more broken files deleted")));
+    }
+
+    private static AppenderSkeleton attachLogCapture(Class<?> loggerClass, List<LoggingEvent> events) {
+        AppenderSkeleton appender = new AppenderSkeleton() {
+            @Override
+            protected void append(LoggingEvent event) {
+                events.add(event);
+            }
+
+            @Override
+            public void close() {
+            }
+
+            @Override
+            public boolean requiresLayout() {
+                return false;
+            }
+        };
+        Logger.getLogger(loggerClass).addAppender(appender);
+        return appender;
     }
 
     @Test
