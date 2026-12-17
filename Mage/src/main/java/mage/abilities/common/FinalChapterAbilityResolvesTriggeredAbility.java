@@ -4,14 +4,12 @@ import mage.abilities.Ability;
 import mage.abilities.TriggeredAbility;
 import mage.abilities.TriggeredAbilityImpl;
 import mage.abilities.effects.Effect;
-import mage.constants.SagaChapter;
 import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.target.targetpointer.FixedTarget;
-import mage.util.CardUtil;
 
 import java.util.Optional;
 
@@ -83,15 +81,11 @@ public class FinalChapterAbilityResolvesTriggeredAbility extends TriggeredAbilit
             return false;
         }
 
-        // Find the max chapter number from that permanent
-        int maxChapter = CardUtil
-                .castStream(permanent.getAbilities(game).stream(), SagaAbility.class)
-                .map(SagaAbility::getMaxChapter)
-                .mapToInt(SagaChapter::getNumber)
-                .sum();
+        // Find the final chapter number from that permanent (CR 715.2d)
+        int maxChapter = SagaAbility.getMaxChapter(permanent, game);
 
         // Check if the ability was the last one
-        if (!SagaAbility.isFinalAbility(triggeredAbility, maxChapter)) {
+        if (maxChapter == 0 || !SagaAbility.isFinalAbility(triggeredAbility, maxChapter)) {
             return false;
         }
 
