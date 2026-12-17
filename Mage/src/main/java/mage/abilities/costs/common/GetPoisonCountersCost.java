@@ -35,7 +35,7 @@ public class GetPoisonCountersCost extends CostImpl {
     @Override
     public boolean pay(Ability ability, Game game, Ability source, UUID controllerId, boolean noMana, Cost costToPay) {
         Player player = game.getPlayer(controllerId);
-        paid = player != null && player.addCounters(CounterType.POISON.createInstance(amount), controllerId, source, game);
+        paid = player != null && player.addCounters(CounterType.POISON.createInstance(amount), controllerId, source, game, false);
         return paid;
     }
 

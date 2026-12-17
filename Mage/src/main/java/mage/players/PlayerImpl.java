@@ -2468,12 +2468,17 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game) {
+        return addCounters(counter, playerAddingCounters, source, game, true);
+    }
+
+    @Override
+    public boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game, boolean isEffect) {
         if (counter == null || counter.getCount() <= 0) {
             return false;
         }
         boolean returnCode = true;
         AddCountersEvent addingAllEvent = new AddCountersEvent(playerId, playerId, null);
-        addingAllEvent.addCounters(counter, playerAddingCounters, source, true);
+        addingAllEvent.addCounters(counter, playerAddingCounters, source, isEffect);
         if (!game.replaceEvent(addingAllEvent)) {
             CountersAddedEvent addedAllEvent = new CountersAddedEvent(playerId, playerId);
             for (AddCountersEvent.CounterEntry entry : addingAllEvent.getCounters()) {

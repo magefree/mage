@@ -58,11 +58,15 @@ public class BlightCost extends CostImpl {
     @Override
     public boolean pay(Ability ability, Game game, Ability source, UUID controllerId, boolean noMana, Cost costToPay) {
         Player player = game.getPlayer(controllerId);
-        paid = player != null && doBlight(player, amount, game, source) != null;
+        paid = player != null && doBlight(player, amount, game, source, false) != null;
         return paid;
     }
 
     public static Permanent doBlight(Player player, int amount, Game game, Ability source) {
+        return doBlight(player, amount, game, source, true);
+    }
+
+    public static Permanent doBlight(Player player, int amount, Game game, Ability source, boolean isEffect) {
         if (player == null || amount < 1 || !canBlight(player.getId(), game, source)) {
             return null;
         }
@@ -72,7 +76,7 @@ public class BlightCost extends CostImpl {
         player.choose(Outcome.UnboostCreature, target, source, game);
         Permanent permanent = game.getPermanent(target.getFirstTarget());
         if (permanent != null) {
-            permanent.addCounters(CounterType.M1M1.createInstance(amount), player.getId(), source, game);
+            permanent.addCounters(CounterType.M1M1.createInstance(amount), player.getId(), source, game, isEffect);
         }
         return permanent;
     }

@@ -3447,7 +3447,12 @@ public class TestPlayer implements Player {
 
     @Override
     public boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game) {
-        return computerPlayer.addCounters(counter, source.getControllerId(), source, game);
+        return addCounters(counter, playerAddingCounters, source, game, true);
+    }
+
+    @Override
+    public boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game, boolean isEffect) {
+        return computerPlayer.addCounters(counter, playerAddingCounters, source, game, isEffect);
     }
 
     @Override
