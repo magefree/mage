@@ -1,0 +1,26 @@
+name: Sync Fork
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  sync:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      # https://github.com/tgymnich/fork-sync/pull/188
+      - uses: CloudNStoyan/fork-sync@99f43f1a61796928ce4c26d2b6c238f61ec2167f
+        with:
+          owner: magefree
+          base: master
+          head: master
+          auto_merge: "false"
+          auto_approve: "false"
+          pr_title: "Sync changes from xmage"
