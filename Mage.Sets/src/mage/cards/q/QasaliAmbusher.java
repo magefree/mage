@@ -1,14 +1,15 @@
 package mage.cards.q;
 
+import mage.MageIdentifier;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.condition.CompoundCondition;
 import mage.abilities.condition.Condition;
-import mage.abilities.condition.common.AttackedThisStepCondition;
 import mage.abilities.condition.common.PermanentsOnTheBattlefieldCondition;
 import mage.abilities.costs.AlternativeCostSourceAbility;
 import mage.abilities.decorator.ConditionalAsThoughEffect;
 import mage.abilities.effects.common.continuous.CastAsThoughItHadFlashSourceEffect;
+import mage.abilities.hint.ConditionHint;
 import mage.abilities.keyword.ReachAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
@@ -16,12 +17,12 @@ import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.SubType;
 import mage.filter.common.FilterControlledPermanent;
-import mage.watchers.common.PlayerAttackedStepWatcher;
+import mage.filter.common.FilterCreatureAttackingYou;
 
 import java.util.UUID;
 
 /**
- * @author Plopman
+ * @author Plopman, JayDi85
  */
 public final class QasaliAmbusher extends CardImpl {
 
@@ -30,7 +31,7 @@ public final class QasaliAmbusher extends CardImpl {
 
     private static final Condition condition = new CompoundCondition(
             "If a creature is attacking you and you control a Forest and a Plains",
-            AttackedThisStepCondition.instance,
+            new PermanentsOnTheBattlefieldCondition(new FilterCreatureAttackingYou(), false),
             new PermanentsOnTheBattlefieldCondition(filterForest),
             new PermanentsOnTheBattlefieldCondition(filterPlains)
     );
@@ -52,10 +53,12 @@ public final class QasaliAmbusher extends CardImpl {
                 null, condition, "if a creature is attacking you and you control a Forest and a Plains, " +
                 "you may cast {this} without paying its mana cost and as though it had flash."
         );
+        ability.setIdentifier(MageIdentifier.QasaliAmbusherAlternateCast);
         ability.addEffect(new ConditionalAsThoughEffect(
                 new CastAsThoughItHadFlashSourceEffect(Duration.EndOfGame), condition
         ));
-        this.addAbility(ability, new PlayerAttackedStepWatcher());
+        ability.addHint(new ConditionHint(condition, "A creature is attacking you and you control a Forest and a Plains"));
+        this.addAbility(ability);
     }
 
     private QasaliAmbusher(final QasaliAmbusher card) {
