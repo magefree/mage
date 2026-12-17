@@ -60,7 +60,7 @@ enum SquirmingEmergencePredicate implements ObjectSourcePlayerPredicate<Card> {
 
     @Override
     public boolean apply(ObjectSourcePlayer<Card> input, Game game) {
-        Player player = game.getPlayer(input.getSource().getControllerId());
+        Player player = game.getPlayer(input.getPlayerId());
         return player != null
                 && player.getGraveyard().count(StaticFilters.FILTER_CARD_PERMANENT, game) >= input.getObject().getManaValue();
     }

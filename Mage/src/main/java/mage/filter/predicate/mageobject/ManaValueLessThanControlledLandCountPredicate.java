@@ -14,7 +14,7 @@ public enum ManaValueLessThanControlledLandCountPredicate implements ObjectSourc
 
     @Override
     public boolean apply(ObjectSourcePlayer<MageObject> input, Game game) {
-        return input.getObject().getManaValue() <= game.getBattlefield().countAll(StaticFilters.FILTER_LAND, game.getControllerId(input.getSourceId()), game);
+        return input.getObject().getManaValue() <= game.getBattlefield().countAll(StaticFilters.FILTER_LAND, input.getPlayerId(), game);
     }
 
     @Override

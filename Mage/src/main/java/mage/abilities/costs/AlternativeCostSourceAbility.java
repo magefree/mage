@@ -107,7 +107,7 @@ public class AlternativeCostSourceAbility extends StaticAbility implements Alter
     @Override
     public boolean isAvailable(Ability source, Game game) {
         boolean conditionApplies = condition == null || condition.apply(game, source);
-        boolean filterApplies = filter == null || filter.match(game.getCard(source.getSourceId()), game);
+        boolean filterApplies = filter == null || filter.match(game.getCard(source.getSourceId()), source.getControllerId(), source, game);
 
         return conditionApplies && filterApplies;
     }

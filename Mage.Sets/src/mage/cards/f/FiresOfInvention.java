@@ -4,6 +4,7 @@ import mage.abilities.Ability;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.ContinuousRuleModifyingEffectImpl;
 import mage.abilities.effects.common.continuous.CastFromHandWithoutPayingManaCostEffect;
+import mage.abilities.hint.common.LandsYouControlHint;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
@@ -36,7 +37,8 @@ public final class FiresOfInvention extends CardImpl {
         this.addAbility(new SimpleStaticAbility(new FiresOfInventionCastEffect()));
 
         // You may cast spells with converted mana cost less than or equal to the number of lands you control without paying their mana costs.
-        this.addAbility(new SimpleStaticAbility(new CastFromHandWithoutPayingManaCostEffect(filter, false)));
+        this.addAbility(new SimpleStaticAbility(new CastFromHandWithoutPayingManaCostEffect(filter, false))
+                .addHint(LandsYouControlHint.instance));
     }
 
     private FiresOfInvention(final FiresOfInvention card) {

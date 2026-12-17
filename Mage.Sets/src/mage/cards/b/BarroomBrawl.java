@@ -63,7 +63,7 @@ enum BarroomBrawlPredicate implements ObjectSourcePlayerPredicate<Permanent> {
     public boolean apply(ObjectSourcePlayer<Permanent> input, Game game) {
         return input.getObject().isControlledBy(
                 game.getState()
-                        .getPlayersInRange(input.getSource().getControllerId(), game)
+                        .getPlayersInRange(input.getPlayerId(), game)
                         .getNext()
         );
     }
