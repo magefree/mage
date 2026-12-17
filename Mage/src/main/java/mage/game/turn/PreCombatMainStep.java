@@ -40,7 +40,12 @@ public class PreCombatMainStep extends Step {
         super.beginStep(game, activePlayerId);
         for (Permanent saga : game.getBattlefield().getAllActivePermanents(filter, activePlayerId, game)) {
             if (saga != null) {
-                saga.addCounters(CounterType.LORE.createInstance(), activePlayerId, null, game);
+                // 715.3c
+                // As a player's precombat main phase begins, that player puts a lore counter on each Saga they
+                // control with one or more chapter abilities. This turn-based action doesn't use the stack.
+                // 
+                // it's a turn base action, not effect - e.g. not affected by Doubling Season (see 715.3c / 505.4)
+                saga.addCounters(CounterType.LORE.createInstance(), activePlayerId, null, game, false);
             }
         }
     }
