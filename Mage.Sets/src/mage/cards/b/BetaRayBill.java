@@ -41,7 +41,7 @@ public final class BetaRayBill extends CardImpl {
         );
         ability.addEffect(
             new AddCountersTargetEffect(CounterType.P1P1.createInstance())
-                .setText("and a +1/+1 counter on up to one target God you control")
+                .setText("and up to one target God you control")
         );
         ability.addTarget(new TargetControlledPermanent(0, 1, filter, false));
         this.addAbility(ability);
