@@ -5,7 +5,7 @@ import mage.constants.Zone;
 import mage.counters.CounterType;
 import org.junit.Test;
 import org.mage.test.player.TestPlayer;
-import org.mage.test.serverside.base.CardTestPlayerBase;
+import org.mage.test.serverside.base.CardTestPlayerBaseWithAIHelps;
 
 /**
  * 700.17
@@ -44,7 +44,7 @@ import org.mage.test.serverside.base.CardTestPlayerBase;
  *
  * @author BrandonPurvis
  */
-public class DilemmaTest extends CardTestPlayerBase {
+public class DilemmaTest extends CardTestPlayerBaseWithAIHelps {
 
     // Melkotian Adjudicator {2}{U}
     // Creature - Melkotian Advisor 2/1
@@ -219,6 +219,32 @@ public class DilemmaTest extends CardTestPlayerBase {
 
         assertCounterCount(playerA, adjudicator, CounterType.P1P1, 1);
         assertCounterCount(playerB, adjudicator, CounterType.P1P1, 1);
+    }
+
+    @Test
+    public void testOpponentFacesDilemmaWhenComputerPlayerCasts() {
+        addCard(Zone.BATTLEFIELD, playerA, adjudicator);
+        addCard(Zone.BATTLEFIELD, playerB, adjudicator);
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp");
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain");
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
+        // An opponent chooses one --
+        // * You put a +1/+1 counter on each creature you control and gain 4 life.
+        // * You put a -1/-1 counter on each creature that player controls and Misfortune deals 4 damage to that player.
+        addCard(Zone.HAND, playerA, "Misfortune"); // {1}{B}{R}{G}
+
+        // the computer player casts Misfortune, but the opponent still chooses the mode and faces the dilemma
+        aiPlayPriority(1, PhaseStep.PRECOMBAT_MAIN, playerA);
+        setModeChoice(playerB, "1"); // playerA's creatures get a +1/+1 counter and playerA gains 4 life
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertGraveyardCount(playerA, "Misfortune", 1);
+        assertLife(playerA, 20 + 4);
+        assertCounterCount(playerA, adjudicator, CounterType.P1P1, 1); // from Misfortune only, no dilemma
+        assertCounterCount(playerB, adjudicator, CounterType.P1P1, 1); // from the dilemma
     }
 
     @Test
