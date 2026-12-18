@@ -1,23 +1,20 @@
 package mage.cards.d;
 
-import java.util.Objects;
-import java.util.UUID;
 import mage.MageInt;
-import mage.constants.SubType;
-import mage.constants.SuperType;
-import mage.game.Game;
-import mage.watchers.common.SpellsCastWatcher;
-import mage.abilities.Ability;
 import mage.abilities.common.ActivateIfConditionActivatedAbility;
-import mage.abilities.condition.Condition;
+import mage.abilities.condition.common.CastNoncreatureSpellThisTurnCondition;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.abilities.keyword.FlyingAbility;
-import mage.abilities.keyword.VigilanceAbility;
 import mage.abilities.keyword.ProwessAbility;
+import mage.abilities.keyword.VigilanceAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.SubType;
+import mage.constants.SuperType;
+
+import java.util.UUID;
 
 /**
  * @author muz
@@ -44,12 +41,11 @@ public final class DoctorStrangeMasterOfMagic extends CardImpl {
         this.addAbility(new ProwessAbility());
 
         // {T}: Draw a card. Activate only if you've cast a noncreature spell this turn.
-        Ability ability = new ActivateIfConditionActivatedAbility(
-            new DrawCardSourceControllerEffect(1),
-            new TapSourceCost(),
-            DoctorStrangeMasterOfMagicCondition.instance
-        );
-        this.addAbility(ability);
+        this.addAbility(new ActivateIfConditionActivatedAbility(
+                new DrawCardSourceControllerEffect(1),
+                new TapSourceCost(),
+                CastNoncreatureSpellThisTurnCondition.instance
+        ).addHint(CastNoncreatureSpellThisTurnCondition.getHint()));
     }
 
     private DoctorStrangeMasterOfMagic(final DoctorStrangeMasterOfMagic card) {
@@ -59,24 +55,5 @@ public final class DoctorStrangeMasterOfMagic extends CardImpl {
     @Override
     public DoctorStrangeMasterOfMagic copy() {
         return new DoctorStrangeMasterOfMagic(this);
-    }
-}
-
-enum DoctorStrangeMasterOfMagicCondition implements Condition {
-    instance;
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        SpellsCastWatcher watcher = game.getState().getWatcher(SpellsCastWatcher.class);
-        return watcher != null
-                && watcher.getSpellsCastThisTurn(source.getControllerId())
-                .stream()
-                .filter(Objects::nonNull)
-                .anyMatch(spell -> !spell.isCreature(game));
-    }
-
-    @Override
-    public String toString() {
-        return "you've cast a noncreature spell this turn";
     }
 }
