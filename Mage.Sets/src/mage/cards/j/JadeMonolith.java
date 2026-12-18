@@ -52,7 +52,7 @@ class JadeMonolithRedirectionEffect extends ReplacementEffectImpl {
     private final TargetSource targetSource;
 
     public JadeMonolithRedirectionEffect() {
-        super(Duration.OneUse, Outcome.RedirectDamage);
+        super(Duration.EndOfTurn, Outcome.RedirectDamage);
         this.staticText = "The next time a source of your choice would deal damage to target creature this turn, that source deals that damage to you instead";
         this.targetSource = new TargetSource(new FilterSource("source of your choice"));
     }
