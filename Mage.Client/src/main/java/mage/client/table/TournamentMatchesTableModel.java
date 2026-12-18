@@ -1,5 +1,6 @@
 package mage.client.table;
 
+import mage.client.util.gui.UserListUiHelper;
 import mage.components.table.TableModelWithTooltip;
 import mage.view.RoundView;
 import mage.view.TournamentGameView;
@@ -9,6 +10,7 @@ import javax.swing.table.AbstractTableModel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * @author JayDi85
@@ -22,9 +24,18 @@ public class TournamentMatchesTableModel extends AbstractTableModel implements T
     public static final int ACTION_COLUMN = 4; // column the action is located
 
     private final String[] columnNames = new String[]{"Round", "Players", "State", "Result", "Action"};
+    private final Function<TournamentGameView, UserListUiHelper.TableUsersRelation> matchRelationResolver;
     private TournamentGameView[] games = new TournamentGameView[0];
     private boolean watchingAllowed;
     private boolean loadedOnce = false;
+
+    public TournamentMatchesTableModel() {
+        this(null);
+    }
+
+    public TournamentMatchesTableModel(Function<TournamentGameView, UserListUiHelper.TableUsersRelation> matchRelationResolver) {
+        this.matchRelationResolver = matchRelationResolver;
+    }
 
     public boolean loadData(TournamentView tournament) {
         List<TournamentGameView> views = new ArrayList<>();
@@ -143,7 +154,14 @@ public class TournamentMatchesTableModel extends AbstractTableModel implements T
             case ROUND_COLUMN:
                 return "Round " + game.getRoundNum();
             case PLAYERS_COLUMN:
-                return nonEmptyOrNull(game.getPlayers());
+                String players = nonEmptyOrNull(game.getPlayers());
+                if (players == null) {
+                    return null;
+                }
+                if (matchRelationResolver != null) {
+                    return UserListUiHelper.formatTablePlayersTooltip(players, matchRelationResolver.apply(game));
+                }
+                return players;
             case STATE_COLUMN:
                 return nonEmptyOrNull(game.getState());
             case RESULT_COLUMN:

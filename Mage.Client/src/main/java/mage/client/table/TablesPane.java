@@ -127,6 +127,7 @@ public class TablesPane extends MagePane {
         }
     }
 
+    @Override
     public void onUserListsChanged() {
         if (tablesPanel != null) {
             tablesPanel.onUserListsChanged();

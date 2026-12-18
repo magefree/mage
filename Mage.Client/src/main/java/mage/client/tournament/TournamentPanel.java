@@ -10,12 +10,13 @@ import mage.client.table.TournamentMatchesTableModel;
 import mage.client.util.Format;
 import mage.client.util.GUISizeHelper;
 import mage.client.util.gui.TableUtil;
+import mage.client.util.gui.UserListUiHelper;
 import mage.client.util.gui.countryBox.CountryUtil;
 import mage.components.table.MageTable;
 import mage.components.table.TableInfo;
 import mage.components.table.TableModelWithTooltip;
 import mage.constants.PlayerAction;
-import mage.remote.Session;
+import mage.view.TournamentGameView;
 import mage.view.TournamentPlayerView;
 import mage.view.TournamentView;
 import mage.view.UserRequestMessage;
@@ -47,6 +48,9 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.text.DateFormat;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
@@ -55,6 +59,7 @@ import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 import static mage.client.dialog.PreferencesDialog.KEY_MAGE_PANEL_LAST_SIZE;
 import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_DIVIDER_LOCATION_1;
@@ -140,8 +145,8 @@ public class TournamentPanel extends javax.swing.JPanel {
      * Creates new form TournamentPanel
      */
     public TournamentPanel() {
-        playersModel = new TournamentPlayersTableModel();
-        matchesModel = new TournamentMatchesTableModel();
+        playersModel = new TournamentPlayersTableModel(this::getPlayerRelation);
+        matchesModel = new TournamentMatchesTableModel(this::getMatchRelation);
 
         initComponents();
         btnQuitTournament.setVisible(false);
@@ -152,8 +157,15 @@ public class TournamentPanel extends javax.swing.JPanel {
 
         tablePlayers.createDefaultColumnsFromModel();
         tablePlayers.setFillsViewportHeight(true);
+        UserListUiHelper.RowRelationProvider playerRelationProvider = (table, modelRow) ->
+                getPlayerRelation(playersModel.getPlayer(modelRow));
         // Install flag renderer directly on the Loc column before column reordering so it survives Nimbus UI updates
-        tablePlayers.getColumnModel().getColumn(PLAYERS_COL_LOC).setCellRenderer(new TournamentCountryCellRenderer());
+        tablePlayers.getColumnModel().getColumn(PLAYERS_COL_LOC).setCellRenderer(
+                UserListUiHelper.createHighlightRenderer(new TournamentCountryCellRenderer(), playerRelationProvider, false));
+        tablePlayers.setDefaultRenderer(String.class, UserListUiHelper.createHighlightRenderer(
+                tablePlayers.getDefaultRenderer(String.class), playerRelationProvider, false));
+        tablePlayers.setDefaultRenderer(Integer.class, UserListUiHelper.createHighlightRenderer(
+                tablePlayers.getDefaultRenderer(Integer.class), playerRelationProvider, false));
         TableUtil.setColumnWidthAndOrder(
                 tablePlayers,
                 scaleColumnWidths(DEFAULT_COLUMNS_WIDTH_PLAYERS),
@@ -164,7 +176,12 @@ public class TournamentPanel extends javax.swing.JPanel {
 
         tableMatches.createDefaultColumnsFromModel();
         tableMatches.setFillsViewportHeight(true);
-        tableMatches.getColumnModel().getColumn(TournamentMatchesTableModel.ROUND_COLUMN).setCellRenderer(new CenteredCellRenderer());
+        UserListUiHelper.RowRelationProvider matchRelationProvider = (table, modelRow) ->
+                getMatchRelation(matchesModel.getGame(modelRow)).getRelation();
+        tableMatches.getColumnModel().getColumn(TournamentMatchesTableModel.ROUND_COLUMN).setCellRenderer(
+                UserListUiHelper.createHighlightRenderer(new CenteredCellRenderer(), matchRelationProvider, false));
+        tableMatches.setDefaultRenderer(String.class, UserListUiHelper.createHighlightRenderer(
+                tableMatches.getDefaultRenderer(String.class), matchRelationProvider, false));
         TableUtil.setColumnWidthAndOrder(
                 tableMatches,
                 scaleColumnWidths(DEFAULT_COLUMNS_WIDTH_MATCHES),
@@ -307,6 +324,13 @@ public class TournamentPanel extends javax.swing.JPanel {
 
     public void changeGUISize() {
         setGUISize();
+    }
+
+    public void onUserListsChanged() {
+        if (!closed) {
+            tablePlayers.repaint();
+            tableMatches.repaint();
+        }
     }
 
     private void setGUISize() {
@@ -628,12 +652,31 @@ public class TournamentPanel extends javax.swing.JPanel {
         }
     }
 
+    String getActiveServerAddress() {
+        return UserListUiHelper.getCurrentServerAddress();
+    }
+
     String getActiveUserName() {
-        Session session = SessionHandler.getSession();
-        if (session == null || !session.isConnected()) {
-            return null;
+        return UserListUiHelper.getCurrentUserName();
+    }
+
+    private UserListUiHelper.UserRelation getPlayerRelation(TournamentPlayerView player) {
+        if (player == null) {
+            return UserListUiHelper.UserRelation.NONE;
         }
-        return session.getUserName();
+        return UserListUiHelper.getRelation(getActiveServerAddress(), getActiveUserName(), player.getName());
+    }
+
+    private UserListUiHelper.TableUsersRelation getMatchRelation(TournamentGameView game) {
+        if (game == null) {
+            return UserListUiHelper.TableUsersRelation.EMPTY;
+        }
+        return UserListUiHelper.getMatchPlayersRelation(
+                game.getPlayers(),
+                playersModel.getPlayerNames(),
+                getActiveServerAddress(),
+                getActiveUserName()
+        );
     }
 
     public void update(TournamentView tournament) {
@@ -1076,18 +1119,39 @@ public class TournamentPanel extends javax.swing.JPanel {
 class TournamentPlayersTableModel extends AbstractTableModel implements TableModelWithTooltip {
 
     private final String[] columnNames = new String[]{"Loc", "Player Name", "State", "Points", "Results", "History"};
+    private final Function<TournamentPlayerView, UserListUiHelper.UserRelation> playerRelationResolver;
     private TournamentPlayerView[] players = new TournamentPlayerView[0];
+    private List<String> playerNames = Collections.emptyList();
     private boolean loadedOnce = false;
+
+    TournamentPlayersTableModel() {
+        this(null);
+    }
+
+    TournamentPlayersTableModel(Function<TournamentPlayerView, UserListUiHelper.UserRelation> playerRelationResolver) {
+        this.playerRelationResolver = playerRelationResolver;
+    }
 
     public boolean loadData(TournamentView tournament) {
         TournamentPlayerView[] newPlayers = tournament.getPlayers().toArray(new TournamentPlayerView[0]);
         boolean changed = !loadedOnce || !playersEqual(players, newPlayers);
         players = newPlayers;
+        List<String> names = new ArrayList<>(newPlayers.length);
+        for (TournamentPlayerView player : newPlayers) {
+            if (player != null && player.getName() != null && !player.getName().isEmpty()) {
+                names.add(player.getName());
+            }
+        }
+        playerNames = names.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(names);
         loadedOnce = true;
         if (changed) {
             this.fireTableDataChanged();
         }
         return changed;
+    }
+
+    public Collection<String> getPlayerNames() {
+        return playerNames;
     }
 
     private static boolean playersEqual(TournamentPlayerView[] a, TournamentPlayerView[] b) {
@@ -1157,15 +1221,20 @@ class TournamentPlayersTableModel extends AbstractTableModel implements TableMod
             return null;
         }
         TournamentPlayerView player = players[rowIndex];
+        UserListUiHelper.UserRelation relation = playerRelationResolver != null
+                ? playerRelationResolver.apply(player)
+                : UserListUiHelper.UserRelation.NONE;
         switch (columnIndex) {
             case TournamentPanel.PLAYERS_COL_LOC:
                 String flagCode = player.getFlagName();
                 if (flagCode == null || flagCode.isEmpty()) {
                     flagCode = "world";
                 }
-                return CountryUtil.getCountryName(flagCode);
+                String countryName = CountryUtil.getCountryName(flagCode);
+                return UserListUiHelper.formatUserTooltip(countryName == null ? "Unknown" : countryName, relation);
             case TournamentPanel.PLAYERS_COL_NAME:
-                return nonEmptyOrNull(player.getName());
+                String playerName = nonEmptyOrNull(player.getName());
+                return playerName != null ? UserListUiHelper.formatUserTooltip(playerName, relation) : null;
             case TournamentPanel.PLAYERS_COL_STATE:
                 return nonEmptyOrNull(player.getState());
             case TournamentPanel.PLAYERS_COL_POINTS:

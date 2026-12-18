@@ -40,6 +40,13 @@ public class TournamentPane extends MagePane {
         tournamentPanel.changeGUISize();
     }
 
+    @Override
+    public void onUserListsChanged() {
+        if (this.tournamentPanel != null) {
+            this.tournamentPanel.onUserListsChanged();
+        }
+    }
+
     public UUID getTournamentId() {
         if (this.tournamentPanel == null) {
             return null;

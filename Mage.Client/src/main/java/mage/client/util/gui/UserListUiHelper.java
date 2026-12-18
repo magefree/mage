@@ -17,6 +17,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellRenderer;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -145,6 +146,89 @@ public final class UserListUiHelper {
             return UserRelation.NONE;
         }
         return getRelation(serverAddress, currentUserName, seat.getPlayerName());
+    }
+
+    public static TableUsersRelation getMatchPlayersRelation(String playersText,
+                                                             Collection<String> knownPlayerNames,
+                                                             String serverAddress,
+                                                             String currentUserName) {
+        if (playersText == null || playersText.isEmpty() || serverAddress == null || serverAddress.isEmpty()) {
+            return TableUsersRelation.EMPTY;
+        }
+
+        List<String> extracted = extractMatchPlayerNames(playersText, knownPlayerNames);
+        Set<String> friends = new LinkedHashSet<>();
+        Set<String> ignored = new LinkedHashSet<>();
+        for (String name : extracted) {
+            UserRelation relation = getRelation(serverAddress, currentUserName, name);
+            if (relation == UserRelation.IGNORED) {
+                ignored.add(name);
+            } else if (relation == UserRelation.FRIEND) {
+                friends.add(name);
+            }
+        }
+
+        UserRelation overall;
+        if (!ignored.isEmpty()) {
+            overall = UserRelation.IGNORED;
+        } else if (!friends.isEmpty()) {
+            overall = UserRelation.FRIEND;
+        } else {
+            overall = UserRelation.NONE;
+        }
+        return new TableUsersRelation(overall, new ArrayList<>(friends), new ArrayList<>(ignored), "");
+    }
+
+    // TODO: remove string parsing once tournament views (GameInfo / TournamentGameView / TournamentPlayerView)
+    //       provide structured player data (participants list and PlayerType) directly from the server.
+    static List<String> extractMatchPlayerNames(String playersText, Collection<String> knownPlayerNames) {
+        if (playersText == null || playersText.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> result = new ArrayList<>();
+        String separator = " - ";
+        int len = playersText.length();
+        int pos = 0;
+        while (pos < len) {
+            String bestMatch = null;
+            if (knownPlayerNames != null && !knownPlayerNames.isEmpty()) {
+                for (String known : knownPlayerNames) {
+                    if (known == null || known.isEmpty()) {
+                        continue;
+                    }
+                    int end = pos + known.length();
+                    if (end <= len
+                            && playersText.regionMatches(pos, known, 0, known.length())
+                            && (end == len || playersText.startsWith(separator, end))) {
+                        if (bestMatch == null || known.length() > bestMatch.length()) {
+                            bestMatch = known;
+                        }
+                    }
+                }
+            }
+            if (bestMatch != null) {
+                result.add(bestMatch);
+                pos += bestMatch.length();
+                if (playersText.startsWith(separator, pos)) {
+                    pos += separator.length();
+                }
+            } else {
+                int nextSep = playersText.indexOf(separator, pos);
+                if (nextSep < 0) {
+                    String tail = playersText.substring(pos).trim();
+                    if (!tail.isEmpty()) {
+                        result.add(tail);
+                    }
+                    break;
+                }
+                String part = playersText.substring(pos, nextSep).trim();
+                if (!part.isEmpty()) {
+                    result.add(part);
+                }
+                pos = nextSep + separator.length();
+            }
+        }
+        return result;
     }
 
     public static TableUsersRelation getTableRelation(TableView table) {

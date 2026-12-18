@@ -133,6 +133,79 @@ public class UserListUiHelperTest {
     }
 
     @Test
+    public void test_MatchPlayersRelationAndHyphenatedUsernames() throws Exception {
+        FriendsList.setFriends(TEST_SERVER, Arrays.asList("Alice", "Teferi", "Pro - Player", "OverlapUser", CURRENT_USER));
+        IgnoreList.setIgnoredUsers(TEST_SERVER, Arrays.asList("Troll", "OverlapUser", CURRENT_USER));
+        List<String> knownPlayers = Arrays.asList(
+                CURRENT_USER, "Alice", "Teferi", "Pro - Player", "OverlapUser", "Troll", "Neutral1", "Neutral2"
+        );
+
+        // 1. Neutral match
+        TableUsersRelation neutral = UserListUiHelper.getMatchPlayersRelation(
+                "Neutral1 - Neutral2", knownPlayers, TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.NONE, neutral.getRelation());
+        assertTrue(neutral.getFriends().isEmpty());
+        assertTrue(neutral.getIgnored().isEmpty());
+
+        // 2. Self vs neutral (self stays excluded even when present in both lists)
+        TableUsersRelation selfNeutral = UserListUiHelper.getMatchPlayersRelation(
+                CURRENT_USER + " - Neutral1", knownPlayers, TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.NONE, selfNeutral.getRelation());
+        assertTrue(selfNeutral.getFriends().isEmpty());
+        assertTrue(selfNeutral.getIgnored().isEmpty());
+
+        // 3. Self vs friend -> friend highlighted, self excluded
+        TableUsersRelation selfFriend = UserListUiHelper.getMatchPlayersRelation(
+                CURRENT_USER + " - Alice", knownPlayers, TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.FRIEND, selfFriend.getRelation());
+        assertEquals(Collections.singletonList("Alice"), selfFriend.getFriends());
+        assertTrue(selfFriend.getIgnored().isEmpty());
+
+        // 4. Mixed friend + ignored -> ignored wins and both names are preserved for tooltip
+        TableUsersRelation mixed = UserListUiHelper.getMatchPlayersRelation(
+                "Alice - Troll", knownPlayers, TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.IGNORED, mixed.getRelation());
+        assertEquals(Collections.singletonList("Alice"), mixed.getFriends());
+        assertEquals(Collections.singletonList("Troll"), mixed.getIgnored());
+
+        // 5. Dual-listed player -> ignored takes precedence over friend
+        TableUsersRelation dual = UserListUiHelper.getMatchPlayersRelation(
+                "Neutral1 - OverlapUser", knownPlayers, TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.IGNORED, dual.getRelation());
+        assertTrue(dual.getFriends().isEmpty());
+        assertEquals(Collections.singletonList("OverlapUser"), dual.getIgnored());
+
+        // 6. Multiplayer match with multiple friends and an ignored player
+        TableUsersRelation multi = UserListUiHelper.getMatchPlayersRelation(
+                "Neutral1 - Alice - Teferi - Troll", knownPlayers, TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.IGNORED, multi.getRelation());
+        assertEquals(Arrays.asList("Alice", "Teferi"), multi.getFriends());
+        assertEquals(Collections.singletonList("Troll"), multi.getIgnored());
+
+        // 7. Username containing the " - " separator matched accurately using known tournament players
+        TableUsersRelation hyphenated = UserListUiHelper.getMatchPlayersRelation(
+                "Pro - Player - Neutral1", knownPlayers, TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.FRIEND, hyphenated.getRelation());
+        assertEquals(Collections.singletonList("Pro - Player"), hyphenated.getFriends());
+        assertTrue(hyphenated.getIgnored().isEmpty());
+
+        // 8. Fallback parsing when knownPlayerNames is empty
+        TableUsersRelation fallback = UserListUiHelper.getMatchPlayersRelation(
+                "Alice - Troll", Collections.emptyList(), TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.IGNORED, fallback.getRelation());
+        assertEquals(Collections.singletonList("Alice"), fallback.getFriends());
+        assertEquals(Collections.singletonList("Troll"), fallback.getIgnored());
+
+        // 9. Empty / null / other server
+        assertEquals(UserRelation.NONE,
+                UserListUiHelper.getMatchPlayersRelation("", knownPlayers, TEST_SERVER, CURRENT_USER).getRelation());
+        assertEquals(UserRelation.NONE,
+                UserListUiHelper.getMatchPlayersRelation("Alice - Neutral1", knownPlayers, OTHER_SERVER, CURRENT_USER).getRelation());
+        assertEquals(UserRelation.NONE,
+                UserListUiHelper.getMatchPlayersRelation("Alice - Neutral1", knownPlayers, null, CURRENT_USER).getRelation());
+    }
+
+    @Test
     public void test_TooltipsAndHtmlEscaping() {
         assertEquals("Alice (Friend)", UserListUiHelper.formatUserTooltip("Alice", UserRelation.FRIEND));
         assertEquals("Troll (Ignored)", UserListUiHelper.formatUserTooltip("Troll", UserRelation.IGNORED));

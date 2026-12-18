@@ -1,9 +1,13 @@
 package mage.client.tournament;
 
 import mage.client.dialog.PreferencesDialog;
+import mage.client.preference.MagePreferences;
 import mage.client.table.TournamentMatchesTableModel;
 import mage.client.themes.ThemeType;
+import mage.client.util.FriendsList;
 import mage.client.util.GUISizeHelper;
+import mage.client.util.IgnoreList;
+import mage.client.util.gui.UserListUiHelper;
 import mage.client.util.gui.countryBox.CountryUtil;
 import mage.components.table.MageTable;
 import mage.components.table.TableModelWithTooltip;
@@ -34,6 +38,7 @@ import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.table.TableColumn;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.ArrayList;
@@ -54,6 +59,7 @@ import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS
 import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -63,22 +69,29 @@ import static org.junit.Assert.assertTrue;
  */
 public class TournamentPanelTest {
 
+    private static final String TEST_SERVER = "test.tournament.panel.xx";
+    private static final String SELF_USER = "Player1";
+
     private String savedDialogFontSize;
     private String savedChatFontSize;
     private ThemeType savedTheme;
 
     @Before
-    public void setUp() {
+    public void setUp() throws Exception {
         savedDialogFontSize = PreferencesDialog.getCachedValue(KEY_GUI_DIALOG_FONT_SIZE, "14");
         savedChatFontSize = PreferencesDialog.getCachedValue(KEY_GUI_CHAT_FONT_SIZE, "14");
         savedTheme = PreferencesDialog.getCurrentTheme();
         clearTournamentPrefs();
+        MagePreferences.clearFriendsList(TEST_SERVER);
+        MagePreferences.clearIgnoreList(TEST_SERVER);
         applyFontScale(14, 14);
     }
 
     @After
-    public void tearDown() {
+    public void tearDown() throws Exception {
         clearTournamentPrefs();
+        MagePreferences.clearFriendsList(TEST_SERVER);
+        MagePreferences.clearIgnoreList(TEST_SERVER);
         PreferencesDialog.saveValue(KEY_GUI_DIALOG_FONT_SIZE, savedDialogFontSize);
         PreferencesDialog.saveValue(KEY_GUI_CHAT_FONT_SIZE, savedChatFontSize);
         if (savedTheme != null) {
@@ -298,13 +311,296 @@ public class TournamentPanelTest {
         });
     }
 
+    @Test
+    public void test_PlayersAndMatchesHighlightingPrecedenceAndNimbusUpdateUI() throws Exception {
+        // Self (Player1) is in Friends to verify self-exclusion; Player5 is in both to verify Ignored > Friend
+        FriendsList.setFriends(TEST_SERVER, Arrays.asList(SELF_USER, "Player2", "Player5"));
+        IgnoreList.setIgnoredUsers(TEST_SERVER, Arrays.asList("Player4", "Player5"));
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                PreferencesDialog.setCurrentTheme(ThemeType.DEFAULT);
+                UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+
+            TournamentPanel panel = createPanelForSession(TEST_SERVER, SELF_USER);
+            panel.update(makeHighlightTournament());
+
+            // 1. Default light theme verification across all columns
+            assertPlayerRowBackgrounds(panel.getPlayersTable(), 0, null, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertPlayerRowBackgrounds(panel.getPlayersTable(), 1, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertPlayerRowBackgrounds(panel.getPlayersTable(), 2, null, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertPlayerRowBackgrounds(panel.getPlayersTable(), 3, UserListUiHelper.LIGHT_IGNORED_BG, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertPlayerRowBackgrounds(panel.getPlayersTable(), 4, UserListUiHelper.LIGHT_IGNORED_BG, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertPlayerRowBackgrounds(panel.getPlayersTable(), 5, null, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 0, null, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 1, UserListUiHelper.LIGHT_FRIEND_BG, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 2, UserListUiHelper.LIGHT_IGNORED_BG, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 3, UserListUiHelper.LIGHT_FRIEND_BG, true, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 4, UserListUiHelper.LIGHT_IGNORED_BG, true, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 5, UserListUiHelper.LIGHT_IGNORED_BG, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+
+            // 2. Switch to Carbon Fiber dark theme + updateComponentTreeUI -> dark highlights and flags survive
+            try {
+                PreferencesDialog.setCurrentTheme(ThemeType.CARBON_FIBER);
+                UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+            SwingUtilities.updateComponentTreeUI(panel);
+            panel.changeGUISize();
+
+            assertPlayerRowBackgrounds(panel.getPlayersTable(), 0, null, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
+            assertPlayerRowBackgrounds(panel.getPlayersTable(), 1, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
+            assertPlayerRowBackgrounds(panel.getPlayersTable(), 3, UserListUiHelper.DARK_IGNORED_BG, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
+            assertPlayerRowBackgrounds(panel.getPlayersTable(), 4, UserListUiHelper.DARK_IGNORED_BG, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
+
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 1, UserListUiHelper.DARK_FRIEND_BG, false, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 3, UserListUiHelper.DARK_FRIEND_BG, true, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 4, UserListUiHelper.DARK_IGNORED_BG, true, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
+
+            int locCol = panel.getPlayersTable().convertColumnIndexToView(TournamentPanel.PLAYERS_COL_LOC);
+            Component friendFlag = panel.getPlayersTable().prepareRenderer(
+                    panel.getPlayersTable().getCellRenderer(1, locCol), 1, locCol);
+            assertTrue(friendFlag instanceof JLabel);
+            assertNotNull("Highlighted friend flag must survive Nimbus updateComponentTreeUI", ((JLabel) friendFlag).getIcon());
+
+            panel.hideTournament();
+        });
+    }
+
+    @Test
+    public void test_PlayersAndMatchesTooltipsReflectFriendAndIgnoredStatus() throws Exception {
+        FriendsList.setFriends(TEST_SERVER, Arrays.asList(SELF_USER, "Player2", "Player5"));
+        IgnoreList.setIgnoredUsers(TEST_SERVER, Arrays.asList("Player4", "Player5"));
+
+        SwingUtilities.invokeAndWait(() -> {
+            TournamentPanel panel = createPanelForSession(TEST_SERVER, SELF_USER);
+            panel.update(makeHighlightTournament());
+
+            TableModelWithTooltip playersTip = (TableModelWithTooltip) panel.getPlayersTable().getModel();
+            // Self (Player1) excluded even though present in Friends
+            assertEquals("United States of America", playersTip.getTooltipAt(0, TournamentPanel.PLAYERS_COL_LOC));
+            assertEquals("Player1", playersTip.getTooltipAt(0, TournamentPanel.PLAYERS_COL_NAME));
+            // Friend (Player2)
+            assertEquals("Germany (Friend)", playersTip.getTooltipAt(1, TournamentPanel.PLAYERS_COL_LOC));
+            assertEquals("Player2 (Friend)", playersTip.getTooltipAt(1, TournamentPanel.PLAYERS_COL_NAME));
+            // Neutral (Player3)
+            assertEquals("Russian Federation", playersTip.getTooltipAt(2, TournamentPanel.PLAYERS_COL_LOC));
+            assertEquals("Player3", playersTip.getTooltipAt(2, TournamentPanel.PLAYERS_COL_NAME));
+            // Ignored (Player4) and Dual (Player5 -> Ignored wins)
+            assertEquals("United Kingdom of Great Britain and Northern Ireland (Ignored)",
+                    playersTip.getTooltipAt(3, TournamentPanel.PLAYERS_COL_LOC));
+            assertEquals("Player4 (Ignored)", playersTip.getTooltipAt(3, TournamentPanel.PLAYERS_COL_NAME));
+            assertEquals("Japan (Ignored)", playersTip.getTooltipAt(4, TournamentPanel.PLAYERS_COL_LOC));
+            assertEquals("Player5 (Ignored)", playersTip.getTooltipAt(4, TournamentPanel.PLAYERS_COL_NAME));
+
+            TableModelWithTooltip matchesTip = (TableModelWithTooltip) panel.getMatchesTable().getModel();
+            // Row 0: Self vs Neutral -> plain tooltip
+            assertEquals("Player1 - Player3", matchesTip.getTooltipAt(0, TournamentMatchesTableModel.PLAYERS_COLUMN));
+            // Row 1: Friend vs Neutral -> Friends section only
+            String friendMatchTip = matchesTip.getTooltipAt(1, TournamentMatchesTableModel.PLAYERS_COLUMN);
+            assertTrue(friendMatchTip.contains("<br><b>Friends:</b> Player2"));
+            assertFalse(friendMatchTip.contains("Ignored:"));
+            // Row 2: Neutral vs Ignored -> Ignored section only
+            String ignoredMatchTip = matchesTip.getTooltipAt(2, TournamentMatchesTableModel.PLAYERS_COLUMN);
+            assertTrue(ignoredMatchTip.contains("<br><b>Ignored:</b> Player4"));
+            assertFalse(ignoredMatchTip.contains("Friends:"));
+            // Row 4: Friend vs Ignored -> both sections present
+            String mixedMatchTip = matchesTip.getTooltipAt(4, TournamentMatchesTableModel.PLAYERS_COLUMN);
+            assertTrue(mixedMatchTip.contains("<br><b>Friends:</b> Player2"));
+            assertTrue(mixedMatchTip.contains("<br><b>Ignored:</b> Player4"));
+
+            panel.hideTournament();
+        });
+    }
+
+    @Test
+    public void test_UserListsLiveChangeUpdatesPlayersAndMatchesHighlights() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                PreferencesDialog.setCurrentTheme(ThemeType.DEFAULT);
+                UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+
+            TournamentPanel panel = createPanelForSession(TEST_SERVER, SELF_USER);
+            panel.update(makeHighlightTournament());
+
+            int playerNameCol = panel.getPlayersTable().convertColumnIndexToView(TournamentPanel.PLAYERS_COL_NAME);
+            int matchPlayersCol = panel.getMatchesTable().convertColumnIndexToView(TournamentMatchesTableModel.PLAYERS_COLUMN);
+
+            // Initially neutral
+            assertNotEquals(UserListUiHelper.LIGHT_FRIEND_BG,
+                    cellBackground(panel.getPlayersTable(), 1, playerNameCol));
+            assertNotEquals(UserListUiHelper.LIGHT_FRIEND_BG,
+                    cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
+
+            // Add Player2 to Friends -> live update highlights both tables without reloading TournamentView
+            FriendsList.addFriend(TEST_SERVER, "Player2");
+            panel.onUserListsChanged();
+            assertEquals(UserListUiHelper.LIGHT_FRIEND_BG,
+                    cellBackground(panel.getPlayersTable(), 1, playerNameCol));
+            assertEquals(UserListUiHelper.LIGHT_FRIEND_BG,
+                    cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
+
+            // Add Player2 to Ignore -> Ignored overrides Friend immediately
+            IgnoreList.ignore(TEST_SERVER, "Player2");
+            panel.onUserListsChanged();
+            assertEquals(UserListUiHelper.LIGHT_IGNORED_BG,
+                    cellBackground(panel.getPlayersTable(), 1, playerNameCol));
+            assertEquals(UserListUiHelper.LIGHT_IGNORED_BG,
+                    cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
+
+            // Remove Player2 from both lists -> returns to neutral
+            IgnoreList.unignore(TEST_SERVER, "Player2");
+            FriendsList.removeFriend(TEST_SERVER, "Player2");
+            panel.onUserListsChanged();
+            assertNotEquals(UserListUiHelper.LIGHT_FRIEND_BG,
+                    cellBackground(panel.getPlayersTable(), 1, playerNameCol));
+            assertNotEquals(UserListUiHelper.LIGHT_IGNORED_BG,
+                    cellBackground(panel.getPlayersTable(), 1, playerNameCol));
+            assertNotEquals(UserListUiHelper.LIGHT_FRIEND_BG,
+                    cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
+            assertNotEquals(UserListUiHelper.LIGHT_IGNORED_BG,
+                    cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
+
+            // TournamentPane wrapper delegates onUserListsChanged cleanly
+            TournamentPane pane = new TournamentPane();
+            pane.onUserListsChanged();
+
+            panel.hideTournament();
+        });
+    }
+
     private static TournamentPanel createPanelForUser(String userName) {
+        return createPanelForSession(null, userName);
+    }
+
+    private static TournamentPanel createPanelForSession(String serverAddress, String userName) {
         return new TournamentPanel() {
+            @Override
+            String getActiveServerAddress() {
+                return serverAddress;
+            }
+
             @Override
             String getActiveUserName() {
                 return userName;
             }
         };
+    }
+
+    private static Color cellBackground(JTable table, int viewRow, int viewCol) {
+        return table.prepareRenderer(table.getCellRenderer(viewRow, viewCol), viewRow, viewCol).getBackground();
+    }
+
+    private static void assertPlayerRowBackgrounds(JTable players, int row, Color expectedBg,
+                                                   Color friendBg, Color ignoredBg) {
+        for (int col = 0; col < players.getColumnCount(); col++) {
+            Color bg = cellBackground(players, row, col);
+            if (expectedBg != null) {
+                assertEquals("Unexpected highlight background at player row " + row + " col " + col, expectedBg, bg);
+            } else {
+                assertNotEquals("Neutral player row " + row + " col " + col + " must not use friend highlight", friendBg, bg);
+                assertNotEquals("Neutral player row " + row + " col " + col + " must not use ignored highlight", ignoredBg, bg);
+            }
+        }
+    }
+
+    private static void assertMatchRowBackgrounds(JTable matches, int row, Color expectedBg,
+                                                  boolean expectWatchButton, Color friendBg, Color ignoredBg) {
+        int actionViewCol = matches.convertColumnIndexToView(TournamentMatchesTableModel.ACTION_COLUMN);
+        for (int col = 0; col < matches.getColumnCount(); col++) {
+            Component comp = matches.prepareRenderer(matches.getCellRenderer(row, col), row, col);
+            if (col == actionViewCol && expectWatchButton) {
+                assertTrue("Active watchable match must render Watch button at row " + row, comp instanceof JButton);
+                continue;
+            }
+            Color bg = comp.getBackground();
+            if (expectedBg != null) {
+                assertEquals("Unexpected highlight background at match row " + row + " col " + col, expectedBg, bg);
+            } else {
+                assertNotEquals("Neutral match row " + row + " col " + col + " must not use friend highlight", friendBg, bg);
+                assertNotEquals("Neutral match row " + row + " col " + col + " must not use ignored highlight", ignoredBg, bg);
+            }
+        }
+    }
+
+    private static TournamentView makeHighlightTournament() {
+        TournamentOptions opts = new TournamentOptions("Highlight Draft", "Two Player Duel", false);
+        opts.setTournamentType("Booster Draft Swiss");
+        opts.getMatchOptions().setDeckType("Limited");
+        opts.setLimitedOptions(new LimitedOptions());
+        opts.getLimitedOptions().setConstructionTime(600);
+        opts.setNumberRounds(3);
+        opts.setWatchingAllowed(true);
+
+        TournamentImpl tournament = new TournamentImpl(opts) {
+            {
+                this.tournamentType = new TournamentType() {
+                    {
+                        this.name = "Booster Draft Swiss";
+                        this.limited = true;
+                        this.minPlayers = 2;
+                        this.maxPlayers = 16;
+                    }
+                };
+                this.startTime = new Date(System.currentTimeMillis() - 1200_000L);
+                this.stepStartTime = new Date(System.currentTimeMillis() - 60_000L);
+                this.endTime = null;
+                this.tournamentState = "Dueling";
+            }
+
+            @Override
+            public void nextStep() {
+            }
+
+            @Override
+            protected void runTournament() {
+            }
+        };
+
+        List<String> flags = Arrays.asList("us", "de", "ru", "gb", "jp", "fr");
+        List<TournamentPlayer> tPlayers = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            StubPlayer sp = new StubPlayer("Player" + (i + 1), RangeOfInfluence.ALL);
+            UserData ud = UserData.getDefaultUserDataView();
+            ud.setFlagName(flags.get(i));
+            ud.setConstructedRating(1600 + i * 10);
+            ud.setLimitedRating(1580 + i * 10);
+            ud.setMatchHistory("42 (Q: 1, I: 0, T: 0)");
+            ud.setMatchQuitRatio(2);
+            ud.setTourneyHistory("8 (D: 0, C: 0, R: 0)");
+            ud.setTourneyQuitRatio(0);
+            sp.setUserData(ud);
+            tournament.addPlayer(sp, PlayerType.HUMAN);
+            TournamentPlayer tp = tournament.getPlayer(sp.getId());
+            tp.setPoints((6 - i) * 3);
+            tp.setState(TournamentPlayerState.DUELING);
+            tp.setResults("1-0 (2-0)");
+            tPlayers.add(tp);
+        }
+
+        // Round 1 (Finished matches - blank Action cells should adopt row highlight)
+        Round round1 = new Round(1, tournament);
+        addPair(round1, tPlayers.get(0), tPlayers.get(2), "Finished (12:30)", "Player1 won 2-0"); // Self vs Neutral
+        addPair(round1, tPlayers.get(1), tPlayers.get(5), "Finished (11:10)", "Player2 won 2-0"); // Friend vs Neutral
+        addPair(round1, tPlayers.get(2), tPlayers.get(3), "Finished (15:00)", "Player3 won 2-1"); // Neutral vs Ignored
+        tournament.getRounds().add(round1);
+
+        // Round 2 (Dueling + Finished matches)
+        Round round2 = new Round(2, tournament);
+        addPair(round2, tPlayers.get(0), tPlayers.get(1), "Dueling (05:10)", ""); // Self vs Friend (Watch)
+        addPair(round2, tPlayers.get(1), tPlayers.get(3), "Dueling (06:20)", ""); // Friend vs Ignored (Watch)
+        addPair(round2, tPlayers.get(5), tPlayers.get(4), "Finished (00:00)", "Player6 won"); // Neutral vs Dual
+        tournament.getRounds().add(round2);
+
+        return new TournamentView(tournament);
     }
 
     private static int measurePlayersDivider(TournamentView view) {

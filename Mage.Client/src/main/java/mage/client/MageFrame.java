@@ -1395,6 +1395,8 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
                 for (Component component : desktopPane.getComponents()) {
                     if (component instanceof MageDialog) {
                         ((MageDialog) component).onUserListsChanged();
+                    } else if (component instanceof MagePane && component != this.tablesPane) {
+                        ((MagePane) component).onUserListsChanged();
                     }
                 }
             }
