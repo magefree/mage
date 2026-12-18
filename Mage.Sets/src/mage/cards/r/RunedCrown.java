@@ -107,7 +107,7 @@ class RunedCrownEffect extends OneShotEffect {
                 }
             }
         }
-        if (card == null) {
+        if (card == null && controller.chooseUse(Outcome.Neutral, "Search your library for a Rune card?", source, game)) {
             TargetCardInLibrary target = new TargetCardInLibrary(filter);
             if (controller.searchLibrary(target, source, game)) {
                 card = game.getCard(target.getFirstTarget());

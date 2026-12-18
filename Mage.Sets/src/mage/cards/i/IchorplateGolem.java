@@ -1,23 +1,23 @@
 package mage.cards.i;
 
 import mage.MageInt;
-import mage.abilities.TriggeredAbilityImpl;
+import mage.abilities.common.EntersBattlefieldAllTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
-import mage.abilities.effects.Effect;
 import mage.abilities.effects.common.continuous.BoostControlledEffect;
 import mage.abilities.effects.common.counter.AddCountersTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.counters.CounterType;
+import mage.filter.StaticFilters;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.game.Game;
-import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
-import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -57,10 +57,11 @@ public final class IchorplateGolem extends CardImpl {
     }
 }
 
-class IchorplateGolemTriggeredAbility extends TriggeredAbilityImpl {
+class IchorplateGolemTriggeredAbility extends EntersBattlefieldAllTriggeredAbility {
 
     public IchorplateGolemTriggeredAbility() {
-        super(Zone.BATTLEFIELD, new AddCountersTargetEffect(CounterType.OIL.createInstance()));
+        super(Zone.BATTLEFIELD, new AddCountersTargetEffect(CounterType.OIL.createInstance()),
+                StaticFilters.FILTER_CONTROLLED_CREATURE, false, SetTargetPointer.PERMANENT);
     }
 
     private IchorplateGolemTriggeredAbility(final IchorplateGolemTriggeredAbility ability) {
@@ -68,23 +69,11 @@ class IchorplateGolemTriggeredAbility extends TriggeredAbilityImpl {
     }
 
     @Override
-    public boolean checkEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.ENTERS_THE_BATTLEFIELD;
-    }
-
-    @Override
-    public boolean checkTrigger(GameEvent event, Game game) {
-        Permanent permanent = game.getPermanent(event.getTargetId());
-        if (permanent == null) {
-            return false;
-        }
-        if (permanent.isControlledBy(controllerId) && permanent.getCounters(game).getCount(CounterType.OIL) > 0) {
-            for (Effect effect : this.getEffects()) {
-                effect.setTargetPointer(new FixedTarget(event.getTargetId(), game));
-            }
-            return true;
-        }
-        return false;
+    public boolean checkInterveningIfClause(Game game) {
+        return CardUtil
+                .getEffectValueFromAbility(this, "permanentEnteringBattlefield", Permanent.class)
+                .filter(permanent -> permanent.getCounters(game).getCount(CounterType.OIL) > 0)
+                .isPresent();
     }
 
     @Override

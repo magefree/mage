@@ -42,7 +42,6 @@ public final class InvokeTheAncients extends CardImpl {
 
 class InvokeTheAncientsEffect extends OneShotEffect {
 
-    private static final Token token = new SpiritGreenToken();
     private static final Set<String> choices = new LinkedHashSet<>(Arrays.asList(
             "Vigilance", "Reach", "Trample"
     ));
@@ -68,6 +67,8 @@ class InvokeTheAncientsEffect extends OneShotEffect {
         if (player == null) {
             return false;
         }
+        // A new token each time: getLastAddedTokenIds is per-object state, so a shared one would mix games.
+        Token token = new SpiritGreenToken();
         token.putOntoBattlefield(2, game, source, source.getControllerId());
         for (UUID tokenId : token.getLastAddedTokenIds()) {
             Permanent permanent = game.getPermanent(tokenId);

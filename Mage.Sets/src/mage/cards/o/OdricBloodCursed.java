@@ -93,7 +93,7 @@ class OdricBloodCursedEffect extends OneShotEffect {
                     if (ability instanceof HasteAbility) {
                         haste = 1;
                     }
-                    if (ability instanceof HexproofAbility) {
+                    if (ability instanceof HexproofBaseAbility) {
                         hexproof = 1;
                     }
                     if (ability instanceof IndestructibleAbility) {

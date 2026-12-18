@@ -88,11 +88,12 @@ class HauntwoodsShriekerEffect extends OneShotEffect {
         }
         Permanent faceDownPermanent = game.getPermanent(getTargetPointer().getFirst(game, source));
         if (faceDownPermanent != null) {
-            Card trueCard = (Card)faceDownPermanent.getBasicMageObject();
+            // For a face-down token this is a Token, not a Card, so it's never a creature card.
+            MageObject trueObject = faceDownPermanent.getBasicMageObject();
             player.revealCards(source, new CardsImpl(faceDownPermanent), game);
-            if (trueCard.isCreature() && player.chooseUse(
+            if (trueObject instanceof Card && trueObject.isCreature() && player.chooseUse(
                     Objects.equals(faceDownPermanent.getControllerId(), source.getControllerId()) ? Outcome.Benefit : Outcome.AIDontUseIt,
-                    "Turn " + trueCard.getName() + " face up?", source, game)) {
+                    "Turn " + trueObject.getName() + " face up?", source, game)) {
                 return faceDownPermanent.turnFaceUp(source, game, source.getControllerId());
             }
         } else {

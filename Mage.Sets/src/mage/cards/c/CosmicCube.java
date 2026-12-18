@@ -75,7 +75,7 @@ class CosmicCubeEffect extends OneShotEffect {
         }
         int greatestPower = game.getBattlefield()
                 .getActivePermanents(
-                        StaticFilters.FILTER_PERMANENT_CREATURES,
+                        StaticFilters.FILTER_CONTROLLED_CREATURES,
                         source.getControllerId(), source, game
                 )
                 .stream()

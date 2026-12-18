@@ -11,6 +11,7 @@ import mage.constants.Outcome;
 import mage.filter.FilterCard;
 import mage.filter.FilterPermanent;
 import mage.filter.StaticFilters;
+import mage.filter.common.FilterCreatureCard;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.Predicates;
 import mage.filter.predicate.card.OwnerIdPredicate;
@@ -91,7 +92,7 @@ class GuardianProjectTriggeredAbility extends EntersBattlefieldAllTriggeredAbili
             return false;
         }
         if (!permanent.getName().isEmpty()) {
-            FilterCard filterCard = new FilterCard();
+            FilterCard filterCard = new FilterCreatureCard();
             filterCard.add(new NamePredicate(permanent.getName()));
             filterCard.add(new OwnerIdPredicate(controllerId));
             if (player.getGraveyard().count(filterCard, game) > 0) {

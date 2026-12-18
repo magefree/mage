@@ -15,9 +15,8 @@ import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.counters.CounterType;
 import mage.filter.FilterCard;
-import mage.filter.predicate.ObjectSourcePlayer;
-import mage.filter.predicate.ObjectSourcePlayerPredicate;
 import mage.filter.predicate.Predicates;
+import mage.filter.predicate.mageobject.ManaValueCompareToCountersSourceCountPredicate;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.PermanentCard;
@@ -35,12 +34,12 @@ public final class NahiriTheUnforgiving extends CardImpl {
 
     private static final FilterCard filter = new FilterCard("Equipment or creature with lesser manavalue than Nahiri's loyalty");
 
-    {
+    static {
         filter.add(Predicates.or(
                 CardType.CREATURE.getPredicate(),
                 SubType.EQUIPMENT.getPredicate()
         ));
-        filter.add(NahiriLoyaltyPredicate.instance);
+        filter.add(new ManaValueCompareToCountersSourceCountPredicate(CounterType.LOYALTY, ComparisonType.FEWER_THAN));
     }
 
     public NahiriTheUnforgiving(UUID ownerId, CardSetInfo setInfo) {
@@ -79,19 +78,6 @@ public final class NahiriTheUnforgiving extends CardImpl {
     @Override
     public NahiriTheUnforgiving copy() {
         return new NahiriTheUnforgiving(this);
-    }
-}
-
-enum NahiriLoyaltyPredicate implements ObjectSourcePlayerPredicate<Card> {
-    instance;
-
-    @Override
-    public boolean apply(ObjectSourcePlayer<Card> input, Game game) {
-        //mana value less than Nahiri's loyalty
-        int manaValue = input.getObject().getManaValue();
-        Card card = (Card) input.getSource().getSourceObject(game);
-        int loyalty = card.getCounters(game).getCount(CounterType.LOYALTY);
-        return manaValue < loyalty;
     }
 }
 

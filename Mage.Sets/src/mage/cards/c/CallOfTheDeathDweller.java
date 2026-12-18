@@ -104,7 +104,7 @@ class CallOfTheDeathDwellerEffect extends OneShotEffect {
                 .collect(Collectors.toList());
         FilterPermanent filter = new FilterPermanent("creature to put a deathtouch counter on");
         filter.add(Predicates.or(predicates));
-        Target target = new TargetPermanent(0, 1, filter, true);
+        Target target = new TargetPermanent(1, 1, filter, true);
         if (player.choose(outcome, target, source, game)) {
             Permanent permanent = game.getPermanent(target.getFirstTarget());
             if (permanent != null) {
@@ -112,7 +112,7 @@ class CallOfTheDeathDwellerEffect extends OneShotEffect {
             }
         }
         filter.setMessage("creature to put a menace counter on");
-        target = new TargetPermanent(0, 1, filter, true);
+        target = new TargetPermanent(1, 1, filter, true);
         if (player.choose(outcome, target, source, game)) {
             Permanent permanent = game.getPermanent(target.getFirstTarget());
             if (permanent != null) {

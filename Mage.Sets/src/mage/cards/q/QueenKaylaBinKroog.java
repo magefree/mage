@@ -11,6 +11,7 @@ import mage.cards.*;
 import mage.constants.*;
 import mage.filter.FilterCard;
 import mage.filter.predicate.Predicates;
+import mage.filter.predicate.mageobject.ManaValuePredicate;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetCard;
@@ -93,6 +94,8 @@ class QueenKaylaBinKroogTarget extends TargetCard {
                 CardType.ARTIFACT.getPredicate(),
                 CardType.CREATURE.getPredicate()
         ));
+        filter.add(new ManaValuePredicate(ComparisonType.MORE_THAN, 0));
+        filter.add(new ManaValuePredicate(ComparisonType.FEWER_THAN, 4));
     }
 
     QueenKaylaBinKroogTarget() {

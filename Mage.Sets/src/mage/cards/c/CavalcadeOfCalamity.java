@@ -9,6 +9,7 @@ import mage.constants.*;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.mageobject.PowerPredicate;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 
 import java.util.UUID;
 
@@ -29,10 +30,7 @@ public final class CavalcadeOfCalamity extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{1}{R}");
 
         // Whenever a creature you control with power 1 or less attacks, Cavalcade of Calamity deals 1 damage to the player or planeswalker that creature is attacking.
-        this.addAbility(new AttacksAllTriggeredAbility(
-                new CavalcadeOfCalamityEffect(), false, filter,
-                SetTargetPointer.PERMANENT, false, false
-        ));
+        this.addAbility(new CavalcadeOfCalamityTriggeredAbility(filter));
     }
 
     private CavalcadeOfCalamity(final CavalcadeOfCalamity card) {
@@ -42,6 +40,32 @@ public final class CavalcadeOfCalamity extends CardImpl {
     @Override
     public CavalcadeOfCalamity copy() {
         return new CavalcadeOfCalamity(this);
+    }
+}
+
+class CavalcadeOfCalamityTriggeredAbility extends AttacksAllTriggeredAbility {
+
+    CavalcadeOfCalamityTriggeredAbility(FilterCreaturePermanent filter) {
+        super(new CavalcadeOfCalamityEffect(), false, filter, SetTargetPointer.NONE, false);
+    }
+
+    private CavalcadeOfCalamityTriggeredAbility(final CavalcadeOfCalamityTriggeredAbility ability) {
+        super(ability);
+    }
+
+    @Override
+    public CavalcadeOfCalamityTriggeredAbility copy() {
+        return new CavalcadeOfCalamityTriggeredAbility(this);
+    }
+
+    @Override
+    public boolean checkTrigger(GameEvent event, Game game) {
+        if (!super.checkTrigger(event, game)) {
+            return false;
+        }
+        // The damage still goes to this defender if the creature has left combat by resolution (ruling).
+        getEffects().setValue("defender", event.getTargetId());
+        return true;
     }
 }
 
@@ -63,9 +87,9 @@ class CavalcadeOfCalamityEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        return game.damagePlayerOrPermanent(
-                game.getCombat().getDefenderId(getTargetPointer().getFirst(game, source)), 1,
-                source.getSourceId(), source, game, false, true
+        UUID defenderId = (UUID) getValue("defender");
+        return defenderId != null && game.damagePlayerOrPermanent(
+                defenderId, 1, source.getSourceId(), source, game, false, true
         ) > 0;
     }
 }

@@ -5,16 +5,17 @@ import mage.MageInt;
 import mage.MageObject;
 import mage.Mana;
 import mage.abilities.Ability;
-import mage.abilities.SpellAbility;
 import mage.abilities.costs.Cost;
 import mage.abilities.keyword.FlyingAbility;
 import mage.abilities.mana.ConditionalColoredManaAbility;
 import mage.abilities.mana.builder.ConditionalManaBuilder;
+import mage.abilities.mana.conditional.ConditionalSpellManaBuilder;
 import mage.abilities.mana.conditional.ManaCondition;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
+import mage.filter.StaticFilters;
 import mage.game.Game;
 
 import java.util.UUID;
@@ -36,7 +37,7 @@ public final class SteelswarmOperator extends CardImpl {
         this.addAbility(FlyingAbility.getInstance());
 
         // {T}: Add {U}. Spend this mana only to cast an artifact spell.
-        this.addAbility(new ConditionalColoredManaAbility(Mana.BlueMana(1), new SteelswarmOperatorSpellManaBuilder()));
+        this.addAbility(new ConditionalColoredManaAbility(Mana.BlueMana(1), new ConditionalSpellManaBuilder(StaticFilters.FILTER_SPELL_AN_ARTIFACT)));
 
         // {T}: Add {U}{U}. Spend this mana only to activate abilities of artifact sources.
         this.addAbility(new ConditionalColoredManaAbility(Mana.BlueMana(2), new SteelswarmOperatorAbilitiesManaBuilder()));
@@ -49,45 +50,6 @@ public final class SteelswarmOperator extends CardImpl {
     @Override
     public SteelswarmOperator copy() {
         return new SteelswarmOperator(this);
-    }
-}
-
-class SteelswarmOperatorSpellManaBuilder extends ConditionalManaBuilder {
-
-    @Override
-    public ConditionalMana build(Object... options) {
-        return new SteelswarmOperatorSpellConditionalMana(this.mana);
-    }
-
-    @Override
-    public String getRule() {
-        return "Spend this mana only to cast an artifact spell";
-    }
-}
-
-class SteelswarmOperatorSpellConditionalMana extends ConditionalMana {
-
-    public SteelswarmOperatorSpellConditionalMana(Mana mana) {
-        super(mana);
-        staticText = "Spend this mana only to cast an artifact spell";
-        addCondition(new SteelswarmOperatorSpellManaCondition());
-    }
-}
-
-class SteelswarmOperatorSpellManaCondition extends ManaCondition {
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        MageObject sourceObject = game.getObject(source);
-        return source instanceof SpellAbility
-                && !source.isActivated()
-                && sourceObject != null
-                && sourceObject.isArtifact(game);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source, UUID originalId, Cost costToPay) {
-        return apply(game, source);
     }
 }
 

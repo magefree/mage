@@ -118,6 +118,7 @@ class SecludedCourtyardManaCondition implements Condition {
         // casting a creature card or using its ability
         if (creatureType != null
                 && object != null
+                && object.isCreature(game)
                 && object.hasSubtype(creatureType, game)) {
             return true;
         }

@@ -37,7 +37,7 @@ public final class SteamfloggerBoss extends CardImpl {
                 1, 0, Duration.WhileOnBattlefield, filter, true
         ));
         ability.addEffect(new GainAbilityControlledEffect(
-                HasteAbility.getInstance(), Duration.WhileOnBattlefield, filter
+                HasteAbility.getInstance(), Duration.WhileOnBattlefield, filter, true
         ).setText("and have haste"));
         this.addAbility(ability);
 

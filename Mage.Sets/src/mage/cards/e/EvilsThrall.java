@@ -1,9 +1,9 @@
 package mage.cards.e;
 
 import java.util.UUID;
-import mage.abilities.condition.LockedInCondition;
 import mage.abilities.condition.common.YouControlPermanentCondition;
-import mage.abilities.decorator.ConditionalContinuousEffect;
+import mage.abilities.decorator.ConditionalOneShotEffect;
+import mage.abilities.effects.common.AddContinuousEffectToGame;
 import mage.abilities.effects.common.UntapTargetEffect;
 import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
 import mage.abilities.effects.common.continuous.GainControlTargetEffect;
@@ -39,10 +39,10 @@ public final class EvilsThrall extends CardImpl {
 
         // Gain control of target creature until end of turn. If you control a Villain with greater mana value than that creature, gain control of that creature until the end of your next turn instead. Untap that creature. It gains haste until end of turn.
         this.getSpellAbility().addTarget(new TargetCreaturePermanent());
-        this.getSpellAbility().addEffect(new ConditionalContinuousEffect(
-                new GainControlTargetEffect(Duration.UntilEndOfYourNextTurn),
-                new GainControlTargetEffect(Duration.EndOfTurn),
-                new LockedInCondition(new YouControlPermanentCondition(filter)),
+        this.getSpellAbility().addEffect(new ConditionalOneShotEffect(
+                new AddContinuousEffectToGame(new GainControlTargetEffect(Duration.UntilEndOfYourNextTurn)),
+                new AddContinuousEffectToGame(new GainControlTargetEffect(Duration.EndOfTurn)),
+                new YouControlPermanentCondition(filter),
                 "gain control of target creature until end of turn. If you control a Villain with "
                         + "greater mana value than that creature, gain control of that creature until "
                         + "the end of your next turn instead"

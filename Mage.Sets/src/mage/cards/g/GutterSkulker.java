@@ -6,11 +6,13 @@ import mage.abilities.condition.Condition;
 import mage.abilities.condition.common.SourceAttackingAloneCondition;
 import mage.abilities.decorator.ConditionalRestrictionEffect;
 import mage.abilities.effects.common.AttachEffect;
+import mage.abilities.effects.common.combat.CantBeBlockedAttachedEffect;
 import mage.abilities.effects.common.combat.CantBeBlockedSourceEffect;
 import mage.abilities.keyword.DisturbAbility;
 import mage.abilities.keyword.EnchantAbility;
 import mage.cards.CardSetInfo;
 import mage.cards.TransformingDoubleFacedCard;
+import mage.constants.AttachmentType;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
@@ -57,7 +59,7 @@ public final class GutterSkulker extends TransformingDoubleFacedCard {
 
         // Enchanted creature can't be blocked as long as it's attacking alone.
         this.getRightHalfCard().addAbility(new SimpleStaticAbility(new ConditionalRestrictionEffect(
-                new CantBeBlockedSourceEffect(), GutterShortcutCondition.instance,
+                new CantBeBlockedAttachedEffect(AttachmentType.AURA), GutterShortcutCondition.instance,
                 "enchanted creature can't be blocked as long as it's attacking alone"
         )));
 

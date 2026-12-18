@@ -11,11 +11,12 @@ import mage.abilities.effects.common.GainLifeEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
+import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.VojaFriendToElvesToken;
-import mage.target.common.TargetOpponentsCreaturePermanent;
+import mage.target.TargetPermanent;
 
 import java.util.UUID;
 
@@ -36,7 +37,7 @@ public final class TolsimirFriendToWolves extends CardImpl {
         // When Tolsimir, Friend to Wolves enters the battlefield, create Voja, Friend to Elves, a legendary 3/3 green and white Wolf creature token.
         this.addAbility(new EntersBattlefieldTriggeredAbility(new CreateTokenEffect(new VojaFriendToElvesToken())));
 
-        // Whenever a Wolf you control enters, you gain 3 life and that creature fights up to one target creature an opponent controls.
+        // Whenever a Wolf you control enters, you gain 3 life and that creature fights up to one target creature you don't control.
         this.addAbility(new TolsimirFriendToWolvesTriggeredAbility());
     }
 
@@ -54,7 +55,7 @@ class TolsimirFriendToWolvesTriggeredAbility extends TriggeredAbilityImpl {
 
     TolsimirFriendToWolvesTriggeredAbility() {
         super(Zone.BATTLEFIELD, null);
-        this.addTarget(new TargetOpponentsCreaturePermanent(0, 1));
+        this.addTarget(new TargetPermanent(0, 1, StaticFilters.FILTER_CREATURE_YOU_DONT_CONTROL));
     }
 
     private TolsimirFriendToWolvesTriggeredAbility(final TolsimirFriendToWolvesTriggeredAbility ability) {
@@ -87,7 +88,7 @@ class TolsimirFriendToWolvesTriggeredAbility extends TriggeredAbilityImpl {
     @Override
     public String getRule() {
         return "Whenever a Wolf you control enters, " +
-                "you gain 3 life and that creature fights up to one target creature an opponent controls.";
+                "you gain 3 life and that creature fights up to one target creature you don't control.";
     }
 
 }

@@ -5,14 +5,13 @@ import mage.abilities.LoyaltyAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DestroyTargetEffect;
 import mage.abilities.effects.common.LoseLifeTargetControllerEffect;
-import mage.cards.Card;
+import mage.abilities.effects.common.ReturnFromGraveyardToHandTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.SuperType;
-import mage.constants.Zone;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
@@ -36,7 +35,7 @@ public final class LilianaDeathMage extends CardImpl {
         this.setStartingLoyalty(4);
 
         // +1: Return up to one target creature card from your graveyard to your hand.
-        Ability plusAbility = new LoyaltyAbility(new LilianaDeathMagePlusEffect(), 1);
+        Ability plusAbility = new LoyaltyAbility(new ReturnFromGraveyardToHandTargetEffect(), 1);
         plusAbility.addTarget(new TargetCardInYourGraveyard(0, 1, StaticFilters.FILTER_CARD_CREATURE));
         this.addAbility(plusAbility);
 
@@ -59,36 +58,6 @@ public final class LilianaDeathMage extends CardImpl {
     @Override
     public LilianaDeathMage copy() {
         return new LilianaDeathMage(this);
-    }
-}
-
-class LilianaDeathMagePlusEffect extends OneShotEffect {
-
-    LilianaDeathMagePlusEffect() {
-        super(Outcome.Benefit);
-        staticText = "Return up to one target creature card from your graveyard to your hand";
-    }
-
-    private LilianaDeathMagePlusEffect(LilianaDeathMagePlusEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public LilianaDeathMagePlusEffect copy() {
-        return new LilianaDeathMagePlusEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(source.getControllerId());
-        if (player == null) {
-            return false;
-        }
-        Card card = game.getCard(source.getTargets().get(0).getFirstTarget());
-        if (card == null) {
-            return false;
-        }
-        return player.moveCards(card, Zone.HAND, source, game);
     }
 }
 

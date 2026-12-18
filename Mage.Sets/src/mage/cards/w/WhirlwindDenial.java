@@ -58,7 +58,6 @@ class WhirlwindDenialEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         List<StackObject> stackObjectsToCounter = new LinkedList<>();
-        Cost cost = ManaUtil.createManaCost(4, false);
         // As Whirlwind Denial resolves, first the opponent whose turn it is
         // (or, if it's your turn, the next opponent in turn order) chooses which spells and/or abilities to pay for,
         // then pays that amount. Then each other opponent in turn order does the same.
@@ -70,6 +69,8 @@ class WhirlwindDenialEffect extends OneShotEffect {
             }
             Player player = game.getPlayer(playerId);
             for (StackObject stackObject : game.getStack()) {
+                // A cost stays paid once paid, so each spell or ability needs its own.
+                Cost cost = ManaUtil.createManaCost(4, false);
                 if (!playerId.equals(stackObject.getControllerId())) {
                     continue; // opponents only choose for their own spells/abilities
                 }

@@ -77,7 +77,7 @@ class WheelOfPotentialEffect extends OneShotEffect {
         Cards cardsExiled = new CardsImpl();
         for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
             Player player = game.getPlayer(playerId);
-            if (playerId == null) {
+            if (player == null) {
                 continue;
             }
             Outcome outcome = player.getHand().size() > numberPaid

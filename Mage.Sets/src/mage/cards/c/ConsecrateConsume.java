@@ -79,11 +79,15 @@ class ConsumeEffect extends OneShotEffect {
         if (player == null || controller == null) {
             return false;
         }
-        int greatestPower = 0;
+        // Powers can be negative, so don't start from 0.
+        int greatestPower = Integer.MIN_VALUE;
         for (Permanent permanent : game.getBattlefield().getAllActivePermanents(player.getId())) {
             if (permanent != null && permanent.isCreature(game)) {
                 greatestPower = Math.max(permanent.getPower().getValue(), greatestPower);
             }
+        }
+        if (greatestPower == Integer.MIN_VALUE) {
+            return true;
         }
         FilterPermanent filter = new FilterCreaturePermanent("creature with power " + greatestPower);
         filter.add(new PowerPredicate(ComparisonType.EQUAL_TO, greatestPower));

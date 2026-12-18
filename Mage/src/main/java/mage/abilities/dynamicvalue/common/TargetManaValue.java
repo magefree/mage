@@ -13,7 +13,8 @@ public enum TargetManaValue implements DynamicValue {
     CARD("card", false),
     CREATURE("creature", true),
     ARTIFACT("artifact", true),
-    ENCHANTMENT("enchantment", true);
+    ENCHANTMENT("enchantment", true),
+    PERMANENT("permanent", true);
 
     private final String targetDescription;
     private final boolean lookupToBattlefield;

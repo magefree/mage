@@ -83,14 +83,15 @@ class DemonicJunkerEffect extends OneShotEffect {
             if (permanent == null) {
                 continue;
             }
-            if (permanent.destroy(source, game, false)) {
-                giveCounters = permanent.getControllerId().equals(source.getControllerId());
+            if (permanent.destroy(source, game, false)
+                    && permanent.isControlledBy(source.getControllerId())) {
+                giveCounters = true;
             }
-            if (giveCounters) {
-                Permanent vehicle = game.getPermanent(source.getSourceId());
-                if (vehicle != null) {
-                    vehicle.addCounters(CounterType.P1P1.createInstance(2), source.getControllerId(), source, game);
-                }
+        }
+        if (giveCounters) {
+            Permanent vehicle = game.getPermanent(source.getSourceId());
+            if (vehicle != null) {
+                vehicle.addCounters(CounterType.P1P1.createInstance(2), source.getControllerId(), source, game);
             }
         }
         return true;

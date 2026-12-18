@@ -3,6 +3,7 @@ package mage.cards.n;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.condition.Condition;
+import mage.abilities.condition.common.AttachedToMatchesFilterCondition;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.decorator.ConditionalContinuousEffect;
 import mage.abilities.effects.common.AttachEffect;
@@ -15,8 +16,6 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.filter.StaticFilters;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
 import mage.target.TargetPermanent;
 
 import java.util.UUID;
@@ -25,6 +24,11 @@ import java.util.UUID;
  * @author TheElk801
  */
 public final class NaturesEmbrace extends CardImpl {
+
+    private static final Condition creatureCondition
+            = new AttachedToMatchesFilterCondition(StaticFilters.FILTER_PERMANENT_CREATURE);
+    private static final Condition landCondition
+            = new AttachedToMatchesFilterCondition(StaticFilters.FILTER_LAND);
 
     public NaturesEmbrace(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{2}{G}");
@@ -40,7 +44,7 @@ public final class NaturesEmbrace extends CardImpl {
 
         // As long as enchanted permanent is a creature, it gets +2/+2.
         this.addAbility(new SimpleStaticAbility(new ConditionalContinuousEffect(
-                new BoostEnchantedEffect(2, 2), NaturesEmbraceCondition.CREATURE,
+                new BoostEnchantedEffect(2, 2), creatureCondition,
                 "as long as enchanted permanent is a creature, it gets +2/+2"
         )));
 
@@ -48,7 +52,7 @@ public final class NaturesEmbrace extends CardImpl {
         this.addAbility(new SimpleStaticAbility(new ConditionalContinuousEffect(
                 new GainAbilityAttachedEffect(new SimpleManaAbility(
                         Zone.BATTLEFIELD, new AddManaOfAnyColorEffect(2), new TapSourceCost()
-                ), AttachmentType.AURA), NaturesEmbraceCondition.LAND, "as long as enchanted permanent " +
+                ), AttachmentType.AURA), landCondition, "as long as enchanted permanent " +
                 "is a land, it has \"{T}: Add two mana of any one color.\""
         )));
     }
@@ -60,25 +64,5 @@ public final class NaturesEmbrace extends CardImpl {
     @Override
     public NaturesEmbrace copy() {
         return new NaturesEmbrace(this);
-    }
-}
-
-enum NaturesEmbraceCondition implements Condition {
-    CREATURE(CardType.CREATURE),
-    LAND(CardType.LAND);
-    private final CardType cardType;
-
-    NaturesEmbraceCondition(CardType cardType) {
-        this.cardType = cardType;
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Permanent permanent = source.getSourcePermanentIfItStillExists(game);
-        if (permanent == null) {
-            return false;
-        }
-        Permanent attached = game.getPermanent(permanent.getAttachedTo());
-        return attached != null && attached.getCardType(game).contains(cardType);
     }
 }

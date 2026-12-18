@@ -6,7 +6,6 @@ import mage.cards.*;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.Zone;
-import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetCard;
@@ -60,9 +59,10 @@ class MomentOfTruthEffect extends OneShotEffect {
         if (cards.size() < 1) {
             return false;
         }
-        TargetCard target = new TargetCardInLibrary(
-                cards.size() == 3 ? 1 : 0, 1, StaticFilters.FILTER_CARD
-        );
+        // 2023-04-14 ruling: If there are fewer than three cards in your library, look at all of the cards
+        // in your library and follow the instructions in order.
+        // So each pick is mandatory while cards remain: the default TargetCardInLibrary requires one card.
+        TargetCard target = new TargetCardInLibrary();
         target.withChooseHint("To put into your hand");
         player.choose(outcome, cards, target, source, game);
         Card card = game.getCard(target.getFirstTarget());
@@ -73,14 +73,12 @@ class MomentOfTruthEffect extends OneShotEffect {
         if (cards.isEmpty()) {
             return true;
         }
-        target = new TargetCardInLibrary(
-                cards.size() == 2 ? 1 : 0, 1, StaticFilters.FILTER_CARD
-        );
+        target = new TargetCardInLibrary();
         target.withChooseHint("To put into your graveyard");
         player.choose(outcome, cards, target, source, game);
         card = game.getCard(target.getFirstTarget());
         if (card != null) {
-            player.putInGraveyard(card, game);
+            player.moveCards(card, Zone.GRAVEYARD, source, game);
             cards.remove(card);
         }
         if (cards.isEmpty()) {

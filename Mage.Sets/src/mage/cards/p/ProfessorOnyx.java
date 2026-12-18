@@ -115,7 +115,7 @@ class ProfessorOnyxEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {
             Map<UUID, Cards> discarded = DiscardEachPlayerEffect.doDiscard(
                     game, source, TargetController.OPPONENT, 0, 1, false, null
             );

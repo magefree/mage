@@ -13,17 +13,12 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
-import mage.constants.WatcherScope;
 import mage.filter.FilterCard;
 import mage.filter.StaticFilters;
 import mage.filter.predicate.Predicates;
 import mage.game.Game;
-import mage.game.events.GameEvent;
-import mage.game.stack.Spell;
-import mage.watchers.Watcher;
+import mage.watchers.common.SpellsCastWatcher;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -55,8 +50,7 @@ public final class CaseOfTheRansackedLab extends CardImpl {
         ).withTriggerCondition(SolvedSourceCondition.SOLVED);
 
         this.addAbility(new CaseAbility(initialAbility, CaseOfTheRansackedLabCondition.instance, solvedAbility)
-                        .addHint(new CaseOfTheRansackedLabHint(CaseOfTheRansackedLabCondition.instance)),
-                new CaseOfTheRansackedLabWatcher());
+                .addHint(new CaseOfTheRansackedLabHint(CaseOfTheRansackedLabCondition.instance)));
     }
 
     private CaseOfTheRansackedLab(final CaseOfTheRansackedLab card) {
@@ -69,46 +63,20 @@ public final class CaseOfTheRansackedLab extends CardImpl {
     }
 }
 
-class CaseOfTheRansackedLabWatcher extends Watcher {
-
-    private final Map<UUID, Integer> instantSorceryCount = new HashMap<>();
-
-    CaseOfTheRansackedLabWatcher() {
-        super(WatcherScope.GAME);
-    }
-
-    @Override
-    public void watch(GameEvent event, Game game) {
-        if (event.getType() == GameEvent.EventType.SPELL_CAST) {
-            Spell spell = game.getStack().getSpell(event.getTargetId());
-            if (spell == null || !spell.isInstantOrSorcery(game)) {
-                return;
-            }
-            this.instantSorceryCount.putIfAbsent(spell.getControllerId(), 0);
-            this.instantSorceryCount.compute(
-                    spell.getControllerId(), (k, a) -> a + 1
-            );
-        }
-    }
-
-    @Override
-    public void reset() {
-        super.reset();
-        this.instantSorceryCount.clear();
-    }
-
-    int getInstantSorceryCount(UUID playerId) {
-        return this.instantSorceryCount.getOrDefault(playerId, 0);
-    }
-}
-
 enum CaseOfTheRansackedLabCondition implements Condition {
     instance;
 
+    static long getInstantSorceryCount(UUID playerId, Game game) {
+        return game.getState().getWatcher(SpellsCastWatcher.class)
+                .getSpellsCastThisTurn(playerId)
+                .stream()
+                .filter(spell -> spell.isInstantOrSorcery(game))
+                .count();
+    }
+
     @Override
     public boolean apply(Game game, Ability source) {
-        CaseOfTheRansackedLabWatcher watcher = game.getState().getWatcher(CaseOfTheRansackedLabWatcher.class);
-        return watcher != null && watcher.getInstantSorceryCount(source.getControllerId()) > 3;
+        return getInstantSorceryCount(source.getControllerId(), game) > 3;
     }
 
     @Override
@@ -134,8 +102,7 @@ class CaseOfTheRansackedLabHint extends CaseSolvedHint {
 
     @Override
     public String getConditionText(Game game, Ability ability) {
-        int spells = game.getState().getWatcher(CaseOfTheRansackedLabWatcher.class)
-                .getInstantSorceryCount(ability.getControllerId());
+        long spells = CaseOfTheRansackedLabCondition.getInstantSorceryCount(ability.getControllerId(), game);
         return "Instant and sorcery spells cast: " + spells + " (need 4).";
     }
 }

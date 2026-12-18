@@ -2,20 +2,16 @@
 package mage.cards.s;
 
 import java.util.UUID;
-import mage.abilities.Ability;
 import mage.abilities.LoyaltyAbility;
-import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DamageTargetEffect;
 import mage.abilities.effects.common.GainLifeEffect;
+import mage.abilities.effects.common.SetPlayerLifeTargetEffect;
 import mage.abilities.effects.common.turn.ControlTargetPlayerNextTurnEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
-import mage.constants.Outcome;
 import mage.constants.SuperType;
-import mage.game.Game;
-import mage.players.Player;
 import mage.target.TargetPlayer;
 import mage.target.common.TargetAnyTarget;
 import mage.target.common.TargetOpponent;
@@ -40,7 +36,9 @@ public final class SorinMarkov extends CardImpl {
         this.addAbility(ability1);
 
         // -3: Target opponent's life total becomes 10.
-        LoyaltyAbility ability2 = new LoyaltyAbility(new SorinMarkovEffect(), -3);
+        LoyaltyAbility ability2 = new LoyaltyAbility(
+                new SetPlayerLifeTargetEffect(10).setText("Target opponent's life total becomes 10"), -3
+        );
         ability2.addTarget(new TargetOpponent());
         this.addAbility(ability2);
 
@@ -57,32 +55,5 @@ public final class SorinMarkov extends CardImpl {
     @Override
     public SorinMarkov copy() {
         return new SorinMarkov(this);
-    }
-}
-
-class SorinMarkovEffect extends OneShotEffect {
-
-    SorinMarkovEffect() {
-        super(Outcome.Benefit);
-        staticText = "Target opponent's life total becomes 10";
-    }
-
-    private SorinMarkovEffect(final SorinMarkovEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(getTargetPointer().getFirst(game, source));
-        if (player != null) {
-            player.setLife(10, game, source);
-            return true;
-        }
-        return false;
-    }
-
-    @Override
-    public SorinMarkovEffect copy() {
-        return new SorinMarkovEffect(this);
     }
 }

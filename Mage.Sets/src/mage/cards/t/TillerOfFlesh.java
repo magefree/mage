@@ -8,13 +8,9 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
 import mage.filter.FilterSpell;
-import mage.filter.predicate.Predicate;
-import mage.game.Game;
-import mage.game.stack.StackObject;
-import mage.target.Target;
+import mage.filter.StaticFilters;
+import mage.filter.predicate.mageobject.TargetsPermanentPredicate;
 
-import java.util.Collection;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -25,7 +21,7 @@ public final class TillerOfFlesh extends CardImpl {
     private static final FilterSpell filter = new FilterSpell("a spell that targets one or more permanents");
 
     static {
-        filter.add(TillerOfFleshPredicate.instance);
+        filter.add(new TargetsPermanentPredicate(StaticFilters.FILTER_PERMANENT));
     }
 
     public TillerOfFlesh(UUID ownerId, CardSetInfo setInfo) {
@@ -47,21 +43,5 @@ public final class TillerOfFlesh extends CardImpl {
     @Override
     public TillerOfFlesh copy() {
         return new TillerOfFlesh(this);
-    }
-}
-
-enum TillerOfFleshPredicate implements Predicate<StackObject> {
-    instance;
-
-    @Override
-    public boolean apply(StackObject input, Game game) {
-        return input
-                .getStackAbility()
-                .getTargets()
-                .stream()
-                .map(Target::getTargets)
-                .flatMap(Collection::stream)
-                .map(game::getPermanent)
-                .anyMatch(Objects::nonNull);
     }
 }

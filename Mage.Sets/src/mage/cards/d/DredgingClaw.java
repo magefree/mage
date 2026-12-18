@@ -15,6 +15,7 @@ import mage.constants.*;
 import mage.game.Game;
 import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
+import mage.target.targetpointer.FixedTarget;
 
 import java.util.UUID;
 
@@ -75,9 +76,13 @@ class DredgingClawTriggeredAbility extends TriggeredAbilityImpl {
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
         EntersTheBattlefieldEvent etbEvent = (EntersTheBattlefieldEvent) event;
-        return etbEvent.getTarget().isCreature(game)
-                && etbEvent.getFromZone() == Zone.GRAVEYARD
-                && isControlledBy(etbEvent.getTarget().getOwnerId());
+        if (!etbEvent.getTarget().isCreature(game)
+                || etbEvent.getFromZone() != Zone.GRAVEYARD
+                || !isControlledBy(etbEvent.getTarget().getOwnerId())) {
+            return false;
+        }
+        getEffects().setTargetPointer(new FixedTarget(etbEvent.getTarget(), game));
+        return true;
     }
 
     @Override

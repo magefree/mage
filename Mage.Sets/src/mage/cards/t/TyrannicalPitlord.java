@@ -146,7 +146,8 @@ class TyrannicalPitlordSacrificeEffect extends OneShotEffect {
             return false;
         }
         Permanent permanent = ((MageObjectReference) chosenCreature).getPermanent(game);
-        if (permanent == null) {
+        // Per the ruling, a creature another player now controls isn't sacrificed.
+        if (permanent == null || !permanent.isControlledBy(source.getControllerId())) {
             return false;
         }
         permanent.sacrifice(source, game);
