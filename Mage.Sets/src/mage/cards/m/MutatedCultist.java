@@ -94,8 +94,7 @@ class MutatedCultistEffect extends OneShotEffect {
             countersRemoved = targetPermanent.removeAllCounters(source, game);
         }
         if (countersRemoved > 0) {
-
-            game.addEffect(new MutatedCultistSpellsCostReductionEffect(countersRemoved).setDuration(Duration.OneUse), source);
+            game.addEffect(new MutatedCultistSpellsCostReductionEffect(countersRemoved), source);
             return true;
         }
         return false;

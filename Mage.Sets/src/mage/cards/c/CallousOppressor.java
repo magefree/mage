@@ -47,7 +47,7 @@ public final class CallousOppressor extends CardImpl {
 
         // {T}: Gain control of target creature that isn't of the chosen type for as long as Callous Oppressor remains tapped.
         ConditionalContinuousEffect effect = new ConditionalContinuousEffect(
-                new GainControlTargetEffect(Duration.OneUse),
+                new GainControlTargetEffect(Duration.Custom),
                 SourceTappedCondition.TAPPED,
                 "Gain control of target creature that isn't of the chosen type for as long as {this} remains tapped");
         Ability ability = new SimpleActivatedAbility(effect, new TapSourceCost());
