@@ -53,7 +53,7 @@ public class GiftOfImmortalityTest extends CardTestPlayerBase {
         //
         // Sacrifice this creature: Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.
         addCard(Zone.BATTLEFIELD, playerA, "Sakura-Tribe Elder");
-        addCard(Zone.LIBRARY, playerA, "Forest", 2);
+        addCard(Zone.LIBRARY, playerA, "Forest", 3); // 2 searched + 1 buffer for turn 3 draw step after shuffle
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Gift of Immortality", "Sakura-Tribe Elder");
         waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
