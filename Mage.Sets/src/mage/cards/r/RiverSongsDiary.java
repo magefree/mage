@@ -2,6 +2,7 @@ package mage.cards.r;
 
 import mage.MageObjectReference;
 import mage.abilities.Ability;
+import mage.abilities.TriggeredAbilityImpl;
 import mage.abilities.condition.Condition;
 import mage.abilities.dynamicvalue.DynamicValue;
 import mage.abilities.effects.Effect;
@@ -9,18 +10,22 @@ import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.ReplacementEffectImpl;
 import mage.abilities.hint.Hint;
 import mage.abilities.hint.ValueConditionHint;
-import mage.abilities.TriggeredAbilityImpl;
 import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
 import mage.cards.Card;
-import mage.cards.Cards;
 import mage.cards.CardImpl;
-import mage.cards.CardsImpl;
 import mage.cards.CardSetInfo;
-import mage.constants.*;
+import mage.cards.Cards;
+import mage.cards.CardsImpl;
+import mage.constants.AbilityWord;
+import mage.constants.CardType;
+import mage.constants.Duration;
+import mage.constants.Outcome;
+import mage.constants.SubType;
+import mage.constants.Zone;
+import mage.game.ExileZone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
-import mage.game.ExileZone;
 import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.util.CardUtil;
@@ -41,10 +46,9 @@ public final class RiverSongsDiary extends CardImpl {
 
         // At the beginning of your upkeep, if there are four or more cards exiled with River Song's Diary, choose one of them at random. You may cast it without paying its mana cost.
         this.addAbility(new BeginningOfUpkeepTriggeredAbility(
-            new RiverSongsDiaryCastEffect()
-            ).withInterveningIf(RiverSongsDiaryCondition.instance)
-            .addHint(RiverSongsDiaryExiledSpellsCount.getHint())
-        );
+                new RiverSongsDiaryCastEffect()
+        ).withInterveningIf(RiverSongsDiaryCondition.instance)
+                .addHint(RiverSongsDiaryExiledSpellsCount.getHint()));
     }
 
     private RiverSongsDiary(final RiverSongsDiary card) {
@@ -74,7 +78,9 @@ enum RiverSongsDiaryCondition implements Condition {
 enum RiverSongsDiaryExiledSpellsCount implements DynamicValue {
     instance;
 
-    private static final Hint hint = new ValueConditionHint(instance, RiverSongsDiaryCondition.instance);
+    private static final Hint hint = new ValueConditionHint(
+            "Four or more cards exiled with this artifact", instance, RiverSongsDiaryCondition.instance
+    );
 
     @Override
     public int calculate(Game game, Ability sourceAbility, Effect effect) {
@@ -88,7 +94,7 @@ enum RiverSongsDiaryExiledSpellsCount implements DynamicValue {
         if (exileZone != null) {
             return exileZone.size();
         }
-	return 0;
+        return 0;
     }
 
     @Override
@@ -98,7 +104,7 @@ enum RiverSongsDiaryExiledSpellsCount implements DynamicValue {
 
     @Override
     public String getMessage() {
-        return "spells exiled with {this}";
+        return "cards exiled with this artifact";
     }
 
     public static Hint getHint() {
@@ -110,7 +116,7 @@ class RiverSongsDiaryImprintAbility extends TriggeredAbilityImpl {
 
     RiverSongsDiaryImprintAbility() {
         super(Zone.BATTLEFIELD, null, false);
-        setTriggerPhrase("Whenever a player casts an instant or sorcery spell from their hand, ");
+        setTriggerPhrase("Whenever a player casts an instant or sorcery spell from their hand, exile it instead of putting it into a graveyard as it resolves.");
     }
 
     private RiverSongsDiaryImprintAbility(final RiverSongsDiaryImprintAbility ability) {
@@ -144,13 +150,12 @@ class RiverSongsDiaryImprintAbility extends TriggeredAbilityImpl {
 
 class RiverSongsDiaryExileEffect extends ReplacementEffectImpl {
 
-    // we store both Spell and Card to work properly on split cards
+    // we store both Spell and Card to work properly on split and MDFC cards
     private final MageObjectReference morSpell;
     private final MageObjectReference morCard;
 
     RiverSongsDiaryExileEffect(Spell spell, Game game) {
-   	super(Duration.OneUse, Outcome.Benefit);
-        this.setText("exile it instead of putting it into a graveyard as it resolves.");
+        super(Duration.EndOfTurn, Outcome.Benefit);
         this.morSpell = new MageObjectReference(spell.getCard(), game);
         this.morCard = new MageObjectReference(spell.getMainCard(), game);
     }
@@ -169,11 +174,12 @@ class RiverSongsDiaryExileEffect extends ReplacementEffectImpl {
             return false;
         }
         player.moveCardsToExile(
-	        sourceSpell, source, game, false,
-		    CardUtil.getExileZoneId(game, source),
-		    CardUtil.getSourceName(game, source)
-	    );
-	    return true;
+                sourceSpell, source, game, false,
+                CardUtil.getExileZoneId(game, source),
+                CardUtil.getSourceName(game, source)
+        );
+        discard();
+        return true;
     }
 
     @Override
@@ -183,11 +189,11 @@ class RiverSongsDiaryExileEffect extends ReplacementEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-	ZoneChangeEvent zEvent = ((ZoneChangeEvent) event);
+        ZoneChangeEvent zEvent = ((ZoneChangeEvent) event);
         return Zone.STACK.equals(zEvent.getFromZone())
-            && Zone.GRAVEYARD.equals(zEvent.getToZone())
-            && morSpell.refersTo(event.getSourceId(), game) // this is how we check that the spell resolved properly (and was not countered or the like)
-            && morCard.refersTo(event.getTargetId(), game); // this is how we check that the card being moved is the one we want.
+                && Zone.GRAVEYARD.equals(zEvent.getToZone())
+                && morSpell.refersTo(event.getSourceId(), game) // checks that the spell resolved properly (and was not countered)
+                && morCard.refersTo(event.getTargetId(), game); // checks that the card being moved is the one we want
     }
 
     @Override
@@ -223,7 +229,10 @@ class RiverSongsDiaryCastEffect extends OneShotEffect {
         if (player == null || cards.isEmpty()) {
             return false;
         }
-	Card randomCard = cards.getRandom(game);
+        Card randomCard = cards.getRandom(game);
+        if (randomCard == null) {
+            return false;
+        }
         CardUtil.castSpellWithAttributesForFree(player, source, game, randomCard);
         return true;
     }
