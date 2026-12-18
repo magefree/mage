@@ -3,6 +3,8 @@ name: Sync Fork
 on:
   schedule:
     - cron: '*/30 * * * *'
+  repository_dispatch:
+    types: [scheduled-sync]
   workflow_dispatch:
 
 permissions:
