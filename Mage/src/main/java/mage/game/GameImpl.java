@@ -3705,6 +3705,7 @@ public abstract class GameImpl implements Game {
         // Then, if there are any objects still controlled by that player, those objects are exiled.
         applyEffects(); // to remove control from effects removed meanwhile
         List<Permanent> permanents = this.getBattlefield().getAllActivePermanents(playerId);
+        permanents.addAll(this.getBattlefield().getPhasedOut(playerId)); // phased-out permanents too (702.26n)
         for (Permanent permanent : permanents) {
             permanent.moveToExile(null, "", null, this);
         }
