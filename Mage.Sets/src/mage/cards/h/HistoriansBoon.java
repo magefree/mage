@@ -7,7 +7,6 @@ import mage.abilities.effects.common.CreateTokenEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.SagaChapter;
 import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.filter.FilterPermanent;
@@ -19,7 +18,6 @@ import mage.game.permanent.Permanent;
 import mage.game.permanent.token.AngelVigilanceToken;
 import mage.game.permanent.token.SoldierToken;
 import mage.game.stack.StackObject;
-import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -88,12 +86,8 @@ class HistoriansBoonTriggeredAbility extends TriggeredAbilityImpl {
                 || !permanent.hasSubtype(SubType.SAGA, game)) {
             return false;
         }
-        int maxChapter = CardUtil
-                .castStream(permanent.getAbilities(game).stream(), SagaAbility.class)
-                .map(SagaAbility::getMaxChapter)
-                .mapToInt(SagaChapter::getNumber)
-                .sum();
-        return SagaAbility.isFinalAbility(stackObject.getStackAbility(), maxChapter);
+        int maxChapter = SagaAbility.getMaxChapter(permanent, game);
+        return maxChapter > 0 && SagaAbility.isFinalAbility(stackObject.getStackAbility(), maxChapter);
     }
 
 }

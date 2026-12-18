@@ -70,6 +70,7 @@ class SynthesisPodCost extends CostImpl {
 
     private SynthesisPodCost(SynthesisPodCost cost) {
         super(cost);
+        this.exiledSpellManaValue = cost.exiledSpellManaValue;
     }
 
     @Override
@@ -85,9 +86,10 @@ class SynthesisPodCost extends CostImpl {
         }
         String spellName = spell.getName();
         this.exiledSpellManaValue = spell.getManaValue();
-        player.moveCards(spell.getCard(), Zone.EXILED, source, game);
-        this.paid = true;
-        game.informPlayers(player.getLogName() + " exiles " + spellName + " (as costs)");
+        this.paid = player.moveCards(spell, Zone.EXILED, source, game);
+        if (this.paid) {
+            game.informPlayers(player.getLogName() + " exiles " + spellName + " (as costs)");
+        }
         return this.paid;
     }
 

@@ -46,14 +46,14 @@ public class ExileAdventureSpellEffect extends OneShotEffect {
         Player controller = game.getPlayer(source.getControllerId());
         if (controller != null) {
             Spell spell = game.getStack().getSpell(source.getId());
-            if (spell != null) {
+            if (spell != null && !spell.isCopy()) {
                 Card spellCard = spell.getCard();
                 if (spellCard instanceof AdventureSpellCard) {
                     UUID exileId = adventureExileId(controller.getId(), game);
                     game.getExile().createZone(exileId, "On an Adventure from " + controller.getName());
                     AdventureSpellCard adventureSpellCard = (AdventureSpellCard) spellCard;
                     Card parentCard = adventureSpellCard.getParentCard();
-                    if (controller.moveCardsToExile(parentCard, source, game, true, exileId, "On an Adventure from " + controller.getName())) {
+                    if (controller.moveCardsToExile(spell, source, game, true, exileId, "On an Adventure from " + controller.getName())) {
                         ContinuousEffect effect = new AdventureCastFromExileEffect();
                         effect.setTargetPointer(new FixedTarget(parentCard, game));
                         game.addEffect(effect, source);

@@ -66,7 +66,7 @@ public class PutCountersTargetCost extends CostImpl {
                 paid = false;
                 return paid;
             }
-            permanent.addCounters(counter, controllerId, ability, game);
+            permanent.addCounters(counter.copy(), controllerId, ability, game, false);
             paid = true;
         }
         return paid;

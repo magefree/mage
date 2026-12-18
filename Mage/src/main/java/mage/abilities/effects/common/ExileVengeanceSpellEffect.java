@@ -2,7 +2,6 @@ package mage.abilities.effects.common;
 
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
-import mage.cards.Card;
 import mage.cards.VengeanceSpellCard;
 import mage.constants.Outcome;
 import mage.game.Game;
@@ -36,8 +35,7 @@ public class ExileVengeanceSpellEffect extends OneShotEffect {
         }
         Spell spell = game.getStack().getSpell(source.getId());
         if (spell != null && spell.getCard() instanceof VengeanceSpellCard) {
-            Card parentCard = ((VengeanceSpellCard) spell.getCard()).getParentCard();
-            controller.moveCardsToExile(parentCard, source, game, true, null, "");
+            controller.moveCardsToExile(spell, source, game, true, null, "");
         }
         return true;
     }

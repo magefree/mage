@@ -121,9 +121,8 @@ class DoublingSeasonCounterEffect extends ReplacementEffectImpl {
         Permanent permanent = game.getPermanent(event.getTargetId());
         if (permanent == null) {
             permanent = game.getPermanentEntering(event.getTargetId());
-            if (permanent != null && permanent.isLand(game)) {
-                return false; // a played land is not an effect (e.g. Gemstone Mine)
-            }
+            // must apply to lands too by ETB's effects with enter with counters due 614.16.
+            // example: Urza's Saga
         }
         return permanent != null
                 && permanent.isControlledBy(source.getControllerId());

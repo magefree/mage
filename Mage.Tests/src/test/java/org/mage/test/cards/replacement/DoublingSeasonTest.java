@@ -1,5 +1,6 @@
 package org.mage.test.cards.replacement;
 
+import mage.abilities.mana.ColorlessManaAbility;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
 import mage.counters.CounterType;
@@ -411,5 +412,140 @@ public class DoublingSeasonTest extends CardTestPlayerBase {
         execute();
 
         assertCounterCount(playerA, "Chandra, Fire Artisan", CounterType.LOYALTY, onEtbCount + onCostCount);
+    }
+
+    @Test
+    public void test_EntersWithCounters_UrzasSaga() {
+        // Doubling Season ruling:
+        // Doubling Season affects permanents that enter with counters.
+        // (2024-11-08)
+
+        // If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.
+        // If an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead.
+        addCard(Zone.BATTLEFIELD, playerA, "Doubling Season");
+        //
+        // (As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)
+        // I -- This Saga gains "{T}: Add {C}."
+        // II -- This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'"
+        addCard(Zone.HAND, playerA, "Urza's Saga");
+        addCard(Zone.BATTLEFIELD, playerA, "Wastes", 2);
+
+        // Playing Urza's Saga triggers its intrinsic enters-with-a-lore-counter replacement effect, doubled by Doubling Season
+        playLand(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Urza's Saga");
+        setChoice(playerA, "I - "); // order chapter I and II triggers
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN, playerA);
+
+        // Chapter II was also gained on entry and can create Construct tokens right away (doubled by Doubling Season)
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{2}, {T}: Create");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertCounterCount(playerA, "Urza's Saga", CounterType.LORE, 1 * 2);
+        assertAbilityCount(playerA, "Urza's Saga", ColorlessManaAbility.class, 1);
+        assertPermanentCount(playerA, "Construct Token", 1 * 2);
+    }
+
+    @Test
+    public void test_EntersWithCounters_UrzasSagaWithBarbaraWrightReadAhead() {
+        // Barbara Wright ruling:
+        // As a Saga with read ahead enters the battlefield, its controller chooses a number from one
+        // to that Saga's greatest chapter number. The Saga enters the battlefield with the chosen
+        // number of lore counters. Neither choosing the number nor putting the counters on the Saga
+        // use the stack, and neither can be responded to.
+        // (2023-10-13)
+
+        // If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.
+        // If an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead.
+        addCard(Zone.BATTLEFIELD, playerA, "Doubling Season");
+        // History Teacher -- Sagas you control have read ahead.
+        addCard(Zone.BATTLEFIELD, playerA, "Barbara Wright");
+        //
+        // (As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)
+        // I -- This Saga gains "{T}: Add {C}."
+        // II -- This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'"
+        addCard(Zone.HAND, playerA, "Urza's Saga");
+        addCard(Zone.BATTLEFIELD, playerA, "Wastes", 2);
+
+        // Choose 1 lore counter for read ahead -> doubled to 2; only chapter II triggers (chapter I is skipped)
+        playLand(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Urza's Saga");
+        setChoice(playerA, "X=1"); // choose 1 lore counter for read ahead -> doubled to 2
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN, playerA);
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{2}, {T}: Create");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertCounterCount(playerA, "Urza's Saga", CounterType.LORE, 1 * 2);
+        assertAbilityCount(playerA, "Urza's Saga", ColorlessManaAbility.class, 0);
+        assertPermanentCount(playerA, "Construct Token", 1 * 2);
+    }
+
+    @Test
+    public void test_EntersWithCounters_GemstoneMine() {
+        // Doubling Season ruling:
+        // Doubling Season affects permanents that enter with counters.
+        // (2024-11-08)
+
+        // If an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead.
+        addCard(Zone.BATTLEFIELD, playerA, "Doubling Season");
+        //
+        // This land enters with three mining counters on it.
+        addCard(Zone.HAND, playerA, "Gemstone Mine");
+
+        playLand(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Gemstone Mine");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertCounterCount(playerA, "Gemstone Mine", CounterType.MINING, 3 * 2);
+    }
+
+    @Test
+    public void test_EntersWithCounters_DarkDepths() {
+        // If an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead.
+        addCard(Zone.BATTLEFIELD, playerA, "Doubling Season");
+        //
+        // Dark Depths enters with ten ice counters on it.
+        addCard(Zone.HAND, playerA, "Dark Depths");
+
+        playLand(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Dark Depths");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertCounterCount(playerA, "Dark Depths", CounterType.ICE, 10 * 2);
+    }
+
+    @Test
+    public void test_EntersWithCounters_PutLandOntoBattlefieldByEffect_GemstoneMine() {
+        skipInitShuffling();
+
+        // If an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead.
+        addCard(Zone.BATTLEFIELD, playerA, "Doubling Season");
+        //
+        // As an additional cost to cast this spell, sacrifice a land.
+        // Search your library for a land card, put that card onto the battlefield, then shuffle.
+        addCard(Zone.HAND, playerA, "Crop Rotation"); // {G}
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
+        //
+        // This land enters with three mining counters on it.
+        addCard(Zone.LIBRARY, playerA, "Gemstone Mine");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Crop Rotation");
+        setChoice(playerA, "Forest"); // sacrifice a land for Crop Rotation
+        addTarget(playerA, "Gemstone Mine"); // search library for Gemstone Mine
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPermanentCount(playerA, "Gemstone Mine", 1);
+        assertCounterCount(playerA, "Gemstone Mine", CounterType.MINING, 3 * 2);
     }
 }

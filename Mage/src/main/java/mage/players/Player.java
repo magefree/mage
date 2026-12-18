@@ -907,6 +907,8 @@ public interface Player extends MageItem, Copyable<Player> {
      */
     boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game);
 
+    boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game, boolean isEffect);
+
     /**
      * lose {@param amount} counters of the specified kind.
      */

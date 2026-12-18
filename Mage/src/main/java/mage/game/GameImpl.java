@@ -2995,18 +2995,11 @@ public abstract class GameImpl implements Game {
             }
             // 704.5s If the number of lore counters on a Saga permanent with one or more chapter abilities is greater than or equal to its final chapter number
             // and it isn't the source of a chapter ability that has triggered but not yet left the stack, that Saga's controller sacrifices it.
-            if (perm.hasSubtype(SubType.SAGA, this) && perm.getAbilities(this).containsClass(SagaAbility.class)) {
-                int maxChapter = perm
-                        .getAbilities(this)
-                        .stream()
-                        .filter(SagaAbility.class::isInstance)
-                        .map(SagaAbility.class::cast)
-                        .map(SagaAbility::getMaxChapter)
-                        .mapToInt(SagaChapter::getNumber)
-                        .max()
-                        .orElse(0);
+            if (perm.hasSubtype(SubType.SAGA, this)) {
+                int maxChapter = SagaAbility.getMaxChapter(perm, this);
 
-                boolean sacSaga = maxChapter <= perm
+                boolean sacSaga = maxChapter > 0
+                        && maxChapter <= perm
                         .getCounters(this)
                         .getCount(CounterType.LORE)
                         && this.getStack()
