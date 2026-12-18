@@ -127,6 +127,12 @@ public class TablesPane extends MagePane {
         }
     }
 
+    public void onUserListsChanged() {
+        if (tablesPanel != null) {
+            tablesPanel.onUserListsChanged();
+        }
+    }
+
     public Set<String> getOnlinePlayers() {
         return tablesPanel != null ? tablesPanel.getOnlinePlayers() : Collections.emptySet();
     }

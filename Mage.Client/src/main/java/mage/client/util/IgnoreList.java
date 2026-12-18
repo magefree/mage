@@ -11,7 +11,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
 
+/**
+ * Client-side per-server ignore list stored in user preferences.
+ *
+ * @author JayDi85
+ */
 public final class IgnoreList {
 
     private static final String USAGE = ""
@@ -51,7 +57,11 @@ public final class IgnoreList {
             return getIgnoreListInfo(serverAddress);
         }
 
-        if (MagePreferences.ignoreList(serverAddress).size() >= MAX_IGNORE_LIST_SIZE) {
+        if (user.length() > Preferences.MAX_KEY_LENGTH || user.indexOf('\0') >= 0) {
+            return "Invalid username (max " + Preferences.MAX_KEY_LENGTH + " characters).";
+        }
+
+        if (getIgnoredUsers(serverAddress).size() >= MAX_IGNORE_LIST_SIZE) {
             return "Your ignore list is too big (max " + MAX_IGNORE_LIST_SIZE + "), remove a user to be able to add a new one.";
         }
 
@@ -68,7 +78,7 @@ public final class IgnoreList {
     private static void updateServerLobbyTables() {
         MageFrame mageFrame = MageFrame.getInstance();
         if (mageFrame != null) {
-            mageFrame.setServerLobbyTablesFilter();
+            mageFrame.onUserListsChanged();
         }
     }
 
@@ -85,6 +95,6 @@ public final class IgnoreList {
     }
 
     public static boolean userIsIgnored(String serverAddress, String username) {
-        return MagePreferences.ignoreList(serverAddress).contains(username);
+        return MagePreferences.isIgnoredUser(serverAddress, username);
     }
 }

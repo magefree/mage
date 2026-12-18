@@ -78,4 +78,15 @@ public class FriendsListTest {
         assertFalse(FriendsList.addFriend(TEST_SERVER, "overflow_friend"));
         assertEquals(FriendsList.MAX_FRIENDS_LIST_SIZE, FriendsList.getFriends(TEST_SERVER).size());
     }
+
+    @Test
+    public void test_InvalidKeyLengthAndNulRejected() {
+        StringBuilder tooLong = new StringBuilder();
+        for (int i = 0; i <= java.util.prefs.Preferences.MAX_KEY_LENGTH; i++) {
+            tooLong.append('x');
+        }
+        assertFalse(FriendsList.addFriend(TEST_SERVER, tooLong.toString()));
+        assertFalse(FriendsList.addFriend(TEST_SERVER, "bad\0friend"));
+        assertTrue(FriendsList.getFriends(TEST_SERVER).isEmpty());
+    }
 }

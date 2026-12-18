@@ -1,6 +1,7 @@
 package mage.client.table;
 
 import mage.client.SessionHandler;
+import mage.client.util.gui.UserListUiHelper;
 import mage.components.table.TableModelWithTooltip;
 import mage.constants.SkillLevel;
 import mage.remote.MageRemoteException;
@@ -10,7 +11,13 @@ import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import java.util.Collection;
 import java.util.Date;
+import java.util.function.Function;
 
+/**
+ * Table model for active lobby tables.
+ *
+ * @author BetaSteward_at_googlemail.com, JayDi85
+ */
 public class TablesTableModel extends AbstractTableModel implements TableModelWithTooltip {
 
     // icons with tostring for tables hints
@@ -51,8 +58,20 @@ public class TablesTableModel extends AbstractTableModel implements TableModelWi
     private final String[] columnNames = new String[]{"M/T", "Deck Type", "Name", "Seats", "Owner / Players", "Game Type", "Info", "Status", "Password", "Created / Started", "Skill Level", "Rated", "Quit %", "Min Rating", "Action"};
 
     private TableView[] tables = new TableView[0];
+    private Function<TableView, UserListUiHelper.TableUsersRelation> tableRelationProvider = UserListUiHelper::getTableRelation;
 
     TablesTableModel() {
+    }
+
+    void setTableRelationProvider(Function<TableView, UserListUiHelper.TableUsersRelation> tableRelationProvider) {
+        this.tableRelationProvider = tableRelationProvider != null ? tableRelationProvider : UserListUiHelper::getTableRelation;
+    }
+
+    public TableView getTable(int rowIndex) {
+        if (rowIndex >= 0 && rowIndex < this.tables.length) {
+            return this.tables[rowIndex];
+        }
+        return null;
     }
 
     public void loadData(Collection<TableView> tables) throws MageRemoteException {
@@ -198,11 +217,18 @@ public class TablesTableModel extends AbstractTableModel implements TableModelWi
             case COLUMN_INFO:
                 res = tables[rowIndex].getAdditionalInfoFull();
                 break;
+            case COLUMN_OWNER:
+                TableView table = getTable(rowIndex);
+                res = UserListUiHelper.formatTablePlayersTooltip(
+                        table != null ? table.getControllerName() : "",
+                        tableRelationProvider.apply(table)
+                );
+                break;
             default:
                 res = this.getValueAt(rowIndex, columnIndex);
                 break;
         }
-        return res.toString();
+        return res == null ? "" : res.toString();
     }
 
     @Override

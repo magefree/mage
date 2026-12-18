@@ -1386,6 +1386,19 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         }
     }
 
+    public void onUserListsChanged() {
+        Runnable refresh = () -> {
+            if (this.tablesPane != null) {
+                this.tablesPane.onUserListsChanged();
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            refresh.run();
+        } else {
+            SwingUtilities.invokeLater(refresh);
+        }
+    }
+
     public void prepareAndShowServerLobby() {
         // Update the tables pane with the new session
         this.tablesPane.showTables();

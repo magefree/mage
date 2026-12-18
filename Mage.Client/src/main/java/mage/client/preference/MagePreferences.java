@@ -5,12 +5,20 @@ import mage.client.MageFrame;
 import mage.client.util.ClientDefaultSettings;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
+/**
+ * Client preferences storage and cached user lists.
+ *
+ * @author JayDi85
+ */
 // TODO: Move all preference related logic from MageFrame and PreferencesDialog to this class.
 public final class MagePreferences {
 
@@ -23,6 +31,9 @@ public final class MagePreferences {
     private static final String NODE_KEY_IGNORE_LIST = "ignoreListString";
     private static final String NODE_KEY_FRIENDS_LIST = "friendsListString";
     private static final String NODE_KEY_RESTORE_SESSIONS_LIST = "restoreSessionsListString";
+
+    private static final Map<String, Map<String, Set<String>>> USER_LIST_CACHE = new ConcurrentHashMap<>();
+    private static final Object USER_LIST_CACHE_LOCK = new Object();
 
     private static String lastServerAddress = "";
     private static int lastServerPort = 0;
@@ -118,6 +129,10 @@ public final class MagePreferences {
         prefs().putBoolean(KEY_AUTO_CONNECT, autoConnect);
     }
 
+    public static boolean isIgnoredUser(String serverAddress, String username) {
+        return isUserInList(NODE_KEY_IGNORE_LIST, serverAddress, username);
+    }
+
     public static void addIgnoredUser(String serverAddress, String username) {
         addUserToList(NODE_KEY_IGNORE_LIST, serverAddress, username);
     }
@@ -136,6 +151,10 @@ public final class MagePreferences {
 
     public static void clearIgnoreList(String serverAddress) throws BackingStoreException {
         clearUserList(NODE_KEY_IGNORE_LIST, serverAddress);
+    }
+
+    public static boolean isFriendUser(String serverAddress, String username) {
+        return isUserInList(NODE_KEY_FRIENDS_LIST, serverAddress, username);
     }
 
     public static void addFriendUser(String serverAddress, String username) {
@@ -158,31 +177,114 @@ public final class MagePreferences {
         clearUserList(NODE_KEY_FRIENDS_LIST, serverAddress);
     }
 
+    public static void clearUserListCache() {
+        synchronized (USER_LIST_CACHE_LOCK) {
+            USER_LIST_CACHE.clear();
+        }
+    }
+
+    private static boolean isUserInList(String nodeKey, String serverAddress, String username) {
+        if (username == null || username.isEmpty()) {
+            return false;
+        }
+        return getCachedUserList(nodeKey, serverAddress).contains(username);
+    }
+
     private static void addUserToList(String nodeKey, String serverAddress, String username) {
-        userListNode(nodeKey, serverAddress).putBoolean(username, true);
+        if (serverAddress == null || serverAddress.isEmpty() || username == null || username.isEmpty()) {
+            return;
+        }
+        synchronized (USER_LIST_CACHE_LOCK) {
+            Set<String> current = getCachedUserListLocked(nodeKey, serverAddress);
+            userListNode(nodeKey, serverAddress).putBoolean(username, true);
+            if (!current.contains(username)) {
+                Set<String> updated = new LinkedHashSet<>(current);
+                updated.add(username);
+                putCachedUserListLocked(nodeKey, serverAddress, updated);
+            }
+        }
     }
 
     private static boolean removeUserFromList(String nodeKey, String serverAddress, String username) {
-        Preferences userList = userListNode(nodeKey, serverAddress);
-        boolean exists = userList.getBoolean(username, false);
-        if (exists) {
-            userList.remove(username);
+        if (serverAddress == null || serverAddress.isEmpty() || username == null || username.isEmpty()) {
+            return false;
         }
-
-        return exists;
+        synchronized (USER_LIST_CACHE_LOCK) {
+            Set<String> current = getCachedUserListLocked(nodeKey, serverAddress);
+            Preferences userList = userListNode(nodeKey, serverAddress);
+            boolean exists = userList.getBoolean(username, false);
+            if (exists) {
+                userList.remove(username);
+            }
+            if (current.contains(username)) {
+                Set<String> updated = new LinkedHashSet<>(current);
+                updated.remove(username);
+                putCachedUserListLocked(nodeKey, serverAddress, updated);
+            }
+            return exists;
+        }
     }
 
     private static Set<String> getUserList(String nodeKey, String serverAddress) {
+        return new LinkedHashSet<>(getCachedUserList(nodeKey, serverAddress));
+    }
+
+    private static Set<String> getCachedUserList(String nodeKey, String serverAddress) {
+        if (serverAddress == null || serverAddress.isEmpty()) {
+            return Collections.emptySet();
+        }
+        Map<String, Set<String>> serverMap = USER_LIST_CACHE.get(nodeKey);
+        if (serverMap != null) {
+            Set<String> cached = serverMap.get(serverAddress);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        synchronized (USER_LIST_CACHE_LOCK) {
+            return getCachedUserListLocked(nodeKey, serverAddress);
+        }
+    }
+
+    private static Set<String> getCachedUserListLocked(String nodeKey, String serverAddress) {
+        Map<String, Set<String>> serverMap = USER_LIST_CACHE.get(nodeKey);
+        if (serverMap != null) {
+            Set<String> cached = serverMap.get(serverAddress);
+            if (cached != null) {
+                return cached;
+            }
+        }
         try {
-            return Sets.newHashSet(userListNode(nodeKey, serverAddress).keys());
+            String[] keys = userListNode(nodeKey, serverAddress).keys();
+            Set<String> loaded = new LinkedHashSet<>(keys.length);
+            Collections.addAll(loaded, keys);
+            return putCachedUserListLocked(nodeKey, serverAddress, loaded);
         } catch (BackingStoreException e) {
             e.printStackTrace();
+            return Collections.emptySet();
         }
-        return Sets.newHashSet();
+    }
+
+    private static Set<String> putCachedUserListLocked(String nodeKey, String serverAddress, Set<String> users) {
+        Set<String> snapshot = users.isEmpty()
+                ? Collections.emptySet()
+                : Collections.unmodifiableSet(new LinkedHashSet<>(users));
+        USER_LIST_CACHE
+                .computeIfAbsent(nodeKey, key -> new ConcurrentHashMap<>())
+                .put(serverAddress, snapshot);
+        return snapshot;
+    }
+
+    private static void invalidateCachedUserListLocked(String nodeKey, String serverAddress) {
+        Map<String, Set<String>> serverMap = USER_LIST_CACHE.get(nodeKey);
+        if (serverMap != null) {
+            serverMap.remove(serverAddress);
+        }
     }
 
     private static void setUserList(String nodeKey, String serverAddress, Collection<String> usernames) throws BackingStoreException {
-        Preferences userList = userListNode(nodeKey, serverAddress);
+        if (serverAddress == null || serverAddress.isEmpty()) {
+            return;
+        }
         Set<String> newUsers = new LinkedHashSet<>();
         if (usernames != null) {
             for (String username : usernames) {
@@ -192,22 +294,42 @@ public final class MagePreferences {
             }
         }
 
-        Set<String> existingUsers = Sets.newHashSet(userList.keys());
-        for (String existing : existingUsers) {
-            if (!newUsers.contains(existing)) {
-                userList.remove(existing);
+        synchronized (USER_LIST_CACHE_LOCK) {
+            try {
+                Preferences userList = userListNode(nodeKey, serverAddress);
+                Set<String> existingUsers = Sets.newHashSet(userList.keys());
+                for (String existing : existingUsers) {
+                    if (!newUsers.contains(existing)) {
+                        userList.remove(existing);
+                    }
+                }
+                for (String username : newUsers) {
+                    if (!existingUsers.contains(username)) {
+                        userList.putBoolean(username, true);
+                    }
+                }
+                userList.flush();
+                putCachedUserListLocked(nodeKey, serverAddress, newUsers);
+            } catch (BackingStoreException e) {
+                invalidateCachedUserListLocked(nodeKey, serverAddress);
+                throw e;
             }
         }
-        for (String username : newUsers) {
-            if (!existingUsers.contains(username)) {
-                userList.putBoolean(username, true);
-            }
-        }
-        userList.flush();
     }
 
     private static void clearUserList(String nodeKey, String serverAddress) throws BackingStoreException {
-        userListNode(nodeKey, serverAddress).clear();
+        if (serverAddress == null || serverAddress.isEmpty()) {
+            return;
+        }
+        synchronized (USER_LIST_CACHE_LOCK) {
+            try {
+                userListNode(nodeKey, serverAddress).clear();
+                putCachedUserListLocked(nodeKey, serverAddress, Collections.emptySet());
+            } catch (BackingStoreException e) {
+                invalidateCachedUserListLocked(nodeKey, serverAddress);
+                throw e;
+            }
+        }
     }
 
     private static Preferences userListNode(String nodeKey, String serverAddress) {

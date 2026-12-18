@@ -6,9 +6,12 @@ import mage.client.chat.ChatPanelBasic;
 import mage.client.util.GUISizeHelper;
 import mage.client.util.MageTableRowSorter;
 import mage.client.util.gui.TableUtil;
+import mage.client.util.gui.UserListUiHelper;
 import mage.client.util.gui.countryBox.CountryCellRenderer;
+import mage.client.util.gui.countryBox.CountryUtil;
 import mage.components.table.MageTable;
 import mage.components.table.TableInfo;
+import mage.components.table.TableModelWithTooltip;
 import mage.remote.MageRemoteException;
 import mage.view.RoomUsersView;
 import mage.view.UsersView;
@@ -17,6 +20,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.JTableHeader;
+import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumnModel;
 import java.awt.*;
 import java.util.ArrayList;
@@ -82,9 +86,23 @@ public class PlayersChatPanel extends javax.swing.JPanel {
         jTablePlayers.setRowSorter(new MageTableRowSorter(userTableModel));
         setGUISize();
 
-        TableUtil.setColumnWidthAndOrder(jTablePlayers, tableInfo.getColumnsWidth(), KEY_USERS_COLUMNS_WIDTH, KEY_USERS_COLUMNS_ORDER);
+        UserListUiHelper.RowRelationProvider playerRelationProvider = (table, modelRow) ->
+                UserListUiHelper.getRelation(
+                        getActiveServerAddress(),
+                        getActiveUserName(),
+                        userTableModel.getPlayerName(modelRow)
+                );
+        // Install flag renderer on the column directly so Nimbus updateUI() cannot overwrite Icon.class defaults
+        TableCellRenderer flagRenderer = UserListUiHelper.createHighlightRenderer(
+                new CountryCellRenderer(), playerRelationProvider, true);
+        jTablePlayers.getColumnModel().getColumn(0).setCellRenderer(flagRenderer);
+        jTablePlayers.setDefaultRenderer(Icon.class, flagRenderer);
+        jTablePlayers.setDefaultRenderer(String.class, UserListUiHelper.createHighlightRenderer(
+                jTablePlayers.getDefaultRenderer(String.class), playerRelationProvider, true));
+        jTablePlayers.setDefaultRenderer(Integer.class, UserListUiHelper.createHighlightRenderer(
+                jTablePlayers.getDefaultRenderer(Integer.class), playerRelationProvider, true));
 
-        jTablePlayers.setDefaultRenderer(Icon.class, new CountryCellRenderer());
+        TableUtil.setColumnWidthAndOrder(jTablePlayers, tableInfo.getColumnsWidth(), KEY_USERS_COLUMNS_WIDTH, KEY_USERS_COLUMNS_ORDER);
 
         jScrollPaneTalk.setSystemMessagesPane(colorPaneSystem);
         jScrollPaneTalk.setOpaque(false);
@@ -107,6 +125,22 @@ public class PlayersChatPanel extends javax.swing.JPanel {
 
     public Set<String> getOnlinePlayers() {
         return userTableModel.getOnlinePlayers();
+    }
+
+    public void repaintPlayersTable() {
+        jTablePlayers.repaint();
+    }
+
+    String getActiveServerAddress() {
+        return UserListUiHelper.getCurrentServerAddress();
+    }
+
+    String getActiveUserName() {
+        return UserListUiHelper.getCurrentUserName();
+    }
+
+    JTable getPlayersTable() {
+        return jTablePlayers;
     }
 
     public void cleanUp() {
@@ -153,10 +187,17 @@ public class PlayersChatPanel extends javax.swing.JPanel {
         return this.jSplitPane1.getDividerLocation();
     }
 
-    class UserTableModel extends AbstractTableModel {
+    class UserTableModel extends AbstractTableModel implements TableModelWithTooltip {
 
         private UsersView[] players = new UsersView[0];
         private Set<String> onlinePlayers = Collections.emptySet();
+
+        public String getPlayerName(int rowIndex) {
+            if (rowIndex >= 0 && rowIndex < players.length) {
+                return players[rowIndex].getUserName();
+            }
+            return "";
+        }
 
         public Set<String> getOnlinePlayers() {
             return onlinePlayers;
@@ -243,6 +284,29 @@ public class PlayersChatPanel extends javax.swing.JPanel {
         @Override
         public Class getColumnClass(int columnIndex) {
             return tableInfo.getColumnByIndex(columnIndex).getColClass();
+        }
+
+        @Override
+        public String getTooltipAt(int rowIndex, int columnIndex) {
+            if (rowIndex < 0 || rowIndex >= players.length) {
+                return "";
+            }
+            String playerName = players[rowIndex].getUserName();
+            UserListUiHelper.UserRelation relation = UserListUiHelper.getRelation(
+                    getActiveServerAddress(),
+                    getActiveUserName(),
+                    playerName
+            );
+            if (columnIndex == 0) {
+                String flag = players[rowIndex].getFlagName();
+                String countryName = CountryUtil.getCountryName(flag == null || flag.isEmpty() ? "world" : flag);
+                return UserListUiHelper.formatUserTooltip(countryName == null ? "Unknown" : countryName, relation);
+            }
+            if (columnIndex == 1) {
+                return UserListUiHelper.formatUserTooltip(playerName, relation);
+            }
+            Object val = getValueAt(rowIndex, columnIndex);
+            return val == null ? "" : val.toString();
         }
 
         @Override

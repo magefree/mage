@@ -83,6 +83,43 @@ public class MagePreferencesTest {
     }
 
     @Test
+    public void testUserListCacheCoherenceAndDefensiveCopy() throws Exception {
+        MagePreferences.addFriendUser("test.com.xx", "alice");
+        MagePreferences.addIgnoredUser("test.com.xx", "troll");
+
+        assertTrue(MagePreferences.isFriendUser("test.com.xx", "alice"));
+        assertFalse(MagePreferences.isFriendUser("test.com.xx", "bob"));
+        assertTrue(MagePreferences.isIgnoredUser("test.com.xx", "troll"));
+        assertFalse(MagePreferences.isIgnoredUser("other.com.xx", "troll"));
+
+        // Mutating returned copies must not corrupt internal cache
+        Set<String> friendsCopy = MagePreferences.friendsList("test.com.xx");
+        friendsCopy.add("injected");
+        friendsCopy.remove("alice");
+        assertTrue(MagePreferences.isFriendUser("test.com.xx", "alice"));
+        assertFalse(MagePreferences.isFriendUser("test.com.xx", "injected"));
+
+        // Cold reload from backing Preferences after cache clear
+        MagePreferences.clearUserListCache();
+        assertTrue(MagePreferences.isFriendUser("test.com.xx", "alice"));
+        assertTrue(MagePreferences.isIgnoredUser("test.com.xx", "troll"));
+
+        // Removal and clear keep cache coherent
+        assertTrue(MagePreferences.removeFriendUser("test.com.xx", "alice"));
+        assertFalse(MagePreferences.isFriendUser("test.com.xx", "alice"));
+        MagePreferences.clearIgnoreList("test.com.xx");
+        assertFalse(MagePreferences.isIgnoredUser("test.com.xx", "troll"));
+
+        // Null / empty server or username guards
+        assertFalse(MagePreferences.isFriendUser(null, "alice"));
+        assertFalse(MagePreferences.isFriendUser("", "alice"));
+        assertFalse(MagePreferences.isIgnoredUser("test.com.xx", null));
+        assertFalse(MagePreferences.isIgnoredUser("test.com.xx", ""));
+        assertTrue(MagePreferences.friendsList(null).isEmpty());
+        assertTrue(MagePreferences.ignoreList("").isEmpty());
+    }
+
+    @Test
     public void testGuiSizeRecommends() {
         // possible presets
         // 1366 x 768

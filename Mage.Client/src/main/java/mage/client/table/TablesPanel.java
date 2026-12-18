@@ -13,6 +13,7 @@ import mage.client.util.MageTableRowSorter;
 import mage.client.util.URLHandler;
 import mage.client.util.gui.GuiDisplayUtil;
 import mage.client.util.gui.TableUtil;
+import mage.client.util.gui.UserListUiHelper;
 import mage.components.table.MageTable;
 import mage.components.table.TableInfo;
 import mage.components.table.TimeAgoTableCellRenderer;
@@ -59,7 +60,7 @@ import static mage.client.dialog.PreferencesDialog.*;
 /**
  * GUI: lobby's main component
  *
- * @author BetaSteward_at_googlemail.com
+ * @author BetaSteward_at_googlemail.com, JayDi85
  */
 public class TablesPanel extends javax.swing.JPanel {
 
@@ -237,25 +238,46 @@ public class TablesPanel extends javax.swing.JPanel {
     TableCellRenderer seatsCellRenderer = new DefaultTableCellRenderer() {
 
         final JLabel greenLabel = new JLabel();
+        final JLabel relationLabel = new JLabel();
 
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             JLabel defaultLabel = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
             defaultLabel.setHorizontalAlignment(JLabel.CENTER);
+
+            int modelRow = MageTable.getModelRowFromView(table, row);
+            UserListUiHelper.UserRelation relation = getActiveTableRelation(modelRow).getRelation();
+            Color highlightBg = null;
+            Color highlightFg = null;
+            if (relation != UserListUiHelper.UserRelation.NONE) {
+                boolean darkSurface = UserListUiHelper.isDarkThemeTableSurface();
+                highlightBg = UserListUiHelper.getHighlightBackground(relation, darkSurface, isSelected, table.getSelectionBackground());
+                highlightFg = UserListUiHelper.getHighlightForeground(relation, darkSurface, isSelected, highlightBg);
+            }
+
             // colors
             String val = (String) value;
             int[] seats = parseSeatsInfo(val);
             if (seats[0] != seats[1]) {
                 // green draw
-                Color defaultBack = defaultLabel.getBackground();
+                Color borderColor = highlightBg != null ? highlightBg : defaultLabel.getBackground();
                 greenLabel.setText(val);
                 greenLabel.setHorizontalAlignment(JLabel.CENTER);
                 greenLabel.setFont(defaultLabel.getFont());
                 greenLabel.setForeground(Color.black);
                 greenLabel.setOpaque(true);
                 greenLabel.setBackground(new Color(156, 240, 146));
-                greenLabel.setBorder(new LineBorder(defaultBack, 1));
+                greenLabel.setBorder(new LineBorder(borderColor, 1));
                 return greenLabel;
+            } else if (highlightBg != null) {
+                relationLabel.setText(val);
+                relationLabel.setHorizontalAlignment(JLabel.CENTER);
+                relationLabel.setFont(defaultLabel.getFont());
+                relationLabel.setForeground(highlightFg);
+                relationLabel.setOpaque(true);
+                relationLabel.setBackground(highlightBg);
+                relationLabel.setBorder(null);
+                return relationLabel;
             } else {
                 // default draw
                 return defaultLabel;
@@ -288,7 +310,10 @@ public class TablesPanel extends javax.swing.JPanel {
      */
     public TablesPanel() {
 
-        tableModel = new TablesTableModel();        
+        tableModel = new TablesTableModel();
+        tableModel.setTableRelationProvider(table -> UserListUiHelper.getTableRelation(
+                table, getActiveServerAddress(), getActiveUserName()
+        ));
         matchesModel = new MatchesTableModel();
         gameChooser = new GameChooser();
 
@@ -325,8 +350,20 @@ public class TablesPanel extends javax.swing.JPanel {
         };
         tableTables.setRowSorter(activeTablesSorter);
 
+        // friends / ignore row highlights (wrap String/Icon/Created renderers; skillCellRenderer inherits String renderer)
+        UserListUiHelper.RowRelationProvider activeTableRelationProvider = (table, modelRow) ->
+                getActiveTableRelation(modelRow).getRelation();
+        tableTables.setDefaultRenderer(String.class, UserListUiHelper.createHighlightRenderer(
+                tableTables.getDefaultRenderer(String.class), activeTableRelationProvider, false));
+        // Install icon renderer on the column directly so Nimbus updateUI() cannot overwrite Icon.class defaults
+        TableCellRenderer tableIconRenderer = UserListUiHelper.createHighlightRenderer(
+                tableTables.getDefaultRenderer(Icon.class), activeTableRelationProvider, false);
+        tableTables.getColumnModel().getColumn(TablesTableModel.COLUMN_ICON).setCellRenderer(tableIconRenderer);
+        tableTables.setDefaultRenderer(Icon.class, tableIconRenderer);
+
         // time ago
-        tableTables.getColumnModel().getColumn(TablesTableModel.COLUMN_CREATED).setCellRenderer(TimeAgoTableCellRenderer.getInstance());
+        tableTables.getColumnModel().getColumn(TablesTableModel.COLUMN_CREATED).setCellRenderer(
+                UserListUiHelper.createHighlightRenderer(TimeAgoTableCellRenderer.getInstance(), activeTableRelationProvider, false));
         // skill level
         tableTables.getColumnModel().getColumn(TablesTableModel.COLUMN_SKILL).setCellRenderer(skillCellRenderer);
         // seats
@@ -845,6 +882,37 @@ public class TablesPanel extends javax.swing.JPanel {
         return chatPanelMain != null ? chatPanelMain.getOnlinePlayers() : Collections.emptySet();
     }
 
+    public void onUserListsChanged() {
+        tableTables.repaint();
+        if (chatPanelMain != null) {
+            chatPanelMain.repaintPlayersTable();
+        }
+    }
+
+    String getActiveServerAddress() {
+        return UserListUiHelper.getCurrentServerAddress();
+    }
+
+    String getActiveUserName() {
+        return UserListUiHelper.getCurrentUserName();
+    }
+
+    private UserListUiHelper.TableUsersRelation getActiveTableRelation(int modelRow) {
+        return UserListUiHelper.getTableRelation(
+                tableModel.getTable(modelRow),
+                getActiveServerAddress(),
+                getActiveUserName()
+        );
+    }
+
+    JTable getActiveTablesTable() {
+        return tableTables;
+    }
+
+    TablesTableModel getActiveTablesModel() {
+        return tableModel;
+    }
+
     public void setTableFilter() {
         // state
         java.util.List<RowFilter<Object, Object>> stateFilterList = new ArrayList<>();
@@ -941,20 +1009,6 @@ public class TablesPanel extends javax.swing.JPanel {
             passwordFilterList.add(RowFilter.regexFilter("^((?!" + passwordMark + ").)*$", TablesTableModel.COLUMN_PASSWORD));
         }
 
-        // Hide games of ignored players
-        java.util.List<RowFilter<Object, Object>> ignoreListFilterList = new ArrayList<>();
-        String serverAddress = SessionHandler.getSession().getServerHost();
-        final Set<String> ignoreListCopy = IgnoreList.getIgnoredUsers(serverAddress);
-        if (!ignoreListCopy.isEmpty()) {
-            ignoreListFilterList.add(new RowFilter<Object, Object>() {
-                @Override
-                public boolean include(Entry<? extends Object, ? extends Object> entry) {
-                    final String owner = entry.getStringValue(TablesTableModel.COLUMN_OWNER);
-                    return !ignoreListCopy.contains(owner);
-                }
-            });
-        }
-
         if (stateFilterList.isEmpty() || typeFilterList.isEmpty() || formatFilterList.isEmpty()
                 || skillFilterList.isEmpty() || ratingFilterList.isEmpty()
                 || passwordFilterList.isEmpty()) { // no selection
@@ -996,12 +1050,6 @@ public class TablesPanel extends javax.swing.JPanel {
                 filterList.add(RowFilter.orFilter(passwordFilterList));
             } else if (passwordFilterList.size() == 1) {
                 filterList.addAll(passwordFilterList);
-            }
-
-            if (ignoreListFilterList.size() > 1) {
-                filterList.add(RowFilter.orFilter(ignoreListFilterList));
-            } else if (ignoreListFilterList.size() == 1) {
-                filterList.addAll(ignoreListFilterList);
             }
 
             if (filterList.size() == 1) {

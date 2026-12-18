@@ -1,10 +1,12 @@
 package mage.client.util;
 
+import mage.client.MageFrame;
 import mage.client.preference.MagePreferences;
 
 import java.util.Collection;
 import java.util.Set;
 import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
 
 /**
  * Client-side per-server friends list stored in user preferences.
@@ -24,17 +26,22 @@ public final class FriendsList {
 
     public static void setFriends(String serverAddress, Collection<String> users) throws BackingStoreException {
         MagePreferences.setFriendsUsers(serverAddress, users);
+        notifyUserListsChanged();
     }
 
     public static boolean addFriend(String serverAddress, String user) {
-        if (user == null || user.isEmpty()) {
+        if (user == null || user.isEmpty() || user.length() > Preferences.MAX_KEY_LENGTH || user.indexOf('\0') >= 0) {
+            return false;
+        }
+        if (isFriend(serverAddress, user)) {
             return false;
         }
         Set<String> current = MagePreferences.friendsList(serverAddress);
-        if (current.size() >= MAX_FRIENDS_LIST_SIZE || current.contains(user)) {
+        if (current.size() >= MAX_FRIENDS_LIST_SIZE) {
             return false;
         }
         MagePreferences.addFriendUser(serverAddress, user);
+        notifyUserListsChanged();
         return true;
     }
 
@@ -42,13 +49,21 @@ public final class FriendsList {
         if (user == null || user.isEmpty()) {
             return false;
         }
-        return MagePreferences.removeFriendUser(serverAddress, user);
+        boolean removed = MagePreferences.removeFriendUser(serverAddress, user);
+        if (removed) {
+            notifyUserListsChanged();
+        }
+        return removed;
     }
 
     public static boolean isFriend(String serverAddress, String username) {
-        if (username == null || username.isEmpty()) {
-            return false;
+        return MagePreferences.isFriendUser(serverAddress, username);
+    }
+
+    private static void notifyUserListsChanged() {
+        MageFrame mageFrame = MageFrame.getInstance();
+        if (mageFrame != null) {
+            mageFrame.onUserListsChanged();
         }
-        return MagePreferences.friendsList(serverAddress).contains(username);
     }
 }

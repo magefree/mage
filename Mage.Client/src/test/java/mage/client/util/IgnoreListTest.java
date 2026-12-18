@@ -109,4 +109,19 @@ public class IgnoreListTest {
 
         assertFalse(IgnoreList.userIsIgnored("test.com.xx", "kranken"));
     }
+
+    @Test
+    public void ignoreRejectsInvalidKeyLengthAndNul() {
+        StringBuilder tooLong = new StringBuilder();
+        for (int i = 0; i <= java.util.prefs.Preferences.MAX_KEY_LENGTH; i++) {
+            tooLong.append('a');
+        }
+        String response = IgnoreList.ignore("test.com.xx", tooLong.toString());
+        assertTrue(response.contains("Invalid username"));
+        assertFalse(IgnoreList.userIsIgnored("test.com.xx", tooLong.toString()));
+
+        String nulResponse = IgnoreList.ignore("test.com.xx", "bad\0name");
+        assertTrue(nulResponse.contains("Invalid username"));
+        assertFalse(IgnoreList.userIsIgnored("test.com.xx", "bad\0name"));
+    }
 }
