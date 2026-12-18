@@ -160,6 +160,7 @@ public class TablesPanel extends javax.swing.JPanel {
     private final Map<JTable, String> tablesLastSelection = new HashMap<>();
 
     final JToggleButton[] filterButtons;
+    private final JToggleButton btnFriendsOnly;
 
     // time formatter
     private final PrettyTime timeFormatter = new PrettyTime(Locale.ENGLISH);
@@ -425,10 +426,24 @@ public class TablesPanel extends javax.swing.JPanel {
         chatPanelMain.getUserChatPanel().setChatType(ChatPanelBasic.ChatType.TABLES);
 
         // 4. BUTTONS (add new buttons to the end of the list -- if not then users lost their filter settings)
+        btnFriendsOnly = new JToggleButton();
+        btnFriendsOnly.setSelected(false);
+        btnFriendsOnly.setText("Friends");
+        btnFriendsOnly.setToolTipText("Shows only tables with players from your friends list.");
+        btnFriendsOnly.setFocusPainted(false);
+        btnFriendsOnly.setFocusable(false);
+        btnFriendsOnly.setHorizontalTextPosition(SwingConstants.CENTER);
+        btnFriendsOnly.setRequestFocusEnabled(false);
+        btnFriendsOnly.setVerifyInputWhenFocusTarget(false);
+        btnFriendsOnly.setVerticalTextPosition(SwingConstants.BOTTOM);
+        btnFriendsOnly.addActionListener(this::btnFilterActionPerformed);
+        filterBar1.add(new JToolBar.Separator());
+        filterBar1.add(btnFriendsOnly);
+
         filterButtons = new JToggleButton[]{btnStateWaiting, btnStateActive, btnStateFinished,
                 btnTypeMatch, btnTypeTourneyConstructed, btnTypeTourneyLimited,
                 btnFormatBlock, btnFormatStandard, btnFormatModern, btnFormatLegacy, btnFormatVintage, btnFormatPremodern, btnFormatCommander, btnFormatTinyLeader, btnFormatLimited, btnFormatOther,
-                btnSkillBeginner, btnSkillCasual, btnSkillSerious, btnRated, btnUnrated, btnOpen, btnPassword, btnFormatOathbreaker, btnFormatPioneer};
+                btnSkillBeginner, btnSkillCasual, btnSkillSerious, btnRated, btnUnrated, btnOpen, btnPassword, btnFormatOathbreaker, btnFormatPioneer, btnFriendsOnly};
 
         JComponent[] components = new JComponent[]{chatPanelMain, jSplitPane1, jScrollPaneTablesActive, jScrollPaneTablesFinished, jPanelTop, jPanelTables};
         for (JComponent component : components) {
@@ -716,7 +731,7 @@ public class TablesPanel extends javax.swing.JPanel {
     }
 
     private void restoreFilters() {
-        TableUtil.setActiveFilters(KEY_TABLES_FILTER_SETTINGS, filterButtons);
+        TableUtil.setActiveFilters(KEY_TABLES_FILTER_SETTINGS, filterButtons, btnFriendsOnly);
         setTableFilter();
     }
 
@@ -883,9 +898,12 @@ public class TablesPanel extends javax.swing.JPanel {
     }
 
     public void onUserListsChanged() {
+        if (btnFriendsOnly.isSelected()) {
+            setTableFilter();
+        }
         tableTables.repaint();
         if (chatPanelMain != null) {
-            chatPanelMain.repaintPlayersTable();
+            chatPanelMain.onUserListsChanged();
         }
     }
 
@@ -911,6 +929,10 @@ public class TablesPanel extends javax.swing.JPanel {
 
     TablesTableModel getActiveTablesModel() {
         return tableModel;
+    }
+
+    JToggleButton getFriendsFilterButton() {
+        return btnFriendsOnly;
     }
 
     public void setTableFilter() {
@@ -1009,6 +1031,26 @@ public class TablesPanel extends javax.swing.JPanel {
             passwordFilterList.add(RowFilter.regexFilter("^((?!" + passwordMark + ").)*$", TablesTableModel.COLUMN_PASSWORD));
         }
 
+        // Friends only
+        java.util.List<RowFilter<Object, Object>> friendsFilterList = new ArrayList<>();
+        if (btnFriendsOnly.isSelected()) {
+            friendsFilterList.add(new RowFilter<Object, Object>() {
+                @Override
+                public boolean include(Entry<? extends Object, ? extends Object> entry) {
+                    Object id = entry.getIdentifier();
+                    if (id instanceof Integer) {
+                        TableView table = tableModel.getTable((Integer) id);
+                        if (table != null) {
+                            return !UserListUiHelper.getTableRelation(
+                                    table, getActiveServerAddress(), getActiveUserName()
+                            ).getFriends().isEmpty();
+                        }
+                    }
+                    return false;
+                }
+            });
+        }
+
         if (stateFilterList.isEmpty() || typeFilterList.isEmpty() || formatFilterList.isEmpty()
                 || skillFilterList.isEmpty() || ratingFilterList.isEmpty()
                 || passwordFilterList.isEmpty()) { // no selection
@@ -1050,6 +1092,10 @@ public class TablesPanel extends javax.swing.JPanel {
                 filterList.add(RowFilter.orFilter(passwordFilterList));
             } else if (passwordFilterList.size() == 1) {
                 filterList.addAll(passwordFilterList);
+            }
+
+            if (!friendsFilterList.isEmpty()) {
+                filterList.addAll(friendsFilterList);
             }
 
             if (filterList.size() == 1) {

@@ -8,6 +8,7 @@ import mage.client.themes.ThemeType;
 import mage.client.util.FriendsList;
 import mage.client.util.GUISizeHelper;
 import mage.client.util.IgnoreList;
+import mage.client.util.gui.TableUtil;
 import mage.client.util.gui.UserListUiHelper;
 import mage.constants.RangeOfInfluence;
 import mage.constants.SkillLevel;
@@ -44,11 +45,14 @@ public class LobbyUserHighlightingTest {
     private static final String TEST_SERVER = "test.lobbyhighlight.xx";
     private static final String CURRENT_USER = "SelfPlayer";
     private ThemeType previousTheme;
+    private String previousFilterSettings;
 
     @Before
     public void setUp() throws Exception {
         previousTheme = PreferencesDialog.getCurrentTheme();
+        previousFilterSettings = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS, "");
         PreferencesDialog.setCurrentTheme(ThemeType.DEFAULT);
+        PreferencesDialog.saveValue(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS, "");
         GUISizeHelper.calculateGUISizes();
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
@@ -58,6 +62,8 @@ public class LobbyUserHighlightingTest {
     public void tearDown() throws Exception {
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
+        PreferencesDialog.saveValue(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS,
+                previousFilterSettings == null ? "" : previousFilterSettings);
         if (previousTheme != null) {
             PreferencesDialog.setCurrentTheme(previousTheme);
         }
@@ -232,6 +238,228 @@ public class LobbyUserHighlightingTest {
                 assertEquals("Troll (Ignored)", model.getTooltipAt(playersTable.convertRowIndexToModel(trollRow), 1));
                 assertEquals("BothUser (Ignored)", model.getTooltipAt(playersTable.convertRowIndexToModel(bothRow), 1));
                 assertEquals(CURRENT_USER, model.getTooltipAt(playersTable.convertRowIndexToModel(selfRow), 1));
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    @Test
+    public void test_PlayersChatPanel_TabCountsAllVsFriendsAndSearchFilter() throws Exception {
+        assertEquals("All (0)", PlayersChatPanel.formatAllPlayersTabTitle(0));
+        assertEquals("All (12)", PlayersChatPanel.formatAllPlayersTabTitle(12));
+        assertEquals("Friends (0)", PlayersChatPanel.formatFriendsPlayersTabTitle(0, 0));
+        assertEquals("Friends (7)", PlayersChatPanel.formatFriendsPlayersTabTitle(0, 7));
+        assertEquals("Friends (3 of 7)", PlayersChatPanel.formatFriendsPlayersTabTitle(3, 7));
+        assertEquals("Friends (7 of 7)", PlayersChatPanel.formatFriendsPlayersTabTitle(7, 7));
+
+        FriendsList.setFriends(TEST_SERVER, Arrays.asList(
+                "Alice", "DragonMaster", "Teferi", "Offline1", "Offline2", "Offline3", "Offline4"
+        ));
+
+        SwingUtilities.invokeAndWait(() -> {
+            PlayersChatPanel panel = new PlayersChatPanel() {
+                @Override
+                String getActiveServerAddress() {
+                    return TEST_SERVER;
+                }
+
+                @Override
+                String getActiveUserName() {
+                    return CURRENT_USER;
+                }
+            };
+
+            JTabbedPane tabs = panel.getPlayersTabbedPane();
+            JTable playersTable = panel.getPlayersTable();
+            JTextField searchField = panel.getPlayerSearchField();
+            JButton clearButton = panel.getClearPlayerSearchButton();
+
+            assertEquals(2, tabs.getTabCount());
+            assertFalse(clearButton.isEnabled());
+
+            // Online players with 0 friends online -> Friends tab shows "Friends (7)"
+            RoomUsersView noOnlineFriends = new RoomUsersView(Arrays.asList(
+                    new UsersView("de", "BadHost", "5", 10, "0", 0, "", "50ms", 1400, 1400, 1400),
+                    new UsersView("jp", "NeutralHost", "10", 0, "1", 0, "", "40ms", 1500, 1500, 1500)
+            ), 1, 1, 20);
+            panel.setRoomUserInfo(Collections.singletonList(Collections.singletonList(noOnlineFriends)));
+            assertEquals("All (2)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_ALL));
+            assertEquals("Friends (7)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
+
+            // 3 of 7 friends come online -> Friends tab shows "Friends (3 of 7)"
+            RoomUsersView withFriends = new RoomUsersView(Arrays.asList(
+                    new UsersView("us", "Alice", "10", 0, "1", 0, "", "20ms", 1600, 1600, 1600),
+                    new UsersView("de", "BadHost", "5", 10, "0", 0, "", "50ms", 1400, 1400, 1400),
+                    new UsersView("fr", "DragonMaster", "20", 0, "3", 0, "", "30ms", 1700, 1700, 1700),
+                    new UsersView("jp", "NeutralHost", "10", 0, "1", 0, "", "40ms", 1500, 1500, 1500),
+                    new UsersView("us", "Teferi", "15", 0, "2", 0, "", "25ms", 1650, 1650, 1650)
+            ), 2, 2, 20);
+            panel.setRoomUserInfo(Collections.singletonList(Collections.singletonList(withFriends)));
+            assertEquals("All (5)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_ALL));
+            assertEquals("Friends (3 of 7)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
+            assertEquals(5, playersTable.getRowCount());
+
+            // Switch to Friends tab -> only the 3 online friends are visible
+            tabs.setSelectedIndex(PlayersChatPanel.TAB_PLAYERS_FRIENDS);
+            assertEquals(3, playersTable.getRowCount());
+            assertTrue(findPlayerViewRow(playersTable, "Alice") >= 0);
+            assertTrue(findPlayerViewRow(playersTable, "DragonMaster") >= 0);
+            assertTrue(findPlayerViewRow(playersTable, "Teferi") >= 0);
+            assertEquals(-1, findPlayerViewRow(playersTable, "BadHost"));
+
+            // Combine Friends tab with case-insensitive search
+            searchField.setText("DR");
+            assertTrue(clearButton.isEnabled());
+            assertEquals(1, playersTable.getRowCount());
+            assertTrue(findPlayerViewRow(playersTable, "DragonMaster") >= 0);
+
+            // Clear button resets search and restores all 3 online friends
+            clearButton.doClick();
+            assertEquals("", searchField.getText());
+            assertFalse(clearButton.isEnabled());
+            assertEquals(3, playersTable.getRowCount());
+
+            // Live update when removing a friend refreshes both title and visible rows
+            FriendsList.removeFriend(TEST_SERVER, "Teferi");
+            panel.onUserListsChanged();
+            assertEquals("Friends (2 of 6)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
+            assertEquals(2, playersTable.getRowCount());
+            assertEquals(-1, findPlayerViewRow(playersTable, "Teferi"));
+
+            // Switch back to All tab and search case-insensitively across all players
+            tabs.setSelectedIndex(PlayersChatPanel.TAB_PLAYERS_ALL);
+            assertEquals(5, playersTable.getRowCount());
+            searchField.setText("HOST");
+            assertEquals(2, playersTable.getRowCount());
+            assertTrue(findPlayerViewRow(playersTable, "BadHost") >= 0);
+            assertTrue(findPlayerViewRow(playersTable, "NeutralHost") >= 0);
+        });
+    }
+
+    @Test
+    public void test_TablesPanel_FriendsToggleFilterAndLegacyPrefsCompatibility() throws Exception {
+        FriendsList.setFriends(TEST_SERVER, Arrays.asList("Alice", "Teferi"));
+        IgnoreList.setIgnoredUsers(TEST_SERVER, Arrays.asList("BadHost", "TrollGuest"));
+
+        // Verify fresh install (empty prefs) and older 23-char prefs enable all 25 positive filters and keep Friends OFF
+        PreferencesDialog.saveValue(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS, "");
+        SwingUtilities.invokeAndWait(() -> {
+            TablesPanel freshPanel = new TablesPanel() {
+                @Override
+                String getActiveServerAddress() {
+                    return TEST_SERVER;
+                }
+
+                @Override
+                String getActiveUserName() {
+                    return CURRENT_USER;
+                }
+            };
+            assertEquals(26, freshPanel.filterButtons.length);
+            for (int i = 0; i < 25; i++) {
+                assertTrue("Positive filter button at index " + i + " must default to ON on fresh install",
+                        freshPanel.filterButtons[i].isSelected());
+            }
+            assertFalse("Restrictive Friends button must default to OFF on fresh install",
+                    freshPanel.getFriendsFilterButton().isSelected());
+        });
+
+        // Older 23-char prefs (before Oathbreaker, Pioneer, Friends) must still default missing positive buttons ON and Friends OFF
+        PreferencesDialog.saveValue(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS, "xxxxxxxxxxxxxxxxxxxxxxx");
+        SwingUtilities.invokeAndWait(() -> {
+            TablesPanel oldPanel = new TablesPanel() {
+                @Override
+                String getActiveServerAddress() {
+                    return TEST_SERVER;
+                }
+
+                @Override
+                String getActiveUserName() {
+                    return CURRENT_USER;
+                }
+            };
+            assertTrue(oldPanel.filterButtons[23].isSelected());
+            assertTrue(oldPanel.filterButtons[24].isSelected());
+            assertFalse(oldPanel.getFriendsFilterButton().isSelected());
+        });
+
+        // Legacy 25-character filter string (before Friends button was added at index 25)
+        PreferencesDialog.saveValue(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS, "xxxxxxxxxxxxxxxxxxxxxxxxx");
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
+
+                TablesPanel panel = new TablesPanel() {
+                    @Override
+                    String getActiveServerAddress() {
+                        return TEST_SERVER;
+                    }
+
+                    @Override
+                    String getActiveUserName() {
+                        return CURRENT_USER;
+                    }
+                };
+
+                // Friends button must be at the very end of filterButtons and stay OFF for legacy 25-char prefs
+                assertEquals(26, panel.filterButtons.length);
+                assertSame(panel.getFriendsFilterButton(), panel.filterButtons[panel.filterButtons.length - 1]);
+                assertFalse(panel.getFriendsFilterButton().isSelected());
+
+                List<TableView> tables = Arrays.asList(
+                        makeMatchTable("Neutral solo", "RandomHost", Collections.singletonList("RandomHost"), 2, TableState.WAITING),
+                        makeMatchTable("Friend host", "Alice", Collections.singletonList("Alice"), 2, TableState.WAITING),
+                        makeMatchTable("Ignored guest", "OtherHost", Arrays.asList("OtherHost", "TrollGuest"), 4, TableState.WAITING),
+                        makeMatchTable("Mixed pod", "PodHost", Arrays.asList("PodHost", "Teferi", "TrollGuest"), 4, TableState.WAITING),
+                        makeMatchTable("Ignored solo", "BadHost", Collections.singletonList("BadHost"), 2, TableState.WAITING)
+                );
+                panel.updateTables(tables);
+
+                JTable table = panel.getActiveTablesTable();
+                assertEquals(5, table.getRowCount());
+
+                // Enable Friends filter -> only Friend host and Mixed pod (contains friend Teferi) stay visible
+                panel.getFriendsFilterButton().doClick();
+                assertTrue(panel.getFriendsFilterButton().isSelected());
+                assertEquals(2, table.getRowCount());
+                assertTrue(findViewRowByTableName(table, "Friend host") >= 0);
+                int mixedRow = findViewRowByTableName(table, "Mixed pod");
+                assertTrue(mixedRow >= 0);
+                // Mixed pod still highlights red due to Ignored guest
+                assertEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_OWNER));
+
+                // Live removal of Teferi immediately updates filtered table list
+                FriendsList.removeFriend(TEST_SERVER, "Teferi");
+                panel.onUserListsChanged();
+                assertEquals(1, table.getRowCount());
+                assertTrue(findViewRowByTableName(table, "Friend host") >= 0);
+
+                // Persisting filter state saves 26th char 'x' and restores Friends filter ON for next launch
+                TableUtil.saveActiveFiltersToPrefs(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS, panel.filterButtons);
+                String saved = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS, "");
+                assertEquals(26, saved.length());
+                assertEquals('x', saved.charAt(25));
+
+                // Simulate startup before session connects, then connect: dynamic server lookup still filters properly
+                final boolean[] connected = {false};
+                TablesPanel restartedPanel = new TablesPanel() {
+                    @Override
+                    String getActiveServerAddress() {
+                        return connected[0] ? TEST_SERVER : null;
+                    }
+
+                    @Override
+                    String getActiveUserName() {
+                        return connected[0] ? CURRENT_USER : null;
+                    }
+                };
+                assertTrue(restartedPanel.getFriendsFilterButton().isSelected());
+                connected[0] = true;
+                restartedPanel.updateTables(tables);
+                assertEquals(1, restartedPanel.getActiveTablesTable().getRowCount());
+                assertTrue(findViewRowByTableName(restartedPanel.getActiveTablesTable(), "Friend host") >= 0);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }

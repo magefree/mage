@@ -3,6 +3,9 @@ package mage.client.util.gui;
 import javax.swing.JTable;
 import javax.swing.JToggleButton;
 import javax.swing.table.TableColumn;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import org.apache.log4j.Logger;
 import mage.client.dialog.PreferencesDialog;
 
@@ -31,14 +34,15 @@ public final class TableUtil {
       PreferencesDialog.saveValue(filterPrefKey, currentFilters.toString());
     }
 
-    public static void setActiveFilters(String filterPrefKey, JToggleButton[] buttons) {
+    public static void setActiveFilters(String filterPrefKey, JToggleButton[] buttons, JToggleButton... defaultOffButtons) {
         String formatSettings = PreferencesDialog.getCachedValue(filterPrefKey, "");
+        Set<JToggleButton> defaultOff = new HashSet<>(Arrays.asList(defaultOffButtons));
         int i = 0;
         for (JToggleButton component : buttons) {
             if (formatSettings.length() > i) {
                 component.setSelected(formatSettings.substring(i, i + 1).equals("x"));
             } else {
-                component.setSelected(true);
+                component.setSelected(!defaultOff.contains(component));
             }
             i++;
         }

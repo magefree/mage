@@ -3,6 +3,7 @@ package mage.client.table;
 import mage.client.MageFrame;
 import mage.client.cards.BigCard;
 import mage.client.chat.ChatPanelBasic;
+import mage.client.util.FriendsList;
 import mage.client.util.GUISizeHelper;
 import mage.client.util.MageTableRowSorter;
 import mage.client.util.gui.TableUtil;
@@ -18,6 +19,8 @@ import mage.view.UsersView;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
@@ -28,6 +31,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -40,8 +44,20 @@ import static mage.client.dialog.PreferencesDialog.KEY_USERS_COLUMNS_WIDTH;
  */
 public class PlayersChatPanel extends javax.swing.JPanel {
 
+    public static final int TAB_PLAYERS_ALL = 0;
+    public static final int TAB_PLAYERS_FRIENDS = 1;
+
     private final List<String> players = new ArrayList<>();
     private final UserTableModel userTableModel;
+    private final MageTableRowSorter playersTableSorter;
+    private final JTabbedPane jTabbedPanePlayers;
+    private final JPanel tabPlayersAllHost;
+    private final JPanel tabPlayersFriendsHost;
+    private final JPanel playersTabBody;
+    private final JPanel playerSearchPanel;
+    private final JLabel lblPlayerSearch;
+    private final JTextField txtPlayerSearch;
+    private final JButton btnClearPlayerSearch;
     private static final TableInfo tableInfo = new TableInfo()
             .addColumn(0, 20, Icon.class, "Flag", null)
             .addColumn(1, 100, String.class, "Players",
@@ -83,7 +99,89 @@ public class PlayersChatPanel extends javax.swing.JPanel {
 
         jTablePlayers.setBackground(new Color(0, 0, 0, CHAT_ALPHA));
         jTablePlayers.setForeground(Color.white);
-        jTablePlayers.setRowSorter(new MageTableRowSorter(userTableModel));
+        playersTableSorter = new MageTableRowSorter(userTableModel);
+        jTablePlayers.setRowSorter(playersTableSorter);
+
+        // Players tabs (All / Friends) and quick search bar directly above the online players table
+        playerSearchPanel = new JPanel(new GridBagLayout());
+        lblPlayerSearch = new JLabel("Search:");
+        txtPlayerSearch = new JTextField();
+        txtPlayerSearch.setToolTipText("Filter online players by username");
+        btnClearPlayerSearch = new JButton("Clear");
+        btnClearPlayerSearch.setToolTipText("Clear player search");
+        btnClearPlayerSearch.setEnabled(false);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.WEST;
+
+        gbc.gridx = 0;
+        gbc.weightx = 0.0;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.insets = new Insets(2, 4, 2, 4);
+        playerSearchPanel.add(lblPlayerSearch, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 1.0;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(2, 0, 2, 4);
+        playerSearchPanel.add(txtPlayerSearch, gbc);
+
+        gbc.gridx = 2;
+        gbc.weightx = 0.0;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.insets = new Insets(2, 0, 2, 4);
+        playerSearchPanel.add(btnClearPlayerSearch, gbc);
+
+        playersTabBody = new JPanel(new BorderLayout(0, 2));
+        playersTabBody.setOpaque(false);
+        playersTabBody.add(playerSearchPanel, BorderLayout.NORTH);
+        playersTabBody.add(jScrollPanePlayers, BorderLayout.CENTER);
+
+        tabPlayersAllHost = new JPanel(new BorderLayout());
+        tabPlayersAllHost.setOpaque(false);
+        tabPlayersAllHost.add(playersTabBody, BorderLayout.CENTER);
+
+        tabPlayersFriendsHost = new JPanel(new BorderLayout());
+        tabPlayersFriendsHost.setOpaque(false);
+
+        jTabbedPanePlayers = new JTabbedPane(JTabbedPane.TOP);
+        jTabbedPanePlayers.addTab(formatAllPlayersTabTitle(0), tabPlayersAllHost);
+        jTabbedPanePlayers.addTab(formatFriendsPlayersTabTitle(0, 0), tabPlayersFriendsHost);
+        jSplitPane1.setTopComponent(jTabbedPanePlayers);
+
+        txtPlayerSearch.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                updatePlayersFilter();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                updatePlayersFilter();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                updatePlayersFilter();
+            }
+        });
+        btnClearPlayerSearch.addActionListener(e -> {
+            txtPlayerSearch.setText("");
+            txtPlayerSearch.requestFocusInWindow();
+        });
+        jTabbedPanePlayers.addChangeListener(e -> {
+            JPanel targetHost = jTabbedPanePlayers.getSelectedIndex() == TAB_PLAYERS_FRIENDS
+                    ? tabPlayersFriendsHost
+                    : tabPlayersAllHost;
+            if (playersTabBody.getParent() != targetHost) {
+                targetHost.add(playersTabBody, BorderLayout.CENTER);
+                targetHost.revalidate();
+                targetHost.repaint();
+            }
+            updatePlayersFilter();
+        });
+
         setGUISize();
 
         UserListUiHelper.RowRelationProvider playerRelationProvider = (table, modelRow) ->
@@ -117,6 +215,8 @@ public class PlayersChatPanel extends javax.swing.JPanel {
             jScrollPanePlayers.getViewport().setBackground(new Color(0, 0, 0, CHAT_ALPHA));
             jScrollPanePlayers.setViewportBorder(null);
         }
+
+        updatePlayersTabTitles();
     }
 
     public ChatPanelBasic getUserChatPanel() {
@@ -131,6 +231,73 @@ public class PlayersChatPanel extends javax.swing.JPanel {
         jTablePlayers.repaint();
     }
 
+    public void onUserListsChanged() {
+        updatePlayersTabTitles();
+        updatePlayersFilter();
+        jTablePlayers.repaint();
+    }
+
+    private void updatePlayersTabTitles() {
+        int totalOnline = userTableModel.getRowCount();
+        String serverAddress = getActiveServerAddress();
+        Set<String> friends = serverAddress != null ? FriendsList.getFriends(serverAddress) : Collections.emptySet();
+        int totalFriends = friends.size();
+        int onlineFriends = 0;
+        if (totalFriends > 0 && totalOnline > 0) {
+            Set<String> onlinePlayers = userTableModel.getOnlinePlayers();
+            for (String friend : friends) {
+                if (onlinePlayers.contains(friend)) {
+                    onlineFriends++;
+                }
+            }
+        }
+        jTabbedPanePlayers.setTitleAt(TAB_PLAYERS_ALL, formatAllPlayersTabTitle(totalOnline));
+        jTabbedPanePlayers.setTitleAt(TAB_PLAYERS_FRIENDS, formatFriendsPlayersTabTitle(onlineFriends, totalFriends));
+    }
+
+    private void updatePlayersFilter() {
+        final boolean friendsOnly = jTabbedPanePlayers.getSelectedIndex() == TAB_PLAYERS_FRIENDS;
+        final String rawQuery = txtPlayerSearch.getText();
+        final String query = rawQuery.trim().toLowerCase(Locale.ROOT);
+        btnClearPlayerSearch.setEnabled(!rawQuery.isEmpty());
+
+        if (!friendsOnly && query.isEmpty()) {
+            playersTableSorter.setRowFilter(null);
+            return;
+        }
+
+        playersTableSorter.setRowFilter(new RowFilter<Object, Object>() {
+            @Override
+            public boolean include(Entry<? extends Object, ? extends Object> entry) {
+                Object id = entry.getIdentifier();
+                String playerName = (id instanceof Integer)
+                        ? userTableModel.getPlayerName((Integer) id)
+                        : entry.getStringValue(1);
+                if (friendsOnly) {
+                    String serverAddress = getActiveServerAddress();
+                    if (serverAddress == null || !FriendsList.isFriend(serverAddress, playerName)) {
+                        return false;
+                    }
+                }
+                if (!query.isEmpty()) {
+                    return playerName != null && playerName.toLowerCase(Locale.ROOT).contains(query);
+                }
+                return true;
+            }
+        });
+    }
+
+    static String formatAllPlayersTabTitle(int onlineCount) {
+        return "All (" + onlineCount + ")";
+    }
+
+    static String formatFriendsPlayersTabTitle(int onlineFriendsCount, int totalFriendsCount) {
+        if (onlineFriendsCount > 0) {
+            return "Friends (" + onlineFriendsCount + " of " + totalFriendsCount + ")";
+        }
+        return "Friends (" + totalFriendsCount + ")";
+    }
+
     String getActiveServerAddress() {
         return UserListUiHelper.getCurrentServerAddress();
     }
@@ -141,6 +308,18 @@ public class PlayersChatPanel extends javax.swing.JPanel {
 
     JTable getPlayersTable() {
         return jTablePlayers;
+    }
+
+    JTabbedPane getPlayersTabbedPane() {
+        return jTabbedPanePlayers;
+    }
+
+    JTextField getPlayerSearchField() {
+        return txtPlayerSearch;
+    }
+
+    JButton getClearPlayerSearchButton() {
+        return btnClearPlayerSearch;
     }
 
     public void cleanUp() {
@@ -165,6 +344,11 @@ public class PlayersChatPanel extends javax.swing.JPanel {
         jScrollPanePlayers.getHorizontalScrollBar().setPreferredSize(new Dimension(0, GUISizeHelper.scrollBarSize));
         jScrollPaneSystem.getVerticalScrollBar().setPreferredSize(new Dimension(GUISizeHelper.scrollBarSize, 0));
         jScrollPaneSystem.getHorizontalScrollBar().setPreferredSize(new Dimension(0, GUISizeHelper.scrollBarSize));
+
+        jTabbedPanePlayers.setFont(GUISizeHelper.tableFont);
+        lblPlayerSearch.setFont(GUISizeHelper.tableFont);
+        txtPlayerSearch.setFont(GUISizeHelper.tableFont);
+        btnClearPlayerSearch.setFont(GUISizeHelper.tableFont);
 
         jTabbedPaneText.setFont(GUISizeHelper.tableFont);
         jSplitPane1.setDividerSize(GUISizeHelper.dividerBarSize);
@@ -204,8 +388,11 @@ public class PlayersChatPanel extends javax.swing.JPanel {
         }
 
         public void clearOnlinePlayers() {
+            this.players = new UsersView[0];
             this.onlinePlayers = Collections.emptySet();
             notifyOnlinePlayersUpdated();
+            updatePlayersTabTitles();
+            this.fireTableDataChanged();
         }
 
         private void notifyOnlinePlayersUpdated() {
@@ -235,6 +422,7 @@ public class PlayersChatPanel extends javax.swing.JPanel {
                     + (roomUserInfo.getNumberActiveGames() != roomUserInfo.getNumberGameThreads() ? " (T:" + roomUserInfo.getNumberGameThreads() : " (")
                     + " limit: " + roomUserInfo.getNumberMaxGames() + ')');
             th.repaint();
+            updatePlayersTabTitles();
             this.fireTableDataChanged();
         }
 
