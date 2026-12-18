@@ -3,6 +3,7 @@ package mage.client.util.gui;
 import mage.client.SessionHandler;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.util.FriendsList;
+import mage.client.util.GUISizeHelper;
 import mage.client.util.IgnoreList;
 import mage.components.table.MageTable;
 import mage.players.PlayerType;
@@ -17,11 +18,14 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellRenderer;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Shared client helper for Friends and Ignore list relation lookup, theme-aware colors,
@@ -88,6 +92,26 @@ public final class UserListUiHelper {
     public static final Color LIGHT_IGNORED_BG = new Color(252, 210, 210);
     private static final Color LIGHT_FRIEND_SELECTED_TINT = new Color(102, 198, 108);
     private static final Color LIGHT_IGNORED_SELECTED_TINT = new Color(224, 96, 102);
+
+    // Chat Unicode prefix indicators (extensible for future role markers like admin/moderator)
+    public static final char CHAT_FRIEND_SYMBOL = '\u2605';
+    public static final char CHAT_IGNORED_SYMBOL = '\u2716';
+    public static final String CHAT_FRIEND_SYMBOL_HTML = "&#9733;";
+    public static final String CHAT_IGNORED_SYMBOL_HTML = "&#10006;";
+    public static final String CHAT_FRIEND_COLOR = "#4ADE80";
+    public static final String CHAT_IGNORED_COLOR = "#FF5252";
+
+    private static final String[] CHAT_SYMBOL_FALLBACK_FONTS = {
+            "Segoe UI Symbol",
+            "DejaVu Sans",
+            "Lucida Sans Unicode",
+            "Apple Symbols",
+            "Dialog",
+            "SansSerif"
+    };
+    private static final String SYMBOL_FONT_ASCII_FALLBACK = "\0";
+    private static final Map<String, String> CHAT_SYMBOL_FONT_CACHE = new ConcurrentHashMap<>();
+    private static volatile Set<String> availableFontFamilies;
 
     // Dark-surface table highlight colors (Carbon Fiber theme and dark translucent PlayersChatPanel)
     public static final Color DARK_FRIEND_BG = new Color(38, 96, 50);
@@ -394,6 +418,83 @@ public final class UserListUiHelper {
             return safeBase.isEmpty() ? "Ignored" : safeBase + " (Ignored)";
         }
         return safeBase;
+    }
+
+    public static String formatChatUserIndicator(UserRelation relation, Font chatFont) {
+        if (relation == UserRelation.FRIEND) {
+            return formatChatSymbol(CHAT_FRIEND_SYMBOL, CHAT_FRIEND_SYMBOL_HTML, "*", CHAT_FRIEND_COLOR, chatFont);
+        }
+        if (relation == UserRelation.IGNORED) {
+            return formatChatSymbol(CHAT_IGNORED_SYMBOL, CHAT_IGNORED_SYMBOL_HTML, "x", CHAT_IGNORED_COLOR, chatFont);
+        }
+        return "";
+    }
+
+    /**
+     * Formats an inline colored Unicode symbol for chat panes, falling back to an installed
+     * symbol font (e.g. Segoe UI Symbol on Windows Java 8 when Arial lacks the glyph) or ASCII.
+     */
+    public static String formatChatSymbol(char symbol,
+                                          String htmlEntity,
+                                          String fallbackAscii,
+                                          String colorHex,
+                                          Font chatFont) {
+        Font effectiveFont = chatFont != null ? chatFont : GUISizeHelper.chatFont;
+        String fontFace = resolveChatSymbolFontFace(symbol, effectiveFont);
+        if (SYMBOL_FONT_ASCII_FALLBACK.equals(fontFace)) {
+            return "<font color='" + colorHex + "'>" + escapeHtml(fallbackAscii) + "</font> ";
+        }
+        if (fontFace.isEmpty()) {
+            return "<font color='" + colorHex + "'>" + htmlEntity + "</font> ";
+        }
+        return "<font face='" + escapeHtml(fontFace) + "' color='" + colorHex + "'>" + htmlEntity + "</font> ";
+    }
+
+    static String resolveChatSymbolFontFace(char symbol, Font preferredFont) {
+        String preferredFamily = preferredFont != null ? preferredFont.getFamily() : "";
+        String cacheKey = preferredFamily + ':' + (int) symbol;
+        String cached = CHAT_SYMBOL_FONT_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        String resolved = computeChatSymbolFontFace(symbol, preferredFont);
+        CHAT_SYMBOL_FONT_CACHE.put(cacheKey, resolved);
+        return resolved;
+    }
+
+    private static String computeChatSymbolFontFace(char symbol, Font preferredFont) {
+        if (preferredFont != null && preferredFont.canDisplay(symbol)) {
+            return "";
+        }
+        Set<String> installed = getAvailableFontFamilies();
+        int testSize = preferredFont != null ? Math.max(12, preferredFont.getSize()) : 14;
+        for (String candidate : CHAT_SYMBOL_FALLBACK_FONTS) {
+            boolean isLogical = Font.DIALOG.equals(candidate) || Font.SANS_SERIF.equals(candidate);
+            if (!isLogical && !installed.contains(candidate)) {
+                continue;
+            }
+            Font fallbackFont = new Font(candidate, Font.PLAIN, testSize);
+            if (fallbackFont.canDisplay(symbol)) {
+                return candidate;
+            }
+        }
+        return SYMBOL_FONT_ASCII_FALLBACK;
+    }
+
+    private static Set<String> getAvailableFontFamilies() {
+        Set<String> families = availableFontFamilies;
+        if (families != null) {
+            return families;
+        }
+        try {
+            String[] names = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
+            families = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(names)));
+        } catch (Throwable ignore) {
+            families = Collections.emptySet();
+        }
+        availableFontFamilies = families;
+        return families;
     }
 
     public static String formatTablePlayersTooltip(String baseText, TableUsersRelation tableRelation) {

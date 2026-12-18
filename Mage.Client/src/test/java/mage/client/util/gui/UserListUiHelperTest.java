@@ -252,6 +252,33 @@ public class UserListUiHelperTest {
         assertNotEquals(UserListUiHelper.LIGHT_FRIEND_BG, selBg);
     }
 
+    @Test
+    public void test_ChatUserIndicatorFormattingAndFallback() {
+        Font chatFont = new Font("Arial", Font.PLAIN, 14);
+        assertEquals("", UserListUiHelper.formatChatUserIndicator(UserRelation.NONE, chatFont));
+        assertEquals("", UserListUiHelper.formatChatUserIndicator(null, chatFont));
+
+        String friendHtml = UserListUiHelper.formatChatUserIndicator(UserRelation.FRIEND, chatFont);
+        assertTrue(friendHtml.contains(UserListUiHelper.CHAT_FRIEND_COLOR));
+        assertTrue(friendHtml.contains(UserListUiHelper.CHAT_FRIEND_SYMBOL_HTML) || friendHtml.contains(">*<"));
+        assertTrue(friendHtml.endsWith(" "));
+
+        String ignoredHtml = UserListUiHelper.formatChatUserIndicator(UserRelation.IGNORED, chatFont);
+        assertTrue(ignoredHtml.contains(UserListUiHelper.CHAT_IGNORED_COLOR));
+        assertTrue(ignoredHtml.contains(UserListUiHelper.CHAT_IGNORED_SYMBOL_HTML) || ignoredHtml.contains(">x<"));
+        assertTrue(ignoredHtml.endsWith(" "));
+
+        // Unmapped private-use character falls back cleanly to escaped ASCII
+        String fallbackHtml = UserListUiHelper.formatChatSymbol('\uE000', "&#57344;", "<A>", "#FACC15", chatFont);
+        assertEquals("<font color='#FACC15'>&lt;A&gt;</font> ", fallbackHtml);
+
+        // Extensible helper supports future Unicode role icons
+        String customHtml = UserListUiHelper.formatChatSymbol(
+                UserListUiHelper.CHAT_FRIEND_SYMBOL, UserListUiHelper.CHAT_FRIEND_SYMBOL_HTML, "[M]", "#FACC15", chatFont);
+        assertTrue(customHtml.contains("#FACC15"));
+        assertTrue(customHtml.contains(UserListUiHelper.CHAT_FRIEND_SYMBOL_HTML) || customHtml.contains("[M]"));
+    }
+
     private static TableView makeTable(String host, List<String> seatedPlayers, List<PlayerType> seatTypes) throws Exception {
         MatchOptions opts = new MatchOptions("Test table", "Commander Free For All", false);
         opts.setDeckType("Commander - Free For All");
