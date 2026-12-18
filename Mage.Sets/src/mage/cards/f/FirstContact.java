@@ -1,38 +1,47 @@
 package mage.cards.f;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
-
+import mage.MageObjectReference;
 import mage.abilities.Ability;
-import mage.abilities.effects.OneShotEffect;
-import mage.cards.Card;
+import mage.abilities.condition.Condition;
+import mage.abilities.decorator.ConditionalOneShotEffect;
+import mage.abilities.effects.common.GainLifeEffect;
+import mage.abilities.effects.common.MillThenPutInHandEffect;
+import mage.abilities.hint.ConditionHint;
+import mage.abilities.hint.Hint;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
-import mage.cards.Cards;
 import mage.constants.CardType;
-import mage.constants.Outcome;
 import mage.constants.WatcherScope;
-import mage.constants.Zone;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.stack.Spell;
-import mage.players.Player;
-import mage.target.TargetCard;
 import mage.watchers.Watcher;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 /**
- *
- * @author muz
+ * @author muz, JayDi85
  */
 public final class FirstContact extends CardImpl {
+
+    private static final Hint hint = new ConditionHint(
+            FirstContactCondition.instance, "This spell is the first spell you've cast this game"
+    );
 
     public FirstContact(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.INSTANT}, "{1}{G}");
 
         // Mill four cards. You may put a permanent card from among them into your hand. If this spell is the first spell you've cast this game, you gain 2 life.
-        this.getSpellAbility().addEffect(new FirstContactEffect());
+        this.getSpellAbility().addEffect(
+                new MillThenPutInHandEffect(4, StaticFilters.FILTER_CARD_PERMANENT).withTextOptions("them")
+        );
+        this.getSpellAbility().addEffect(new ConditionalOneShotEffect(
+                new GainLifeEffect(2), FirstContactCondition.instance
+        ));
+        this.getSpellAbility().addHint(hint);
         this.getSpellAbility().addWatcher(new FirstContactWatcher());
     }
 
@@ -46,51 +55,31 @@ public final class FirstContact extends CardImpl {
     }
 }
 
-class FirstContactEffect extends OneShotEffect {
-
-    FirstContactEffect() {
-        super(Outcome.Benefit);
-        staticText = "mill four cards. You may put a permanent card from among them into your hand. " +
-            "If this spell is the first spell you've cast this game, you gain 2 life";
-    }
-
-    private FirstContactEffect(final FirstContactEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public FirstContactEffect copy() {
-        return new FirstContactEffect(this);
-    }
+enum FirstContactCondition implements Condition {
+    instance;
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(source.getControllerId());
-        if (player == null) {
-            return false;
-        }
-        Cards cards = player.millCards(4, source, game);
-        if (cards.isEmpty()) {
-            return false;
-        }
-        TargetCard target = new TargetCard(0, 1, Zone.ALL, StaticFilters.FILTER_CARD_PERMANENT);
-        target.withNotTarget(true);
-        player.choose(Outcome.DrawCard, cards, target, source, game);
-        Card card = game.getCard(target.getFirstTarget());
-        if (card != null) {
-            player.moveCards(card, Zone.HAND, source, game);
-        }
         FirstContactWatcher watcher = game.getState().getWatcher(FirstContactWatcher.class);
-        if (watcher != null && watcher.getSpellsCastThisGame(source.getControllerId())) {
-            player.gainLife(2, game, source);
+        if (watcher == null) {
+            return false;
         }
-        return true;
+        Spell spell = game.getStack().getSpell(source.getId());
+        if (spell != null) {
+            return watcher.wasFirstSpell(source.getControllerId(), spell, game);
+        }
+        return !watcher.hasCastSpell(source.getControllerId());
+    }
+
+    @Override
+    public String toString() {
+        return "this spell is the first spell you've cast this game";
     }
 }
 
 class FirstContactWatcher extends Watcher {
 
-    private final Map<UUID, Integer> castSpells = new HashMap<>();
+    private final Map<UUID, MageObjectReference> firstSpellByPlayer = new HashMap<>();
 
     FirstContactWatcher() {
         super(WatcherScope.GAME);
@@ -98,23 +87,23 @@ class FirstContactWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
-        switch (event.getType()) {
-            case SPELL_CAST:
-                Spell spell = (Spell) game.getObject(event.getTargetId());
-                if (spell == null) {
-                    return;
-                }
-                UUID playerId = spell.getControllerId();
-                castSpells.put(playerId, castSpells.getOrDefault(playerId, 0) + 1);
-                return;
-            case BEGINNING_PHASE_PRE:
-                if (game.getTurnNum() == 1) {
-                    castSpells.clear();
-                }
+        if (event.getType() == GameEvent.EventType.SPELL_CAST) {
+            Spell spell = game.getSpellOrLKIStack(event.getTargetId());
+            if (spell != null) {
+                firstSpellByPlayer.putIfAbsent(
+                        spell.getControllerId(),
+                        new MageObjectReference(spell.getCard(), game)
+                );
+            }
         }
     }
 
-    boolean getSpellsCastThisGame(UUID playerId) {
-        return castSpells.getOrDefault(playerId, 0) == 1;
+    boolean hasCastSpell(UUID playerId) {
+        return firstSpellByPlayer.containsKey(playerId);
+    }
+
+    boolean wasFirstSpell(UUID playerId, Spell spell, Game game) {
+        MageObjectReference mor = firstSpellByPlayer.get(playerId);
+        return mor != null && mor.refersTo(spell.getCard(), game);
     }
 }
