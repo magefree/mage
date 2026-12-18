@@ -407,7 +407,7 @@
                 <!-- scraping lib to download and parse html/symbols/images/svg -->
                 <groupId>org.jsoup</groupId>
                 <artifactId>jsoup</artifactId>
-                <version>1.21.2</version>
+                <version>1.23.2</version>
             </dependency>
             <dependency>
                 <!-- webp images support (ImageIO reader plugin, read only - there is no webp encoder) -->
