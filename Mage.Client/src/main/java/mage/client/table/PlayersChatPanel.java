@@ -1,5 +1,6 @@
 package mage.client.table;
 
+import mage.client.MageFrame;
 import mage.client.cards.BigCard;
 import mage.client.chat.ChatPanelBasic;
 import mage.client.util.GUISizeHelper;
@@ -20,7 +21,10 @@ import javax.swing.table.TableColumnModel;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static mage.client.chat.ChatPanelBasic.CHAT_ALPHA;
@@ -101,7 +105,12 @@ public class PlayersChatPanel extends javax.swing.JPanel {
         return jScrollPaneTalk;
     }
 
+    public Set<String> getOnlinePlayers() {
+        return userTableModel.getOnlinePlayers();
+    }
+
     public void cleanUp() {
+        userTableModel.clearOnlinePlayers();
         TableUtil.saveColumnWidthAndOrderToPrefs(jTablePlayers, KEY_USERS_COLUMNS_WIDTH, KEY_USERS_COLUMNS_ORDER);
         jScrollPaneTalk.cleanUp();
     }
@@ -147,10 +156,35 @@ public class PlayersChatPanel extends javax.swing.JPanel {
     class UserTableModel extends AbstractTableModel {
 
         private UsersView[] players = new UsersView[0];
+        private Set<String> onlinePlayers = Collections.emptySet();
+
+        public Set<String> getOnlinePlayers() {
+            return onlinePlayers;
+        }
+
+        public void clearOnlinePlayers() {
+            this.onlinePlayers = Collections.emptySet();
+            notifyOnlinePlayersUpdated();
+        }
+
+        private void notifyOnlinePlayersUpdated() {
+            MageFrame mageFrame = MageFrame.getInstance();
+            if (mageFrame != null) {
+                mageFrame.onOnlinePlayersUpdated(this.onlinePlayers);
+            }
+        }
 
         public void loadData(Collection<RoomUsersView> roomUserInfoList) throws MageRemoteException {
             RoomUsersView roomUserInfo = roomUserInfoList.iterator().next();
             this.players = roomUserInfo.getUsersView().toArray(new UsersView[0]);
+            Set<String> currentOnline = new HashSet<>(this.players.length);
+            for (UsersView userView : this.players) {
+                if (userView.getUserName() != null && !userView.getUserName().isEmpty()) {
+                    currentOnline.add(userView.getUserName());
+                }
+            }
+            this.onlinePlayers = Collections.unmodifiableSet(currentOnline);
+            notifyOnlinePlayersUpdated();
             JTableHeader th = jTablePlayers.getTableHeader();
             TableColumnModel tcm = th.getColumnModel();
 
@@ -299,6 +333,7 @@ public class PlayersChatPanel extends javax.swing.JPanel {
             userTableModel.loadData(view.get(0));
         } catch (Exception ex) {
             this.players.clear();
+            userTableModel.clearOnlinePlayers();
         }
     }
 

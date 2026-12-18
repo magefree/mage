@@ -6,17 +6,25 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Set;
+
 import static org.junit.Assert.*;
 
 public class MagePreferencesTest {
     @Before
-    public void setUp() {
-        MagePreferences.ignoreList("test.com.xx").clear();
+    public void setUp() throws Exception {
+        MagePreferences.clearIgnoreList("test.com.xx");
+        MagePreferences.clearFriendsList("test.com.xx");
+        MagePreferences.clearFriendsList("other.com.xx");
     }
 
     @After
-    public void tearDown() {
-        MagePreferences.ignoreList("test.com.xx").clear();
+    public void tearDown() throws Exception {
+        MagePreferences.clearIgnoreList("test.com.xx");
+        MagePreferences.clearFriendsList("test.com.xx");
+        MagePreferences.clearFriendsList("other.com.xx");
     }
 
     @Test
@@ -44,6 +52,34 @@ public class MagePreferencesTest {
 
         assertFalse(MagePreferences.ignoreList("test.com.xx").contains("test"));
         assertFalse(MagePreferences.ignoreList("test.com.xx").contains("lul"));
+    }
+
+    @Test
+    public void testFriendsListAndBulkSet() throws Exception {
+        assertEquals(0, MagePreferences.friendsList("test.com.xx").size());
+        assertFalse(MagePreferences.removeFriendUser("test.com.xx", "alice"));
+
+        MagePreferences.addFriendUser("test.com.xx", "alice");
+        assertEquals(1, MagePreferences.friendsList("test.com.xx").size());
+        assertEquals(0, MagePreferences.friendsList("other.com.xx").size());
+        assertEquals(0, MagePreferences.ignoreList("test.com.xx").size());
+
+        MagePreferences.setFriendsUsers("test.com.xx", Arrays.asList("alice", "bob", "Mr. Clean"));
+        Set<String> friends = MagePreferences.friendsList("test.com.xx");
+        assertEquals(3, friends.size());
+        assertTrue(friends.contains("alice"));
+        assertTrue(friends.contains("bob"));
+        assertTrue(friends.contains("Mr. Clean"));
+
+        MagePreferences.setFriendsUsers("test.com.xx", Collections.singletonList("bob"));
+        friends = MagePreferences.friendsList("test.com.xx");
+        assertEquals(1, friends.size());
+        assertTrue(friends.contains("bob"));
+        assertFalse(friends.contains("alice"));
+
+        MagePreferences.setIgnoredUsers("test.com.xx", Arrays.asList("troll1", "troll2"));
+        assertEquals(2, MagePreferences.ignoreList("test.com.xx").size());
+        assertEquals(1, MagePreferences.friendsList("test.com.xx").size());
     }
 
     @Test

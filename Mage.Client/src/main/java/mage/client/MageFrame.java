@@ -110,6 +110,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
     private final ConnectDialog connectDialog;
     private final ErrorDialog errorDialog;
+    private final UserListsDialog userListsDialog;
     private static CallbackClient callbackClient;
     private static Preferences PREFS = null;
     private final JPanel fakeTopPanel;
@@ -129,6 +130,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
     private JToggleButton switchPanelsButton = null; // from main menu
     private static String SWITCH_PANELS_BUTTON_NAME = "Switch panels";
+    private JButton myFriendsButton = null; // from main menu
 
     private static final Map<UUID, ChatPanelBasic> CHATS = new HashMap<>();
     private static final Map<UUID, GamePanel> GAMES = new HashMap<>();
@@ -300,6 +302,8 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         errorDialog = new ErrorDialog();
         errorDialog.setLocation(100, 100);
         desktopPane.add(errorDialog, errorDialog.isModal() ? JLayeredPane.MODAL_LAYER : JLayeredPane.PALETTE_LAYER);
+        userListsDialog = new UserListsDialog();
+        desktopPane.add(userListsDialog, userListsDialog.isModal() ? JLayeredPane.MODAL_LAYER : JLayeredPane.PALETTE_LAYER);
 
         try {
             this.whatsNewDialog = new WhatsNewDialog();
@@ -365,6 +369,11 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
         mageToolbar.add(createSwitchPanelsButton(), 0);
         mageToolbar.add(new javax.swing.JToolBar.Separator(), 1);
+        int afterConnectIndex = mageToolbar.getComponentIndex(jSeparator1);
+        if (afterConnectIndex >= 0) {
+            mageToolbar.add(createMyFriendsButton(), afterConnectIndex + 1);
+            mageToolbar.add(new javax.swing.JToolBar.Separator(), afterConnectIndex + 2);
+        }
 
         if (Plugins.instance.isCounterPluginLoaded()) {
             int i = Plugins.instance.getGamesPlayed();
@@ -1324,8 +1333,50 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         }
     }
 
+    private JButton createMyFriendsButton() {
+        this.myFriendsButton = new JButton("My Friends");
+        this.myFriendsButton.setIcon(new javax.swing.ImageIcon(getClass().getResource("/buttons/list_panel.png")));
+        this.myFriendsButton.setToolTipText("View and edit your friends and ignore lists.");
+        this.myFriendsButton.setFocusable(false);
+        this.myFriendsButton.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+        this.myFriendsButton.addActionListener(evt -> showUserListsDialog());
+        return this.myFriendsButton;
+    }
+
+    public void showUserListsDialog() {
+        showUserListsDialog(-1);
+    }
+
+    public void showUserListsDialog(int tabIndex) {
+        if (!SessionHandler.isConnected() || SessionHandler.getSession() == null) {
+            JOptionPane.showMessageDialog(
+                    desktopPane,
+                    "You can manage your friends and ignore lists only when connected to server.",
+                    "Information",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+        String serverAddress = SessionHandler.getSession().getServerHost();
+        this.userListsDialog.showDialog(serverAddress, getOnlinePlayers(), tabIndex);
+    }
+
+    public Set<String> getOnlinePlayers() {
+        if (this.tablesPane != null && SessionHandler.isConnected()) {
+            return this.tablesPane.getOnlinePlayers();
+        }
+        return Collections.emptySet();
+    }
+
+    public void onOnlinePlayersUpdated(Set<String> onlinePlayers) {
+        if (this.userListsDialog != null && this.userListsDialog.isVisible()) {
+            this.userListsDialog.updateOnlineUsers(onlinePlayers);
+        }
+    }
+
     public void hideServerLobby() {
         this.tablesPane.hideTables();
+        onOnlinePlayersUpdated(Collections.emptySet());
         updateSwitchPanelsButton();
     }
 
@@ -1962,6 +2013,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
         this.connectDialog.changeGUISize();
         this.errorDialog.changeGUISize();
+        this.userListsDialog.changeGUISize();
 
         menuDownloadSymbols.setFont(font);
         menuDownloadImages.setFont(font);

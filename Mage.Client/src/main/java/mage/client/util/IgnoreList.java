@@ -6,9 +6,11 @@ import mage.client.preference.MagePreferences;
 import mage.view.ChatMessage;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.prefs.BackingStoreException;
 
 public final class IgnoreList {
 
@@ -29,6 +31,11 @@ public final class IgnoreList {
 
     public static Set<String> getIgnoredUsers(String serverAddress) {
         return MagePreferences.ignoreList(serverAddress);
+    }
+
+    public static void setIgnoredUsers(String serverAddress, Collection<String> users) throws BackingStoreException {
+        MagePreferences.setIgnoredUsers(serverAddress, users);
+        updateServerLobbyTables();
     }
 
     public static String getIgnoreListInfo(String serverAddress) {

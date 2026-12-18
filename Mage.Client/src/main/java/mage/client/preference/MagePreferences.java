@@ -4,7 +4,9 @@ import com.google.common.collect.Sets;
 import mage.client.MageFrame;
 import mage.client.util.ClientDefaultSettings;
 
+import java.util.Collection;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
@@ -19,6 +21,7 @@ public final class MagePreferences {
     private static final String KEY_EMAIL = "email";
     private static final String KEY_AUTO_CONNECT = "autoConnect";
     private static final String NODE_KEY_IGNORE_LIST = "ignoreListString";
+    private static final String NODE_KEY_FRIENDS_LIST = "friendsListString";
     private static final String NODE_KEY_RESTORE_SESSIONS_LIST = "restoreSessionsListString";
 
     private static String lastServerAddress = "";
@@ -116,34 +119,99 @@ public final class MagePreferences {
     }
 
     public static void addIgnoredUser(String serverAddress, String username) {
-        ignoreListNode(serverAddress).putBoolean(username, true);
+        addUserToList(NODE_KEY_IGNORE_LIST, serverAddress, username);
     }
 
     public static boolean removeIgnoredUser(String serverAddress, String username) {
-        Preferences ignoreList = ignoreListNode(serverAddress);
-        boolean exists = ignoreList.getBoolean(username, false);
+        return removeUserFromList(NODE_KEY_IGNORE_LIST, serverAddress, username);
+    }
+
+    public static Set<String> ignoreList(String serverAddress) {
+        return getUserList(NODE_KEY_IGNORE_LIST, serverAddress);
+    }
+
+    public static void setIgnoredUsers(String serverAddress, Collection<String> usernames) throws BackingStoreException {
+        setUserList(NODE_KEY_IGNORE_LIST, serverAddress, usernames);
+    }
+
+    public static void clearIgnoreList(String serverAddress) throws BackingStoreException {
+        clearUserList(NODE_KEY_IGNORE_LIST, serverAddress);
+    }
+
+    public static void addFriendUser(String serverAddress, String username) {
+        addUserToList(NODE_KEY_FRIENDS_LIST, serverAddress, username);
+    }
+
+    public static boolean removeFriendUser(String serverAddress, String username) {
+        return removeUserFromList(NODE_KEY_FRIENDS_LIST, serverAddress, username);
+    }
+
+    public static Set<String> friendsList(String serverAddress) {
+        return getUserList(NODE_KEY_FRIENDS_LIST, serverAddress);
+    }
+
+    public static void setFriendsUsers(String serverAddress, Collection<String> usernames) throws BackingStoreException {
+        setUserList(NODE_KEY_FRIENDS_LIST, serverAddress, usernames);
+    }
+
+    public static void clearFriendsList(String serverAddress) throws BackingStoreException {
+        clearUserList(NODE_KEY_FRIENDS_LIST, serverAddress);
+    }
+
+    private static void addUserToList(String nodeKey, String serverAddress, String username) {
+        userListNode(nodeKey, serverAddress).putBoolean(username, true);
+    }
+
+    private static boolean removeUserFromList(String nodeKey, String serverAddress, String username) {
+        Preferences userList = userListNode(nodeKey, serverAddress);
+        boolean exists = userList.getBoolean(username, false);
         if (exists) {
-            ignoreList.remove(username);
+            userList.remove(username);
         }
 
         return exists;
     }
 
-    public static Set<String> ignoreList(String serverAddress) {
+    private static Set<String> getUserList(String nodeKey, String serverAddress) {
         try {
-            return Sets.newHashSet(ignoreListNode(serverAddress).keys());
+            return Sets.newHashSet(userListNode(nodeKey, serverAddress).keys());
         } catch (BackingStoreException e) {
             e.printStackTrace();
         }
         return Sets.newHashSet();
     }
 
-    public static void clearIgnoreList(String serverAddress) throws BackingStoreException {
-        ignoreListNode(serverAddress).clear();
+    private static void setUserList(String nodeKey, String serverAddress, Collection<String> usernames) throws BackingStoreException {
+        Preferences userList = userListNode(nodeKey, serverAddress);
+        Set<String> newUsers = new LinkedHashSet<>();
+        if (usernames != null) {
+            for (String username : usernames) {
+                if (username != null && !username.isEmpty()) {
+                    newUsers.add(username);
+                }
+            }
+        }
+
+        Set<String> existingUsers = Sets.newHashSet(userList.keys());
+        for (String existing : existingUsers) {
+            if (!newUsers.contains(existing)) {
+                userList.remove(existing);
+            }
+        }
+        for (String username : newUsers) {
+            if (!existingUsers.contains(username)) {
+                userList.putBoolean(username, true);
+            }
+        }
+        userList.flush();
     }
 
-    private static Preferences ignoreListNode(String serverAddress) {
-        return prefs().node(NODE_KEY_IGNORE_LIST).node(serverAddress);
+    private static void clearUserList(String nodeKey, String serverAddress) throws BackingStoreException {
+        userListNode(nodeKey, serverAddress).clear();
+    }
+
+    private static Preferences userListNode(String nodeKey, String serverAddress) {
+        return prefs().node(nodeKey).node(serverAddress);
     }
 
     private static Preferences restoreSessionsListNode(String serverAddress) {

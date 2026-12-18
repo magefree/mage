@@ -841,6 +841,10 @@ public class TablesPanel extends javax.swing.JPanel {
         return chatPanelMain.getUserChatPanel();
     }
 
+    public Set<String> getOnlinePlayers() {
+        return chatPanelMain != null ? chatPanelMain.getOnlinePlayers() : Collections.emptySet();
+    }
+
     public void setTableFilter() {
         // state
         java.util.List<RowFilter<Object, Object>> stateFilterList = new ArrayList<>();
