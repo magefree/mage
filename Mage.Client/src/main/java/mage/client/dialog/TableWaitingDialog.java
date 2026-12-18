@@ -10,6 +10,7 @@ import mage.client.util.SettingsManager;
 import mage.client.util.audio.AudioManager;
 import mage.client.util.gui.GuiDisplayUtil;
 import mage.client.util.gui.TableUtil;
+import mage.client.util.gui.UserListUiHelper;
 import mage.client.util.gui.countryBox.CountryUtil;
 import mage.components.table.MageTable;
 import mage.components.table.TableInfo;
@@ -46,6 +47,7 @@ import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_ORDER;
 import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_WIDTH;
@@ -114,7 +116,7 @@ public class TableWaitingDialog extends MageDialog {
      */
     public TableWaitingDialog() {
 
-        tableWaitModel = new TableWaitModel();
+        tableWaitModel = new TableWaitModel(this::getSeatRelation);
 
         initComponents();
 
@@ -125,9 +127,17 @@ public class TableWaitingDialog extends MageDialog {
 
         jTableSeats.createDefaultColumnsFromModel();
         jTableSeats.setFillsViewportHeight(true);
+        UserListUiHelper.RowRelationProvider seatRelationProvider = (table, modelRow) ->
+                getSeatRelation(tableWaitModel.getSeat(modelRow));
         // Install per-column renderers before column reordering so they survive Nimbus UI updates
-        jTableSeats.getColumnModel().getColumn(COLUMN_SEAT).setCellRenderer(new SeatNumberCellRenderer());
-        jTableSeats.getColumnModel().getColumn(COLUMN_LOC).setCellRenderer(new SeatCountryCellRenderer());
+        jTableSeats.getColumnModel().getColumn(COLUMN_SEAT).setCellRenderer(
+                UserListUiHelper.createHighlightRenderer(new SeatNumberCellRenderer(), seatRelationProvider, false));
+        jTableSeats.getColumnModel().getColumn(COLUMN_LOC).setCellRenderer(
+                UserListUiHelper.createHighlightRenderer(new SeatCountryCellRenderer(), seatRelationProvider, false));
+        jTableSeats.setDefaultRenderer(String.class, UserListUiHelper.createHighlightRenderer(
+                jTableSeats.getDefaultRenderer(String.class), seatRelationProvider, false));
+        jTableSeats.setDefaultRenderer(Integer.class, UserListUiHelper.createHighlightRenderer(
+                jTableSeats.getDefaultRenderer(Integer.class), seatRelationProvider, false));
         TableUtil.setColumnWidthAndOrder(
                 jTableSeats,
                 scaleColumnWidths(DEFAULT_COLUMNS_WIDTH),
@@ -182,6 +192,25 @@ public class TableWaitingDialog extends MageDialog {
     public void changeGUISize() {
         super.changeGUISize();
         setGUISize();
+    }
+
+    @Override
+    public void onUserListsChanged() {
+        if (!closed) {
+            jTableSeats.repaint();
+        }
+    }
+
+    String getActiveServerAddress() {
+        return UserListUiHelper.getCurrentServerAddress();
+    }
+
+    String getActiveUserName() {
+        return UserListUiHelper.getCurrentUserName();
+    }
+
+    private UserListUiHelper.UserRelation getSeatRelation(SeatView seat) {
+        return UserListUiHelper.getSeatRelation(seat, getActiveServerAddress(), getActiveUserName());
     }
 
     private void setGUISize() {
@@ -738,9 +767,29 @@ public class TableWaitingDialog extends MageDialog {
 class TableWaitModel extends AbstractTableModel implements TableModelWithTooltip {
 
     private final String[] columnNames = new String[]{"Seat", "Loc", "Player Name", "Rating", "Player Type", "History"};
+    private final Function<SeatView, UserListUiHelper.UserRelation> seatRelationResolver;
     private SeatView[] seats = new SeatView[0];
     private boolean limited;
     private boolean loadedOnce = false;
+
+    TableWaitModel() {
+        this(seat -> UserListUiHelper.getSeatRelation(
+                seat,
+                UserListUiHelper.getCurrentServerAddress(),
+                UserListUiHelper.getCurrentUserName()
+        ));
+    }
+
+    TableWaitModel(Function<SeatView, UserListUiHelper.UserRelation> seatRelationResolver) {
+        this.seatRelationResolver = seatRelationResolver;
+    }
+
+    public SeatView getSeat(int rowIndex) {
+        if (rowIndex < 0 || rowIndex >= seats.length) {
+            return null;
+        }
+        return seats[rowIndex];
+    }
 
     public boolean loadData(TableView table) {
         SeatView[] newSeats = table.getSeats().toArray(new SeatView[0]);
@@ -829,6 +878,7 @@ class TableWaitModel extends AbstractTableModel implements TableModelWithTooltip
         if (seat.getPlayerId() == null) {
             return null;
         }
+        UserListUiHelper.UserRelation relation = seatRelationResolver.apply(seat);
         switch (columnIndex) {
             case TableWaitingDialog.COLUMN_SEAT:
                 return "Seat " + (rowIndex + 1);
@@ -837,9 +887,10 @@ class TableWaitModel extends AbstractTableModel implements TableModelWithTooltip
                 if (flagCode == null || flagCode.isEmpty()) {
                     flagCode = "world";
                 }
-                return CountryUtil.getCountryName(flagCode);
+                String countryName = CountryUtil.getCountryName(flagCode);
+                return UserListUiHelper.formatUserTooltip(countryName == null ? "Unknown" : countryName, relation);
             case TableWaitingDialog.COLUMN_PLAYER_NAME:
-                return seat.getPlayerName();
+                return UserListUiHelper.formatUserTooltip(seat.getPlayerName(), relation);
             case TableWaitingDialog.COLUMN_RATING:
                 int rating = limited ? seat.getLimitedRating() : seat.getConstructedRating();
                 return (limited ? "Limited Rating: " : "Constructed Rating: ") + rating;

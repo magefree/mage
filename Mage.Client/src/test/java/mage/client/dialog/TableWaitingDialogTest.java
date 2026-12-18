@@ -2,9 +2,13 @@ package mage.client.dialog;
 
 import mage.cards.decks.Deck;
 import mage.cards.decks.DeckValidator;
+import mage.client.preference.MagePreferences;
 import mage.client.themes.ThemeType;
+import mage.client.util.FriendsList;
 import mage.client.util.GUISizeHelper;
+import mage.client.util.IgnoreList;
 import mage.client.util.SettingsManager;
+import mage.client.util.gui.UserListUiHelper;
 import mage.client.util.gui.countryBox.CountryUtil;
 import mage.components.table.MageTable;
 import mage.components.table.TableModelWithTooltip;
@@ -31,6 +35,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -49,6 +54,7 @@ import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_HEIGHT;
 import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_WIDTH;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -58,6 +64,9 @@ import static org.junit.Assert.assertTrue;
  */
 public class TableWaitingDialogTest {
 
+    private static final String TEST_SERVER = "test.tablewaiting.xx";
+    private static final String CURRENT_USER = "SelfPlayer";
+
     private String savedDialogFontSize;
     private String savedChatFontSize;
     private ThemeType savedTheme;
@@ -65,7 +74,7 @@ public class TableWaitingDialogTest {
     private int savedScreenHeight;
 
     @Before
-    public void setUp() {
+    public void setUp() throws Exception {
         savedDialogFontSize = PreferencesDialog.getCachedValue(KEY_GUI_DIALOG_FONT_SIZE, "14");
         savedChatFontSize = PreferencesDialog.getCachedValue(KEY_GUI_CHAT_FONT_SIZE, "14");
         savedTheme = PreferencesDialog.getCurrentTheme();
@@ -73,13 +82,17 @@ public class TableWaitingDialogTest {
         savedScreenHeight = SettingsManager.instance.getScreenHeight();
 
         SettingsManager.instance.setScreenWidthAndHeight(1400, 900);
+        MagePreferences.clearFriendsList(TEST_SERVER);
+        MagePreferences.clearIgnoreList(TEST_SERVER);
         clearWaitingDialogPrefs();
         applyFontScale(14, 14);
     }
 
     @After
-    public void tearDown() {
+    public void tearDown() throws Exception {
         clearWaitingDialogPrefs();
+        MagePreferences.clearFriendsList(TEST_SERVER);
+        MagePreferences.clearIgnoreList(TEST_SERVER);
         PreferencesDialog.saveValue(KEY_GUI_DIALOG_FONT_SIZE, savedDialogFontSize);
         PreferencesDialog.saveValue(KEY_GUI_CHAT_FONT_SIZE, savedChatFontSize);
         if (savedTheme != null) {
@@ -363,6 +376,258 @@ public class TableWaitingDialogTest {
             dialog.update(threeOfFour);
             assertEquals("Waiting for players (4/4) - Commander - Free For All / Commander Free For All", dialog.getTitle());
         });
+    }
+
+    @Test
+    public void test_SeatHighlightingFriendsIgnoredPrecedenceSelfAiAndEmpty() throws Exception {
+        FriendsList.setFriends(TEST_SERVER, Arrays.asList(CURRENT_USER, "FriendUser", "DualUser"));
+        IgnoreList.setIgnoredUsers(TEST_SERVER, Arrays.asList("IgnoredUser", "DualUser"));
+
+        TableView mixedPod = makeCustomSeatTable(Arrays.asList(
+                seatSpec(CURRENT_USER, "ru", PlayerType.HUMAN),     // 0: self (in Friends) -> neutral
+                seatSpec("FriendUser", "de", PlayerType.HUMAN),     // 1: friend -> green
+                seatSpec("NeutralUser", "us", PlayerType.HUMAN),    // 2: neutral -> none
+                seatSpec("IgnoredUser", "gb", PlayerType.HUMAN),    // 3: ignored -> red
+                seatSpec("DualUser", "jp", PlayerType.HUMAN),       // 4: both -> red (Ignore wins)
+                seatSpec("FriendUser", "de", PlayerType.COMPUTER_MAD),  // 5: AI named like friend -> none
+                seatSpec("IgnoredUser", "gb", PlayerType.COMPUTER_MAD)  // 6: AI named like ignored -> none
+        ), 8, TableState.WAITING);                                  // 7: empty seat -> none
+
+        SwingUtilities.invokeAndWait(() -> {
+            applyTheme(ThemeType.DEFAULT);
+            TableWaitingDialog dialog = createDialogForSession(TEST_SERVER, CURRENT_USER);
+            dialog.update(mixedPod);
+            dialog.getSeatsTable().clearSelection();
+
+            assertRowHighlight(dialog.getSeatsTable(), 0, null);
+            assertRowHighlight(dialog.getSeatsTable(), 1, UserListUiHelper.LIGHT_FRIEND_BG);
+            assertRowHighlight(dialog.getSeatsTable(), 2, null);
+            assertRowHighlight(dialog.getSeatsTable(), 3, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertRowHighlight(dialog.getSeatsTable(), 4, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertRowHighlight(dialog.getSeatsTable(), 5, null);
+            assertRowHighlight(dialog.getSeatsTable(), 6, null);
+            assertRowHighlight(dialog.getSeatsTable(), 7, null);
+
+            // Switch to Carbon Fiber + Nimbus updateComponentTreeUI: dark highlight colors and flags survive
+            applyTheme(ThemeType.CARBON_FIBER);
+            SwingUtilities.updateComponentTreeUI(dialog);
+            dialog.changeGUISize();
+            dialog.getSeatsTable().clearSelection();
+
+            assertRowHighlight(dialog.getSeatsTable(), 0, null);
+            assertRowHighlight(dialog.getSeatsTable(), 1, UserListUiHelper.DARK_FRIEND_BG);
+            assertRowHighlight(dialog.getSeatsTable(), 2, null);
+            assertRowHighlight(dialog.getSeatsTable(), 3, UserListUiHelper.DARK_IGNORED_BG);
+            assertRowHighlight(dialog.getSeatsTable(), 4, UserListUiHelper.DARK_IGNORED_BG);
+            assertRowHighlight(dialog.getSeatsTable(), 5, null);
+            assertRowHighlight(dialog.getSeatsTable(), 6, null);
+            assertRowHighlight(dialog.getSeatsTable(), 7, null);
+
+            // Flag icons still present for occupied highlighted rows, absent for empty seat
+            JTable table = dialog.getSeatsTable();
+            int locCol = table.convertColumnIndexToView(TableWaitingDialog.COLUMN_LOC);
+            assertNotNull(((JLabel) table.prepareRenderer(table.getCellRenderer(1, locCol), 1, locCol)).getIcon());
+            assertNotNull(((JLabel) table.prepareRenderer(table.getCellRenderer(3, locCol), 3, locCol)).getIcon());
+            assertNull(((JLabel) table.prepareRenderer(table.getCellRenderer(7, locCol), 7, locCol)).getIcon());
+
+            dialog.doClose();
+        });
+    }
+
+    @Test
+    public void test_SeatTooltipsShowFriendAndIgnoredStatus() throws Exception {
+        FriendsList.setFriends(TEST_SERVER, Arrays.asList(CURRENT_USER, "FriendUser", "DualUser"));
+        IgnoreList.setIgnoredUsers(TEST_SERVER, Arrays.asList("IgnoredUser", "DualUser"));
+
+        TableView mixedPod = makeCustomSeatTable(Arrays.asList(
+                seatSpec(CURRENT_USER, "ru", PlayerType.HUMAN),
+                seatSpec("FriendUser", "de", PlayerType.HUMAN),
+                seatSpec("NeutralUser", "us", PlayerType.HUMAN),
+                seatSpec("IgnoredUser", "gb", PlayerType.HUMAN),
+                seatSpec("DualUser", "jp", PlayerType.HUMAN),
+                seatSpec("FriendUser", "de", PlayerType.COMPUTER_MAD)
+        ), 7, TableState.WAITING);
+
+        SwingUtilities.invokeAndWait(() -> {
+            TableWaitingDialog dialog = createDialogForSession(TEST_SERVER, CURRENT_USER);
+            dialog.update(mixedPod);
+            TableModelWithTooltip model = (TableModelWithTooltip) dialog.getSeatsTable().getModel();
+
+            // Self is never labeled as Friend even if present in Friends list
+            assertEquals(CURRENT_USER, model.getTooltipAt(0, TableWaitingDialog.COLUMN_PLAYER_NAME));
+            assertEquals("FriendUser (Friend)", model.getTooltipAt(1, TableWaitingDialog.COLUMN_PLAYER_NAME));
+            assertEquals("Germany (Friend)", model.getTooltipAt(1, TableWaitingDialog.COLUMN_LOC));
+            assertEquals("NeutralUser", model.getTooltipAt(2, TableWaitingDialog.COLUMN_PLAYER_NAME));
+            assertEquals("United States of America", model.getTooltipAt(2, TableWaitingDialog.COLUMN_LOC));
+            assertEquals("IgnoredUser (Ignored)", model.getTooltipAt(3, TableWaitingDialog.COLUMN_PLAYER_NAME));
+            assertTrue(model.getTooltipAt(3, TableWaitingDialog.COLUMN_LOC).endsWith(" (Ignored)"));
+            assertEquals("DualUser (Ignored)", model.getTooltipAt(4, TableWaitingDialog.COLUMN_PLAYER_NAME));
+            assertEquals("FriendUser", model.getTooltipAt(5, TableWaitingDialog.COLUMN_PLAYER_NAME));
+            assertNull(model.getTooltipAt(6, TableWaitingDialog.COLUMN_PLAYER_NAME));
+
+            dialog.doClose();
+        });
+    }
+
+    @Test
+    public void test_UserListsLiveChangeUpdatesSeatHighlight() throws Exception {
+        TableView tableView = makeCustomSeatTable(Arrays.asList(
+                seatSpec(CURRENT_USER, "ru", PlayerType.HUMAN),
+                seatSpec("DynamicUser", "us", PlayerType.HUMAN)
+        ), 2, TableState.READY_TO_START);
+
+        SwingUtilities.invokeAndWait(() -> {
+            applyTheme(ThemeType.DEFAULT);
+            TableWaitingDialog dialog = createDialogForSession(TEST_SERVER, CURRENT_USER);
+            dialog.update(tableView);
+            dialog.getSeatsTable().clearSelection();
+            TableModelWithTooltip model = (TableModelWithTooltip) dialog.getSeatsTable().getModel();
+
+            // Initially neutral
+            assertRowHighlight(dialog.getSeatsTable(), 1, null);
+            assertEquals("DynamicUser", model.getTooltipAt(1, TableWaitingDialog.COLUMN_PLAYER_NAME));
+
+            // Add to Friends -> immediately highlights green
+            FriendsList.addFriend(TEST_SERVER, "DynamicUser");
+            dialog.onUserListsChanged();
+            assertRowHighlight(dialog.getSeatsTable(), 1, UserListUiHelper.LIGHT_FRIEND_BG);
+            assertEquals("DynamicUser (Friend)", model.getTooltipAt(1, TableWaitingDialog.COLUMN_PLAYER_NAME));
+
+            // Add to Ignore as well -> Ignore overrides Friend -> red
+            IgnoreList.ignore(TEST_SERVER, "DynamicUser");
+            dialog.onUserListsChanged();
+            assertRowHighlight(dialog.getSeatsTable(), 1, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertEquals("DynamicUser (Ignored)", model.getTooltipAt(1, TableWaitingDialog.COLUMN_PLAYER_NAME));
+
+            // Remove from both -> returns to neutral
+            IgnoreList.unignore(TEST_SERVER, "DynamicUser");
+            FriendsList.removeFriend(TEST_SERVER, "DynamicUser");
+            dialog.onUserListsChanged();
+            assertRowHighlight(dialog.getSeatsTable(), 1, null);
+            assertEquals("DynamicUser", model.getTooltipAt(1, TableWaitingDialog.COLUMN_PLAYER_NAME));
+
+            dialog.doClose();
+        });
+    }
+
+    private static TableWaitingDialog createDialogForSession(String serverAddress, String userName) {
+        return new TableWaitingDialog() {
+            @Override
+            String getActiveServerAddress() {
+                return serverAddress;
+            }
+
+            @Override
+            String getActiveUserName() {
+                return userName;
+            }
+        };
+    }
+
+    private static void applyTheme(ThemeType theme) {
+        try {
+            PreferencesDialog.setCurrentTheme(theme);
+            UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
+            UIManager.put("nimbusBlueGrey", theme.getNimbusBlueGrey());
+            UIManager.put("control", theme.getControl());
+            UIManager.put("nimbusLightBackground", theme.getNimbusLightBackground());
+            UIManager.put("info", theme.getInfo());
+            UIManager.put("nimbusBase", theme.getNimbusBase());
+            UIManager.put("text", theme.getTextColor());
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static void assertRowHighlight(JTable table, int row, Color expectedHighlightBg) {
+        for (int col = 0; col < table.getColumnCount(); col++) {
+            Component comp = table.prepareRenderer(table.getCellRenderer(row, col), row, col);
+            if (expectedHighlightBg != null) {
+                assertEquals("Row " + row + " col " + col + " highlight bg",
+                        expectedHighlightBg, comp.getBackground());
+            } else {
+                assertNotEquals("Row " + row + " col " + col + " must not be light-friend highlighted",
+                        UserListUiHelper.LIGHT_FRIEND_BG, comp.getBackground());
+                assertNotEquals("Row " + row + " col " + col + " must not be light-ignored highlighted",
+                        UserListUiHelper.LIGHT_IGNORED_BG, comp.getBackground());
+                assertNotEquals("Row " + row + " col " + col + " must not be dark-friend highlighted",
+                        UserListUiHelper.DARK_FRIEND_BG, comp.getBackground());
+                assertNotEquals("Row " + row + " col " + col + " must not be dark-ignored highlighted",
+                        UserListUiHelper.DARK_IGNORED_BG, comp.getBackground());
+            }
+        }
+    }
+
+    private static final class SeatSpec {
+        final String name;
+        final String flag;
+        final PlayerType playerType;
+
+        SeatSpec(String name, String flag, PlayerType playerType) {
+            this.name = name;
+            this.flag = flag;
+            this.playerType = playerType;
+        }
+    }
+
+    private static SeatSpec seatSpec(String name, String flag, PlayerType playerType) {
+        return new SeatSpec(name, flag, playerType);
+    }
+
+    private static TableView makeCustomSeatTable(List<SeatSpec> occupied, int numSeats, TableState state) {
+        MatchOptions opts = new MatchOptions("Highlight Test Table", "Commander Free For All", numSeats > 2);
+        opts.setDeckType("Commander - Free For All");
+        opts.setSkillLevel(SkillLevel.CASUAL);
+        opts.setSpectatorsAllowed(true);
+        MatchImpl match = new MatchImpl(opts) {
+            @Override
+            public void startGame() {
+            }
+        };
+        List<PlayerType> types = new ArrayList<>();
+        for (int i = 0; i < numSeats; i++) {
+            types.add(i < occupied.size() ? occupied.get(i).playerType : PlayerType.HUMAN);
+        }
+        DeckValidator validator = new DeckValidator("Commander - Free For All", "Commander - Free For All") {
+            @Override
+            public boolean validate(Deck deck) {
+                return true;
+            }
+
+            @Override
+            public int getDeckMinSize() {
+                return 60;
+            }
+
+            @Override
+            public int getSideboardMinSize() {
+                return 0;
+            }
+        };
+        String host = occupied.isEmpty() ? CURRENT_USER : occupied.get(0).name;
+        Table table = new Table(UUID.randomUUID(), "Commander Free For All", "Highlight Test Table", host,
+                validator, types, null, match, Collections.emptySet(), false);
+        for (int i = 0; i < occupied.size(); i++) {
+            SeatSpec spec = occupied.get(i);
+            StubPlayer player = new StubPlayer(spec.name, RangeOfInfluence.ALL);
+            UserData ud = UserData.getDefaultUserDataView();
+            ud.setFlagName(spec.flag);
+            ud.setConstructedRating(1600 + i * 15);
+            ud.setLimitedRating(1550 + i * 15);
+            ud.setMatchHistory("42 (Q: 1, I: 0, T: 0)");
+            ud.setMatchQuitRatio(2);
+            ud.setTourneyHistory("8 (D: 0, C: 0, R: 0)");
+            ud.setTourneyQuitRatio(0);
+            player.setUserData(ud);
+            try {
+                table.joinTable(player, table.getSeats()[i]);
+            } catch (GameException e) {
+                throw new IllegalStateException(e);
+            }
+            match.addPlayer(player, new Deck());
+        }
+        table.setState(state);
+        return new TableView(table);
     }
 
     private static int measureAutoDivider(TableView tableView) {

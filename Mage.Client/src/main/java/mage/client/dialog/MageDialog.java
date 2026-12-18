@@ -78,6 +78,10 @@ public class MageDialog extends javax.swing.JInternalFrame {
 
     }
 
+    public void onUserListsChanged() {
+
+    }
+
     public static boolean isModalDialogActivated() {
         for (JInternalFrame frame : MageFrame.getDesktop().getAllFrames()) {
             if (frame instanceof MageDialog) {

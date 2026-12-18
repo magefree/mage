@@ -140,6 +140,13 @@ public final class UserListUiHelper {
         return UserRelation.NONE;
     }
 
+    public static UserRelation getSeatRelation(SeatView seat, String serverAddress, String currentUserName) {
+        if (seat == null || seat.getPlayerId() == null || seat.getPlayerType() != PlayerType.HUMAN) {
+            return UserRelation.NONE;
+        }
+        return getRelation(serverAddress, currentUserName, seat.getPlayerName());
+    }
+
     public static TableUsersRelation getTableRelation(TableView table) {
         return getTableRelation(table, getCurrentServerAddress(), getCurrentUserName());
     }
