@@ -1,8 +1,5 @@
 package mage.cards.p;
 
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.BatchTriggeredAbility;
@@ -11,21 +8,23 @@ import mage.abilities.common.AttacksWithCreaturesTriggeredAbility;
 import mage.abilities.effects.common.CreateTokenEffect;
 import mage.abilities.effects.common.combat.CantBlockTargetEffect;
 import mage.abilities.effects.common.combat.GoadTargetEffect;
+import mage.cards.CardImpl;
+import mage.cards.CardSetInfo;
+import mage.constants.CardType;
+import mage.constants.Duration;
 import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.constants.Zone;
 import mage.filter.predicate.permanent.GoadedPredicate;
 import mage.game.Game;
-import mage.game.events.DamagedBatchForPlayersEvent;
+import mage.game.events.DamagedBatchForOnePlayerEvent;
 import mage.game.events.DamagedPlayerEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.TreasureToken;
 import mage.target.common.TargetOpponentsCreaturePermanent;
-import mage.cards.CardImpl;
-import mage.cards.CardSetInfo;
-import mage.constants.CardType;
-import mage.constants.Duration;
+
+import java.util.UUID;
 
 /**
  * @author muz
@@ -66,7 +65,7 @@ class PuppetMasterStringPullerTriggeredAbility extends TriggeredAbilityImpl impl
 
     PuppetMasterStringPullerTriggeredAbility() {
         super(Zone.BATTLEFIELD, new CreateTokenEffect(new TreasureToken()));
-        setTriggerPhrase("Whenever one or more goaded creatures deal combat damage to one or more of your opponents, ");
+        setTriggerPhrase("Whenever one or more goaded creatures deal combat damage to one of your opponents, ");
     }
 
     private PuppetMasterStringPullerTriggeredAbility(final PuppetMasterStringPullerTriggeredAbility ability) {
@@ -75,7 +74,7 @@ class PuppetMasterStringPullerTriggeredAbility extends TriggeredAbilityImpl impl
 
     @Override
     public boolean checkEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.DAMAGED_BATCH_FOR_PLAYERS;
+        return event.getType() == GameEvent.EventType.DAMAGED_BATCH_FOR_ONE_PLAYER;
     }
 
     @Override
@@ -84,17 +83,12 @@ class PuppetMasterStringPullerTriggeredAbility extends TriggeredAbilityImpl impl
             return false;
         }
         Permanent permanent = game.getPermanentOrLKIBattlefield(event.getSourceId());
-        return permanent != null && GoadedPredicate.instance.apply(permanent, game);
+        return permanent != null && permanent.isCreature(game) && GoadedPredicate.instance.apply(permanent, game);
     }
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        Set<UUID> opponents = new HashSet<>();
-        getFilteredEvents((DamagedBatchForPlayersEvent) event, game)
-                .stream()
-                .map(GameEvent::getTargetId)
-                .forEach(opponents::add);
-        return !opponents.isEmpty();
+        return !getFilteredEvents((DamagedBatchForOnePlayerEvent) event, game).isEmpty();
     }
 
     @Override
