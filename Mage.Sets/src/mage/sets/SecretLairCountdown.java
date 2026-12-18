@@ -50,6 +50,8 @@ public class SecretLairCountdown extends ExpansionSet {
         cards.add(new SetCardInfo("Demonic Consultation", 31, Rarity.RARE, mage.cards.d.DemonicConsultation.class, FULL_ART_USE_VARIOUS));
         cards.add(new SetCardInfo("Devastation", 100, Rarity.RARE, mage.cards.d.Devastation.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Devastation", 69, Rarity.RARE, mage.cards.d.Devastation.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Doctor Strange, Master of Magic", 63, Rarity.RARE, mage.cards.d.DoctorStrangeMasterOfMagic.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Doctor Strange, Master of Magic", 94, Rarity.RARE, mage.cards.d.DoctorStrangeMasterOfMagic.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Dragonlord Ojutai", 2015, Rarity.MYTHIC, mage.cards.d.DragonlordOjutai.class));
         cards.add(new SetCardInfo("Eerie Ultimatum", 5, Rarity.RARE, mage.cards.e.EerieUltimatum.class, FULL_ART_USE_VARIOUS));
         cards.add(new SetCardInfo("Eerie Ultimatum", 32, Rarity.RARE, mage.cards.e.EerieUltimatum.class, FULL_ART_USE_VARIOUS));
