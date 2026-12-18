@@ -178,6 +178,7 @@ public class PreferencesDialog extends javax.swing.JDialog {
     public static final String KEY_TABLE_WAITING_HEIGHT = "tableWaitingPanelHeight";
     public static final String KEY_TABLE_WAITING_COLUMNS_WIDTH = "tableWaitingPanelColumnWidth";
     public static final String KEY_TABLE_WAITING_COLUMNS_ORDER = "tableWaitingPanelColumnSort";
+    public static final String KEY_TABLE_WAITING_DIVIDER_LOCATION = "tableWaitingPanelDividerLocation";
 
     public static final String KEY_GAMEPANEL_DIVIDER_LOCATIONS_GAME_AND_BIG_CARD = "gamepanelDividerLocationsGameAndBigCard";
     public static final String KEY_GAMEPANEL_DIVIDER_LOCATIONS_BATTLEFIELD_AND_CHATS = "gamepanelDividerLocationsBattlefieldAndChats";
