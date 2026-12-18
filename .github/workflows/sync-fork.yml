@@ -13,9 +13,7 @@ permissions:
 
 jobs:
   sync:
-
     runs-on: ubuntu-latest
-
     steps:
       # https://github.com/tgymnich/fork-sync/pull/188
       - uses: CloudNStoyan/fork-sync@99f43f1a61796928ce4c26d2b6c238f61ec2167f
