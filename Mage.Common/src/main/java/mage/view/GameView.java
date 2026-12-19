@@ -358,6 +358,84 @@ public class GameView implements Serializable {
 
     public void setCanPlayObjects(PlayableObjectsList canPlayObjects) {
         this.canPlayObjects = canPlayObjects;
+        applyRealCosts();
+    }
+
+    /**
+     * GUI only: cards show the cost to pay to play them from their current zone instead the
+     * printed cost, see PlayableObjectsList (example: flashback cost in graveyard)
+     */
+    private void applyRealCosts() {
+        if (this.canPlayObjects == null) {
+            return;
+        }
+        applyRealCosts(this.myHand);
+        for (ExileView exileView : this.exiles) {
+            applyRealCosts(exileView);
+        }
+        for (PlayerView playerView : this.players) {
+            applyRealCosts(playerView.getGraveyard());
+            applyRealCosts(playerView.getExile());
+            for (CommandObjectView commandObject : playerView.getCommandObjectList()) {
+                if (commandObject instanceof CommanderView) {
+                    applyRealCost((CommanderView) commandObject);
+                }
+            }
+        }
+    }
+
+    private void applyRealCosts(CardsView cardsView) {
+        for (CardView cardView : cardsView.values()) {
+            applyRealCost(cardView);
+        }
+    }
+
+    /**
+     * GUI only: write a cost like a printed cost, with all generic mana merged into one symbol in
+     * front; every other symbol keeps its place, so hybrid, phyrexian and {X} are left untouched
+     */
+    private static String joinGenericMana(String costToPay) {
+        if (costToPay.isEmpty()) {
+            return costToPay;
+        }
+
+        int genericMana = 0;
+        StringBuilder otherSymbols = new StringBuilder();
+        for (String symbol : costToPay.split("(?<=\\})")) {
+            String value = symbol.replace("{", "").replace("}", "");
+            if (value.matches("\\d+")) {
+                genericMana += Integer.parseInt(value);
+            } else {
+                otherSymbols.append(symbol);
+            }
+        }
+
+        // a cost without generic mana must not show {0}, but a cost of nothing must
+        if (genericMana == 0 && otherSymbols.length() > 0) {
+            return otherSymbols.toString();
+        }
+        return "{" + genericMana + "}" + otherSymbols;
+    }
+
+    private void applyRealCost(CardView cardView) {
+        if (cardView.faceDown || cardView.manaCostLeftStr == null) {
+            // hidden cards must keep their hidden data
+            return;
+        }
+        // cost modification can add another generic mana, so both sides must be written like a
+        // printed cost (all generic mana merged and in front) or the compare below will lie
+        String printedCost = joinGenericMana(String.join("", cardView.manaCostLeftStr));
+        List<String> realCosts = new ArrayList<>();
+        for (String costToPay : this.canPlayObjects.getStats(cardView.getId()).getPlayableCostsToPay()) {
+            String realCost = joinGenericMana(costToPay);
+            if (!realCost.equals(printedCost)) {
+                realCosts.add(realCost);
+            }
+        }
+        // only one cost can be shown on the card, so keep the printed cost on multiple ways to cast
+        if (realCosts.size() == 1) {
+            cardView.manaCostLeftStr = realCosts;
+        }
     }
 
     public boolean isRollbackTurnsAllowed() {
