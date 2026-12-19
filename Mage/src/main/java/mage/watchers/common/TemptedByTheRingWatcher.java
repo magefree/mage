@@ -26,20 +26,9 @@ public class TemptedByTheRingWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
-        switch (event.getType()) {
-            case TEMPTED_BY_RING:
-                map.compute(event.getPlayerId(), CardUtil::setOrIncrementValue);
-                return;
-            case BEGINNING_PHASE_PRE:
-                if (game.getTurnNum() == 1) {
-                    map.clear();
-                }
+        if (event.getType() == GameEvent.EventType.TEMPTED_BY_RING) {
+            map.compute(event.getPlayerId(), CardUtil::setOrIncrementValue);
         }
-    }
-
-    @Override
-    public void reset() {
-        super.reset();
     }
 
     public static int getCount(UUID playerId, Game game) {

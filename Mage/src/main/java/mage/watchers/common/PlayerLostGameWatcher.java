@@ -22,14 +22,8 @@ public class PlayerLostGameWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
-        switch (event.getType()) {
-            case BEGINNING_PHASE_PRE:
-                if (game.getTurnNum() == 1) {
-                    players.clear();
-                }
-                return;
-            case LOST:
-                players.add(event.getPlayerId());
+        if (event.getType() == GameEvent.EventType.LOST) {
+            players.add(event.getPlayerId());
         }
     }
 

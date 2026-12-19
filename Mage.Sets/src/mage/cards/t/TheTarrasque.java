@@ -97,17 +97,11 @@ class TheTarrasqueWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
-        switch (event.getType()) {
-            case SPELL_CAST:
-                Spell spell = game.getSpell(event.getTargetId());
-                if (spell != null) {
-                    cast.add(new MageObjectReference(spell.getCard(), game, 1));
-                }
-                return;
-            case BEGINNING_PHASE_PRE:
-                if (game.getTurnNum() == 1) {
-                    cast.clear();
-                }
+        if (event.getType() == GameEvent.EventType.SPELL_CAST) {
+            Spell spell = game.getSpell(event.getTargetId());
+            if (spell != null) {
+                cast.add(new MageObjectReference(spell.getCard(), game, 1));
+            }
         }
     }
 

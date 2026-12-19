@@ -1424,7 +1424,7 @@ public abstract class GameImpl implements Game {
         //20091005 - 103.4
         mulligan.executeMulliganPhase(this, startingHandSize);
         getState().setChoosingPlayerId(null);
-        state.resetWatchers(); // watcher objects from cards are reused during match so reset all card watchers already added
+        state.resetWatchers(); // clear events from opening hand draw and mulligans
 
         //20100716 - 103.5
         for (UUID playerId : state.getPlayerList(startingPlayerId)) {

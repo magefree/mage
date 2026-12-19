@@ -26,7 +26,7 @@ public class DealtDamageThisGameWatcher extends Watcher {
     public void watch(GameEvent event, Game game) {
         switch (event.getType()) {
             case BEGINNING_PHASE_PRE:
-                // keep the stored values from getting too big, especially since it doesn't reset between games
+                // keep the stored values from getting too big
                 damagers.removeIf(mor -> !mor.zoneCounterIsCurrent(game));
                 return;
             case DAMAGED_PERMANENT:
