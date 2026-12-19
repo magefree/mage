@@ -95,7 +95,13 @@ public class ReturnToBattlefieldUnderYourControlTargetEffect extends OneShotEffe
                     }
                 }
             } else {
-                cardsToBattlefield.addAll(getTargetPointer().getTargets(game, source));
+                for (UUID targetId : getTargetPointer().getTargets(game, source)) {
+                    // 400.7e: return only from public non-battlefield zones
+                    Zone zone = game.getState().getZone(CardUtil.getMainCardId(game, targetId));
+                    if (zone != null && zone.isPublicZone() && zone != Zone.BATTLEFIELD && zone != Zone.STACK) {
+                        cardsToBattlefield.add(targetId);
+                    }
+                }
             }
             Set<Card> cards = cardsToBattlefield.getCards(game);
             if (!cards.isEmpty()) {

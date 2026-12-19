@@ -12,6 +12,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 import java.util.Set;
 import java.util.UUID;
@@ -75,7 +76,13 @@ public class ReturnToBattlefieldUnderOwnerControlTargetEffect extends OneShotEff
                 }
             }
         } else {
-            cardsToBattlefield.addAll(getTargetPointer().getTargets(game, source));
+            for (UUID targetId : getTargetPointer().getTargets(game, source)) {
+                // 400.7e: return only from public non-battlefield zones
+                Zone zone = game.getState().getZone(CardUtil.getMainCardId(game, targetId));
+                if (zone != null && zone.isPublicZone() && zone != Zone.BATTLEFIELD && zone != Zone.STACK) {
+                    cardsToBattlefield.add(targetId);
+                }
+            }
         }
         return cardsToBattlefield;
     }
