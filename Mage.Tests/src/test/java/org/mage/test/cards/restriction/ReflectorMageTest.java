@@ -68,4 +68,28 @@ public class ReflectorMageTest extends CardTestPlayerBase {
         assertHandCount(playerB, "Bronze Sable", 1);
         assertPermanentCount(playerA, "Reflector Mage", 1);
     }
+
+    // https://github.com/magefree/mage/issues/13931
+    @Test
+    public void testCopy() {
+        addCard(Zone.BATTLEFIELD, playerA, "The Jolly Balloon Man");
+        addCard(Zone.BATTLEFIELD, playerA, "Reflector Mage");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 1);
+        addCard(Zone.BATTLEFIELD, playerB, "Balduvian Bears", 1);
+        addCard(Zone.BATTLEFIELD, playerB, "Forest", 2);
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{1}, {T}: Create");
+        addTarget(playerA, "Reflector Mage");
+        addTarget(playerA, "Balduvian Bears");
+
+        checkPlayableAbility("no bears allowed", 2, PhaseStep.PRECOMBAT_MAIN, playerB, "Cast Balduvian Bears", false);
+        setStrictChooseMode(true);
+        setStopAt(2, PhaseStep.END_TURN);
+        execute();
+
+        assertPermanentCount(playerB, "Balduvian Bears", 0);
+        assertHandCount(playerB, "Balduvian Bears", 1);
+        assertPermanentCount(playerA, "The Jolly Balloon Man", 1);
+        assertPermanentCount(playerA, "Reflector Mage", 1);
+    }
 }
