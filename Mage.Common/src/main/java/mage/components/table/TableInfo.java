@@ -17,7 +17,7 @@ public class TableInfo {
     }
 
     public int[] getColumnsWidth() {
-        return this.columns.stream().mapToInt(ColumnInfo::getIndex).toArray();
+        return this.columns.stream().mapToInt(ColumnInfo::getWidth).toArray();
     }
 
     public List<ColumnInfo> getColumns() {

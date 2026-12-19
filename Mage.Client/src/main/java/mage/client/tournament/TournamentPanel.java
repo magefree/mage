@@ -169,7 +169,7 @@ public class TournamentPanel extends javax.swing.JPanel {
                 tablePlayers.getDefaultRenderer(Integer.class), playerRelationProvider, false));
         TableUtil.setColumnWidthAndOrder(
                 tablePlayers,
-                scaleColumnWidths(DEFAULT_COLUMNS_WIDTH_PLAYERS),
+                TableUtil.scaleColumnWidths(DEFAULT_COLUMNS_WIDTH_PLAYERS),
                 KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH,
                 KEY_TOURNAMENT_PLAYER_COLUMNS_ORDER
         );
@@ -186,7 +186,7 @@ public class TournamentPanel extends javax.swing.JPanel {
                 tableMatches.getDefaultRenderer(String.class), matchRelationProvider, false));
         TableUtil.setColumnWidthAndOrder(
                 tableMatches,
-                scaleColumnWidths(DEFAULT_COLUMNS_WIDTH_MATCHES),
+                TableUtil.scaleColumnWidths(DEFAULT_COLUMNS_WIDTH_MATCHES),
                 KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH,
                 KEY_TOURNAMENT_MATCH_COLUMNS_ORDER
         );
@@ -422,14 +422,6 @@ public class TournamentPanel extends javax.swing.JPanel {
             ((LayoutManager2) container.getLayout()).invalidateLayout(container);
         }
         container.invalidate();
-    }
-
-    private static int[] scaleColumnWidths(int[] baseWidths) {
-        int[] scaled = new int[baseWidths.length];
-        for (int i = 0; i < baseWidths.length; i++) {
-            scaled[i] = GUISizeHelper.dialogGuiScaleSize(baseWidths[i]);
-        }
-        return scaled;
     }
 
     private static void applyTableColumnConstraints(JTable table, int[] minWidths, boolean boundCompactColumns) {

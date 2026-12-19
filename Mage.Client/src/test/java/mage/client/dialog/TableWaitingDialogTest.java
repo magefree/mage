@@ -243,6 +243,20 @@ public class TableWaitingDialogTest {
     }
 
     @Test
+    public void test_FreshInstallDefaultColumnWidthsFitPlayerTypeWithoutClipping() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            PreferencesDialog.removeValue(KEY_TABLE_WAITING_COLUMNS_WIDTH);
+            PreferencesDialog.removeValue(KEY_TABLE_WAITING_COLUMNS_ORDER);
+
+            TableWaitingDialog dialog100 = new TableWaitingDialog();
+            JTable table100 = dialog100.getSeatsTable();
+            assertEquals(125, columnByModelIndex(table100, TableWaitingDialog.COLUMN_PLAYER_TYPE).getPreferredWidth());
+            assertEquals(295, columnByModelIndex(table100, TableWaitingDialog.COLUMN_HISTORY).getPreferredWidth());
+            dialog100.doClose();
+        });
+    }
+
+    @Test
     public void test_CountryFlagRendererSurvivesNimbusUpdateUIAndSkipsEmptySeats() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             try {

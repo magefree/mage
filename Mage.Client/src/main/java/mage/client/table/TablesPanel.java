@@ -65,7 +65,6 @@ import static mage.client.dialog.PreferencesDialog.*;
 public class TablesPanel extends javax.swing.JPanel {
 
     private static final Logger LOGGER = Logger.getLogger(TablesPanel.class);
-    private static final int[] DEFAULT_COLUMNS_WIDTH = {35, 150, 100, 50, 120, 180, 80, 120, 80, 60, 40, 40, 60};
 
     // ping timeout (warning, must be less than UserManagerImpl.USER_CONNECTION_TIMEOUTS_CHECK_SECS)
     public static final int PING_SERVER_SECS = 20;
@@ -77,25 +76,26 @@ public class TablesPanel extends javax.swing.JPanel {
     public static final double REFRESH_TIMEOUTS_INCREASE_FACTOR = 0.8; // can increase timeouts by 80% (0.8)
 
     private final TablesTableModel tableModel;
-    
-    private static final TableInfo tableInfo = new TableInfo() // currently only the hint texts are used from this object
-            .addColumn(0, 35, Icon.class, "M/T", 
+    private float appliedGuiScale = 0f;
+
+    private static final TableInfo tableInfo = new TableInfo()
+            .addColumn(0, 44, Icon.class, "M/T",
                     "<b>Basic table type</b><br>"
                             + "A symbol for match or a tournament table")
-            .addColumn(1, 150, String.class, "Deck Type", null)
-            .addColumn(2, 100, String.class, "Name", 
+            .addColumn(1, 215, String.class, "Deck Type", null)
+            .addColumn(2, 215, String.class, "Name",
                     "<b>Table name</b><br>"
                             + "A name for the table the table creator has set")
-            .addColumn(3, 50, String.class, "Seats", 
+            .addColumn(3, 68, String.class, "Seats",
                     "<b>Seats of the table</b>"
                             + "<br>Occupied Seats / Total number of seats ")
-            .addColumn(4, 120, String.class, "Owner / Players",
+            .addColumn(4, 170, String.class, "Owner / Players",
                     "<b>Joined players</b><br>"
                             + "Owner = First name is the creator of the table<br>"
                             + "Players = Names of the other players joint to the table")
-            
-            .addColumn(5, 180, String.class, "Game Type",null)
-            .addColumn(6, 80, String.class, "Info",
+
+            .addColumn(5, 180, String.class, "Game Type", null)
+            .addColumn(6, 285, String.class, "Info",
                     "<b>Match / Tournament settings</b>"
                             + "<br>Wins = Number of games you need to wins to win a match"
                             + "<br>Time = Time limit per player"
@@ -105,34 +105,34 @@ public class TablesPanel extends javax.swing.JPanel {
                             + "<br>Rng: Range of visibility for multiplayer matches"
                             + "<br>Custom options: Nonstandard options, hover for details"
             )
-            .addColumn(7, 120, String.class, "Status",
+            .addColumn(7, 152, String.class, "Status",
                     "<b>Table status</b><br>"
                             + "Information about the progress of the match or tournament")
-            .addColumn(8, 80, String.class, "Password",
-                    "<b>Password set</b><br>" 
+            .addColumn(8, 78, String.class, "Password",
+                    "<b>Password set</b><br>"
                             + "Yes = You need the password of this table<br>"
                             + "to join the table")
-            .addColumn(9, 60, Date.class, "Created / Started", 
+            .addColumn(9, 140, Date.class, "Created / Started",
                     "<b>Creation and starting time</b><br>"
                             + "When was the table created<br>"
                             + "when started the match or tournament")
-            .addColumn(10, 40, SkillLevel.class, "Skill Level", 
+            .addColumn(10, 82, SkillLevel.class, "Skill Level",
                     "<b>Defined skill level</b><br>"
                             + "Expectations of the table creator<br>"
                             + "on the level of experience of the joining players")
-            .addColumn(11, 40, String.class, "Rated", 
+            .addColumn(11, 56, String.class, "Rated",
                     "<b>Rating status</b><br>"
                             + "Yes = The matches of this table are rated")
-            .addColumn(12, 60, String.class, "Quit %", 
+            .addColumn(12, 64, String.class, "Quit %",
                     "<b>Needed maximal quit ratio</b><br>"
                             + "Your calculated quit ratio of your past games"
                             + "<br>needs to be below or equal to the given value"
                             + "<br>to be able to join to the table")
-            .addColumn(13, 40, String.class, "Min Rating", 
+            .addColumn(13, 84, String.class, "Min Rating",
                     "<b>Rating restriction</b><br>"
                             + "You need at least this rating"
                             + "<br> to be able to join the table")
-            .addColumn(14, 80, String.class, "Action", 
+            .addColumn(14, 84, String.class, "Action",
                     "<b>Actions related to this table</b><br>"
                             + "Depending on the state of the table<br>"
                             + "the possible actions you can take<br>"
@@ -405,7 +405,13 @@ public class TablesPanel extends javax.swing.JPanel {
         list.add(new RowSorter.SortKey(TablesTableModel.COLUMN_CREATED, SortOrder.DESCENDING));
         activeTablesSorter.setSortKeys(list);
 
-        TableUtil.setColumnWidthAndOrder(tableTables, DEFAULT_COLUMNS_WIDTH, KEY_TABLES_COLUMNS_WIDTH, KEY_TABLES_COLUMNS_ORDER);
+        TableUtil.setColumnWidthAndOrder(
+                tableTables,
+                TableUtil.scaleColumnWidths(tableInfo.getColumnsWidth()),
+                KEY_TABLES_COLUMNS_WIDTH,
+                KEY_TABLES_COLUMNS_ORDER
+        );
+        appliedGuiScale = GUISizeHelper.dialogGuiScale > 0f ? GUISizeHelper.dialogGuiScale : 1.0f;
 
         // 2. TABLE COMPLETED
         completedTablesSorter = new MageTableRowSorter(matchesModel);
@@ -655,6 +661,11 @@ public class TablesPanel extends javax.swing.JPanel {
         tableTables.getTableHeader().setFont(GUISizeHelper.tableFont);
         tableTables.setFont(GUISizeHelper.tableFont);
         tableTables.setRowHeight(GUISizeHelper.tableRowHeight);
+        float newScale = GUISizeHelper.dialogGuiScale;
+        if (appliedGuiScale > 0f && newScale > 0f && Float.compare(newScale, appliedGuiScale) != 0) {
+            TableUtil.rescaleColumns(tableTables, newScale / appliedGuiScale);
+            appliedGuiScale = newScale;
+        }
 
         tableCompleted.getTableHeader().setFont(GUISizeHelper.tableFont);
         tableCompleted.setFont(GUISizeHelper.tableFont);

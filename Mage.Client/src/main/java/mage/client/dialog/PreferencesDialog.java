@@ -3829,7 +3829,8 @@ public class PreferencesDialog extends javax.swing.JDialog {
         r.lock();
         try {
             if (CACHE.containsKey(key)) {
-                return CACHE.get(key);
+                String value = CACHE.get(key);
+                return value != null ? value : def;
             }
         } finally {
             r.unlock();
@@ -3838,12 +3839,9 @@ public class PreferencesDialog extends javax.swing.JDialog {
         final Lock w = cacheLock.writeLock();
         w.lock();
         try {
-            String value = MageFrame.getPreferences().get(key, def);
-            if (value == null) {
-                value = def;
-            }
+            String value = MageFrame.getPreferences().get(key, null);
             CACHE.put(key, value);
-            return value;
+            return value != null ? value : def;
         } finally {
             w.unlock();
         }
@@ -3923,7 +3921,13 @@ public class PreferencesDialog extends javax.swing.JDialog {
     }
 
     private static void updateCache(String key, String value) {
-        CACHE.put(key, value);
+        final Lock w = cacheLock.writeLock();
+        w.lock();
+        try {
+            CACHE.put(key, value);
+        } finally {
+            w.unlock();
+        }
     }
 
     public static void saveValue(String key, String value) {
@@ -3935,6 +3939,23 @@ public class PreferencesDialog extends javax.swing.JDialog {
             logger.error("Can't save preferences " + key + " due " + e, e);
         }
         updateCache(key, value);
+    }
+
+    public static void removeValue(String key) {
+        final Lock w = cacheLock.writeLock();
+        w.lock();
+        try {
+            Preferences prefs = MageFrame.getPreferences();
+            prefs.remove(key);
+            try {
+                prefs.flush();
+            } catch (BackingStoreException e) {
+                logger.error("Can't remove preferences " + key + " due " + e, e);
+            }
+            CACHE.remove(key);
+        } finally {
+            w.unlock();
+        }
     }
 
     private void addAvatars() {

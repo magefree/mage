@@ -1,17 +1,19 @@
 package mage.client.util.gui;
 
+import mage.client.dialog.PreferencesDialog;
+import mage.client.util.GUISizeHelper;
+import org.apache.log4j.Logger;
+
 import javax.swing.JTable;
 import javax.swing.JToggleButton;
 import javax.swing.table.TableColumn;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
-import org.apache.log4j.Logger;
-import mage.client.dialog.PreferencesDialog;
 
 /**
  *
- * @author LevelX2
+ * @author LevelX2, JayDi85
  */
 public final class TableUtil {
 
@@ -24,6 +26,27 @@ public final class TableUtil {
      */
 
     private static final Logger LOGGER = Logger.getLogger(TableUtil.class);
+
+    public static int[] scaleColumnWidths(int[] baseWidths) {
+        float scale = GUISizeHelper.dialogGuiScale > 0f ? GUISizeHelper.dialogGuiScale : 1.0f;
+        int[] scaled = new int[baseWidths.length];
+        for (int i = 0; i < baseWidths.length; i++) {
+            scaled[i] = GUISizeHelper.guiSizeScale(baseWidths[i], scale);
+        }
+        return scaled;
+    }
+
+    public static void rescaleColumns(JTable table, float scaleRatio) {
+        if (scaleRatio <= 0f || Float.compare(scaleRatio, 1.0f) == 0) {
+            return;
+        }
+        for (int i = 0; i < table.getColumnModel().getColumnCount(); i++) {
+            TableColumn column = table.getColumnModel().getColumn(i);
+            int scaledWidth = Math.max(column.getMinWidth(), Math.round(column.getPreferredWidth() * scaleRatio));
+            column.setPreferredWidth(scaledWidth);
+            column.setWidth(scaledWidth);
+        }
+    }
 
     public static void saveActiveFiltersToPrefs(String filterPrefKey, JToggleButton[] buttons) {
       StringBuilder currentFilters = new StringBuilder();
@@ -55,10 +78,10 @@ public final class TableUtil {
         int[] widths = getIntArrayFromString(PreferencesDialog.getCachedValue(widthPrefKey, null));
         int i = 0;
         for (int width : defaultColumnsWidth) {
-            if (widths != null && widths.length > i) {
+            if (widths != null && widths.length > i && widths[i] > 0) {
                 width = widths[i];
             }
-            if (table.getColumnModel().getColumnCount() >= i) {
+            if (table.getColumnModel().getColumnCount() > i) {
                 TableColumn column = table.getColumnModel().getColumn(i++);
                 column.setWidth(width);
                 column.setPreferredWidth(width);
@@ -67,14 +90,31 @@ public final class TableUtil {
             }
         }
 
-        // set the column order
+        // set the column order (preserves arrangement when columns are added to or removed from the end)
         int[] order = getIntArrayFromString(PreferencesDialog.getCachedValue(orderPrefKey, null));
-        if (order != null && order.length == table.getColumnCount()) {
-            for (int j = 0; j < table.getColumnCount(); j++) {
-                table.moveColumn(table.convertColumnIndexToView(order[j]), j);
+        if (isValidColumnOrder(order)) {
+            int columnCount = table.getColumnCount();
+            int targetViewIndex = 0;
+            for (int modelIndex : order) {
+                if (modelIndex < columnCount) {
+                    table.moveColumn(table.convertColumnIndexToView(modelIndex), targetViewIndex++);
+                }
             }
         }
 
+    }
+
+    private static boolean isValidColumnOrder(int[] order) {
+        if (order == null || order.length == 0) {
+            return false;
+        }
+        Set<Integer> seen = new HashSet<>(order.length);
+        for (int modelIndex : order) {
+            if (modelIndex < 0 || !seen.add(modelIndex)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static void saveColumnWidthAndOrderToPrefs(JTable table, String widthPrefKey, String orderPrefKey) {
@@ -106,8 +146,9 @@ public final class TableUtil {
             intArray = new int[lengthW];
             for (int i = 0; i < lengthW; i++) {
                 try {
-                    intArray[i] = Integer.parseInt(items[i]);
+                    intArray[i] = Integer.parseInt(items[i].trim());
                 } catch (NumberFormatException nfe) {
+                    intArray[i] = -1;
                 }
             }
         }

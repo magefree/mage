@@ -1652,32 +1652,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
                 }
             }
 
-            // auto-update user settings here
-            // use case examples:
-            // - delete outdated data
-            // - migrate to new files formats
-            // - etc
-            int settingsVersion = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SETTINGS_VERSION, 0);
-            if (settingsVersion == 0) {
-                // fresh install or first run after 2024-08-14
-                // find best GUI size settings due screen resolution and DPI
-                LOGGER.info("Settings: it's a first run, trying to apply GUI size settings");
-
-                int screenDPI = Toolkit.getDefaultToolkit().getScreenResolution();
-                int screenHeight = Toolkit.getDefaultToolkit().getScreenSize().height;
-                LOGGER.info(String.format("Settings: screen DPI - %d, screen height - %d", screenDPI, screenHeight));
-
-                // find preset for
-                String preset = PreferencesDialog.getDefaultSizeSettings().findBestPreset(screenDPI, screenHeight);
-                if (preset != null) {
-                    LOGGER.info("Settings: selected preset " + preset);
-                    PreferencesDialog.getDefaultSizeSettings().applyPreset(preset);
-                } else {
-                    LOGGER.info("Settings: WARNING, can't find compatible preset, use Preferences - GUI Size to setup your app");
-                }
-
-                PreferencesDialog.saveValue(PreferencesDialog.KEY_SETTINGS_VERSION, String.valueOf(1));
-            }
+            updateUserSettings();
 
             // FIRST GUI CALL (create main window with all prepared frames, dialogs, etc)
             try {
@@ -1697,6 +1672,68 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
             instance.setVisible(true);
         });
+    }
+
+    static final int CURRENT_SETTINGS_VERSION = 2;
+
+    static void updateUserSettings() {
+        // auto-update user settings here
+        // use case examples:
+        // - delete outdated data
+        // - migrate to new files formats
+        // - reset corrupted or outdated GUI layout settings
+        // - etc
+        int settingsVersion = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SETTINGS_VERSION, 0);
+        if (settingsVersion < 1) {
+            // fresh install or first run after 2024-08-14
+            // find best GUI size settings due screen resolution and DPI
+            LOGGER.info("Settings: it's a first run, trying to apply GUI size settings");
+
+            if (!GraphicsEnvironment.isHeadless()) {
+                int screenDPI = Toolkit.getDefaultToolkit().getScreenResolution();
+                int screenHeight = Toolkit.getDefaultToolkit().getScreenSize().height;
+                LOGGER.info(String.format("Settings: screen DPI - %d, screen height - %d", screenDPI, screenHeight));
+
+                // find preset for
+                String preset = PreferencesDialog.getDefaultSizeSettings().findBestPreset(screenDPI, screenHeight);
+                if (preset != null) {
+                    LOGGER.info("Settings: selected preset " + preset);
+                    PreferencesDialog.getDefaultSizeSettings().applyPreset(preset);
+                } else {
+                    LOGGER.info("Settings: WARNING, can't find compatible preset, use Preferences - GUI Size to setup your app");
+                }
+            }
+
+            settingsVersion = 1;
+            PreferencesDialog.saveValue(PreferencesDialog.KEY_SETTINGS_VERSION, String.valueOf(settingsVersion));
+        }
+        if (settingsVersion < 2) {
+            // first run after 2026-12-19:
+            // - reset saved column widths and order for lobby players table (TableInfo.getColumnsWidth
+            //   previously returned column indices 0..9 instead of widths, clamping all columns to 15px
+            //   and leaving partially hand-resized setups broken)
+            // - reset saved column widths and order for lobby active tables, waiting table seats,
+            //   and tournament players/matches tables after updating default column widths and scaling
+            LOGGER.info("Settings: resetting saved table column widths and order to updated defaults (v2)");
+
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_USERS_COLUMNS_WIDTH);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_USERS_COLUMNS_ORDER);
+
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLES_COLUMNS_WIDTH);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLES_COLUMNS_ORDER);
+
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_WIDTH);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_ORDER);
+
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_ORDER);
+
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_ORDER);
+
+            settingsVersion = 2;
+            PreferencesDialog.saveValue(PreferencesDialog.KEY_SETTINGS_VERSION, String.valueOf(settingsVersion));
+        }
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

@@ -83,7 +83,7 @@ public class TableWaitingDialog extends MageDialog {
     private static final int MIN_AUTO_SEAT_ROWS = 2;
     private static final int MAX_AUTO_SEAT_ROWS = 8;
 
-    private static final int[] DEFAULT_COLUMNS_WIDTH = {52, 46, 160, 68, 110, 310};
+    private static final int[] DEFAULT_COLUMNS_WIDTH = {52, 46, 160, 68, 125, 295};
     private static final int[] MIN_COLUMNS_WIDTH = {46, 40, 110, 58, 96, 150};
 
     private static final TableInfo tableInfo = new TableInfo()
@@ -141,7 +141,7 @@ public class TableWaitingDialog extends MageDialog {
                 jTableSeats.getDefaultRenderer(Integer.class), seatRelationProvider, false));
         TableUtil.setColumnWidthAndOrder(
                 jTableSeats,
-                scaleColumnWidths(DEFAULT_COLUMNS_WIDTH),
+                TableUtil.scaleColumnWidths(DEFAULT_COLUMNS_WIDTH),
                 KEY_TABLE_WAITING_COLUMNS_WIDTH,
                 KEY_TABLE_WAITING_COLUMNS_ORDER
         );
@@ -333,14 +333,6 @@ public class TableWaitingDialog extends MageDialog {
             height = Math.min(height, Math.max(minSize.height, screenHeight - 40));
         }
         return new Dimension(width, height);
-    }
-
-    private static int[] scaleColumnWidths(int[] baseWidths) {
-        int[] scaled = new int[baseWidths.length];
-        for (int i = 0; i < baseWidths.length; i++) {
-            scaled[i] = GUISizeHelper.dialogGuiScaleSize(baseWidths[i]);
-        }
-        return scaled;
     }
 
     private void applyMinimumColumnWidths() {
