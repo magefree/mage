@@ -34,6 +34,8 @@ import org.junit.Test;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -47,6 +49,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static mage.client.dialog.PreferencesDialog.KEY_GUI_CHAT_FONT_SIZE;
 import static mage.client.dialog.PreferencesDialog.KEY_GUI_DIALOG_FONT_SIZE;
@@ -475,6 +478,70 @@ public class TournamentPanelTest {
 
             panel.hideTournament();
         });
+    }
+
+    @Test
+    public void test_TournamentPlayerContextMenuUpdatesPlayersAndMatchesHighlights() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                PreferencesDialog.setCurrentTheme(ThemeType.DEFAULT);
+                UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+
+            AtomicInteger manageOpened = new AtomicInteger();
+            TournamentPanel panel = new TournamentPanel() {
+                @Override
+                String getActiveServerAddress() {
+                    return TEST_SERVER;
+                }
+
+                @Override
+                String getActiveUserName() {
+                    return SELF_USER;
+                }
+
+                @Override
+                void openUserListsDialog() {
+                    manageOpened.incrementAndGet();
+                }
+            };
+            panel.update(makeHighlightTournament());
+
+            int playerNameCol = panel.getPlayersTable().convertColumnIndexToView(TournamentPanel.PLAYERS_COL_NAME);
+            int matchPlayersCol = panel.getMatchesTable().convertColumnIndexToView(TournamentMatchesTableModel.PLAYERS_COLUMN);
+
+            // Right-click Player2 -> Add to Friends immediately highlights Player2 and Player2's match
+            JPopupMenu p2Menu = panel.createPlayerContextMenuForModelRow(1);
+            assertNotNull(p2Menu);
+            JMenuItem addFriend = findMenuItem(p2Menu, "Add to Friends");
+            assertNotNull(addFriend);
+            addFriend.doClick();
+            assertTrue(FriendsList.isFriend(TEST_SERVER, "Player2"));
+            assertEquals(UserListUiHelper.LIGHT_FRIEND_BG, cellBackground(panel.getPlayersTable(), 1, playerNameCol));
+            assertEquals(UserListUiHelper.LIGHT_FRIEND_BG, cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
+
+            // Self row (Player1) -> no Add/Ignore, Manage Lists fires callback
+            JPopupMenu selfMenu = panel.createPlayerContextMenuForModelRow(0);
+            assertNotNull(selfMenu);
+            assertNull(findMenuItem(selfMenu, "Add to Friends"));
+            JMenuItem manage = findMenuItem(selfMenu, "Manage Friends & Ignore Lists...");
+            assertNotNull(manage);
+            manage.doClick();
+            assertEquals(1, manageOpened.get());
+
+            panel.hideTournament();
+        });
+    }
+
+    private static JMenuItem findMenuItem(JPopupMenu menu, String text) {
+        for (Component c : menu.getComponents()) {
+            if (c instanceof JMenuItem && text.equals(((JMenuItem) c).getText())) {
+                return (JMenuItem) c;
+            }
+        }
+        return null;
     }
 
     private static TournamentPanel createPanelForUser(String userName) {

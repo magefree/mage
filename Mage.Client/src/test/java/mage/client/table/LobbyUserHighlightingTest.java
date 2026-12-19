@@ -32,6 +32,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.*;
 
@@ -493,6 +494,155 @@ public class LobbyUserHighlightingTest {
             }
         }
         return -1;
+    }
+
+    @Test
+    public void test_PlayersAndTablesContextMenuActionsUpdateUiAndExcludeAiSeats() throws Exception {
+        TableView singleHostTable = makeMatchTable("Open 1v1", "BadHost",
+                Collections.singletonList("BadHost"), 2, TableState.WAITING);
+        TableView multiWithAi = makeCustomTypeTable("Pod With AI", "Alice",
+                Arrays.asList("Alice", "NeutralUser", "Computer - mad"),
+                Arrays.asList(PlayerType.HUMAN, PlayerType.HUMAN, PlayerType.COMPUTER_MAD),
+                TableState.WAITING);
+
+        SwingUtilities.invokeAndWait(() -> {
+            AtomicInteger manageOpened = new AtomicInteger();
+
+            // 1. PlayersChatPanel context menu: Add to Friends updates Friends tab count & highlight
+            PlayersChatPanel playersPanel = new PlayersChatPanel() {
+                @Override
+                String getActiveServerAddress() {
+                    return TEST_SERVER;
+                }
+
+                @Override
+                String getActiveUserName() {
+                    return CURRENT_USER;
+                }
+
+                @Override
+                void openUserListsDialog() {
+                    manageOpened.incrementAndGet();
+                }
+            };
+            RoomUsersView roomUsers = new RoomUsersView(Arrays.asList(
+                    new UsersView("ru", CURRENT_USER, "10", 0, "1", 0, "", "20ms", 1600, 1600, 1600),
+                    new UsersView("us", "Alice", "10", 0, "1", 0, "", "20ms", 1600, 1600, 1600)
+            ), 1, 1, 20);
+            playersPanel.setRoomUserInfo(Collections.singletonList(Collections.singletonList(roomUsers)));
+
+            int aliceModelRow = playersPanel.getPlayersTable().convertRowIndexToModel(
+                    findPlayerViewRow(playersPanel.getPlayersTable(), "Alice"));
+            JPopupMenu aliceMenu = playersPanel.createPlayerContextMenuForModelRow(aliceModelRow);
+            assertNotNull(aliceMenu);
+            findMenuItemByText(aliceMenu, "Add to Friends").doClick();
+            assertTrue(FriendsList.isFriend(TEST_SERVER, "Alice"));
+            assertEquals("Friends (1 of 1)", playersPanel.getPlayersTabbedPane().getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
+
+            int selfModelRow = playersPanel.getPlayersTable().convertRowIndexToModel(
+                    findPlayerViewRow(playersPanel.getPlayersTable(), CURRENT_USER));
+            JPopupMenu selfMenu = playersPanel.createPlayerContextMenuForModelRow(selfModelRow);
+            assertNotNull(selfMenu);
+            assertNull(findMenuItemByText(selfMenu, "Add to Friends"));
+            findMenuItemByText(selfMenu, "Manage Friends & Ignore Lists...").doClick();
+            assertEquals(1, manageOpened.get());
+
+            // 2. TablesPanel context menu: 1v1 table -> flat menu; multi-player table excludes AI seats
+            TablesPanel tablesPanel = new TablesPanel() {
+                @Override
+                String getActiveServerAddress() {
+                    return TEST_SERVER;
+                }
+
+                @Override
+                String getActiveUserName() {
+                    return CURRENT_USER;
+                }
+
+                @Override
+                void openUserListsDialog() {
+                    manageOpened.incrementAndGet();
+                }
+            };
+            tablesPanel.updateTables(Arrays.asList(singleHostTable, multiWithAi));
+
+            int hostTableModelRow = tablesPanel.getActiveTablesTable().convertRowIndexToModel(
+                    findViewRowByTableName(tablesPanel.getActiveTablesTable(), "Open 1v1"));
+            JPopupMenu hostMenu = tablesPanel.createTableContextMenuForModelRow(hostTableModelRow);
+            assertNotNull(hostMenu);
+            findMenuItemByText(hostMenu, "Add to Ignore").doClick();
+            assertTrue(IgnoreList.userIsIgnored(TEST_SERVER, "BadHost"));
+
+            int multiModelRow = tablesPanel.getActiveTablesTable().convertRowIndexToModel(
+                    findViewRowByTableName(tablesPanel.getActiveTablesTable(), "Pod With AI"));
+            JPopupMenu multiMenu = tablesPanel.createTableContextMenuForModelRow(multiModelRow);
+            assertNotNull(multiMenu);
+            assertNotNull(findSubMenuByText(multiMenu, "Alice (Friend)"));
+            assertNotNull(findSubMenuByText(multiMenu, "NeutralUser"));
+            assertNull("AI player must never appear in table context menu",
+                    findSubMenuByText(multiMenu, "Computer - mad"));
+        });
+    }
+
+    private static JMenuItem findMenuItemByText(JPopupMenu menu, String text) {
+        for (Component c : menu.getComponents()) {
+            if (c instanceof JMenuItem && !(c instanceof JMenu) && text.equals(((JMenuItem) c).getText())) {
+                return (JMenuItem) c;
+            }
+        }
+        return null;
+    }
+
+    private static JMenu findSubMenuByText(JPopupMenu menu, String text) {
+        for (Component c : menu.getComponents()) {
+            if (c instanceof JMenu && text.equals(((JMenu) c).getText())) {
+                return (JMenu) c;
+            }
+        }
+        return null;
+    }
+
+    private static TableView makeCustomTypeTable(String tableName,
+                                                 String host,
+                                                 List<String> seatedPlayers,
+                                                 List<PlayerType> seatTypes,
+                                                 TableState state) throws Exception {
+        MatchOptions opts = new MatchOptions(tableName, "Commander Free For All", false);
+        opts.setDeckType("Commander - Free For All");
+        opts.setSkillLevel(SkillLevel.CASUAL);
+        opts.setSpectatorsAllowed(true);
+        MatchImpl match = new MatchImpl(opts) {
+            @Override
+            public void startGame() {
+            }
+        };
+        DeckValidator validator = new DeckValidator("Commander - Free For All", "EDH") {
+            @Override
+            public boolean validate(Deck deck) {
+                return true;
+            }
+
+            @Override
+            public int getDeckMinSize() {
+                return 100;
+            }
+
+            @Override
+            public int getSideboardMinSize() {
+                return 0;
+            }
+        };
+        Table table = new Table(
+                UUID.randomUUID(), "Commander Free For All", tableName, host, validator,
+                new ArrayList<>(seatTypes), null, match, Collections.emptySet(), false
+        );
+        for (int i = 0; i < seatedPlayers.size(); i++) {
+            StubPlayer player = new StubPlayer(seatedPlayers.get(i), RangeOfInfluence.ALL);
+            table.joinTable(player, table.getSeats()[i]);
+            match.addPlayer(player, new Deck());
+        }
+        table.setState(state);
+        return new TableView(table);
     }
 
     private static TableView makeMatchTable(String tableName,

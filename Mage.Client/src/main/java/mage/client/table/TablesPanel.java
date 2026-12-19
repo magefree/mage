@@ -350,6 +350,7 @@ public class TablesPanel extends javax.swing.JPanel {
             }
         };
         tableTables.setRowSorter(activeTablesSorter);
+        UserListUiHelper.installTableContextMenu(tableTables, this::createTableContextMenuForModelRow);
 
         // friends / ignore row highlights (wrap String/Icon/Created renderers; skillCellRenderer inherits String renderer)
         UserListUiHelper.RowRelationProvider activeTableRelationProvider = (table, modelRow) ->
@@ -913,6 +914,21 @@ public class TablesPanel extends javax.swing.JPanel {
 
     String getActiveUserName() {
         return UserListUiHelper.getCurrentUserName();
+    }
+
+    void openUserListsDialog() {
+        UserListUiHelper.openUserListsDialog();
+    }
+
+    JPopupMenu createTableContextMenuForModelRow(int modelRow) {
+        return UserListUiHelper.createPlayersGroupContextMenu(
+                this,
+                getActiveServerAddress(),
+                getActiveUserName(),
+                UserListUiHelper.getTableHumanPlayerNames(tableModel.getTable(modelRow)),
+                this::onUserListsChanged,
+                this::openUserListsDialog
+        );
     }
 
     private UserListUiHelper.TableUsersRelation getActiveTableRelation(int modelRow) {

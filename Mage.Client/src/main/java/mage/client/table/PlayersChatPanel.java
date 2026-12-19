@@ -201,6 +201,7 @@ public class PlayersChatPanel extends javax.swing.JPanel {
                 jTablePlayers.getDefaultRenderer(Integer.class), playerRelationProvider, true));
 
         TableUtil.setColumnWidthAndOrder(jTablePlayers, tableInfo.getColumnsWidth(), KEY_USERS_COLUMNS_WIDTH, KEY_USERS_COLUMNS_ORDER);
+        UserListUiHelper.installTableContextMenu(jTablePlayers, this::createPlayerContextMenuForModelRow);
 
         jScrollPaneTalk.setSystemMessagesPane(colorPaneSystem);
         jScrollPaneTalk.setOpaque(false);
@@ -304,6 +305,21 @@ public class PlayersChatPanel extends javax.swing.JPanel {
 
     String getActiveUserName() {
         return UserListUiHelper.getCurrentUserName();
+    }
+
+    void openUserListsDialog() {
+        UserListUiHelper.openUserListsDialog();
+    }
+
+    JPopupMenu createPlayerContextMenuForModelRow(int modelRow) {
+        return UserListUiHelper.createPlayerContextMenu(
+                this,
+                getActiveServerAddress(),
+                getActiveUserName(),
+                userTableModel.getPlayerName(modelRow),
+                this::onUserListsChanged,
+                this::openUserListsDialog
+        );
     }
 
     JTable getPlayersTable() {

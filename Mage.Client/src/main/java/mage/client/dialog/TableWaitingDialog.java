@@ -24,6 +24,7 @@ import org.apache.log4j.Logger;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JPopupMenu;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
@@ -145,6 +146,7 @@ public class TableWaitingDialog extends MageDialog {
                 KEY_TABLE_WAITING_COLUMNS_ORDER
         );
         jTableSeats.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+        UserListUiHelper.installTableContextMenu(jTableSeats, this::createSeatContextMenuForModelRow);
 
         jTableSeats.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -207,6 +209,25 @@ public class TableWaitingDialog extends MageDialog {
 
     String getActiveUserName() {
         return UserListUiHelper.getCurrentUserName();
+    }
+
+    void openUserListsDialog() {
+        UserListUiHelper.openUserListsDialog();
+    }
+
+    JPopupMenu createSeatContextMenuForModelRow(int modelRow) {
+        SeatView seat = tableWaitModel.getSeat(modelRow);
+        if (seat == null || seat.getPlayerId() == null || seat.getPlayerType() != PlayerType.HUMAN) {
+            return null;
+        }
+        return UserListUiHelper.createPlayerContextMenu(
+                this,
+                getActiveServerAddress(),
+                getActiveUserName(),
+                seat.getPlayerName(),
+                this::onUserListsChanged,
+                this::openUserListsDialog
+        );
     }
 
     private UserListUiHelper.UserRelation getSeatRelation(SeatView seat) {

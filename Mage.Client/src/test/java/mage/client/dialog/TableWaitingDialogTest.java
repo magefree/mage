@@ -29,6 +29,8 @@ import org.junit.Test;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
@@ -508,6 +510,52 @@ public class TableWaitingDialogTest {
 
             dialog.doClose();
         });
+    }
+
+    @Test
+    public void test_SeatContextMenuWorksForHumanSeatsAndSkipsEmptyOrAiSeats() throws Exception {
+        TableView mixedPod = makeCustomSeatTable(Arrays.asList(
+                seatSpec(CURRENT_USER, "ru", PlayerType.HUMAN),         // 0: self
+                seatSpec("HumanGuest", "de", PlayerType.HUMAN),         // 1: other human
+                seatSpec("BotPlayer", "us", PlayerType.COMPUTER_MAD)    // 2: AI
+        ), 4, TableState.WAITING);                                      // 3: empty seat
+
+        SwingUtilities.invokeAndWait(() -> {
+            applyTheme(ThemeType.DEFAULT);
+            TableWaitingDialog dialog = createDialogForSession(TEST_SERVER, CURRENT_USER);
+            dialog.update(mixedPod);
+            dialog.getSeatsTable().clearSelection();
+
+            // Human guest seat -> Add to Friends highlights row immediately
+            JPopupMenu guestMenu = dialog.createSeatContextMenuForModelRow(1);
+            assertNotNull(guestMenu);
+            JMenuItem addFriend = findMenuItem(guestMenu, "Add to Friends");
+            assertNotNull(addFriend);
+            addFriend.doClick();
+            assertTrue(FriendsList.isFriend(TEST_SERVER, "HumanGuest"));
+            assertRowHighlight(dialog.getSeatsTable(), 1, UserListUiHelper.LIGHT_FRIEND_BG);
+
+            // Self seat -> Manage Lists only (no Add/Ignore)
+            JPopupMenu selfMenu = dialog.createSeatContextMenuForModelRow(0);
+            assertNotNull(selfMenu);
+            assertNull(findMenuItem(selfMenu, "Add to Friends"));
+            assertNotNull(findMenuItem(selfMenu, "Manage Friends & Ignore Lists..."));
+
+            // Negative cases: AI seat and empty seat return null menu
+            assertNull("AI seat must not expose player list context menu", dialog.createSeatContextMenuForModelRow(2));
+            assertNull("Empty seat must not expose player list context menu", dialog.createSeatContextMenuForModelRow(3));
+
+            dialog.doClose();
+        });
+    }
+
+    private static JMenuItem findMenuItem(JPopupMenu menu, String text) {
+        for (Component c : menu.getComponents()) {
+            if (c instanceof JMenuItem && text.equals(((JMenuItem) c).getText())) {
+                return (JMenuItem) c;
+            }
+        }
+        return null;
     }
 
     private static TableWaitingDialog createDialogForSession(String serverAddress, String userName) {

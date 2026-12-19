@@ -1,5 +1,6 @@
 package mage.client.util.gui;
 
+import mage.client.MageFrame;
 import mage.client.SessionHandler;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.util.FriendsList;
@@ -17,6 +18,8 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellRenderer;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -26,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntFunction;
 
 /**
  * Shared client helper for Friends and Ignore list relation lookup, theme-aware colors,
@@ -253,6 +257,52 @@ public final class UserListUiHelper {
             }
         }
         return result;
+    }
+
+    public static List<String> getTableHumanPlayerNames(TableView table) {
+        if (table == null) {
+            return Collections.emptyList();
+        }
+        String ownerName = extractTableOwnerName(table);
+        Set<String> players = new LinkedHashSet<>();
+        boolean ownerMatchedNonHumanSeat = false;
+
+        List<SeatView> seats = table.getSeats();
+        if (seats != null) {
+            for (SeatView seat : seats) {
+                if (seat == null || seat.getPlayerId() == null) {
+                    continue;
+                }
+                String playerName = seat.getPlayerName();
+                if (playerName == null || playerName.isEmpty()) {
+                    continue;
+                }
+                if (seat.getPlayerType() != PlayerType.HUMAN) {
+                    if (playerName.equals(ownerName)) {
+                        ownerMatchedNonHumanSeat = true;
+                    }
+                    continue;
+                }
+                if (playerName.equals(ownerName)) {
+                    players.add(playerName);
+                }
+            }
+            // Add remaining seated human players after owner
+            for (SeatView seat : seats) {
+                if (seat == null || seat.getPlayerId() == null || seat.getPlayerType() != PlayerType.HUMAN) {
+                    continue;
+                }
+                String playerName = seat.getPlayerName();
+                if (playerName != null && !playerName.isEmpty()) {
+                    players.add(playerName);
+                }
+            }
+        }
+
+        if (!ownerName.isEmpty() && !ownerMatchedNonHumanSeat) {
+            players.add(ownerName);
+        }
+        return players.isEmpty() ? Collections.emptyList() : new ArrayList<>(players);
     }
 
     public static TableUsersRelation getTableRelation(TableView table) {
@@ -529,6 +579,262 @@ public final class UserListUiHelper {
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;");
+    }
+
+    public static void openUserListsDialog() {
+        MageFrame mageFrame = MageFrame.getInstance();
+        if (mageFrame != null) {
+            mageFrame.showUserListsDialog();
+        }
+    }
+
+    /**
+     * Installs a cross-platform right-click context menu on a table (handles both mousePressed
+     * on macOS and mouseReleased on Windows/Linux), selecting the row under the cursor first.
+     */
+    public static void installTableContextMenu(JTable table, IntFunction<JPopupMenu> menuSupplier) {
+        if (table == null || menuSupplier == null) {
+            return;
+        }
+        table.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                maybeShowPopup(e);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                maybeShowPopup(e);
+            }
+
+            private void maybeShowPopup(MouseEvent e) {
+                if (!e.isPopupTrigger()) {
+                    return;
+                }
+                int viewRow = table.rowAtPoint(e.getPoint());
+                if (viewRow < 0) {
+                    return;
+                }
+                if (!table.isRowSelected(viewRow)) {
+                    table.setRowSelectionInterval(viewRow, viewRow);
+                }
+                int modelRow = MageTable.getModelRowFromView(table, viewRow);
+                if (modelRow < 0) {
+                    return;
+                }
+                JPopupMenu menu = menuSupplier.apply(modelRow);
+                if (menu != null && menu.getComponentCount() > 0) {
+                    menu.show(e.getComponent(), e.getX(), e.getY());
+                }
+            }
+        });
+    }
+
+    /**
+     * Builds a context menu for a single player (Add/Remove Friend, Add/Remove Ignore, Manage Lists).
+     * Never includes private message / whisper actions.
+     */
+    public static JPopupMenu createPlayerContextMenu(Component parent,
+                                                     String serverAddress,
+                                                     String currentUserName,
+                                                     String targetUserName,
+                                                     Runnable onLocalChanged,
+                                                     Runnable openManageListsAction) {
+        if (serverAddress == null || serverAddress.isEmpty()
+                || targetUserName == null || targetUserName.isEmpty()) {
+            return null;
+        }
+
+        JPopupMenu menu = new JPopupMenu();
+        boolean isSelf = currentUserName != null && !currentUserName.isEmpty()
+                && currentUserName.equals(targetUserName);
+
+        JMenuItem headerItem;
+        if (isSelf) {
+            headerItem = createContextMenuHeader(targetUserName + " (You)");
+            menu.add(headerItem);
+        } else {
+            boolean isFriend = FriendsList.isFriend(serverAddress, targetUserName);
+            boolean isIgnored = IgnoreList.userIsIgnored(serverAddress, targetUserName);
+            headerItem = createContextMenuHeader(formatPlayerMenuLabel(targetUserName, isFriend, isIgnored));
+            menu.add(headerItem);
+            menu.addSeparator();
+            addPlayerListToggleItems(menu, parent, serverAddress, targetUserName, isFriend, isIgnored, onLocalChanged);
+        }
+
+        menu.addSeparator();
+        menu.add(createManageListsMenuItem(openManageListsAction));
+        applyContextMenuStyle(menu, headerItem);
+        return menu;
+    }
+
+    /**
+     * Builds a context menu for a table row containing one or more human players.
+     * Uses a flat menu when a single non-self player is present, or per-player submenus for multi-player tables.
+     */
+    public static JPopupMenu createPlayersGroupContextMenu(Component parent,
+                                                           String serverAddress,
+                                                           String currentUserName,
+                                                           List<String> playerNames,
+                                                           Runnable onLocalChanged,
+                                                           Runnable openManageListsAction) {
+        if (serverAddress == null || serverAddress.isEmpty()
+                || playerNames == null || playerNames.isEmpty()) {
+            return null;
+        }
+
+        Set<String> others = new LinkedHashSet<>();
+        boolean hasSelf = false;
+        for (String name : playerNames) {
+            if (name == null || name.isEmpty()) {
+                continue;
+            }
+            if (currentUserName != null && !currentUserName.isEmpty() && currentUserName.equals(name)) {
+                hasSelf = true;
+            } else {
+                others.add(name);
+            }
+        }
+
+        if (others.isEmpty()) {
+            if (hasSelf) {
+                return createPlayerContextMenu(parent, serverAddress, currentUserName, currentUserName,
+                        onLocalChanged, openManageListsAction);
+            }
+            return null;
+        }
+
+        if (others.size() == 1) {
+            String onlyOther = others.iterator().next();
+            return createPlayerContextMenu(parent, serverAddress, currentUserName, onlyOther,
+                    onLocalChanged, openManageListsAction);
+        }
+
+        JPopupMenu menu = new JPopupMenu();
+        JMenuItem headerItem = createContextMenuHeader("Table Players");
+        menu.add(headerItem);
+        menu.addSeparator();
+        for (String playerName : others) {
+            boolean isFriend = FriendsList.isFriend(serverAddress, playerName);
+            boolean isIgnored = IgnoreList.userIsIgnored(serverAddress, playerName);
+            JMenu playerSubMenu = new JMenu(formatPlayerMenuLabel(playerName, isFriend, isIgnored));
+            addPlayerListToggleItems(playerSubMenu, parent, serverAddress, playerName, isFriend, isIgnored, onLocalChanged);
+            menu.add(playerSubMenu);
+        }
+        menu.addSeparator();
+        menu.add(createManageListsMenuItem(openManageListsAction));
+        applyContextMenuStyle(menu, headerItem);
+        return menu;
+    }
+
+    private static String formatPlayerMenuLabel(String playerName, boolean isFriend, boolean isIgnored) {
+        if (isIgnored) {
+            return playerName + " (Ignored)";
+        }
+        if (isFriend) {
+            return playerName + " (Friend)";
+        }
+        return playerName;
+    }
+
+    private static JMenuItem createContextMenuHeader(String label) {
+        JMenuItem header = new JMenuItem(label);
+        header.setEnabled(false);
+        return header;
+    }
+
+    private static JMenuItem createManageListsMenuItem(Runnable openManageListsAction) {
+        JMenuItem manageItem = new JMenuItem("Manage Friends & Ignore Lists...");
+        manageItem.addActionListener(e -> {
+            if (openManageListsAction != null) {
+                openManageListsAction.run();
+            } else {
+                openUserListsDialog();
+            }
+        });
+        return manageItem;
+    }
+
+    private static void addPlayerListToggleItems(JComponent container,
+                                                 Component parent,
+                                                 String serverAddress,
+                                                 String targetUserName,
+                                                 boolean isFriend,
+                                                 boolean isIgnored,
+                                                 Runnable onLocalChanged) {
+        JMenuItem friendItem = new JMenuItem(isFriend ? "Remove from Friends" : "Add to Friends");
+        friendItem.addActionListener(e -> {
+            if (isFriend) {
+                FriendsList.removeFriend(serverAddress, targetUserName);
+                notifyLocalChangeIfStandalone(onLocalChanged);
+            } else {
+                boolean added = FriendsList.addFriend(serverAddress, targetUserName);
+                if (!added && !FriendsList.isFriend(serverAddress, targetUserName)) {
+                    JOptionPane.showMessageDialog(
+                            parent,
+                            "Could not add \"" + targetUserName + "\" to your friends list (max "
+                                    + FriendsList.MAX_FRIENDS_LIST_SIZE + " users).",
+                            "Friends List",
+                            JOptionPane.WARNING_MESSAGE
+                    );
+                } else {
+                    notifyLocalChangeIfStandalone(onLocalChanged);
+                }
+            }
+        });
+        container.add(friendItem);
+
+        JMenuItem ignoreItem = new JMenuItem(isIgnored ? "Remove from Ignore" : "Add to Ignore");
+        ignoreItem.addActionListener(e -> {
+            if (isIgnored) {
+                IgnoreList.unignore(serverAddress, targetUserName);
+                notifyLocalChangeIfStandalone(onLocalChanged);
+            } else {
+                String result = IgnoreList.ignore(serverAddress, targetUserName);
+                if (!IgnoreList.userIsIgnored(serverAddress, targetUserName)) {
+                    JOptionPane.showMessageDialog(
+                            parent,
+                            result,
+                            "Ignore List",
+                            JOptionPane.WARNING_MESSAGE
+                    );
+                } else {
+                    notifyLocalChangeIfStandalone(onLocalChanged);
+                }
+            }
+        });
+        container.add(ignoreItem);
+    }
+
+    private static void notifyLocalChangeIfStandalone(Runnable onLocalChanged) {
+        if (MageFrame.getInstance() == null && onLocalChanged != null) {
+            onLocalChanged.run();
+        }
+    }
+
+    private static void applyContextMenuStyle(JPopupMenu menu, JMenuItem headerItem) {
+        GUISizeHelper.changePopupMenuFont(menu);
+        if (headerItem != null && GUISizeHelper.dialogFont != null) {
+            headerItem.setFont(GUISizeHelper.dialogFont.deriveFont(Font.BOLD));
+        }
+        // Nimbus hardcodes MenuItem[Enabled].textForeground to dark charcoal even on Carbon Fiber dark theme
+        if (isDarkThemeTableSurface() && PreferencesDialog.getCurrentTheme() != null) {
+            Color textColor = PreferencesDialog.getCurrentTheme().getTextColor();
+            if (textColor != null) {
+                applyMenuTextForeground(menu, textColor);
+            }
+        }
+    }
+
+    private static void applyMenuTextForeground(JPopupMenu menu, Color textColor) {
+        for (Component comp : menu.getComponents()) {
+            if (comp instanceof JMenuItem && comp.isEnabled()) {
+                comp.setForeground(textColor);
+                if (comp instanceof JMenu) {
+                    applyMenuTextForeground(((JMenu) comp).getPopupMenu(), textColor);
+                }
+            }
+        }
     }
 
     /**

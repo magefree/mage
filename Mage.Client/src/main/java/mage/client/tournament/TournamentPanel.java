@@ -29,6 +29,7 @@ import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JDesktopPane;
 import javax.swing.JLabel;
+import javax.swing.JPopupMenu;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -173,6 +174,7 @@ public class TournamentPanel extends javax.swing.JPanel {
                 KEY_TOURNAMENT_PLAYER_COLUMNS_ORDER
         );
         tablePlayers.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+        UserListUiHelper.installTableContextMenu(tablePlayers, this::createPlayerContextMenuForModelRow);
 
         tableMatches.createDefaultColumnsFromModel();
         tableMatches.setFillsViewportHeight(true);
@@ -658,6 +660,25 @@ public class TournamentPanel extends javax.swing.JPanel {
 
     String getActiveUserName() {
         return UserListUiHelper.getCurrentUserName();
+    }
+
+    void openUserListsDialog() {
+        UserListUiHelper.openUserListsDialog();
+    }
+
+    JPopupMenu createPlayerContextMenuForModelRow(int modelRow) {
+        TournamentPlayerView player = playersModel.getPlayer(modelRow);
+        if (player == null) {
+            return null;
+        }
+        return UserListUiHelper.createPlayerContextMenu(
+                this,
+                getActiveServerAddress(),
+                getActiveUserName(),
+                player.getName(),
+                this::onUserListsChanged,
+                this::openUserListsDialog
+        );
     }
 
     private UserListUiHelper.UserRelation getPlayerRelation(TournamentPlayerView player) {
