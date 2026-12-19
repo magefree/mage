@@ -56,10 +56,8 @@ import static mage.client.dialog.PreferencesDialog.KEY_GUI_DIALOG_FONT_SIZE;
 import static mage.client.dialog.PreferencesDialog.KEY_MAGE_PANEL_LAST_SIZE;
 import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_DIVIDER_LOCATION_1;
 import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_DIVIDER_LOCATION_2;
-import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_ORDER;
-import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH;
-import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_ORDER;
-import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH;
+import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_LAYOUT;
+import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_LAYOUT;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -150,10 +148,12 @@ public class TournamentPanelTest {
     }
 
     @Test
-    public void test_LegacyNarrowColumnWidthsRespectScaledMinimums() throws Exception {
+    public void test_NarrowSavedColumnWidthsRespectScaledMinimums() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            PreferencesDialog.saveValue(KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH, "20,80,80,30,400,60");
-            PreferencesDialog.saveValue(KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH, "30,80,80,400,40");
+            String narrowPlayersLayout = "flag=20,player_name=80,state=80,points=30,results=400,history=60";
+            String narrowMatchesLayout = "round=30,players=80,state=80,result=400,action=40";
+            PreferencesDialog.saveValue(KEY_TOURNAMENT_PLAYER_COLUMNS_LAYOUT, narrowPlayersLayout);
+            PreferencesDialog.saveValue(KEY_TOURNAMENT_MATCH_COLUMNS_LAYOUT, narrowMatchesLayout);
             TournamentPanel panel100 = new TournamentPanel();
 
             assertTrue(columnByModelIndex(panel100.getPlayersTable(), TournamentPanel.PLAYERS_COL_LOC).getPreferredWidth() >= 38);
@@ -162,8 +162,8 @@ public class TournamentPanelTest {
             assertTrue(columnByModelIndex(panel100.getMatchesTable(), TournamentMatchesTableModel.ACTION_COLUMN).getPreferredWidth() >= 74);
             panel100.hideTournament();
 
-            PreferencesDialog.saveValue(KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH, "20,80,80,30,400,60");
-            PreferencesDialog.saveValue(KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH, "30,80,80,400,40");
+            PreferencesDialog.saveValue(KEY_TOURNAMENT_PLAYER_COLUMNS_LAYOUT, narrowPlayersLayout);
+            PreferencesDialog.saveValue(KEY_TOURNAMENT_MATCH_COLUMNS_LAYOUT, narrowMatchesLayout);
             applyFontScale(21, 21);
             TournamentPanel panel150 = new TournamentPanel();
             assertTrue(columnByModelIndex(panel150.getPlayersTable(), TournamentPanel.PLAYERS_COL_LOC).getPreferredWidth() >= 57);
@@ -704,10 +704,8 @@ public class TournamentPanelTest {
     }
 
     private static void clearTournamentPrefs() {
-        PreferencesDialog.saveValue(KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH, "");
-        PreferencesDialog.saveValue(KEY_TOURNAMENT_PLAYER_COLUMNS_ORDER, "");
-        PreferencesDialog.saveValue(KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH, "");
-        PreferencesDialog.saveValue(KEY_TOURNAMENT_MATCH_COLUMNS_ORDER, "");
+        PreferencesDialog.removeValue(KEY_TOURNAMENT_PLAYER_COLUMNS_LAYOUT);
+        PreferencesDialog.removeValue(KEY_TOURNAMENT_MATCH_COLUMNS_LAYOUT);
         PreferencesDialog.saveValue(KEY_TOURNAMENT_DIVIDER_LOCATION_1, "");
         PreferencesDialog.saveValue(KEY_TOURNAMENT_DIVIDER_LOCATION_2, "");
         PreferencesDialog.saveValue(KEY_MAGE_PANEL_LAST_SIZE, "");

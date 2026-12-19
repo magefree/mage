@@ -49,8 +49,7 @@ import java.util.UUID;
 
 import static mage.client.dialog.PreferencesDialog.KEY_GUI_CHAT_FONT_SIZE;
 import static mage.client.dialog.PreferencesDialog.KEY_GUI_DIALOG_FONT_SIZE;
-import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_ORDER;
-import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_WIDTH;
+import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_LAYOUT;
 import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_DIVIDER_LOCATION;
 import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_HEIGHT;
 import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_WIDTH;
@@ -217,12 +216,13 @@ public class TableWaitingDialogTest {
     }
 
     @Test
-    public void test_LegacyNarrowColumnWidthsRespectScaledMinimums() throws Exception {
+    public void test_NarrowSavedColumnWidthsRespectScaledMinimums() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            PreferencesDialog.saveValue(KEY_TABLE_WAITING_COLUMNS_WIDTH, "20,50,100,100,100,100");
+            String narrowLayout = "seat=20,flag=50,player_name=100,rating=100,player_type=100,history=100";
+            PreferencesDialog.saveValue(KEY_TABLE_WAITING_COLUMNS_LAYOUT, narrowLayout);
             TableWaitingDialog dialog100 = new TableWaitingDialog();
             JTable table100 = dialog100.getSeatsTable();
-            assertTrue("Seat column width should expand above legacy 20px",
+            assertTrue("Seat column width should expand above saved 20px",
                     columnByModelIndex(table100, TableWaitingDialog.COLUMN_SEAT).getPreferredWidth() >= 46);
             assertTrue("Player Name column should respect minimum width",
                     columnByModelIndex(table100, TableWaitingDialog.COLUMN_PLAYER_NAME).getPreferredWidth() >= 110);
@@ -230,7 +230,7 @@ public class TableWaitingDialogTest {
                     columnByModelIndex(table100, TableWaitingDialog.COLUMN_HISTORY).getPreferredWidth() >= 150);
             dialog100.doClose();
 
-            PreferencesDialog.saveValue(KEY_TABLE_WAITING_COLUMNS_WIDTH, "20,50,100,100,100,100");
+            PreferencesDialog.saveValue(KEY_TABLE_WAITING_COLUMNS_LAYOUT, narrowLayout);
             applyFontScale(21, 21);
             TableWaitingDialog dialog150 = new TableWaitingDialog();
             JTable table150 = dialog150.getSeatsTable();
@@ -245,8 +245,7 @@ public class TableWaitingDialogTest {
     @Test
     public void test_FreshInstallDefaultColumnWidthsFitPlayerTypeWithoutClipping() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            PreferencesDialog.removeValue(KEY_TABLE_WAITING_COLUMNS_WIDTH);
-            PreferencesDialog.removeValue(KEY_TABLE_WAITING_COLUMNS_ORDER);
+            PreferencesDialog.removeValue(KEY_TABLE_WAITING_COLUMNS_LAYOUT);
 
             TableWaitingDialog dialog100 = new TableWaitingDialog();
             JTable table100 = dialog100.getSeatsTable();
@@ -727,8 +726,7 @@ public class TableWaitingDialogTest {
     private static void clearWaitingDialogPrefs() {
         PreferencesDialog.saveValue(KEY_TABLE_WAITING_WIDTH, "");
         PreferencesDialog.saveValue(KEY_TABLE_WAITING_HEIGHT, "");
-        PreferencesDialog.saveValue(KEY_TABLE_WAITING_COLUMNS_WIDTH, "");
-        PreferencesDialog.saveValue(KEY_TABLE_WAITING_COLUMNS_ORDER, "");
+        PreferencesDialog.removeValue(KEY_TABLE_WAITING_COLUMNS_LAYOUT);
         PreferencesDialog.saveValue(KEY_TABLE_WAITING_DIVIDER_LOCATION, "");
     }
 

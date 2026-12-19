@@ -50,8 +50,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
-import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_ORDER;
-import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_WIDTH;
+import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_LAYOUT;
 import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_DIVIDER_LOCATION;
 import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_HEIGHT;
 import static mage.client.dialog.PreferencesDialog.KEY_TABLE_WAITING_WIDTH;
@@ -87,12 +86,12 @@ public class TableWaitingDialog extends MageDialog {
     private static final int[] MIN_COLUMNS_WIDTH = {46, 40, 110, 58, 96, 150};
 
     private static final TableInfo tableInfo = new TableInfo()
-            .addColumn(COLUMN_SEAT, DEFAULT_COLUMNS_WIDTH[COLUMN_SEAT], String.class, "Seat", "Seat number")
-            .addColumn(COLUMN_LOC, DEFAULT_COLUMNS_WIDTH[COLUMN_LOC], Icon.class, "Loc", "Player country flag")
-            .addColumn(COLUMN_PLAYER_NAME, DEFAULT_COLUMNS_WIDTH[COLUMN_PLAYER_NAME], String.class, "Player Name", "Player name")
-            .addColumn(COLUMN_RATING, DEFAULT_COLUMNS_WIDTH[COLUMN_RATING], Integer.class, "Rating", "Player rating for this format")
-            .addColumn(COLUMN_PLAYER_TYPE, DEFAULT_COLUMNS_WIDTH[COLUMN_PLAYER_TYPE], String.class, "Player Type", "Human or AI player type")
-            .addColumn(COLUMN_HISTORY, DEFAULT_COLUMNS_WIDTH[COLUMN_HISTORY], String.class, "History", "Player match and tournament history");
+            .addColumn(COLUMN_SEAT, "seat", DEFAULT_COLUMNS_WIDTH[COLUMN_SEAT], String.class, "Seat", "Seat number")
+            .addColumn(COLUMN_LOC, "flag", DEFAULT_COLUMNS_WIDTH[COLUMN_LOC], Icon.class, "Loc", "Player country flag")
+            .addColumn(COLUMN_PLAYER_NAME, "player_name", DEFAULT_COLUMNS_WIDTH[COLUMN_PLAYER_NAME], String.class, "Player Name", "Player name")
+            .addColumn(COLUMN_RATING, "rating", DEFAULT_COLUMNS_WIDTH[COLUMN_RATING], Integer.class, "Rating", "Player rating for this format")
+            .addColumn(COLUMN_PLAYER_TYPE, "player_type", DEFAULT_COLUMNS_WIDTH[COLUMN_PLAYER_TYPE], String.class, "Player Type", "Human or AI player type")
+            .addColumn(COLUMN_HISTORY, "history", DEFAULT_COLUMNS_WIDTH[COLUMN_HISTORY], String.class, "History", "Player match and tournament history");
 
     private UUID tableId;
     private UUID roomId;
@@ -139,12 +138,7 @@ public class TableWaitingDialog extends MageDialog {
                 jTableSeats.getDefaultRenderer(String.class), seatRelationProvider, false));
         jTableSeats.setDefaultRenderer(Integer.class, UserListUiHelper.createHighlightRenderer(
                 jTableSeats.getDefaultRenderer(Integer.class), seatRelationProvider, false));
-        TableUtil.setColumnWidthAndOrder(
-                jTableSeats,
-                TableUtil.scaleColumnWidths(DEFAULT_COLUMNS_WIDTH),
-                KEY_TABLE_WAITING_COLUMNS_WIDTH,
-                KEY_TABLE_WAITING_COLUMNS_ORDER
-        );
+        TableUtil.setColumnLayout(jTableSeats, tableInfo, KEY_TABLE_WAITING_COLUMNS_LAYOUT);
         jTableSeats.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
         UserListUiHelper.installTableContextMenu(jTableSeats, this::createSeatContextMenuForModelRow);
 
@@ -559,7 +553,7 @@ public class TableWaitingDialog extends MageDialog {
         }
 
         if (jTableSeats.getColumnModel().getColumnCount() > 0 && jTableSeats.getWidth() > 0) {
-            TableUtil.saveColumnWidthAndOrderToPrefs(jTableSeats, KEY_TABLE_WAITING_COLUMNS_WIDTH, KEY_TABLE_WAITING_COLUMNS_ORDER);
+            TableUtil.saveColumnLayoutToPrefs(jTableSeats, tableInfo, KEY_TABLE_WAITING_COLUMNS_LAYOUT);
         }
         if (getWidth() > 0 && getHeight() > 0) {
             PreferencesDialog.saveValue(KEY_TABLE_WAITING_WIDTH, Integer.toString(getWidth()));

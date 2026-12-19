@@ -36,8 +36,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static mage.client.chat.ChatPanelBasic.CHAT_ALPHA;
-import static mage.client.dialog.PreferencesDialog.KEY_USERS_COLUMNS_ORDER;
-import static mage.client.dialog.PreferencesDialog.KEY_USERS_COLUMNS_WIDTH;
+import static mage.client.dialog.PreferencesDialog.KEY_USERS_COLUMNS_LAYOUT;
 
 /**
  * @author BetaSteward_at_googlemail.com, nantuko, JayDi85
@@ -60,29 +59,29 @@ public class PlayersChatPanel extends javax.swing.JPanel {
     private final JButton btnClearPlayerSearch;
     private float appliedGuiScale = 0f;
     private static final TableInfo tableInfo = new TableInfo()
-            .addColumn(0, 38, Icon.class, "Flag", null)
-            .addColumn(1, 145, String.class, "Players",
+            .addColumn(0, "flag", 38, Icon.class, "Flag", null)
+            .addColumn(1, "player_name", 145, String.class, "Players",
                     "<b>User name</b>"
                             + "<br>(the number behind the header text is the number of users online)")
-            .addColumn(2, 58, Integer.class, "CR", "<b>Constructed Rating</b>")
-            .addColumn(3, 58, Integer.class, "LR", "<b>Limited Rating</b>")
-            .addColumn(4, 165, String.class, "Matches",
+            .addColumn(2, "constructed_rating", 58, Integer.class, "CR", "<b>Constructed Rating</b>")
+            .addColumn(3, "limited_rating", 58, Integer.class, "LR", "<b>Limited Rating</b>")
+            .addColumn(4, "matches", 165, String.class, "Matches",
                     "<b>Number of matches the user played so far</b>"
                             + "<br>Q = number of matches quit"
                             + "<br>I = number of matches lost because of idle timeout"
                             + "<br>T = number of matches lost because of match timeout")
-            .addColumn(5, 52, Integer.class, "MQP",
+            .addColumn(5, "match_quit_ratio", 52, Integer.class, "MQP",
                     "<b>Percent-Ratio of matches played related to matches quit</b>"
                             + "<br>this calculation does not include tournament matches")
-            .addColumn(6, 125, String.class, "Tourneys",
+            .addColumn(6, "tourneys", 125, String.class, "Tourneys",
                     "<b>Number of tournaments the user played so far</b>"
                             + "<br>D = number of tournaments left during draft phase"
                             + "<br>C = number of tournaments left during constructing phase"
                             + "<br>R = number of tournaments left during rounds")
-            .addColumn(7, 52, Integer.class, "TQP",
+            .addColumn(7, "tourney_quit_ratio", 52, Integer.class, "TQP",
                     "<b>Percent-Ratio of tournament matches played related to tournament matches quit</b>"
                             + "<br>this calculation does not include non tournament matches")
-            .addColumn(8, 185, String.class, "Games",
+            .addColumn(8, "games", 185, String.class, "Games",
                     "<b>Current activities of the player</b>"
                             + "<BR>the header itself shows the number of currently active games"
                             + "<BR>T: = number of games threads "
@@ -90,7 +89,7 @@ public class PlayersChatPanel extends javax.swing.JPanel {
                             + "<BR>limt: the maximum of games the server is configured to"
                             + "<BR><i>(if the number of started games exceed that limit, the games have to wait"
                             + "<BR>until active games end)</i>")
-            .addColumn(9, 95, String.class, "Ping", null);
+            .addColumn(9, "ping", 95, String.class, "Ping", null);
 
     public PlayersChatPanel() {
         userTableModel = new UserTableModel(); // needs to be set before initComponents();
@@ -201,12 +200,7 @@ public class PlayersChatPanel extends javax.swing.JPanel {
         jTablePlayers.setDefaultRenderer(Integer.class, UserListUiHelper.createHighlightRenderer(
                 jTablePlayers.getDefaultRenderer(Integer.class), playerRelationProvider, true));
 
-        TableUtil.setColumnWidthAndOrder(
-                jTablePlayers,
-                TableUtil.scaleColumnWidths(tableInfo.getColumnsWidth()),
-                KEY_USERS_COLUMNS_WIDTH,
-                KEY_USERS_COLUMNS_ORDER
-        );
+        TableUtil.setColumnLayout(jTablePlayers, tableInfo, KEY_USERS_COLUMNS_LAYOUT);
         appliedGuiScale = GUISizeHelper.dialogGuiScale > 0f ? GUISizeHelper.dialogGuiScale : 1.0f;
         UserListUiHelper.installTableContextMenu(jTablePlayers, this::createPlayerContextMenuForModelRow);
 
@@ -347,7 +341,7 @@ public class PlayersChatPanel extends javax.swing.JPanel {
 
     public void cleanUp() {
         userTableModel.clearOnlinePlayers();
-        TableUtil.saveColumnWidthAndOrderToPrefs(jTablePlayers, KEY_USERS_COLUMNS_WIDTH, KEY_USERS_COLUMNS_ORDER);
+        TableUtil.saveColumnLayoutToPrefs(jTablePlayers, tableInfo, KEY_USERS_COLUMNS_LAYOUT);
         jScrollPaneTalk.cleanUp();
     }
 

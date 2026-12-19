@@ -65,10 +65,8 @@ import java.util.function.Function;
 import static mage.client.dialog.PreferencesDialog.KEY_MAGE_PANEL_LAST_SIZE;
 import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_DIVIDER_LOCATION_1;
 import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_DIVIDER_LOCATION_2;
-import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_ORDER;
-import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH;
-import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_ORDER;
-import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH;
+import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_LAYOUT;
+import static mage.client.dialog.PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_LAYOUT;
 
 /**
  * @author BetaSteward_at_googlemail.com, JayDi85
@@ -101,19 +99,19 @@ public class TournamentPanel extends javax.swing.JPanel {
     private static final int MAX_AUTO_PLAYER_ROWS = 10;
 
     private static final TableInfo playersTableInfo = new TableInfo()
-            .addColumn(PLAYERS_COL_LOC, DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_LOC], Icon.class, "Loc", "Player country flag")
-            .addColumn(PLAYERS_COL_NAME, DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_NAME], String.class, "Player Name", "Player name")
-            .addColumn(PLAYERS_COL_STATE, DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_STATE], String.class, "State", "Current tournament status")
-            .addColumn(PLAYERS_COL_POINTS, DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_POINTS], Integer.class, "Points", "Tournament points")
-            .addColumn(PLAYERS_COL_RESULTS, DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_RESULTS], String.class, "Results", "Match and game results")
-            .addColumn(PLAYERS_COL_HISTORY, DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_HISTORY], String.class, "History", "Player match and tournament history");
+            .addColumn(PLAYERS_COL_LOC, "flag", DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_LOC], Icon.class, "Loc", "Player country flag")
+            .addColumn(PLAYERS_COL_NAME, "player_name", DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_NAME], String.class, "Player Name", "Player name")
+            .addColumn(PLAYERS_COL_STATE, "state", DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_STATE], String.class, "State", "Current tournament status")
+            .addColumn(PLAYERS_COL_POINTS, "points", DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_POINTS], Integer.class, "Points", "Tournament points")
+            .addColumn(PLAYERS_COL_RESULTS, "results", DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_RESULTS], String.class, "Results", "Match and game results")
+            .addColumn(PLAYERS_COL_HISTORY, "history", DEFAULT_COLUMNS_WIDTH_PLAYERS[PLAYERS_COL_HISTORY], String.class, "History", "Player match and tournament history");
 
     private static final TableInfo matchesTableInfo = new TableInfo()
-            .addColumn(TournamentMatchesTableModel.ROUND_COLUMN, DEFAULT_COLUMNS_WIDTH_MATCHES[TournamentMatchesTableModel.ROUND_COLUMN], String.class, "Round", "Round number")
-            .addColumn(TournamentMatchesTableModel.PLAYERS_COLUMN, DEFAULT_COLUMNS_WIDTH_MATCHES[TournamentMatchesTableModel.PLAYERS_COLUMN], String.class, "Players", "Match players")
-            .addColumn(TournamentMatchesTableModel.STATE_COLUMN, DEFAULT_COLUMNS_WIDTH_MATCHES[TournamentMatchesTableModel.STATE_COLUMN], String.class, "State", "Match state and duration")
-            .addColumn(TournamentMatchesTableModel.RESULT_COLUMN, DEFAULT_COLUMNS_WIDTH_MATCHES[TournamentMatchesTableModel.RESULT_COLUMN], String.class, "Result", "Match result")
-            .addColumn(TournamentMatchesTableModel.ACTION_COLUMN, DEFAULT_COLUMNS_WIDTH_MATCHES[TournamentMatchesTableModel.ACTION_COLUMN], String.class, "Action", "Watch active match");
+            .addColumn(TournamentMatchesTableModel.ROUND_COLUMN, "round", DEFAULT_COLUMNS_WIDTH_MATCHES[TournamentMatchesTableModel.ROUND_COLUMN], String.class, "Round", "Round number")
+            .addColumn(TournamentMatchesTableModel.PLAYERS_COLUMN, "players", DEFAULT_COLUMNS_WIDTH_MATCHES[TournamentMatchesTableModel.PLAYERS_COLUMN], String.class, "Players", "Match players")
+            .addColumn(TournamentMatchesTableModel.STATE_COLUMN, "state", DEFAULT_COLUMNS_WIDTH_MATCHES[TournamentMatchesTableModel.STATE_COLUMN], String.class, "State", "Match state and duration")
+            .addColumn(TournamentMatchesTableModel.RESULT_COLUMN, "result", DEFAULT_COLUMNS_WIDTH_MATCHES[TournamentMatchesTableModel.RESULT_COLUMN], String.class, "Result", "Match result")
+            .addColumn(TournamentMatchesTableModel.ACTION_COLUMN, "action", DEFAULT_COLUMNS_WIDTH_MATCHES[TournamentMatchesTableModel.ACTION_COLUMN], String.class, "Action", "Watch active match");
 
     private UUID tournamentId;
     private boolean firstInitDone = false;
@@ -167,12 +165,7 @@ public class TournamentPanel extends javax.swing.JPanel {
                 tablePlayers.getDefaultRenderer(String.class), playerRelationProvider, false));
         tablePlayers.setDefaultRenderer(Integer.class, UserListUiHelper.createHighlightRenderer(
                 tablePlayers.getDefaultRenderer(Integer.class), playerRelationProvider, false));
-        TableUtil.setColumnWidthAndOrder(
-                tablePlayers,
-                TableUtil.scaleColumnWidths(DEFAULT_COLUMNS_WIDTH_PLAYERS),
-                KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH,
-                KEY_TOURNAMENT_PLAYER_COLUMNS_ORDER
-        );
+        TableUtil.setColumnLayout(tablePlayers, playersTableInfo, KEY_TOURNAMENT_PLAYER_COLUMNS_LAYOUT);
         tablePlayers.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
         UserListUiHelper.installTableContextMenu(tablePlayers, this::createPlayerContextMenuForModelRow);
 
@@ -184,12 +177,7 @@ public class TournamentPanel extends javax.swing.JPanel {
                 UserListUiHelper.createHighlightRenderer(new CenteredCellRenderer(), matchRelationProvider, false));
         tableMatches.setDefaultRenderer(String.class, UserListUiHelper.createHighlightRenderer(
                 tableMatches.getDefaultRenderer(String.class), matchRelationProvider, false));
-        TableUtil.setColumnWidthAndOrder(
-                tableMatches,
-                TableUtil.scaleColumnWidths(DEFAULT_COLUMNS_WIDTH_MATCHES),
-                KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH,
-                KEY_TOURNAMENT_MATCH_COLUMNS_ORDER
-        );
+        TableUtil.setColumnLayout(tableMatches, matchesTableInfo, KEY_TOURNAMENT_MATCH_COLUMNS_LAYOUT);
         tableMatches.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
 
         chatPanel1.useExtendedView(ChatPanelBasic.VIEW_MODE.NONE);
@@ -628,10 +616,10 @@ public class TournamentPanel extends javax.swing.JPanel {
         stopTasks();
         this.saveDividerLocations();
         if (tablePlayers.getColumnModel().getColumnCount() > 0 && tablePlayers.getWidth() > 0) {
-            TableUtil.saveColumnWidthAndOrderToPrefs(tablePlayers, KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH, KEY_TOURNAMENT_PLAYER_COLUMNS_ORDER);
+            TableUtil.saveColumnLayoutToPrefs(tablePlayers, playersTableInfo, KEY_TOURNAMENT_PLAYER_COLUMNS_LAYOUT);
         }
         if (tableMatches.getColumnModel().getColumnCount() > 0 && tableMatches.getWidth() > 0) {
-            TableUtil.saveColumnWidthAndOrderToPrefs(tableMatches, KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH, KEY_TOURNAMENT_MATCH_COLUMNS_ORDER);
+            TableUtil.saveColumnLayoutToPrefs(tableMatches, matchesTableInfo, KEY_TOURNAMENT_MATCH_COLUMNS_LAYOUT);
         }
         if (this.chatPanel1 != null) {
             this.chatPanel1.cleanUp();

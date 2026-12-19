@@ -1709,27 +1709,17 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         }
         if (settingsVersion < 2) {
             // first run after 2026-12-19:
-            // - reset saved column widths and order for lobby players table (TableInfo.getColumnsWidth
-            //   previously returned column indices 0..9 instead of widths, clamping all columns to 15px
-            //   and leaving partially hand-resized setups broken)
-            // - reset saved column widths and order for lobby active tables, waiting table seats,
-            //   and tournament players/matches tables after updating default column widths and scaling
-            LOGGER.info("Settings: resetting saved table column widths and order to updated defaults (v2)");
+            // - originally added to reset legacy index-based table column preferences (*ColumnWidth / *ColumnSort)
+            // - before release, all 5 tables migrated to ID-based *ColumnsLayout preferences under new keys,
+            //   so legacy *ColumnWidth / *ColumnSort keys are no longer used and left untouched for older clients;
+            // - resetting the new *ColumnsLayout keys below for example for next upgrades (copy it for new version to reset GUI)
+            LOGGER.info("Settings: migrating to v2 ID-based table column layout keys");
 
-            PreferencesDialog.removeValue(PreferencesDialog.KEY_USERS_COLUMNS_WIDTH);
-            PreferencesDialog.removeValue(PreferencesDialog.KEY_USERS_COLUMNS_ORDER);
-
-            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLES_COLUMNS_WIDTH);
-            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLES_COLUMNS_ORDER);
-
-            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_WIDTH);
-            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_ORDER);
-
-            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH);
-            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_ORDER);
-
-            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH);
-            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_ORDER);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_USERS_COLUMNS_LAYOUT);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLES_COLUMNS_LAYOUT);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TABLE_WAITING_COLUMNS_LAYOUT);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_PLAYER_COLUMNS_LAYOUT);
+            PreferencesDialog.removeValue(PreferencesDialog.KEY_TOURNAMENT_MATCH_COLUMNS_LAYOUT);
 
             settingsVersion = 2;
             PreferencesDialog.saveValue(PreferencesDialog.KEY_SETTINGS_VERSION, String.valueOf(settingsVersion));

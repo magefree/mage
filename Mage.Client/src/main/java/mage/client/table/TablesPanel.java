@@ -79,23 +79,23 @@ public class TablesPanel extends javax.swing.JPanel {
     private float appliedGuiScale = 0f;
 
     private static final TableInfo tableInfo = new TableInfo()
-            .addColumn(0, 44, Icon.class, "M/T",
+            .addColumn(0, "type_icon", 44, Icon.class, "M/T",
                     "<b>Basic table type</b><br>"
                             + "A symbol for match or a tournament table")
-            .addColumn(1, 215, String.class, "Deck Type", null)
-            .addColumn(2, 215, String.class, "Name",
+            .addColumn(1, "deck_type", 215, String.class, "Deck Type", null)
+            .addColumn(2, "name", 215, String.class, "Name",
                     "<b>Table name</b><br>"
                             + "A name for the table the table creator has set")
-            .addColumn(3, 68, String.class, "Seats",
+            .addColumn(3, "seats", 68, String.class, "Seats",
                     "<b>Seats of the table</b>"
                             + "<br>Occupied Seats / Total number of seats ")
-            .addColumn(4, 170, String.class, "Owner / Players",
+            .addColumn(4, "owner_players", 170, String.class, "Owner / Players",
                     "<b>Joined players</b><br>"
                             + "Owner = First name is the creator of the table<br>"
                             + "Players = Names of the other players joint to the table")
 
-            .addColumn(5, 180, String.class, "Game Type", null)
-            .addColumn(6, 285, String.class, "Info",
+            .addColumn(5, "game_type", 180, String.class, "Game Type", null)
+            .addColumn(6, "info", 285, String.class, "Info",
                     "<b>Match / Tournament settings</b>"
                             + "<br>Wins = Number of games you need to wins to win a match"
                             + "<br>Time = Time limit per player"
@@ -105,34 +105,34 @@ public class TablesPanel extends javax.swing.JPanel {
                             + "<br>Rng: Range of visibility for multiplayer matches"
                             + "<br>Custom options: Nonstandard options, hover for details"
             )
-            .addColumn(7, 152, String.class, "Status",
+            .addColumn(7, "status", 152, String.class, "Status",
                     "<b>Table status</b><br>"
                             + "Information about the progress of the match or tournament")
-            .addColumn(8, 78, String.class, "Password",
+            .addColumn(8, "password", 78, String.class, "Password",
                     "<b>Password set</b><br>"
                             + "Yes = You need the password of this table<br>"
                             + "to join the table")
-            .addColumn(9, 140, Date.class, "Created / Started",
+            .addColumn(9, "created", 140, Date.class, "Created / Started",
                     "<b>Creation and starting time</b><br>"
                             + "When was the table created<br>"
                             + "when started the match or tournament")
-            .addColumn(10, 82, SkillLevel.class, "Skill Level",
+            .addColumn(10, "skill_level", 82, SkillLevel.class, "Skill Level",
                     "<b>Defined skill level</b><br>"
                             + "Expectations of the table creator<br>"
                             + "on the level of experience of the joining players")
-            .addColumn(11, 56, String.class, "Rated",
+            .addColumn(11, "rated", 56, String.class, "Rated",
                     "<b>Rating status</b><br>"
                             + "Yes = The matches of this table are rated")
-            .addColumn(12, 64, String.class, "Quit %",
+            .addColumn(12, "quit_ratio", 64, String.class, "Quit %",
                     "<b>Needed maximal quit ratio</b><br>"
                             + "Your calculated quit ratio of your past games"
                             + "<br>needs to be below or equal to the given value"
                             + "<br>to be able to join to the table")
-            .addColumn(13, 84, String.class, "Min Rating",
+            .addColumn(13, "min_rating", 84, String.class, "Min Rating",
                     "<b>Rating restriction</b><br>"
                             + "You need at least this rating"
                             + "<br> to be able to join the table")
-            .addColumn(14, 84, String.class, "Action",
+            .addColumn(14, "action", 84, String.class, "Action",
                     "<b>Actions related to this table</b><br>"
                             + "Depending on the state of the table<br>"
                             + "the possible actions you can take<br>"
@@ -405,12 +405,7 @@ public class TablesPanel extends javax.swing.JPanel {
         list.add(new RowSorter.SortKey(TablesTableModel.COLUMN_CREATED, SortOrder.DESCENDING));
         activeTablesSorter.setSortKeys(list);
 
-        TableUtil.setColumnWidthAndOrder(
-                tableTables,
-                TableUtil.scaleColumnWidths(tableInfo.getColumnsWidth()),
-                KEY_TABLES_COLUMNS_WIDTH,
-                KEY_TABLES_COLUMNS_ORDER
-        );
+        TableUtil.setColumnLayout(tableTables, tableInfo, KEY_TABLES_COLUMNS_LAYOUT);
         appliedGuiScale = GUISizeHelper.dialogGuiScale > 0f ? GUISizeHelper.dialogGuiScale : 1.0f;
 
         // 2. TABLE COMPLETED
@@ -749,7 +744,7 @@ public class TablesPanel extends javax.swing.JPanel {
 
     private void saveGuiSettings() {
         TableUtil.saveActiveFiltersToPrefs(KEY_TABLES_FILTER_SETTINGS, filterButtons);
-        TableUtil.saveColumnWidthAndOrderToPrefs(tableTables, KEY_TABLES_COLUMNS_WIDTH, KEY_TABLES_COLUMNS_ORDER);
+        TableUtil.saveColumnLayoutToPrefs(tableTables, tableInfo, KEY_TABLES_COLUMNS_LAYOUT);
     }
 
     public Map<String, JComponent> getUIComponents() {
