@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -449,6 +450,112 @@ public class ScryfallImageSourceTest {
         Assert.assertEquals("30", rlInfo.rateLimitRetryAfter);
     }
 
+    @Test
+    public void test_PrepareDownloadList_IgnoresPlaceholderAndMissingImagesWithFallback() throws Exception {
+        writeBulkLines(
+                // #16533: Sakura-Tribe Scout PT is placeholder ("Localized image not available PT"), EN is highres_scan
+                "{\"id\":\"sakura-pt\",\"name\":\"Sakura-Tribe Scout\",\"set\":\"sok\",\"collector_number\":\"144\",\"lang\":\"pt\",\"layout\":\"normal\",\"image_status\":\"placeholder\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/pt-placeholder.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/pt-placeholder.webp\",\"display\":\"https://cards.scryfall.io/display/front/pt-placeholder.webp\"}}",
+                "{\"id\":\"sakura-en\",\"name\":\"Sakura-Tribe Scout\",\"set\":\"sok\",\"collector_number\":\"144\",\"lang\":\"en\",\"layout\":\"normal\",\"image_status\":\"highres_scan\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/en-real.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/en-real.webp\",\"display\":\"https://cards.scryfall.io/display/front/en-real.webp\"}}",
+                // PT placeholder, EN missing, JA highres_scan -> must fall back to first available non-English image (JA)
+                "{\"id\":\"promo-pt\",\"name\":\"Promo Card\",\"set\":\"war\",\"collector_number\":\"180\",\"lang\":\"pt\",\"layout\":\"normal\",\"image_status\":\"placeholder\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/promo-pt.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/promo-pt.webp\",\"display\":\"https://cards.scryfall.io/display/front/promo-pt.webp\"}}",
+                "{\"id\":\"promo-en\",\"name\":\"Promo Card\",\"set\":\"war\",\"collector_number\":\"180\",\"lang\":\"en\",\"layout\":\"normal\",\"image_status\":\"missing\"}",
+                "{\"id\":\"promo-ja\",\"name\":\"Promo Card\",\"set\":\"war\",\"collector_number\":\"180\",\"lang\":\"ja\",\"layout\":\"normal\",\"image_status\":\"highres_scan\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/promo-ja.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/promo-ja.webp\",\"display\":\"https://cards.scryfall.io/display/front/promo-ja.webp\"}}",
+                // PT lowres is a real image (not placeholder) -> must be selected for PT
+                "{\"id\":\"lowres-pt\",\"name\":\"Storm Crow\",\"set\":\"all\",\"collector_number\":\"36\",\"lang\":\"pt\",\"layout\":\"normal\",\"image_status\":\"lowres\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/crow-pt.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/crow-pt.webp\",\"display\":\"https://cards.scryfall.io/display/front/crow-pt.webp\"}}",
+                "{\"id\":\"lowres-en\",\"name\":\"Storm Crow\",\"set\":\"all\",\"collector_number\":\"36\",\"lang\":\"en\",\"layout\":\"normal\",\"image_status\":\"highres_scan\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/crow-en.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/crow-en.webp\",\"display\":\"https://cards.scryfall.io/display/front/crow-en.webp\"}}",
+                // Only placeholder version exists (like M3C display commanders) -> must return null instead of downloading placeholder
+                "{\"id\":\"omo-en\",\"name\":\"Omo, Queen of Vesuva\",\"set\":\"m3c\",\"collector_number\":\"149\",\"lang\":\"en\",\"layout\":\"normal\",\"image_status\":\"placeholder\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/omo-placeholder.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/omo-placeholder.webp\",\"display\":\"https://cards.scryfall.io/display/front/omo-placeholder.webp\"}}",
+                // Only missing version exists -> must return null instead of slow API fallback
+                "{\"id\":\"miss-en\",\"name\":\"Missing Card\",\"set\":\"m3c\",\"collector_number\":\"200\",\"lang\":\"en\",\"layout\":\"normal\",\"image_status\":\"missing\"}"
+        );
+
+        ScryfallImageSource source = createFakeHttpSource(url -> {
+            throw new AssertionError("No network calls should happen when bulk file is cached: " + url);
+        });
+        source.setCurrentLanguage(CardLanguage.PORTUGUESE);
+
+        CardDownloadData sakura = new CardDownloadData("Sakura-Tribe Scout", "SOK", "144", false, 0);
+        CardDownloadData promo = new CardDownloadData("Promo Card", "WAR", "180", false, 0);
+        CardDownloadData crow = new CardDownloadData("Storm Crow", "ALL", "36", false, 0);
+        CardDownloadData omo = new CardDownloadData("Omo, Queen of Vesuva", "M3C", "149", false, 0);
+        CardDownloadData missing = new CardDownloadData("Missing Card", "M3C", "200", false, 0);
+        List<CardDownloadData> cards = Arrays.asList(sakura, promo, crow, omo, missing);
+
+        Assert.assertTrue(source.prepareDownloadList(new DummyServiceInfo(), cards));
+
+        Assert.assertEquals("PT placeholder must be ignored and fall back to EN highres_scan",
+                "https://cards.scryfall.io/display/front/en-real.webp",
+                source.generateCardUrl(sakura).getBaseUrl());
+        Assert.assertEquals("PT placeholder with missing EN must fall back to available JA image",
+                "https://cards.scryfall.io/display/front/promo-ja.webp",
+                source.generateCardUrl(promo).getBaseUrl());
+        Assert.assertEquals("PT lowres image must still be used when localized scan exists",
+                "https://cards.scryfall.io/display/front/crow-pt.webp",
+                source.generateCardUrl(crow).getBaseUrl());
+        Assert.assertNull("card with only placeholder image must be skipped (null URL)",
+                source.generateCardUrl(omo));
+        Assert.assertNull("card with only missing image status must be skipped (null URL)",
+                source.generateCardUrl(missing));
+    }
+
+    @Test
+    public void test_PrepareSecondSideImages_LocalizedPlaceholderFallsBackToEnglishAndAllPlaceholderReturnsNull() throws Exception {
+        String placeholderJson = "{"
+                + "\"image_status\":\"placeholder\","
+                + "\"card_faces\":["
+                + "{\"image_uris\":{\"display\":\"https://cards.scryfall.io/display/front/placeholder.webp\"}},"
+                + "{\"image_uris\":{\"display\":\"https://cards.scryfall.io/display/back/placeholder.webp\"}}"
+                + "]}";
+        String realEnglishJson = "{"
+                + "\"image_status\":\"highres_scan\","
+                + "\"card_faces\":["
+                + "{\"image_uris\":{\"display\":\"https://cards.scryfall.io/display/front/51-en.webp\"}},"
+                + "{\"image_uris\":{\"display\":\"https://cards.scryfall.io/display/back/51-en.webp\"}}"
+                + "]}";
+
+        CardDownloadData backCard = new CardDownloadData("Insectile Aberration", "ISD", "51", false, 0);
+        backCard.setSecondSide(true);
+
+        // Case 1: PT returns placeholder, fallback English URL returns highres_scan
+        List<String> fallbackUrls = new ArrayList<>();
+        Map<String, Map<String, String>> headers = new LinkedHashMap<>();
+        ScryfallImageSource fallbackSource = createFakeHttpSource(url -> {
+            fallbackUrls.add(url);
+            String body = url.endsWith("/pt") ? placeholderJson : realEnglishJson;
+            return new FakeConnection(url, 200, null, body, toStream(body), headers);
+        });
+        fallbackSource.setCurrentLanguage(CardLanguage.PORTUGUESE);
+
+        DummyServiceInfo fallbackInfo = new DummyServiceInfo();
+        Assert.assertTrue(fallbackSource.prepareSecondSideImages(fallbackInfo, Collections.singletonList(backCard)));
+        Assert.assertEquals("must try localized URL then fall back to default URL", 2, fallbackUrls.size());
+        Assert.assertEquals("https://cards.scryfall.io/display/back/51-en.webp",
+                fallbackSource.generateCardUrl(backCard).getBaseUrl());
+        Assert.assertEquals("fallback must not count as download error", 0, fallbackInfo.errorCount);
+
+        // Case 2: Both localized and default URLs return placeholder -> skip image cleanly (null URL, 0 errors)
+        List<String> allPlaceholderUrls = new ArrayList<>();
+        ScryfallImageSource allPlaceholderSource = createFakeHttpSource(url -> {
+            allPlaceholderUrls.add(url);
+            return new FakeConnection(url, 200, null, placeholderJson, toStream(placeholderJson), headers);
+        });
+        allPlaceholderSource.setCurrentLanguage(CardLanguage.PORTUGUESE);
+
+        DummyServiceInfo allPlaceholderInfo = new DummyServiceInfo();
+        Assert.assertTrue(allPlaceholderSource.prepareSecondSideImages(allPlaceholderInfo, Collections.singletonList(backCard)));
+        Assert.assertEquals("must check both localized and default URLs before marking unavailable", 2, allPlaceholderUrls.size());
+        Assert.assertNull("card whose back face is placeholder in all languages must return null URL",
+                allPlaceholderSource.generateCardUrl(backCard));
+        Assert.assertEquals("unavailable placeholder image must not increment error count", 0, allPlaceholderInfo.errorCount);
+    }
+
     private static AppenderSkeleton attachLogCapture(List<String> target) {
         AppenderSkeleton appender = new AppenderSkeleton() {
             @Override
@@ -616,6 +723,7 @@ public class ScryfallImageSourceTest {
         private String lastGlobalMessage;
         private String rateLimitUrl;
         private String rateLimitRetryAfter;
+        private int errorCount;
 
         @Override
         public boolean isNeedCancel() {
@@ -637,6 +745,7 @@ public class ScryfallImageSourceTest {
 
         @Override
         public void incErrorCount() {
+            this.errorCount++;
         }
 
         @Override

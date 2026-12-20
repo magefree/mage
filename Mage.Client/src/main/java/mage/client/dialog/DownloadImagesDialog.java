@@ -86,6 +86,10 @@ public class DownloadImagesDialog extends MageDialog {
         this.labelInfo.setText(info);
     }
 
+    public String getCurrentInfo() {
+        return this.labelInfo.getText();
+    }
+
     public JComboBox getSourcesCombo() {
         return this.comboSource;
     }

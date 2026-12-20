@@ -380,6 +380,10 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         return this.uiDialog.getGlobalInfo();
     }
 
+    String getCurrentInfoForTests() {
+        return this.uiDialog.getCurrentInfo();
+    }
+
     boolean isStartButtonEnabledForTests() {
         return this.uiDialog.getStartButton().isEnabled();
     }
@@ -580,7 +584,10 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         }
         int missingCardsCount = cardsMissing.size() - missingTokensCount;
 
-        uiDialog.setCurrentInfo("Missing: " + missingCardsCount + " card images / " + missingTokensCount + " token images");
+        String missingNote = (missingCardsCount > 0 || missingTokensCount > 0)
+                ? " (some missing images may be added to Scryfall or other sources later)"
+                : "";
+        uiDialog.setCurrentInfo("Missing: " + missingCardsCount + " card images / " + missingTokensCount + " token images" + missingNote);
         int imageSum = cardCount + tokenCount;
         float mb = (imageSum * selectedSource.getAverageSizeKb()) / 1024;
         String statusEnd;

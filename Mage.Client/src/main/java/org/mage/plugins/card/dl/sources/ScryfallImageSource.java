@@ -47,6 +47,7 @@ public class ScryfallImageSource implements CardImageSource {
     private final Map<CardLanguage, String> languageAliases;
     private CardLanguage currentLanguage = CardLanguage.ENGLISH; // working language
     private final Map<CardDownloadData, String> preparedUrls = new HashMap<>();
+    private final Set<CardDownloadData> unavailableCards = new HashSet<>();
 
     private static final ReentrantLock waitBeforeRequestLock = new ReentrantLock();
     private static final int DOWNLOAD_TIMEOUT_MS = 300;
@@ -69,6 +70,8 @@ public class ScryfallImageSource implements CardImageSource {
 
     private static final List<ScryfallApiCard> bulkCardsDatabaseAll = new ArrayList<>(); // 100MB memory footprint, cleaning on download stop
     private static final Map<String, ScryfallApiCard> bulkCardsDatabaseDefault = new HashMap<>(); // card/set/number
+    private static final Set<String> bulkCardsUnavailableKeys = new HashSet<>(); // card/set/number seen only with placeholder/missing status
+    private static final Set<String> bulkTokensUnavailableKeys = new HashSet<>(); // set/number seen only with placeholder/missing status
 
     // api image link, e.g. https://api.scryfall.com/cards/tvow/21/en?format=image&face=back
     // (used by tokens, bulk data has the same cards, so it can be replaced by direct link without api calls)
@@ -97,6 +100,10 @@ public class ScryfallImageSource implements CardImageSource {
     }
 
     private CardImageUrls innerGenerateURL(CardDownloadData card, boolean isToken) {
+        if (unavailableCards.contains(card)) {
+            return null;
+        }
+
         String prepared = preparedUrls.getOrDefault(card, null);
         if (prepared != null) {
             return new CardImageUrls(applyImageQuality(prepared));
@@ -243,8 +250,7 @@ public class ScryfallImageSource implements CardImageSource {
             }
         }
 
-        InputStream jsonStream = null;
-        String jsonUrl = null;
+        boolean foundUnavailableStatus = false;
         for (String currentUrl : needUrls) {
             // find first workable api endpoint
             waitBeforeRequest();
@@ -266,21 +272,22 @@ public class ScryfallImageSource implements CardImageSource {
                 throw new RateLimitException(currentUrl, connection.getHeaderField("Retry-After"));
             }
             if (responseCode == 200) {
-                // found good url, can stop
-                jsonStream = connection.getGoodResponseAsStream();
-                jsonUrl = currentUrl;
-                break;
+                // ignore placeholder/missing localized images and fall back to next url (e.g. default English)
+                String faceUrl = parseFaceImageUrl(connection.getGoodResponseAsStream(), needFaceIndex, currentUrl);
+                if (faceUrl != null) {
+                    return faceUrl;
+                }
+                foundUnavailableStatus = true;
             } else {
                 // localized image doesn't exist, try next url
             }
         }
 
-        if (jsonStream == null) {
-            throw new MageException("Couldn't find card's JSON data on the server");
+        if (foundUnavailableStatus) {
+            return null;
         }
 
-        // OK, found card data, parse it
-        return parseFaceImageUrl(jsonStream, needFaceIndex, jsonUrl);
+        throw new MageException("Couldn't find card's JSON data on the server");
     }
 
     String parseFaceImageUrl(InputStream jsonStream, int needFaceIndex, String jsonUrl) throws MageException {
@@ -289,6 +296,11 @@ public class ScryfallImageSource implements CardImageSource {
             jsonCard = JsonParser.parseReader(reader).getAsJsonObject();
         } catch (IOException e) {
             throw new MageException("Can't read card's JSON data: " + jsonUrl + " - " + e.getMessage());
+        }
+
+        String imageStatus = JsonUtil.getAsString(jsonCard, "image_status");
+        if (ScryfallApiCard.isImageStatusNotAvailable(imageStatus)) {
+            return null;
         }
 
         JsonArray jsonFaces = JsonUtil.getAsArray(jsonCard, "card_faces");
@@ -316,6 +328,7 @@ public class ScryfallImageSource implements CardImageSource {
     @Override
     public boolean prepareDownloadList(DownloadServiceInfo downloadServiceInfo, List<CardDownloadData> downloadList) {
         preparedUrls.clear();
+        unavailableCards.clear();
 
         // direct images without api calls
         if (!prepareBulkData(downloadServiceInfo, downloadList)) {
@@ -348,8 +361,8 @@ public class ScryfallImageSource implements CardImageSource {
                 return false;
             }
 
-            // already prepare, e.g. on bulk data
-            if (preparedUrls.containsKey(card)) {
+            // already prepared or known unavailable from bulk data
+            if (preparedUrls.containsKey(card) || unavailableCards.contains(card)) {
                 continue;
             }
 
@@ -360,6 +373,8 @@ public class ScryfallImageSource implements CardImageSource {
                     String url = getFaceImageUrl(card, card.isToken());
                     if (url != null && !url.isEmpty()) {
                         preparedUrls.put(card, url);
+                    } else {
+                        unavailableCards.add(card);
                     }
                 } catch (RateLimitException e) {
                     downloadServiceInfo.stopOnRateLimit(e.url, e.retryAfter);
@@ -617,12 +632,16 @@ public class ScryfallImageSource implements CardImageSource {
 
             bulkCardsDatabaseAll.clear();
             bulkCardsDatabaseDefault.clear();
+            bulkCardsUnavailableKeys.clear();
+            bulkTokensUnavailableKeys.clear();
 
             String line;
             while ((line = bufferedReader.readLine()) != null) {
                 if (downloadServiceInfo.isNeedCancel()) {
                     bulkCardsDatabaseAll.clear();
                     bulkCardsDatabaseDefault.clear();
+                    bulkCardsUnavailableKeys.clear();
+                    bulkTokensUnavailableKeys.clear();
                     return BulkLoadResult.CANCELLED;
                 }
 
@@ -651,11 +670,26 @@ public class ScryfallImageSource implements CardImageSource {
                     }
                 }
 
+                // ignore placeholder/missing images (e.g. "Localized image not available") so fallback selects
+                // English or another available language instead of downloading a placeholder (see #16533)
+                String key = String.format("%s/%s/%s", card.name, card.set, card.collector_number);
+                if (card.isImageNotAvailable()) {
+                    bulkCardsUnavailableKeys.add(key);
+                    bulkTokensUnavailableKeys.add(card.set + "/" + card.collector_number);
+                    if (card.card_faces != null) {
+                        for (ScryfallApiCardFace face : card.card_faces) {
+                            if (face != null && face.name != null && !face.name.isEmpty()) {
+                                bulkCardsUnavailableKeys.add(String.format("%s/%s/%s", face.name, card.set, card.collector_number));
+                            }
+                        }
+                    }
+                    continue;
+                }
+
                 // keep only usefully languages
                 // memory optimization: fewer items, from 470 MB to 96 MB
                 // make sure final list will have one version
                 // example: japan only card must be in final list for any selected languages https://scryfall.com/card/war/180★/
-                String key = String.format("%s/%s/%s", card.name, card.set, card.collector_number);
                 if (!card.lang.equals(this.currentLanguage.getCode())
                         && !card.lang.equals(CardLanguage.ENGLISH.getCode())
                         && bulkCardsDatabaseDefault.containsKey(key)) {
@@ -669,8 +703,12 @@ public class ScryfallImageSource implements CardImageSource {
                 }
                 usedCards.add(card.id);
 
-                // default versions list depends on scryfall bulk data order (en first)
-                bulkCardsDatabaseDefault.put(key, card);
+                // keep English as default version when available, otherwise keep first available non-English version
+                ScryfallApiCard existingDefault = bulkCardsDatabaseDefault.get(key);
+                if (existingDefault == null
+                        || (!existingDefault.lang.equals(CardLanguage.ENGLISH.getCode()) && card.lang.equals(CardLanguage.ENGLISH.getCode()))) {
+                    bulkCardsDatabaseDefault.put(key, card);
+                }
                 bulkCardsDatabaseAll.add(card);
             }
         } catch (Exception e) {
@@ -691,6 +729,8 @@ public class ScryfallImageSource implements CardImageSource {
     private void clearAndDeleteIncompatibleBulkFile(Path textBulkPath) {
         bulkCardsDatabaseAll.clear();
         bulkCardsDatabaseDefault.clear();
+        bulkCardsUnavailableKeys.clear();
+        bulkTokensUnavailableKeys.clear();
         try {
             if (!SCRYFALL_BULK_FILES_DEBUG_READ_ONLY_MODE) {
                 deleteBulkFilesWithLegacyCleanup(textBulkPath);
@@ -738,8 +778,10 @@ public class ScryfallImageSource implements CardImageSource {
         AtomicInteger statsOldPrepared = new AtomicInteger();
         AtomicInteger statsDirectLinks = new AtomicInteger();
         AtomicInteger statsNewPrepared = new AtomicInteger();
+        AtomicInteger statsNotAvailable = new AtomicInteger();
         AtomicInteger statsNotFound = new AtomicInteger();
         AtomicInteger statsTokensPrepared = new AtomicInteger();
+        AtomicInteger statsTokensNotAvailable = new AtomicInteger();
         AtomicInteger statsTokensNotFound = new AtomicInteger();
         AtomicInteger statsTokensOther = new AtomicInteger();
         Map<String, ScryfallApiCard> bulkTokensIndex = null; // created on first token only
@@ -773,10 +815,15 @@ public class ScryfallImageSource implements CardImageSource {
                 }
                 String link = findBulkImage(bulkTokensIndex, apiLink);
                 if (link.isEmpty()) {
-                    // how-to fix: make sure the token's link is valid (open it in a browser), it will be downloaded by api link
-                    logger.info("Scryfall: bulk token image not found, api link will be used: "
-                            + card.getSet() + "/" + card.getName() + "/" + card.getImageNumber() + " - " + tokenLink);
-                    statsTokensNotFound.incrementAndGet();
+                    if (bulkTokensUnavailableKeys.contains(apiLink.set + "/" + apiLink.number)) {
+                        unavailableCards.add(card);
+                        statsTokensNotAvailable.incrementAndGet();
+                    } else {
+                        // how-to fix: make sure the token's link is valid (open it in a browser), it will be downloaded by api link
+                        logger.info("Scryfall: bulk token image not found, api link will be used: "
+                                + card.getSet() + "/" + card.getName() + "/" + card.getImageNumber() + " - " + tokenLink);
+                        statsTokensNotFound.incrementAndGet();
+                    }
                 } else {
                     preparedUrls.put(card, link);
                     statsTokensPrepared.incrementAndGet();
@@ -825,27 +872,35 @@ public class ScryfallImageSource implements CardImageSource {
             }
 
             if (link.isEmpty()) {
-                // how-to fix:
-                // - make sure name notation compatible, see workarounds in ScryfallApiCard.prepareCompatibleData
-                // - makue sure it's not fake card (xmage can use fake cards instead doubled-images) -- add it to ScryfallImageSupportCards.directDownloadLinks
-                logger.info("Scryfall: bulk image not found (outdated cards data in xmage?): " + key + " ");
-                statsNotFound.incrementAndGet();
+                String baseKey = String.format("%s/%s/%s", searchingName, searchingSet, searchingNumber);
+                if (bulkCardsUnavailableKeys.contains(baseKey)) {
+                    unavailableCards.add(card);
+                    statsNotAvailable.incrementAndGet();
+                } else {
+                    // how-to fix:
+                    // - make sure name notation compatible, see workarounds in ScryfallApiCard.prepareCompatibleData
+                    // - makue sure it's not fake card (xmage can use fake cards instead doubled-images) -- add it to ScryfallImageSupportCards.directDownloadLinks
+                    logger.info("Scryfall: bulk image not found (outdated cards data in xmage?): " + key + " ");
+                    statsNotFound.incrementAndGet();
+                }
             } else {
                 preparedUrls.put(card, link);
                 statsNewPrepared.incrementAndGet();
             }
         }
 
-        logger.info(String.format("Scryfall: bulk optimization result - need cards: %d, already prepared: %d, direct links: %d, new prepared: %d, NOT FOUND: %d",
+        logger.info(String.format("Scryfall: bulk optimization result - need cards: %d, already prepared: %d, direct links: %d, new prepared: %d, not available: %d, NOT FOUND: %d",
                 downloadList.size(),
                 statsOldPrepared.get(),
                 statsDirectLinks.get(),
                 statsNewPrepared.get(),
+                statsNotAvailable.get(),
                 statsNotFound.get() // all not founded cards must be fixed
         ));
-        if (statsTokensPrepared.get() + statsTokensNotFound.get() + statsTokensOther.get() > 0) {
-            logger.info(String.format("Scryfall: bulk optimization result for tokens - direct links: %d, NOT FOUND (api links): %d, other links: %d",
+        if (statsTokensPrepared.get() + statsTokensNotAvailable.get() + statsTokensNotFound.get() + statsTokensOther.get() > 0) {
+            logger.info(String.format("Scryfall: bulk optimization result for tokens - direct links: %d, not available: %d, NOT FOUND (api links): %d, other links: %d",
                     statsTokensPrepared.get(),
+                    statsTokensNotAvailable.get(),
                     statsTokensNotFound.get(),
                     statsTokensOther.get()
             ));
@@ -1244,5 +1299,9 @@ public class ScryfallImageSource implements CardImageSource {
         // cleanup resources
         bulkCardsDatabaseAll.clear();
         bulkCardsDatabaseDefault.clear();
+        bulkCardsUnavailableKeys.clear();
+        bulkTokensUnavailableKeys.clear();
+        preparedUrls.clear();
+        unavailableCards.clear();
     }
 }

@@ -142,6 +142,24 @@ public class DownloadPicturesServiceTest {
     }
 
     @Test
+    public void test_MissingInfoLabel_ShowsFutureSourceNoteOnlyWhenMissingImagesExist() {
+        List<CardDownloadData> missingCards = cards(2);
+        TestDownloadService serviceWithMissing = new TestDownloadService(missingCards.size());
+        serviceWithMissing.prepareDownloadForTests(new TestImageSource(), missingCards, 1);
+        String missingText = serviceWithMissing.getCurrentInfoForTests();
+        Assert.assertTrue("missing info must show counts: " + missingText,
+                missingText.startsWith("Missing: " + missingCards.size() + " card images / 0 token images"));
+        Assert.assertTrue("missing info must mention images may be added later: " + missingText,
+                missingText.contains("added to Scryfall or other sources later"));
+
+        TestDownloadService serviceComplete = new TestDownloadService(0);
+        serviceComplete.prepareDownloadForTests(new TestImageSource(), Collections.emptyList(), 1);
+        Assert.assertEquals("complete collection must not show the missing note",
+                "Missing: 0 card images / 0 token images",
+                serviceComplete.getCurrentInfoForTests());
+    }
+
+    @Test
     public void test_ImageCache_TokenUsesTokenImageOrCardback() throws Exception {
         try {
             // 1. Folder mode
