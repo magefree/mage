@@ -946,16 +946,6 @@ public class ScryfallImageSource implements CardImageSource {
     }
 
     @Override
-    public String getNextHttpImageUrl() {
-        return null;
-    }
-
-    @Override
-    public String getFileForHttpImage(String httpImageUrl) {
-        return null;
-    }
-
-    @Override
     public String getSourceName() {
         return "scryfall.com - big";
     }
@@ -965,11 +955,6 @@ public class ScryfallImageSource implements CardImageSource {
         // June 2024: MH3 set - 46450 Kb / 332 = 140 Kb (jpg)
         // Nov 2026: webp images are about 62% of the jpg size, so 140 Kb * 0.62 = 87 Kb
         return 87f;
-    }
-
-    @Override
-    public int getTotalImages() {
-        return -1;
     }
 
     @Override

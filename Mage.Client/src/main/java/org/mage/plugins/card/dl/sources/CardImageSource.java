@@ -20,19 +20,9 @@ public interface CardImageSource {
 
     boolean prepareDownloadList(DownloadServiceInfo downloadServiceInfo, List<CardDownloadData> downloadList);
 
-    String getNextHttpImageUrl();
-
-    String getFileForHttpImage(String httpImageUrl);
-
     String getSourceName();
 
     float getAverageSizeKb();
-
-    int getTotalImages();
-
-    default int getTokenImages() {
-        return 0;
-    }
 
     boolean isCardSource();
 

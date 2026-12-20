@@ -40,16 +40,6 @@ public enum GrabbagImageSource implements CardImageSource {
     }
 
     @Override
-    public String getNextHttpImageUrl() {
-        return null;
-    }
-
-    @Override
-    public String getFileForHttpImage(String httpImageUrl) {
-        return null;
-    }
-
-    @Override
     public boolean prepareDownloadList(DownloadServiceInfo downloadServiceInfo, List<CardDownloadData> downloadList) {
         return true;
     }
@@ -505,17 +495,6 @@ public enum GrabbagImageSource implements CardImageSource {
             LOGGER.error(ex.getMessage(), ex);
         }
         return null;
-    }
-
-    @Override
-    public int getTotalImages() {
-        if (singleLinks == null) {
-            setupLinks();
-        }
-        if (singleLinks != null) {
-            return singleLinks.size();
-        }
-        return -1;
     }
 
     @Override

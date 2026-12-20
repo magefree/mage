@@ -439,16 +439,6 @@ public enum WizardCardsImageSource implements CardImageSource {
     }
 
     @Override
-    public String getNextHttpImageUrl() {
-        return null;
-    }
-
-    @Override
-    public String getFileForHttpImage(String httpImageUrl) {
-        return null;
-    }
-
-    @Override
     public boolean prepareDownloadList(DownloadServiceInfo downloadServiceInfo, List<CardDownloadData> downloadList) {
         return true;
     }
@@ -671,11 +661,6 @@ public enum WizardCardsImageSource implements CardImageSource {
     @Override
     public float getAverageSizeKb() {
         return 60.0f;
-    }
-
-    @Override
-    public int getTotalImages() {
-        return -1;
     }
 
     @Override

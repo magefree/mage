@@ -106,8 +106,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         SCRYFALL_BIG("2a. scryfall.com - BIG: high quality (~9 GB)", ScryfallImageSource.getInstance()),
         SCRYFALL_NORM("2b. scryfall.com - normal: good quality (~6 GB)", ScryfallImageSourceNormal.getInstance()),
         SCRYFALL_SMALL("2c. scryfall.com - small: low quality, unreadable text (~1 GB)", ScryfallImageSourceSmall.getInstance()),
-        GRAB_BAG("3. GrabBag - unofficial STAR WARS + Arena Tutorial cards", GrabbagImageSource.instance),
-        COPYPASTE("4. Experimental - copy and paste image URLs", CopyPasteImageSource.instance); // TODO: need rework for user friendly GUI
+        GRAB_BAG("3. GrabBag - unofficial STAR WARS + Arena Tutorial cards", GrabbagImageSource.instance);
 
         private final String text;
         private final CardImageSource source;
@@ -780,21 +779,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                         }
 
                         if (urls == null) {
-                            String imageRef = selectedSource.getNextHttpImageUrl();
-                            String fileName = selectedSource.getFileForHttpImage(imageRef);
-                            if (imageRef != null && fileName != null) {
-                                imageRef = selectedSource.getSourceName() + imageRef;
-                                try {
-                                    card.setToken(selectedSource.isTokenSource());
-                                    Runnable task = new DownloadTask(card, imageRef, fileName, selectedSource.getTotalImages());
-                                    executor.execute(task);
-                                } catch (Exception ex) {
-                                }
-                            } else if (selectedSource.getTotalImages() == -1) {
-                                logger.info("Image not available on " + selectedSource.getSourceName() + ": " + card.getName() + " (" + card.getSet() + ')');
-                                synchronized (sync) {
-                                    update(cardIndex + 1, cardsDownloadQueue.size());
-                                }
+                            logger.info("Image not available on " + selectedSource.getSourceName() + ": " + card.getName() + " (" + card.getSet() + ')');
+                            synchronized (sync) {
+                                update(cardIndex + 1, cardsDownloadQueue.size());
                             }
                         } else {
                             Runnable task = new DownloadTask(card, urls, cardsDownloadQueue.size());
@@ -979,23 +966,11 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         private final CardDownloadData card;
         private final CardImageUrls urls;
         private final int count;
-        private final String actualFilename;
-        private final boolean useSpecifiedPaths;
 
         DownloadTask(CardDownloadData card, CardImageUrls urls, int count) {
             this.card = card;
             this.urls = urls;
             this.count = count;
-            this.actualFilename = "";
-            this.useSpecifiedPaths = false;
-        }
-
-        DownloadTask(CardDownloadData card, String baseUrl, String actualFilename, int count) {
-            this.card = card;
-            this.urls = new CardImageUrls(baseUrl);
-            this.count = count;
-            this.actualFilename = actualFilename;
-            this.useSpecifiedPaths = true;
         }
 
         @Override
@@ -1023,11 +998,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
                 // gen temp file (download to images folder)
                 String tempPath = getImagesDir() + File.separator + CardImageUtils.DOWNLOADING_FOLDER + File.separator;
-                if (useSpecifiedPaths) {
-                    fileTempImage = new TFile(tempPath + CardImageUtils.prepareCardNameForFile(actualFilename) + "-" + card.hashCode() + imageExtension);
-                } else {
-                    fileTempImage = new TFile(tempPath + CardImageUtils.prepareCardNameForFile(card.getName()) + "-" + card.hashCode() + imageExtension);
-                }
+                fileTempImage = new TFile(tempPath + CardImageUtils.prepareCardNameForFile(card.getName()) + "-" + card.hashCode() + imageExtension);
                 TFile parentFile = fileTempImage.getParentFile();
                 if (parentFile != null) {
                     if (!parentFile.exists()) {
@@ -1036,15 +1007,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                 }
 
                 // gen dest file name
-                if (useSpecifiedPaths) {
-                    if (card.isToken()) {
-                        destFile = new TFile(CardImageUtils.buildImagePathToSet(card) + CardImageUtils.prepareCardNameForFile(actualFilename) + imageExtension);
-                    } else {
-                        destFile = new TFile(CardImageUtils.buildImagePathToTokens() + CardImageUtils.prepareCardNameForFile(actualFilename) + imageExtension);
-                    }
-                } else {
-                    destFile = new TFile(CardImageUtils.buildImagePathToCardOrToken(card, imageExtension));
-                }
+                destFile = new TFile(CardImageUtils.buildImagePathToCardOrToken(card, imageExtension));
 
                 // check zip access
                 TFile testArchive = destFile.getTopLevelArchive();

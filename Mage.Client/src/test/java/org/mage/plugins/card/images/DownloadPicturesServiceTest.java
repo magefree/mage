@@ -1325,16 +1325,6 @@ public class DownloadPicturesServiceTest {
         }
 
         @Override
-        public String getNextHttpImageUrl() {
-            return null;
-        }
-
-        @Override
-        public String getFileForHttpImage(String httpImageUrl) {
-            return null;
-        }
-
-        @Override
         public String getSourceName() {
             return "test source";
         }
@@ -1342,11 +1332,6 @@ public class DownloadPicturesServiceTest {
         @Override
         public float getAverageSizeKb() {
             return IMAGE_SIZE_BYTES / 1024f;
-        }
-
-        @Override
-        public int getTotalImages() {
-            return -1;
         }
 
         @Override
