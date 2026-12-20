@@ -56,6 +56,10 @@ public class ScryfallImageSource implements CardImageSource {
     // - only card images supported (without tokens, emblems, etc)
     private static final boolean SCRYFALL_BULK_FILES_ENABLED = true; // use bulk data to find direct links instead API calls
     private static final long SCRYFALL_BULK_FILES_OUTDATE_IN_MILLIS = 7 * 24 * 3600 * 1000; // after 1 week need to download again
+    private static final int SCRYFALL_BULK_SCHEMA_SAMPLE_LIMIT = 100; // fail fast if first N image-bearing cards lack thumb/grid/display
+    private static final String BULK_SCHEMA_INCOMPATIBLE_MESSAGE =
+            "Scryfall bulk data format is not supported by this XMage version. Please check logs or update XMage.";
+    private static volatile String incompatibleBulkDownloadUri = null;
     private static final String SCRYFALL_BULK_FILES_DATABASE_SOURCE_API = "https://api.scryfall.com/bulk-data/all-cards"; // 300 MB in zip
     private static final boolean SCRYFALL_BULK_FILES_DEBUG_READ_ONLY_MODE = false; // default: false - for faster debug only, ignore write operations
     // run app with -Dxmage.scryfallEnableBulkData=false to disable bulk data (e.g. for testing api links generation)
@@ -370,7 +374,15 @@ public class ScryfallImageSource implements CardImageSource {
         return true;
     }
 
-    private boolean prepareBulkData(DownloadServiceInfo downloadServiceInfo, List<CardDownloadData> downloadList) {
+    enum BulkLoadResult {
+        LOADED,
+        MISSING_OR_OUTDATED,
+        INCOMPATIBLE_SCHEMA,
+        READ_ERROR,
+        CANCELLED
+    }
+
+    boolean prepareBulkData(DownloadServiceInfo downloadServiceInfo, List<CardDownloadData> downloadList) {
         boolean isEnabled = SCRYFALL_BULK_FILES_ENABLED;
         if (System.getProperty(SCRYFALL_BULK_FILES_PROPERTY) != null) {
             isEnabled = Boolean.parseBoolean(System.getProperty(SCRYFALL_BULK_FILES_PROPERTY));
@@ -380,8 +392,13 @@ public class ScryfallImageSource implements CardImageSource {
         }
 
         // if up to date
-        if (isBulkDataPrepared(downloadServiceInfo)) {
+        BulkLoadResult localResult = loadBulkDataFile(downloadServiceInfo, Paths.get(getBulkStaticFileName()));
+        if (localResult == BulkLoadResult.LOADED) {
+            incompatibleBulkDownloadUri = null;
             return true;
+        }
+        if (localResult == BulkLoadResult.CANCELLED) {
+            return false;
         }
 
         // NEED TO DOWNLOAD
@@ -403,7 +420,7 @@ public class ScryfallImageSource implements CardImageSource {
         }
 
         // find actual download link
-        String s = XmageURLConnection.downloadText(SCRYFALL_BULK_FILES_DATABASE_SOURCE_API);
+        String s = downloadBulkInfoJson();
         if (s.isEmpty()) {
             logger.error("Can't get bulk info from scryfall api " + SCRYFALL_BULK_FILES_DATABASE_SOURCE_API);
             return false;
@@ -417,11 +434,18 @@ public class ScryfallImageSource implements CardImageSource {
             return false;
         }
 
+        // avoid re-downloading the same ~300 MB file repeatedly if this session already rejected its schema
+        if (bulkData.jsonl_download_uri.equals(incompatibleBulkDownloadUri)) {
+            logger.error("Scryfall: skipping re-download of previously rejected bulk file " + bulkData.jsonl_download_uri);
+            downloadServiceInfo.updateGlobalMessage(BULK_SCHEMA_INCOMPATIBLE_MESSAGE);
+            return false;
+        }
+
         // download
         if (!SCRYFALL_BULK_FILES_DEBUG_READ_ONLY_MODE) {
             logger.info("Scryfall: downloading additional data files, size " + bulkData.compressed_size / (1024 * 1024) + " MB");
             String url = bulkData.jsonl_download_uri;
-            InputStream inputStream = XmageURLConnection.downloadBinary(url, true);
+            InputStream inputStream = downloadBulkBinary(url);
             OutputStream outputStream = null;
             try {
                 try {
@@ -496,31 +520,54 @@ public class ScryfallImageSource implements CardImageSource {
             }
         }
 
-        return isBulkDataPrepared(downloadServiceInfo);
+        BulkLoadResult downloadedResult = loadBulkDataFile(downloadServiceInfo, Paths.get(getBulkStaticFileName()));
+        if (downloadedResult == BulkLoadResult.LOADED) {
+            incompatibleBulkDownloadUri = null;
+            return true;
+        }
+        if (downloadedResult == BulkLoadResult.INCOMPATIBLE_SCHEMA) {
+            incompatibleBulkDownloadUri = bulkData.jsonl_download_uri;
+            logger.error("Scryfall: freshly downloaded bulk file uses incompatible format: " + bulkData.jsonl_download_uri);
+            downloadServiceInfo.updateGlobalMessage(BULK_SCHEMA_INCOMPATIBLE_MESSAGE);
+        } else if (downloadedResult == BulkLoadResult.READ_ERROR) {
+            downloadServiceInfo.updateGlobalMessage("Can't read Scryfall bulk data file. Please check logs and try again.");
+        }
+        return false;
     }
 
-    private boolean isBulkDataPrepared(DownloadServiceInfo downloadServiceInfo) {
+    String downloadBulkInfoJson() {
+        return XmageURLConnection.downloadText(SCRYFALL_BULK_FILES_DATABASE_SOURCE_API);
+    }
+
+    InputStream downloadBulkBinary(String url) {
+        return XmageURLConnection.downloadBinary(url, true);
+    }
+
+    static void resetIncompatibleBulkDownloadUriForTests() {
+        incompatibleBulkDownloadUri = null;
+    }
+
+    BulkLoadResult loadBulkDataFile(DownloadServiceInfo downloadServiceInfo, Path textBulkPath) {
 
         // already loaded
         if (bulkCardsDatabaseAll.size() > 0) {
-            return true;
+            return BulkLoadResult.LOADED;
         }
 
         if (downloadServiceInfo.isNeedCancel()) {
-            return false;
+            return BulkLoadResult.CANCELLED;
         }
 
         // file not exists
-        Path textBulkPath = Paths.get(getBulkStaticFileName());
         if (!Files.exists(textBulkPath)) {
-            return false;
+            return BulkLoadResult.MISSING_OR_OUTDATED;
         }
 
         // file outdated
         try {
             if (System.currentTimeMillis() - Files.getLastModifiedTime(textBulkPath).toMillis() > SCRYFALL_BULK_FILES_OUTDATE_IN_MILLIS) {
                 logger.info("Scryfall: bulk files outdated, need to download new");
-                return false;
+                return BulkLoadResult.MISSING_OR_OUTDATED;
             }
         } catch (IOException ignore) {
         }
@@ -530,6 +577,9 @@ public class ScryfallImageSource implements CardImageSource {
         // jsonl format: one json object per line, no root array wrapping
         Set<String> usedCards = new HashSet<>();
         Gson gson = new Gson();
+        int cardsWithRawImageUris = 0;
+        int cardsWithCompatibleImages = 0;
+        boolean incompatibleSchema = false;
         try (TFileInputStream inputStream = new TFileInputStream(textBulkPath.toFile());
              InputStreamReader inputReader = new InputStreamReader(inputStream, StandardCharsets.UTF_8);
              BufferedReader bufferedReader = new BufferedReader(inputReader, 1024 * 1024)) {
@@ -540,7 +590,9 @@ public class ScryfallImageSource implements CardImageSource {
             String line;
             while ((line = bufferedReader.readLine()) != null) {
                 if (downloadServiceInfo.isNeedCancel()) {
-                    return false;
+                    bulkCardsDatabaseAll.clear();
+                    bulkCardsDatabaseDefault.clear();
+                    return BulkLoadResult.CANCELLED;
                 }
 
                 if (line.trim().isEmpty()) {
@@ -548,10 +600,25 @@ public class ScryfallImageSource implements CardImageSource {
                 }
 
                 ScryfallApiCard card = gson.fromJson(line, ScryfallApiCard.class);
+                if (card == null) {
+                    continue;
+                }
+
+                boolean rawHasImageUris = hasRawImageUris(card);
 
                 // prepare data
                 // memory optimization: fewer data, from 1145 MB to 470 MB
                 card.prepareCompatibleData();
+
+                if (rawHasImageUris) {
+                    cardsWithRawImageUris++;
+                    if (hasCompatibleImageUrls(card)) {
+                        cardsWithCompatibleImages++;
+                    } else if (cardsWithRawImageUris >= SCRYFALL_BULK_SCHEMA_SAMPLE_LIMIT && cardsWithCompatibleImages == 0) {
+                        incompatibleSchema = true;
+                        break;
+                    }
+                }
 
                 // keep only usefully languages
                 // memory optimization: fewer items, from 470 MB to 96 MB
@@ -575,17 +642,55 @@ public class ScryfallImageSource implements CardImageSource {
                 bulkCardsDatabaseDefault.put(key, card);
                 bulkCardsDatabaseAll.add(card);
             }
-            bufferedReader.close();
-
-            return bulkCardsDatabaseAll.size() > 0;
         } catch (Exception e) {
             logger.error("Can't read bulk file (possible reason: broken scryfall format), details: " + e, e);
-            try {
-                // clean up
-                if (!SCRYFALL_BULK_FILES_DEBUG_READ_ONLY_MODE) {
-                    deleteBulkFilesWithLegacyCleanup(textBulkPath);
+            clearAndDeleteIncompatibleBulkFile(textBulkPath);
+            return BulkLoadResult.READ_ERROR;
+        }
+
+        // delete only after try-with-resources closed the stream (Windows file lock safety)
+        if (incompatibleSchema || bulkCardsDatabaseAll.isEmpty() || cardsWithCompatibleImages == 0) {
+            logger.warn("Scryfall: bulk file uses incompatible image_uris schema (missing thumb/grid/display), need to download new");
+            clearAndDeleteIncompatibleBulkFile(textBulkPath);
+            return BulkLoadResult.INCOMPATIBLE_SCHEMA;
+        }
+        return BulkLoadResult.LOADED;
+    }
+
+    private void clearAndDeleteIncompatibleBulkFile(Path textBulkPath) {
+        bulkCardsDatabaseAll.clear();
+        bulkCardsDatabaseDefault.clear();
+        try {
+            if (!SCRYFALL_BULK_FILES_DEBUG_READ_ONLY_MODE) {
+                deleteBulkFilesWithLegacyCleanup(textBulkPath);
+            }
+        } catch (IOException ignore) {
+        }
+    }
+
+    private static boolean hasRawImageUris(ScryfallApiCard card) {
+        if (card.image_uris != null && !card.image_uris.isEmpty()) {
+            return true;
+        }
+        if (card.card_faces != null) {
+            for (ScryfallApiCardFace face : card.card_faces) {
+                if (face != null && face.image_uris != null && !face.image_uris.isEmpty()) {
+                    return true;
                 }
-            } catch (IOException ignore) {
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasCompatibleImageUrls(ScryfallApiCard card) {
+        if (!card.imageSmall.isEmpty() || !card.imageNormal.isEmpty() || !card.imageLarge.isEmpty()) {
+            return true;
+        }
+        if (card.card_faces != null) {
+            for (ScryfallApiCardFace face : card.card_faces) {
+                if (face != null && (!face.imageSmall.isEmpty() || !face.imageNormal.isEmpty() || !face.imageLarge.isEmpty())) {
+                    return true;
+                }
             }
         }
         return false;
@@ -896,11 +1001,11 @@ public class ScryfallImageSource implements CardImageSource {
         return res;
     }
 
-    private String getBulkTempFileName() {
+    String getBulkTempFileName() {
         return getImagesDir() + File.separator + "downloading" + File.separator + "scryfall_bulk_cards.jsonl.gz";
     }
 
-    private String getBulkStaticFileName() {
+    String getBulkStaticFileName() {
         return getImagesDir() + File.separator + "downloading" + File.separator + "scryfall_bulk_cards.jsonl";
     }
 
