@@ -7,6 +7,10 @@ public class DuelCommander extends Commander {
 
     public DuelCommander() {
         super("Duel Commander");
+
+        // https://www.duelcommander.org/banlist/
+        // Last update: https://www.duelcommander.org/announcements/2026/11/30/
+
         banned.add("\"Name Sticker\" Goblin");
         banned.add("Ancestral Recall");
         banned.add("Ancient Tomb");
@@ -84,7 +88,6 @@ public class DuelCommander extends Commander {
         banned.add("Tolarian Academy");
         banned.add("Treasure Cruise");
         banned.add("Underworld Breach");
-        banned.add("Uro, Titan of Nature's Wrath");
         banned.add("Vampiric Tutor");
         banned.add("Wasteland");
         banned.add("White Plume Adventurer");
@@ -97,7 +100,6 @@ public class DuelCommander extends Commander {
         bannedCommander.add("Edric, Spymaster of Trest");
         bannedCommander.add("Eris, Roar of the Storm");
         bannedCommander.add("Ezio Auditore da Firenze");
-        bannedCommander.add("Geist of Saint Traft");
         bannedCommander.add("Hogaak, Arisen Necropolis");
         bannedCommander.add("Inalla, Archmage Ritualist");
         bannedCommander.add("Krark, the Thumbless");

@@ -21,14 +21,8 @@ public class CompletedDungeonWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
-        switch (event.getType()) {
-            case DUNGEON_COMPLETED:
-                playerMap.computeIfAbsent(event.getPlayerId(), u -> new HashSet<>()).add(event.getData());
-                return;
-            case BEGINNING_PHASE_PRE:
-                if (game.getTurnNum() == 1) {
-                    playerMap.clear();
-                }
+        if (event.getType() == GameEvent.EventType.DUNGEON_COMPLETED) {
+            playerMap.computeIfAbsent(event.getPlayerId(), u -> new HashSet<>()).add(event.getData());
         }
     }
 

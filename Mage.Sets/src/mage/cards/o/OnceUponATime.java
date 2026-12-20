@@ -67,14 +67,8 @@ class OnceUponATimeWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
-        switch (event.getType()) {
-            case SPELL_CAST:
-                castSpells.add(event.getPlayerId());
-                return;
-            case BEGINNING_PHASE_PRE:
-                if (game.getTurnNum() == 1) {
-                    castSpells.clear();
-                }
+        if (event.getType() == GameEvent.EventType.SPELL_CAST) {
+            castSpells.add(event.getPlayerId());
         }
     }
 

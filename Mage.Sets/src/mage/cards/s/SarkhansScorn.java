@@ -74,9 +74,6 @@ class SarkhansScornWatcher extends Watcher {
         if (event.getType() != GameEvent.EventType.BEGINNING_PHASE_PRE) {
             return;
         }
-        if (game.getTurnNum() == 1) {
-            playerMap.clear();
-        }
         playerMap
                 .computeIfAbsent(game.getActivePlayerId(), x -> new HashSet<>())
                 .add(game.getTurnNum());

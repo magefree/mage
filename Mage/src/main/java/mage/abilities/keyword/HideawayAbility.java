@@ -162,10 +162,6 @@ class HideawayWatcher extends Watcher {
                 permanent = ((EntersTheBattlefieldEvent) event).getTarget();
                 playerId = permanent.getControllerId();
                 break;
-            case BEGINNING_PHASE_PRE:
-                if (game.getTurnNum() == 1) {
-                    morMap.clear();
-                }
             default:
                 return;
         }
