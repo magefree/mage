@@ -67,24 +67,10 @@ public final class ImageCache {
 
             String path;
             if (collectorId.isEmpty() || "0".equals(collectorId)) {
-                // TOKEN
-                // can be a normal token or a token from card (see embalm ability)
+                // TOKEN (tokens copied from cards keep cardNumber and use the CARD branch below)
                 info.setToken(true);
-                TFile tokenFile;
-
-                // try normal token
                 path = CardImageUtils.findImagePathToCardOrToken(info);
-                tokenFile = getTFile(path);
-
-                // try token from card
-                // TODO: unused code?
-                // TODO: return image from another set on empty image?
-                if (tokenFile == null || !tokenFile.exists()) {
-                    CardDownloadData tempInfo = new CardDownloadData(info);
-                    tempInfo.setToken(false);
-                    path = CardImageUtils.findImagePathToCardOrToken(info);
-                    tokenFile = getTFile(path);
-                }
+                TFile tokenFile = getTFile(path);
 
                 // try unknown token image
                 if (tokenFile == null || !tokenFile.exists()) {

@@ -11,9 +11,11 @@ import mage.cards.repository.CardInfo;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.remote.XmageURLConnection;
 import mage.client.util.GUISizeHelper;
+import mage.client.util.ImageCaches;
 import mage.constants.CardType;
 import mage.constants.Rarity;
 import mage.constants.SubType;
+import mage.view.CardView;
 import net.java.truevfs.access.TFile;
 import net.java.truevfs.access.TFileInputStream;
 import net.java.truevfs.access.TFileOutputStream;
@@ -29,9 +31,12 @@ import org.junit.Test;
 import org.mage.plugins.card.dl.DownloadServiceInfo;
 import org.mage.plugins.card.dl.sources.CardImageSource;
 import org.mage.plugins.card.dl.sources.CardImageUrls;
+import org.mage.plugins.card.dl.sources.DirectLinksForDownload;
 import org.mage.plugins.card.utils.CardImageUtils;
 
+import javax.imageio.ImageIO;
 import javax.swing.*;
+import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeListener;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -134,6 +139,71 @@ public class DownloadPicturesServiceTest {
         Assert.assertSame("default selected source must match dialog combobox",
                 DownloadPicturesService.DownloadSources.SCRYFALL_NORM.getSource(),
                 service.getSelectedSourceForTests());
+    }
+
+    @Test
+    public void test_ImageCache_TokenUsesTokenImageOrCardback() throws Exception {
+        try {
+            // 1. Folder mode
+            setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "false");
+            ImageCaches.clearAll();
+
+            // normal token loads from TOK folder
+            CardDownloadData soldierToken = new CardDownloadData("Soldier", "AKH", "0", false, 0);
+            soldierToken.setToken(true);
+            String soldierTokenPath = writeValidJpgImage(soldierToken);
+
+            ImageCacheData soldierData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Soldier", "AKH", "0")));
+            Assert.assertEquals("normal token image must load from TOK folder", soldierTokenPath, soldierData.getPath());
+            Assert.assertNotNull("normal token image must load", soldierData.getImage());
+
+            // missing token without cardNumber falls back directly to cardback (does not search card folders)
+            CardDownloadData sacredCatCard = new CardDownloadData("Sacred Cat", "AKH", "27", false, 0);
+            String sacredCatCardPath = writeValidJpgImage(sacredCatCard);
+
+            ImageCacheData missingTokenData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Sacred Cat", "AKH", "0")));
+            Assert.assertEquals("missing token image must fall back to default cardback",
+                    CardImageUtils.buildImagePathToDefault(DirectLinksForDownload.cardbackFilename),
+                    missingTokenData.getPath());
+
+            // card-based token (e.g. Embalm / Offspring copy) carries cardNumber and loads from card folder
+            ImageCacheData cardCopyData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Sacred Cat", "AKH", "27")));
+            Assert.assertEquals("object with cardNumber must load from card folder", sacredCatCardPath, cardCopyData.getPath());
+            Assert.assertNotNull("card image must load", cardCopyData.getImage());
+
+            // 2. Zip mode
+            setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "true");
+            ImageCaches.clearAll();
+
+            CardDownloadData zipCatCard = new CardDownloadData("Sacred Cat", "AKH", "27", false, 0);
+            String zipCatCardPath = writeValidJpgImage(zipCatCard);
+            TVFS.umount();
+
+            ImageCacheData zipMissingTokenData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Sacred Cat", "AKH", "0")));
+            Assert.assertEquals("missing token in zip mode must fall back to default cardback",
+                    CardImageUtils.buildImagePathToDefault(DirectLinksForDownload.cardbackFilename),
+                    zipMissingTokenData.getPath());
+
+            ImageCacheData zipCardCopyData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Sacred Cat", "AKH", "27")));
+            Assert.assertEquals("object with cardNumber in zip mode must load from set zip",
+                    zipCatCardPath, zipCardCopyData.getPath());
+            Assert.assertNotNull("card image in zip mode must load", zipCardCopyData.getImage());
+        } finally {
+            ImageCaches.clearAll();
+        }
+    }
+
+    private String writeValidJpgImage(CardDownloadData data) throws IOException {
+        String path = CardImageUtils.buildImagePathToCardOrToken(data, ".jpg");
+        TFile file = new TFile(path);
+        if (file.getParentFile() != null && !file.getParentFile().exists()) {
+            file.getParentFile().mkdirs();
+        }
+        BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
+        try (OutputStream out = new TFileOutputStream(file)) {
+            ImageIO.write(img, "jpg", out);
+        }
+        return path;
     }
 
     @Test
