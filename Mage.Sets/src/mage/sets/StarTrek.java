@@ -421,6 +421,8 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Test of Identity", 177, Rarity.UNCOMMON, mage.cards.t.TestOfIdentity.class));
         cards.add(new SetCardInfo("Test of Loyalty", 134, Rarity.UNCOMMON, mage.cards.t.TestOfLoyalty.class));
         cards.add(new SetCardInfo("Test of Priorities", 85, Rarity.UNCOMMON, mage.cards.t.TestOfPriorities.class));
+        cards.add(new SetCardInfo("The Caretaker", 47, Rarity.RARE, mage.cards.t.TheCaretaker.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("The Caretaker", 449, Rarity.RARE, mage.cards.t.TheCaretaker.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("The City on the Edge of Forever", 228, Rarity.RARE, mage.cards.t.TheCityOnTheEdgeOfForever.class));
         cards.add(new SetCardInfo("The Destruction of Praxis", 103, Rarity.RARE, mage.cards.t.TheDestructionOfPraxis.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("The Destruction of Praxis", 414, Rarity.RARE, mage.cards.t.TheDestructionOfPraxis.class, NON_FULL_USE_VARIOUS));
