@@ -109,8 +109,7 @@ public class ScryfallImageSource implements CardImageSource {
             return new CardImageUrls(applyImageQuality(prepared));
         }
 
-        String defaultCode = CardLanguage.ENGLISH.getCode();
-        String localizedCode = languageAliases.getOrDefault(this.getCurrentLanguage(), defaultCode);
+        String localizedCode = getScryfallLanguageCode();
         // loc example: https://api.scryfall.com/cards/xln/121/ru?format=image
 
         // WARNING, some cards haven't direct images and uses random GUID:
@@ -216,7 +215,7 @@ public class ScryfallImageSource implements CardImageSource {
     // TODO: delete face code after bulk data implemented?
     private String getFaceImageUrl(CardDownloadData card, boolean isToken) throws Exception {
         final String defaultCode = CardLanguage.ENGLISH.getCode();
-        final String localizedCode = languageAliases.getOrDefault(this.getCurrentLanguage(), defaultCode);
+        final String localizedCode = getScryfallLanguageCode();
 
         List<String> needUrls = new ArrayList<>();
         int needFaceIndex = card.isSecondSide() ? 1 : 0;
@@ -621,6 +620,7 @@ public class ScryfallImageSource implements CardImageSource {
         // bulk files are too big, so must read and parse it in stream mode only
         // 500k reprints in diff languages
         // jsonl format: one json object per line, no root array wrapping
+        String scryfallLang = getScryfallLanguageCode();
         Set<String> usedCards = new HashSet<>();
         Gson gson = new Gson();
         int cardsWithRawImageUris = 0;
@@ -690,7 +690,7 @@ public class ScryfallImageSource implements CardImageSource {
                 // memory optimization: fewer items, from 470 MB to 96 MB
                 // make sure final list will have one version
                 // example: japan only card must be in final list for any selected languages https://scryfall.com/card/war/180★/
-                if (!card.lang.equals(this.currentLanguage.getCode())
+                if (!card.lang.equals(scryfallLang)
                         && !card.lang.equals(CardLanguage.ENGLISH.getCode())
                         && bulkCardsDatabaseDefault.containsKey(key)) {
                     continue;
@@ -847,7 +847,7 @@ public class ScryfallImageSource implements CardImageSource {
                     searchingName,
                     searchingSet,
                     searchingNumber,
-                    this.currentLanguage
+                    getScryfallLanguageCode()
             );
             String link = bulkImagesIndexAll.getOrDefault(key, "");
 
@@ -1200,6 +1200,10 @@ public class ScryfallImageSource implements CardImageSource {
     @Override
     public CardLanguage getCurrentLanguage() {
         return currentLanguage;
+    }
+
+    private String getScryfallLanguageCode() {
+        return languageAliases.getOrDefault(this.getCurrentLanguage(), CardLanguage.ENGLISH.getCode());
     }
 
     @Override

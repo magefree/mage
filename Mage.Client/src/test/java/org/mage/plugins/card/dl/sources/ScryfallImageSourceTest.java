@@ -556,6 +556,47 @@ public class ScryfallImageSourceTest {
         Assert.assertEquals("unavailable placeholder image must not increment error count", 0, allPlaceholderInfo.errorCount);
     }
 
+    @Test
+    public void test_PrepareDownloadList_UsesScryfallLanguageAliasesForJapaneseAndChinese() throws Exception {
+        // Put EN first (same order as real Scryfall bulk data) so loadBulkDataFile's language filter is exercised too
+        writeBulkLines(
+                "{\"id\":\"bears-en\",\"name\":\"Grizzly Bears\",\"set\":\"10e\",\"collector_number\":\"268\",\"lang\":\"en\",\"layout\":\"normal\",\"image_status\":\"highres_scan\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/en.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/en.webp\",\"display\":\"https://cards.scryfall.io/display/front/en.webp\"}}",
+                "{\"id\":\"bears-ja\",\"name\":\"Grizzly Bears\",\"set\":\"10e\",\"collector_number\":\"268\",\"lang\":\"ja\",\"layout\":\"normal\",\"image_status\":\"highres_scan\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/ja.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/ja.webp\",\"display\":\"https://cards.scryfall.io/display/front/ja.webp\"}}",
+                "{\"id\":\"bears-zhs\",\"name\":\"Grizzly Bears\",\"set\":\"10e\",\"collector_number\":\"268\",\"lang\":\"zhs\",\"layout\":\"normal\",\"image_status\":\"highres_scan\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/zhs.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/zhs.webp\",\"display\":\"https://cards.scryfall.io/display/front/zhs.webp\"}}",
+                "{\"id\":\"bears-zht\",\"name\":\"Grizzly Bears\",\"set\":\"10e\",\"collector_number\":\"268\",\"lang\":\"zht\",\"layout\":\"normal\",\"image_status\":\"highres_scan\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/zht.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/zht.webp\",\"display\":\"https://cards.scryfall.io/display/front/zht.webp\"}}",
+                // EN-only card to verify fallback still works when JA is absent
+                "{\"id\":\"en-only\",\"name\":\"Lightning Bolt\",\"set\":\"lea\",\"collector_number\":\"161\",\"lang\":\"en\",\"layout\":\"normal\",\"image_status\":\"highres_scan\","
+                        + "\"image_uris\":{\"thumb\":\"https://cards.scryfall.io/thumb/front/bolt-en.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/bolt-en.webp\",\"display\":\"https://cards.scryfall.io/display/front/bolt-en.webp\"}}"
+        );
+
+        CardDownloadData bears = new CardDownloadData("Grizzly Bears", "10E", "268", false, 0);
+        CardDownloadData bolt = new CardDownloadData("Lightning Bolt", "LEA", "161", false, 0);
+        List<CardDownloadData> cards = Arrays.asList(bears, bolt);
+
+        Map<CardLanguage, String> expectedByLang = new LinkedHashMap<>();
+        expectedByLang.put(CardLanguage.JAPANESE, "https://cards.scryfall.io/display/front/ja.webp");
+        expectedByLang.put(CardLanguage.CHINES_SIMPLE, "https://cards.scryfall.io/display/front/zhs.webp");
+        expectedByLang.put(CardLanguage.CHINES_TRADITION, "https://cards.scryfall.io/display/front/zht.webp");
+
+        for (Map.Entry<CardLanguage, String> entry : expectedByLang.entrySet()) {
+            ScryfallImageSource.getInstance().onFinished();
+            ScryfallImageSource source = createFakeHttpSource(url -> {
+                throw new AssertionError("No network calls expected for cached bulk file: " + url);
+            });
+            source.setCurrentLanguage(entry.getKey());
+            Assert.assertTrue(source.prepareDownloadList(new DummyServiceInfo(), cards));
+            Assert.assertEquals("bulk lookup must map " + entry.getKey() + " to Scryfall language alias",
+                    entry.getValue(), source.generateCardUrl(bears).getBaseUrl());
+            Assert.assertEquals("missing localized image must still fall back to English",
+                    "https://cards.scryfall.io/display/front/bolt-en.webp",
+                    source.generateCardUrl(bolt).getBaseUrl());
+        }
+    }
+
     private static AppenderSkeleton attachLogCapture(List<String> target) {
         AppenderSkeleton appender = new AppenderSkeleton() {
             @Override
