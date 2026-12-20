@@ -262,10 +262,11 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         cardsDownloadQueue = Collections.synchronizedList(new ArrayList<>());
         uiDialog = new DownloadImagesDialog();
 
-        // SOURCES - scryfall is default source
+        // SOURCES - scryfall normal is default source
+        DownloadSources defaultSource = DownloadSources.SCRYFALL_NORM;
         uiDialog.getSourcesCombo().setModel(new DefaultComboBoxModel(DownloadSources.values()));
-        uiDialog.getSourcesCombo().setSelectedItem(DownloadSources.SCRYFALL_NORM);
-        selectedSource = ScryfallImageSource.getInstance();
+        uiDialog.getSourcesCombo().setSelectedItem(defaultSource);
+        selectedSource = defaultSource.getSource();
         uiDialog.getSourcesCombo().addItemListener((ItemEvent event) -> {
             if (event.getStateChange() == ItemEvent.SELECTED) {
                 comboboxSourceSelected(event);
@@ -385,6 +386,14 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
     File getDownloadLogFileForTests() {
         return this.downloadLog == null ? null : this.downloadLog.getFile();
+    }
+
+    CardImageSource getSelectedSourceForTests() {
+        return this.selectedSource;
+    }
+
+    DownloadSources getSelectedSourceInDialogForTests() {
+        return (DownloadSources) this.uiDialog.getSourcesCombo().getSelectedItem();
     }
 
     private void reloadLanguagesForSelectedSource() {

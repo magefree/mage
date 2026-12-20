@@ -125,6 +125,18 @@ public class DownloadPicturesServiceTest {
     }
 
     @Test
+    public void test_DefaultSource_MatchesDialogSelection() {
+        TestDownloadService service = new TestDownloadService(0);
+
+        Assert.assertEquals("default source in dialog must be scryfall normal",
+                DownloadPicturesService.DownloadSources.SCRYFALL_NORM,
+                service.getSelectedSourceInDialogForTests());
+        Assert.assertSame("default selected source must match dialog combobox",
+                DownloadPicturesService.DownloadSources.SCRYFALL_NORM.getSource(),
+                service.getSelectedSourceForTests());
+    }
+
+    @Test
     public void test_ZipMode_AllImagesSavedAfterLongDownload() throws Exception {
         // old code closes zip files 30 secs after download start, so a long download must lose nothing
         int imagesPerSet = 70; // 350 images with 1 sec each on 10 threads = 35 secs
