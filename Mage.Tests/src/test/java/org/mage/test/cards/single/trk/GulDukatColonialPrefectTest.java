@@ -2,11 +2,12 @@ package org.mage.test.cards.single.trk;
 
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
+import mage.counters.CounterType;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
 /**
- * @author BrandonPurvis
+ * @author BrandonPurvis, JayDi85
  */
 public class GulDukatColonialPrefectTest extends CardTestPlayerBase {
 
@@ -87,6 +88,8 @@ public class GulDukatColonialPrefectTest extends CardTestPlayerBase {
     @Test
     public void test_ControllerLostLife_NotCounted() {
         addCard(Zone.BATTLEFIELD, playerA, dukat);
+        // Whenever you gain life, put a +1/+1 counter on Ajani's Pridemate.
+        addCard(Zone.BATTLEFIELD, playerA, "Ajani's Pridemate");
         //
         addCard(Zone.HAND, playerA, "Lightning Bolt"); // {R}, 3 damage to any target
         addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
@@ -99,6 +102,8 @@ public class GulDukatColonialPrefectTest extends CardTestPlayerBase {
 
         assertLife(playerA, 20 - 3);
         assertLife(playerB, 20);
+        // Ensures controller neither lost nor gained life from Gul Dukat's trigger (-3/+3 would otherwise cancel out)
+        assertCounterCount(playerA, "Ajani's Pridemate", CounterType.P1P1, 0);
     }
 
     @Test
@@ -172,5 +177,101 @@ public class GulDukatColonialPrefectTest extends CardTestPlayerBase {
         // bolt 3, Archfiend 3 (6 lost this turn), Gul Dukat 6
         assertLife(playerB, 20 - 3 - 3 - 6);
         assertLife(playerA, 20 + 6);
+    }
+
+    @Test
+    public void test_BloodletterOfAclazotz_GainsModifiedLifeLost() {
+        // Gul Dukat, Colonial Prefect ruling:
+        // In some rare cases, the amount of life each opponent loses due to Gul Dukat's last
+        // ability may be different from the amount of life they lost before it resolved. (For
+        // example, you might control Bloodletter of Aclazotz, a creature with "If an opponent
+        // would lose life during your turn, they lose twice that much life instead.") In such
+        // cases, the life you gain is based on the amount of life lost as a result of Gul
+        // Dukat's last ability.
+        // (2026-10-07)
+
+        // At the beginning of each end step, each opponent loses life equal to the life that
+        // player lost this turn. You gain life equal to the life lost this way.
+        addCard(Zone.BATTLEFIELD, playerA, dukat);
+        // If an opponent would lose life during your turn, they lose twice that much life instead.
+        addCard(Zone.BATTLEFIELD, playerA, "Bloodletter of Aclazotz");
+        // Lightning Bolt deals 3 damage to any target.
+        addCard(Zone.HAND, playerA, "Lightning Bolt"); // {R}
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.CLEANUP);
+        execute();
+
+        // Bolt 3 -> Bloodletter doubles to 6 lost; end step Gul Dukat tries 6 -> Bloodletter doubles to 12 lost
+        // Controller gains 12 (the actual life lost from Gul Dukat's ability)
+        assertLife(playerB, 20 - 6 - 12);
+        assertLife(playerA, 20 + 12);
+    }
+
+    @Test
+    public void test_NonDamageLifeLoss_DrainsSameAmount() {
+        // At the beginning of each end step, each opponent loses life equal to the life that
+        // player lost this turn. You gain life equal to the life lost this way.
+        addCard(Zone.BATTLEFIELD, playerA, dukat);
+        // Target player draws two cards and loses 2 life.
+        addCard(Zone.HAND, playerB, "Sign in Blood"); // {B}{B}
+        addCard(Zone.BATTLEFIELD, playerB, "Swamp", 2);
+
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerB, "Sign in Blood", playerB);
+
+        setStrictChooseMode(true);
+        setStopAt(2, PhaseStep.CLEANUP);
+        execute();
+
+        assertLife(playerB, 20 - 2 - 2);
+        assertLife(playerA, 20 + 2);
+    }
+
+    @Test
+    public void test_RemovedInResponse_StillDrains() {
+        // At the beginning of each end step, each opponent loses life equal to the life that
+        // player lost this turn. You gain life equal to the life lost this way.
+        addCard(Zone.BATTLEFIELD, playerA, dukat);
+        // Lightning Bolt deals 3 damage to any target.
+        addCard(Zone.HAND, playerA, "Lightning Bolt"); // {R}
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        // Destroy target creature.
+        addCard(Zone.HAND, playerB, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerB, "Swamp", 3);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+        castSpell(1, PhaseStep.END_TURN, playerB, "Murder", dukat);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.CLEANUP);
+        execute();
+
+        assertGraveyardCount(playerA, dukat, 1);
+        assertLife(playerB, 20 - 3 - 3);
+        assertLife(playerA, 20 + 3);
+    }
+
+    @Test
+    public void test_ControllerCantGainLife_OpponentStillLosesLife() {
+        // At the beginning of each end step, each opponent loses life equal to the life that
+        // player lost this turn. You gain life equal to the life lost this way.
+        addCard(Zone.BATTLEFIELD, playerA, dukat);
+        // Your opponents can't gain life.
+        addCard(Zone.BATTLEFIELD, playerB, "Erebos, God of the Dead");
+        // Lightning Bolt deals 3 damage to any target.
+        addCard(Zone.HAND, playerA, "Lightning Bolt"); // {R}
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.CLEANUP);
+        execute();
+
+        assertLife(playerB, 20 - 3 - 3);
+        assertLife(playerA, 20);
     }
 }
