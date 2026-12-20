@@ -57,19 +57,10 @@ public final class Constants {
 
     // resources - symbols
     public static final String RESOURCE_PATH_SYMBOLS = File.separator + "symbols";
-    public static final String RESOURCE_SYMBOL_FOLDER_SMALL = "small";
-    public static final String RESOURCE_SYMBOL_FOLDER_MEDIUM = "medium";
-    public static final String RESOURCE_SYMBOL_FOLDER_LARGE = "large";
     public static final String RESOURCE_SYMBOL_FOLDER_SVG = "svg";
     public static final String RESOURCE_SYMBOL_FOLDER_PNG = "png";
 
-    // download rarity icons to large folder by default
-    public static final String RESOURCE_PATH_SYMBOLS_RARITY_DEFAULT_PATH = RESOURCE_PATH_SYMBOLS + File.separator + RESOURCE_SYMBOL_FOLDER_LARGE;
-
     public enum ResourceSymbolSize {
-        SMALL, // TODO: delete SMALL, MEDIUM and LARGE as outdated (svg or generated png works fine)
-        MEDIUM,
-        LARGE,
         SVG,
         PNG
     }
@@ -79,6 +70,9 @@ public final class Constants {
     public static final String RESOURCE_SET_FOLDER_SMALL = "small";
     public static final String RESOURCE_SET_FOLDER_LARGE = "large";
     public static final String RESOURCE_SET_FOLDER_SVG = "svg";
+
+    // download rarity icons to large folder by default
+    public static final String RESOURCE_PATH_SYMBOLS_RARITY_DEFAULT_PATH = RESOURCE_PATH_SYMBOLS + File.separator + RESOURCE_SET_FOLDER_LARGE;
 
     public enum ResourceSetSize {
         SMALL,

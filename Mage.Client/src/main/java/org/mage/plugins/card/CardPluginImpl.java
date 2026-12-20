@@ -19,7 +19,6 @@ import org.mage.plugins.card.dl.DownloadJob;
 import org.mage.plugins.card.dl.Downloader;
 import org.mage.plugins.card.dl.sources.DirectLinksForDownload;
 import org.mage.plugins.card.dl.sources.GathererSets;
-import org.mage.plugins.card.dl.sources.GathererSymbols;
 import org.mage.plugins.card.dl.sources.ScryfallSymbolsSource;
 import org.mage.plugins.card.images.ImageCache;
 import org.mage.plugins.card.info.CardInfoPaneImpl;
@@ -660,14 +659,6 @@ public class CardPluginImpl implements CardPlugin {
 
         LOGGER.info("Download: prepare symbols to download...");
         Iterable<DownloadJob> jobs;
-
-        // mana symbols (low quality)
-        jobs = new GathererSymbols();
-        for (DownloadJob job : jobs) {
-            // TODO: gatherer removed mana symbols icons after 2025, see https://github.com/magefree/mage/issues/13797
-            //  remove GathererSymbols code after few releases as unused (2025.06.28)
-            // downloader.add(job);
-        }
 
         // set code symbols (low quality)
         jobs = new GathererSets();

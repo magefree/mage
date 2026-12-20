@@ -234,69 +234,19 @@ public final class ManaSymbols {
         }
     }
 
-    private static File getSymbolFileNameAsPNG(String symbol, int size) {
-
-        ResourceSymbolSize needSize = null;
-        if (size <= 15) {
-            needSize = ResourceSymbolSize.SMALL;
-        } else if (size <= 25) {
-            needSize = ResourceSymbolSize.MEDIUM;
-        } else {
-            needSize = ResourceSymbolSize.LARGE;
-        }
-
-        return new File(getResourceSymbolsPath(needSize) + symbol + ".png");
-    }
-
-    private static BufferedImage loadSymbolAsPNG(String symbol, int resizeToWidth, int resizeToHeight) {
-        File file = getSymbolFileNameAsPNG(symbol, resizeToWidth);
-        return loadSymbolAsPNG(file, resizeToWidth, resizeToHeight);
-    }
-
-    private static BufferedImage loadSymbolAsPNG(File sourceFile, int resizeToWidth, int resizeToHeight) {
-
-        BufferedImage image = null;
-
-        try {
-            if ((resizeToWidth == 15) || (resizeToWidth == 25)) {
-                // normal size
-                image = ImageIO.read(sourceFile);
-            } else {
-                // resize size
-                image = ImageIO.read(sourceFile);
-
-                if (image != null) {
-                    Rectangle r = new Rectangle(resizeToWidth, resizeToHeight);
-                    image = ImageHelper.getResizedImage(image, r);
-                }
-            }
-        } catch (IOException e) {
-            logger.error("Can't load gif symbol: " + sourceFile.getPath());
-            return null;
-        }
-
-        return image;
-    }
-
     private static boolean loadSymbolImages(int size) {
-        // load all symbols to cache
-        // priority: SVG -> GIF
-        // gif remain for backward compatibility
-
+        // load all symbols to cache from SVG
         final List<String> svgFails = new ArrayList<>(); // scryfall
-        final List<String> otherFails = new ArrayList<>(); // gatherer
 
         Map<String, BufferedImage> sizedSymbols = new ConcurrentHashMap<>();
         IntStream.range(0, symbols.length).parallel().forEach(i -> {
             String symbol = symbols[i];
             BufferedImage image = null;
-            File file;
 
-            // svg
             if (SvgUtils.haveSvgSupport()) {
-                file = getSymbolFileNameAsSVG(symbol);
+                File file = getSymbolFileNameAsSVG(symbol);
                 if (file.exists()) {
-                    try(InputStream fileStream = Files.newInputStream(file.toPath())) {
+                    try (InputStream fileStream = Files.newInputStream(file.toPath())) {
                         image = loadSymbolAsSVG(fileStream, file.getPath(), size, size);
                     } catch (IOException ignore) {
                     }
@@ -306,45 +256,19 @@ public final class ManaSymbols {
                 synchronized (svgFails) {
                     svgFails.add(symbol);
                 }
-            }
-
-            // gif (if svg fails)
-            if (image == null) {
-                file = getSymbolFileNameAsPNG(symbol, size);
-                if (file.exists()) {
-                    image = loadSymbolAsPNG(file, size, size);
-                }
-            }
-            if (image == null) {
-                synchronized (otherFails) {
-                    otherFails.add(symbol);
-                }
-            }
-
-            // save
-            if (image != null) {
+            } else {
                 sizedSymbols.put(symbol, image);
             }
         });
 
         // total errors
-        String errorInfo = "";
         if (!svgFails.isEmpty()) {
-            errorInfo += String.format("SVG miss - %s and %d others", svgFails.get(0), svgFails.size() - 1);
-        }
-        if (!otherFails.isEmpty()) {
-            if (!errorInfo.isEmpty()) {
-                errorInfo += ", ";
-            }
-            errorInfo += String.format("GIF miss - %s and %d others", otherFails.get(0), otherFails.size() - 1);
-        }
-
-        if (!errorInfo.isEmpty()) {
+            String errorInfo = String.format("SVG miss - %s and %d others", svgFails.get(0), svgFails.size() - 1);
             logger.warn("Symbols: can't load, make sure you download it by main menu - size " + size + ", " + errorInfo);
         }
 
         manaImages.put(size, sizedSymbols);
-        return errorInfo.isEmpty();
+        return svgFails.isEmpty();
     }
 
     private static String getResourceSymbolsPath(ResourceSymbolSize needSize) {
@@ -352,17 +276,8 @@ public final class ManaSymbols {
 
         String path = CardImageUtils.getImagesDir() + Constants.RESOURCE_PATH_SYMBOLS + File.separator;
 
-        // folder by sizes
+        // folder by format
         switch (needSize) {
-            case SMALL:
-                path = path + Constants.RESOURCE_SYMBOL_FOLDER_SMALL;
-                break;
-            case MEDIUM:
-                path = path + Constants.RESOURCE_SYMBOL_FOLDER_MEDIUM;
-                break;
-            case LARGE:
-                path = path + Constants.RESOURCE_SYMBOL_FOLDER_LARGE;
-                break;
             case SVG:
                 path = path + Constants.RESOURCE_SYMBOL_FOLDER_SVG;
                 break;
