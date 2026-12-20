@@ -284,6 +284,7 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Nog, Ambitious Cadet", 249, Rarity.RARE, mage.cards.n.NogAmbitiousCadet.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Nog, Ambitious Cadet", 351, Rarity.RARE, mage.cards.n.NogAmbitiousCadet.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Oberth-Class Starship", 26, Rarity.COMMON, mage.cards.o.OberthClassStarship.class));
+        cards.add(new SetCardInfo("Obsidian Order Operative", 120, Rarity.COMMON, mage.cards.o.ObsidianOrderOperative.class));
         cards.add(new SetCardInfo("Open Communications", 76, Rarity.COMMON, mage.cards.o.OpenCommunications.class));
         cards.add(new SetCardInfo("Organic Avulsion Unit", 121, Rarity.UNCOMMON, mage.cards.o.OrganicAvulsionUnit.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Organic Avulsion Unit", 376, Rarity.UNCOMMON, mage.cards.o.OrganicAvulsionUnit.class, NON_FULL_USE_VARIOUS));
