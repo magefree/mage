@@ -5,6 +5,7 @@ import mage.abilities.common.DealsCombatDamageToAPlayerTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.TransformSourceEffect;
 import mage.abilities.effects.common.continuous.GainAbilitySourceEffect;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.abilities.keyword.FlyingAbility;
 import mage.abilities.keyword.IndestructibleAbility;
 import mage.abilities.keyword.LivingMetalAbility;
@@ -46,6 +47,7 @@ public final class BlitzwingCruelTormentor extends TransformingDoubleFacedCard {
                 new BlitzwingCruelTormentorEffect()
         );
         ability.addTarget(new TargetOpponent());
+        ability.addHint(PlayersLostLifeHint.instance);
         this.getLeftHalfCard().addAbility(ability);
 
         // Blitzwing Adaptive Assailant

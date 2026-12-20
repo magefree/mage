@@ -9,7 +9,7 @@ import mage.abilities.dynamicvalue.common.ControllerGainedLifeCount;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.common.GainLifeEffect;
 import mage.abilities.effects.common.LoseLifeTargetEffect;
-import mage.abilities.hint.Hint;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.abilities.keyword.DeathtouchAbility;
 import mage.abilities.keyword.LifelinkAbility;
 import mage.cards.CardImpl;
@@ -22,9 +22,7 @@ import mage.target.common.TargetOpponent;
 import mage.watchers.common.PlayerGainedLifeWatcher;
 import mage.watchers.common.PlayerLostLifeWatcher;
 
-import java.util.Objects;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * @author TheElk801
@@ -60,7 +58,7 @@ public final class AstarionTheDecadent extends CardImpl {
         // • Friends — You gain life equal to the amount of life you gained this turn.
         ability.addMode(new Mode(new GainLifeEffect(ControllerGainedLifeCount.instance)
                 .setText("you gain life equal to the amount of life you gained this turn")).withFlavorWord("Friends"));
-        this.addAbility(ability.addHint(AstarionTheDecadentHint.instance), new PlayerGainedLifeWatcher());
+        this.addAbility(ability.addHint(PlayersLostLifeHint.instance), new PlayerGainedLifeWatcher());
     }
 
     private AstarionTheDecadent(final AstarionTheDecadent card) {
@@ -96,26 +94,5 @@ enum AstarionTheDecadentValue implements DynamicValue {
     @Override
     public String toString() {
         return "1";
-    }
-}
-
-enum AstarionTheDecadentHint implements Hint {
-    instance;
-
-    @Override
-    public String getText(Game game, Ability ability) {
-        PlayerLostLifeWatcher watcher = game.getState().getWatcher(PlayerLostLifeWatcher.class);
-        return "Life lost for each player: " + game
-                .getOpponents(ability.getControllerId())
-                .stream()
-                .map(game::getPlayer)
-                .filter(Objects::nonNull)
-                .map(player -> player.getName() + " (" + watcher.getLifeLost(player.getId()) + ')')
-                .collect(Collectors.joining(", "));
-    }
-
-    @Override
-    public AstarionTheDecadentHint copy() {
-        return this;
     }
 }

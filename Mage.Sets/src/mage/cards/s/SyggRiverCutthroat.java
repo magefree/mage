@@ -5,6 +5,7 @@ import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.abilities.condition.common.OpponentLostLifeCondition;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.abilities.hint.ConditionHint;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
@@ -32,7 +33,7 @@ public final class SyggRiverCutthroat extends CardImpl {
         ).addHint(new ConditionHint(
                 new OpponentLostLifeCondition(ComparisonType.OR_GREATER, 3),
                 "An opponent lost 3 or more life this turn"
-        )));
+        )).addHint(PlayersLostLifeHint.instance));
     }
 
     private SyggRiverCutthroat(final SyggRiverCutthroat card) {

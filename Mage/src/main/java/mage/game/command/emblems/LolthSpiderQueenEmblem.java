@@ -5,6 +5,7 @@ import mage.abilities.common.OneOrMoreCombatDamagePlayerTriggeredAbility;
 import mage.abilities.condition.Condition;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.constants.Outcome;
 import mage.constants.SetTargetPointer;
 import mage.constants.Zone;
@@ -26,7 +27,9 @@ public final class LolthSpiderQueenEmblem extends Emblem {
         super("Emblem Lolth");
         this.getAbilities().add(new OneOrMoreCombatDamagePlayerTriggeredAbility(
                 Zone.COMMAND, new LolthSpiderQueenEmblemEffect(), StaticFilters.FILTER_PERMANENT_CREATURES, SetTargetPointer.PLAYER, false
-        ).withInterveningIf(LolthSpiderQueenEmblemCondition.instance).setTriggerPhrase("Whenever an opponent is dealt combat damage by one or more creatures you control, "));
+        ).withInterveningIf(LolthSpiderQueenEmblemCondition.instance)
+                .setTriggerPhrase("Whenever an opponent is dealt combat damage by one or more creatures you control, ")
+                .addHint(PlayersLostLifeHint.instance));
     }
 
     private LolthSpiderQueenEmblem(final LolthSpiderQueenEmblem card) {

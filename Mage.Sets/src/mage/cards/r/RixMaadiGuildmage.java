@@ -7,6 +7,7 @@ import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.abilities.effects.common.LoseLifeTargetEffect;
 import mage.abilities.effects.common.continuous.BoostTargetEffect;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
@@ -52,6 +53,7 @@ public final class RixMaadiGuildmage extends CardImpl {
         // {B}{R}: Target player who lost life this turn loses 1 life.
         ability = new SimpleActivatedAbility(new LoseLifeTargetEffect(1), new ManaCostsImpl<>("{B}{R}"));
         ability.addTarget(new TargetPlayer(1,1,false, playerFilter));
+        ability.addHint(PlayersLostLifeHint.instance);
         this.addAbility(ability);
     }
 
