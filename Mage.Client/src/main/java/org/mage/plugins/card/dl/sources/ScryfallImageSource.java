@@ -93,7 +93,7 @@ public class ScryfallImageSource implements CardImageSource {
     private CardImageUrls innerGenerateURL(CardDownloadData card, boolean isToken) {
         String prepared = preparedUrls.getOrDefault(card, null);
         if (prepared != null) {
-            return new CardImageUrls(prepared);
+            return new CardImageUrls(applyImageQuality(prepared));
         }
 
         String defaultCode = CardLanguage.ENGLISH.getCode();
@@ -171,7 +171,19 @@ public class ScryfallImageSource implements CardImageSource {
             // eg https://api.scryfall.com/cards/4ed/134†?format=image&include_variations=true succeeds
         }
 
-        return new CardImageUrls(baseUrl, alternativeUrl);
+        return new CardImageUrls(applyImageQuality(baseUrl), applyImageQuality(alternativeUrl));
+    }
+
+    private String applyImageQuality(String url) {
+        if (url == null) {
+            return null;
+        }
+        String quality = getImageQuality();
+        String res = url.replaceFirst("/display/", "/" + quality + "/");
+        if (res.contains("format=image") && !res.contains("version=")) {
+            res = res.replaceFirst("format=image", "format=image&version=" + quality);
+        }
+        return res;
     }
 
     /**
