@@ -23,8 +23,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
@@ -247,11 +249,12 @@ public class ScryfallImageSource implements CardImageSource {
             // find first workable api endpoint
             waitBeforeRequest();
 
-            XmageURLConnection connection = new XmageURLConnection(currentUrl);
+            XmageURLConnection connection = createConnection(currentUrl);
             connection.startConnection();
             if (!connection.isConnected()) {
                 continue;
             }
+            connection.setRequestHeaders(getHttpRequestHeaders(currentUrl));
             try {
                 connection.connect();
             } catch (IOException e) {
@@ -328,7 +331,7 @@ public class ScryfallImageSource implements CardImageSource {
         return true;
     }
 
-    private boolean prepareSecondSideImages(DownloadServiceInfo downloadServiceInfo, List<CardDownloadData> downloadList) {
+    boolean prepareSecondSideImages(DownloadServiceInfo downloadServiceInfo, List<CardDownloadData> downloadList) {
         // prepare stats
         int needPrepareCount = 0;
         int currentPrepareCount = 0;
@@ -419,8 +422,20 @@ public class ScryfallImageSource implements CardImageSource {
             }
         }
 
+        // shared HTTP 429 handler for bulk metadata and archive requests
+        AtomicBoolean stoppedByRateLimit = new AtomicBoolean(false);
+        Consumer<XmageURLConnection> onHttpError = con -> {
+            if (con.getResponseCode() == XmageURLConnection.HTTP_TOO_MANY_REQUESTS) {
+                stoppedByRateLimit.set(true);
+                downloadServiceInfo.stopOnRateLimit(con.getUrl(), con.getHeaderField("Retry-After"));
+            }
+        };
+
         // find actual download link
-        String s = downloadBulkInfoJson();
+        String s = downloadBulkInfoJson(onHttpError);
+        if (stoppedByRateLimit.get() || downloadServiceInfo.isNeedCancel()) {
+            return false;
+        }
         if (s.isEmpty()) {
             logger.error("Can't get bulk info from scryfall api " + SCRYFALL_BULK_FILES_DATABASE_SOURCE_API);
             return false;
@@ -445,10 +460,13 @@ public class ScryfallImageSource implements CardImageSource {
         if (!SCRYFALL_BULK_FILES_DEBUG_READ_ONLY_MODE) {
             logger.info("Scryfall: downloading additional data files, size " + bulkData.compressed_size / (1024 * 1024) + " MB");
             String url = bulkData.jsonl_download_uri;
-            InputStream inputStream = downloadBulkBinary(url);
+            InputStream inputStream = downloadBulkBinary(url, onHttpError);
             OutputStream outputStream = null;
             try {
                 try {
+                    if (stoppedByRateLimit.get() || downloadServiceInfo.isNeedCancel()) {
+                        return false;
+                    }
                     if (inputStream == null) {
                         logger.error("Can't get bulk data from scryfall api " + url);
                         return false;
@@ -535,12 +553,25 @@ public class ScryfallImageSource implements CardImageSource {
         return false;
     }
 
-    String downloadBulkInfoJson() {
-        return XmageURLConnection.downloadText(SCRYFALL_BULK_FILES_DATABASE_SOURCE_API);
+    XmageURLConnection createConnection(String url) {
+        return new XmageURLConnection(url);
     }
 
-    InputStream downloadBulkBinary(String url) {
-        return XmageURLConnection.downloadBinary(url, true);
+    String downloadBulkInfoJson(Consumer<XmageURLConnection> onHttpError) {
+        return XmageURLConnection.downloadText(
+                createConnection(SCRYFALL_BULK_FILES_DATABASE_SOURCE_API),
+                getHttpRequestHeaders(SCRYFALL_BULK_FILES_DATABASE_SOURCE_API),
+                onHttpError
+        );
+    }
+
+    InputStream downloadBulkBinary(String url, Consumer<XmageURLConnection> onHttpError) {
+        return XmageURLConnection.downloadBinary(
+                createConnection(url),
+                true,
+                getHttpRequestHeaders(url),
+                onHttpError
+        );
     }
 
     static void resetIncompatibleBulkDownloadUriForTests() {
@@ -1114,6 +1145,20 @@ public class ScryfallImageSource implements CardImageSource {
     @Override
     public CardLanguage getCurrentLanguage() {
         return currentLanguage;
+    }
+
+    @Override
+    public Map<String, String> getHttpRequestHeaders(String fullUrl) {
+        Map<String, String> headers = CardImageSource.super.getHttpRequestHeaders(fullUrl);
+        // Scryfall API requires User-Agent (set by XmageURLConnection) and explicit Accept headers
+        if (fullUrl != null
+                && fullUrl.startsWith("https://api.scryfall.com/")
+                && !fullUrl.contains("format=image")) {
+            headers.put("Accept", "application/json");
+        } else {
+            headers.put("Accept", "*/*");
+        }
+        return headers;
     }
 
     @Override

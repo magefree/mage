@@ -1,11 +1,17 @@
 package org.mage.plugins.card.dl.sources;
 
 import mage.MageException;
+import mage.client.remote.XmageURLConnection;
+import mage.client.util.CardLanguage;
+import org.apache.log4j.AppenderSkeleton;
+import org.apache.log4j.Logger;
+import org.apache.log4j.spi.LoggingEvent;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.mage.plugins.card.dl.DownloadServiceInfo;
+import org.mage.plugins.card.images.CardDownloadData;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -14,16 +20,22 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Unit tests for Scryfall image link detection, back-face JSON parsing, and bulk cache schema validation.
+ * Unit tests for Scryfall image link detection, HTTP headers, rate-limit handling,
+ * back-face JSON parsing, and bulk cache schema validation.
  *
  * @author JayDi85
  */
@@ -253,6 +265,229 @@ public class ScryfallImageSourceTest {
         Assert.assertNull("successful run must not emit a global error message", thirdRun.lastGlobalMessage);
     }
 
+    @Test
+    public void test_XmageURLConnection_DownloadTextAndBinary_OnHttpErrorBehavior() throws Exception {
+        Map<String, Map<String, String>> headers = new LinkedHashMap<>();
+        Map<String, String> acceptJson = Collections.singletonMap("Accept", "application/json");
+        AtomicInteger errorCalls = new AtomicInteger();
+
+        // 1. 200 OK: returns content, passes headers & gzip flag, does NOT invoke onHttpError
+        FakeConnection okTextCon = new FakeConnection("https://api.scryfall.com/test", 200, null, "ok-body", null, headers);
+        Assert.assertEquals("ok-body", XmageURLConnection.downloadText(okTextCon, acceptJson, con -> errorCalls.incrementAndGet()));
+        Assert.assertEquals("application/json", headers.get("https://api.scryfall.com/test").get("Accept"));
+        Assert.assertEquals(0, errorCalls.get());
+
+        FakeConnection okBinCon = new FakeConnection("https://data.scryfall.io/test.gz", 200, null, "", toStream("bin-data"), headers);
+        try (InputStream in = XmageURLConnection.downloadBinary(okBinCon, true, Collections.singletonMap("Accept", "*/*"), con -> errorCalls.incrementAndGet())) {
+            Assert.assertNotNull(in);
+            Assert.assertTrue("downloadAsGZip flag must be forwarded", okBinCon.forceGZip);
+        }
+        Assert.assertEquals("*/*", headers.get("https://data.scryfall.io/test.gz").get("Accept"));
+        Assert.assertEquals(0, errorCalls.get());
+
+        // 2. Non-200 HTTP response (429): returns empty/null and invokes onHttpError with response details
+        AtomicReference<String> errorUrl = new AtomicReference<>();
+        AtomicReference<String> retryAfter = new AtomicReference<>();
+        AtomicInteger errorCode = new AtomicInteger();
+        FakeConnection rlTextCon = new FakeConnection("https://api.scryfall.com/bulk", XmageURLConnection.HTTP_TOO_MANY_REQUESTS, "30", "", null, headers);
+        Assert.assertEquals("", XmageURLConnection.downloadText(rlTextCon, acceptJson, con -> {
+            errorCalls.incrementAndGet();
+            errorUrl.set(con.getUrl());
+            errorCode.set(con.getResponseCode());
+            retryAfter.set(con.getHeaderField("Retry-After"));
+        }));
+        Assert.assertEquals(1, errorCalls.get());
+        Assert.assertEquals("https://api.scryfall.com/bulk", errorUrl.get());
+        Assert.assertEquals(XmageURLConnection.HTTP_TOO_MANY_REQUESTS, errorCode.get());
+        Assert.assertEquals("30", retryAfter.get());
+
+        // 3. Not connected or IOException during connect: returns empty/null and must NOT invoke onHttpError
+        FakeConnection disconnectedCon = new FakeConnection("https://bad.url", 0, null, "", null, headers).withConnected(false);
+        Assert.assertEquals("", XmageURLConnection.downloadText(disconnectedCon, acceptJson, con -> errorCalls.incrementAndGet()));
+        Assert.assertNull(XmageURLConnection.downloadBinary(disconnectedCon, true, acceptJson, con -> errorCalls.incrementAndGet()));
+
+        FakeConnection ioErrorCon = new FakeConnection("https://io.fail", 0, null, "", null, headers).withConnectError(new IOException("simulated timeout"));
+        Assert.assertEquals("", XmageURLConnection.downloadText(ioErrorCon, acceptJson, con -> errorCalls.incrementAndGet()));
+        Assert.assertNull(XmageURLConnection.downloadBinary(ioErrorCon, true, acceptJson, con -> errorCalls.incrementAndGet()));
+        Assert.assertEquals("onHttpError must not run on disconnected or IOException failures", 1, errorCalls.get());
+    }
+
+    @Test
+    public void test_GetHttpRequestHeaders_SetsExplicitAcceptForJsonAndImages() {
+        for (ScryfallImageSource source : new ScryfallImageSource[]{
+                ScryfallImageSource.getInstance(),
+                ScryfallImageSourceNormal.getInstance(),
+                ScryfallImageSourceSmall.getInstance()
+        }) {
+            // JSON API endpoints
+            Assert.assertEquals("application/json",
+                    source.getHttpRequestHeaders("https://api.scryfall.com/bulk-data/all-cards").get("Accept"));
+            Assert.assertEquals("application/json",
+                    source.getHttpRequestHeaders("https://api.scryfall.com/cards/isd/51/en").get("Accept"));
+            Assert.assertEquals("application/json",
+                    source.getHttpRequestHeaders("https://api.scryfall.com/cards/sld/1541/en?format=json").get("Accept"));
+
+            // Image redirects, CDN assets, bulk gzip, external tokens, and null guard
+            Assert.assertEquals("*/*",
+                    source.getHttpRequestHeaders("https://api.scryfall.com/cards/xln/121/ru?format=image&version=display").get("Accept"));
+            Assert.assertEquals("*/*",
+                    source.getHttpRequestHeaders("https://cards.scryfall.io/display/front/a/b/1.webp").get("Accept"));
+            Assert.assertEquals("*/*",
+                    source.getHttpRequestHeaders("https://data.scryfall.io/all-cards/all-cards-20261220.jsonl.gz").get("Accept"));
+            Assert.assertEquals("*/*",
+                    source.getHttpRequestHeaders("https://upload.wikimedia.org/wikipedia/commons/a/ab/test.jpg").get("Accept"));
+            Assert.assertEquals("*/*",
+                    source.getHttpRequestHeaders(null).get("Accept"));
+        }
+    }
+
+    @Test
+    public void test_PrepareBulkData_BulkInfoRateLimitStopsDownloadAndSendsJsonAccept() {
+        List<String> requestedUrls = new ArrayList<>();
+        Map<String, Map<String, String>> capturedHeaders = new LinkedHashMap<>();
+        ScryfallImageSource source = createFakeHttpSource(url -> {
+            requestedUrls.add(url);
+            return new FakeConnection(url, XmageURLConnection.HTTP_TOO_MANY_REQUESTS, "30", "", null, capturedHeaders);
+        });
+
+        List<String> loggedMessages = new ArrayList<>();
+        AppenderSkeleton appender = attachLogCapture(loggedMessages);
+        try {
+            DummyServiceInfo serviceInfo = new DummyServiceInfo();
+            Assert.assertFalse("HTTP 429 on bulk metadata must fail prepareBulkData",
+                    source.prepareBulkData(serviceInfo, Collections.emptyList()));
+            Assert.assertEquals("must send exactly one request", 1, requestedUrls.size());
+            Assert.assertEquals("bulk metadata request must send Accept: application/json",
+                    "application/json", capturedHeaders.get(requestedUrls.get(0)).get("Accept"));
+            Assert.assertEquals("stopOnRateLimit must receive bulk metadata URL",
+                    requestedUrls.get(0), serviceInfo.rateLimitUrl);
+            Assert.assertEquals("stopOnRateLimit must receive Retry-After header",
+                    "30", serviceInfo.rateLimitRetryAfter);
+            Assert.assertTrue("rate-limited bulk info must not log a redundant 'Can't get bulk info' error: " + loggedMessages,
+                    loggedMessages.stream().noneMatch(msg -> msg.contains("Can't get bulk info")));
+        } finally {
+            Logger.getLogger(ScryfallImageSource.class).removeAppender(appender);
+        }
+    }
+
+    @Test
+    public void test_PrepareBulkData_BulkBinaryRateLimitStopsDownloadAndSendsWildcardAccept() {
+        String binaryUrl = "https://data.scryfall.io/all-cards/all-cards-20261220.jsonl.gz";
+        String bulkInfoJson = "{\"jsonl_download_uri\":\"" + binaryUrl + "\",\"compressed_size\":1024}";
+        List<String> requestedUrls = new ArrayList<>();
+        Map<String, Map<String, String>> capturedHeaders = new LinkedHashMap<>();
+
+        ScryfallImageSource source = createFakeHttpSource(url -> {
+            requestedUrls.add(url);
+            if (url.contains("/bulk-data/")) {
+                return new FakeConnection(url, 200, null, bulkInfoJson, null, capturedHeaders);
+            }
+            return new FakeConnection(url, XmageURLConnection.HTTP_TOO_MANY_REQUESTS, "45", "", null, capturedHeaders);
+        });
+
+        List<String> loggedMessages = new ArrayList<>();
+        AppenderSkeleton appender = attachLogCapture(loggedMessages);
+        try {
+            DummyServiceInfo serviceInfo = new DummyServiceInfo();
+            Assert.assertFalse("HTTP 429 on bulk binary download must fail prepareBulkData",
+                    source.prepareBulkData(serviceInfo, Collections.emptyList()));
+            Assert.assertEquals("must request bulk info then bulk binary", 2, requestedUrls.size());
+            Assert.assertEquals("application/json", capturedHeaders.get(requestedUrls.get(0)).get("Accept"));
+            Assert.assertEquals("*/*", capturedHeaders.get(binaryUrl).get("Accept"));
+            Assert.assertEquals("stopOnRateLimit must receive bulk binary URL", binaryUrl, serviceInfo.rateLimitUrl);
+            Assert.assertEquals("stopOnRateLimit must receive Retry-After header", "45", serviceInfo.rateLimitRetryAfter);
+            Assert.assertTrue("rate-limited bulk binary must not log a redundant 'Can't get bulk data' error: " + loggedMessages,
+                    loggedMessages.stream().noneMatch(msg -> msg.contains("Can't get bulk data")));
+        } finally {
+            Logger.getLogger(ScryfallImageSource.class).removeAppender(appender);
+        }
+    }
+
+    @Test
+    public void test_PrepareSecondSideImages_SendsJsonAcceptAndStopsOnRateLimit() throws Exception {
+        String backFaceJson = "{"
+                + "\"card_faces\":["
+                + "{\"image_uris\":{\"display\":\"https://cards.scryfall.io/display/front/51.webp\",\"grid\":\"https://cards.scryfall.io/grid/front/51.webp\",\"thumb\":\"https://cards.scryfall.io/thumb/front/51.webp\"}},"
+                + "{\"image_uris\":{\"display\":\"https://cards.scryfall.io/display/back/51.webp\",\"grid\":\"https://cards.scryfall.io/grid/back/51.webp\",\"thumb\":\"https://cards.scryfall.io/thumb/back/51.webp\"}}"
+                + "]}";
+
+        // Positive case: 200 OK sends Accept: application/json and prepares back-face URL
+        List<String> okUrls = new ArrayList<>();
+        Map<String, Map<String, String>> okHeaders = new LinkedHashMap<>();
+        ScryfallImageSource okSource = createFakeHttpSource(url -> {
+            okUrls.add(url);
+            return new FakeConnection(url, 200, null, backFaceJson, toStream(backFaceJson), okHeaders);
+        });
+        CardDownloadData backCard = new CardDownloadData("Insectile Aberration", "ISD", "51", false, 0);
+        backCard.setSecondSide(true);
+
+        DummyServiceInfo okInfo = new DummyServiceInfo();
+        Assert.assertTrue("200 back-face lookup must succeed",
+                okSource.prepareSecondSideImages(okInfo, Collections.singletonList(backCard)));
+        Assert.assertEquals(1, okUrls.size());
+        Assert.assertEquals("back-face JSON lookup must send Accept: application/json",
+                "application/json", okHeaders.get(okUrls.get(0)).get("Accept"));
+        Assert.assertEquals("https://cards.scryfall.io/display/back/51.webp",
+                okSource.generateCardUrl(backCard).getBaseUrl());
+        Assert.assertNull("no rate limit should be triggered on 200", okInfo.rateLimitUrl);
+
+        // Negative case: HTTP 429 on first localized URL must stop immediately without requesting fallback URL
+        List<String> rlUrls = new ArrayList<>();
+        Map<String, Map<String, String>> rlHeaders = new LinkedHashMap<>();
+        ScryfallImageSource rlSource = createFakeHttpSource(url -> {
+            rlUrls.add(url);
+            return new FakeConnection(url, XmageURLConnection.HTTP_TOO_MANY_REQUESTS, "30", "", null, rlHeaders);
+        });
+        rlSource.setCurrentLanguage(CardLanguage.GERMAN);
+
+        DummyServiceInfo rlInfo = new DummyServiceInfo();
+        Assert.assertFalse("HTTP 429 on back-face lookup must stop preparation",
+                rlSource.prepareSecondSideImages(rlInfo, Collections.singletonList(backCard)));
+        Assert.assertEquals("must stop after first 429 without requesting fallback URL", 1, rlUrls.size());
+        Assert.assertEquals("application/json", rlHeaders.get(rlUrls.get(0)).get("Accept"));
+        Assert.assertEquals(rlUrls.get(0), rlInfo.rateLimitUrl);
+        Assert.assertEquals("30", rlInfo.rateLimitRetryAfter);
+    }
+
+    private static AppenderSkeleton attachLogCapture(List<String> target) {
+        AppenderSkeleton appender = new AppenderSkeleton() {
+            @Override
+            protected void append(LoggingEvent event) {
+                target.add(String.valueOf(event.getMessage()));
+            }
+
+            @Override
+            public void close() {
+            }
+
+            @Override
+            public boolean requiresLayout() {
+                return false;
+            }
+        };
+        Logger.getLogger(ScryfallImageSource.class).addAppender(appender);
+        return appender;
+    }
+
+    private ScryfallImageSource createFakeHttpSource(Function<String, XmageURLConnection> connectionFactory) {
+        return new ScryfallImageSource() {
+            @Override
+            String getBulkTempFileName() {
+                return tempDir.resolve("scryfall_bulk_cards.jsonl.gz").toString();
+            }
+
+            @Override
+            String getBulkStaticFileName() {
+                return tempDir.resolve("scryfall_bulk_cards.jsonl").toString();
+            }
+
+            @Override
+            XmageURLConnection createConnection(String url) {
+                return connectionFactory.apply(url);
+            }
+        };
+    }
+
     private ScryfallImageSource createStubBulkSource(Supplier<String> infoSupplier,
                                                      Function<String, InputStream> binaryProvider) {
         return new ScryfallImageSource() {
@@ -267,15 +502,95 @@ public class ScryfallImageSourceTest {
             }
 
             @Override
-            String downloadBulkInfoJson() {
+            String downloadBulkInfoJson(Consumer<XmageURLConnection> onHttpError) {
                 return infoSupplier.get();
             }
 
             @Override
-            InputStream downloadBulkBinary(String url) {
+            InputStream downloadBulkBinary(String url, Consumer<XmageURLConnection> onHttpError) {
                 return binaryProvider.apply(url);
             }
         };
+    }
+
+    private static class FakeConnection extends XmageURLConnection {
+        private final String requestUrl;
+        private final int statusCode;
+        private final String retryAfter;
+        private final String textBody;
+        private final InputStream streamBody;
+        private final Map<String, Map<String, String>> capturedHeaders;
+        private boolean connected = true;
+        private IOException connectError = null;
+        private boolean forceGZip = false;
+
+        FakeConnection(String url, int statusCode, String retryAfter, String textBody, InputStream streamBody,
+                       Map<String, Map<String, String>> capturedHeaders) {
+            super(url);
+            this.requestUrl = url;
+            this.statusCode = statusCode;
+            this.retryAfter = retryAfter;
+            this.textBody = textBody;
+            this.streamBody = streamBody;
+            this.capturedHeaders = capturedHeaders;
+        }
+
+        FakeConnection withConnected(boolean connected) {
+            this.connected = connected;
+            return this;
+        }
+
+        FakeConnection withConnectError(IOException connectError) {
+            this.connectError = connectError;
+            return this;
+        }
+
+        @Override
+        public void setForceGZipEncoding(boolean enable) {
+            this.forceGZip = enable;
+        }
+
+        @Override
+        public void startConnection() {
+            // no network
+        }
+
+        @Override
+        public boolean isConnected() {
+            return connected;
+        }
+
+        @Override
+        public void setRequestHeaders(Map<String, String> additionalHeaders) {
+            capturedHeaders.put(requestUrl, new LinkedHashMap<>(additionalHeaders));
+        }
+
+        @Override
+        public void connect() throws IOException {
+            if (connectError != null) {
+                throw connectError;
+            }
+        }
+
+        @Override
+        public int getResponseCode() {
+            return statusCode;
+        }
+
+        @Override
+        public String getHeaderField(String name) {
+            return "Retry-After".equalsIgnoreCase(name) ? retryAfter : null;
+        }
+
+        @Override
+        public String getGoodResponseAsString() {
+            return textBody;
+        }
+
+        @Override
+        public InputStream getGoodResponseAsStream() {
+            return streamBody;
+        }
     }
 
     private static byte[] gzip(String content) throws IOException {
@@ -299,6 +614,8 @@ public class ScryfallImageSourceTest {
     private static class DummyServiceInfo implements DownloadServiceInfo {
         private final Object sync = new Object();
         private String lastGlobalMessage;
+        private String rateLimitUrl;
+        private String rateLimitRetryAfter;
 
         @Override
         public boolean isNeedCancel() {
@@ -324,6 +641,8 @@ public class ScryfallImageSourceTest {
 
         @Override
         public void stopOnRateLimit(String url, String retryAfter) {
+            this.rateLimitUrl = url;
+            this.rateLimitRetryAfter = retryAfter;
         }
 
         @Override
