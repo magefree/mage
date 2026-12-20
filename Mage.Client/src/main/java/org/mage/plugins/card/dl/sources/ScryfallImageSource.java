@@ -273,7 +273,17 @@ public class ScryfallImageSource implements CardImageSource {
         }
 
         // OK, found card data, parse it
-        JsonObject jsonCard = JsonParser.parseReader(new InputStreamReader(jsonStream)).getAsJsonObject();
+        return parseFaceImageUrl(jsonStream, needFaceIndex, jsonUrl);
+    }
+
+    String parseFaceImageUrl(InputStream jsonStream, int needFaceIndex, String jsonUrl) throws MageException {
+        JsonObject jsonCard;
+        try (InputStreamReader reader = new InputStreamReader(jsonStream, StandardCharsets.UTF_8)) {
+            jsonCard = JsonParser.parseReader(reader).getAsJsonObject();
+        } catch (IOException e) {
+            throw new MageException("Can't read card's JSON data: " + jsonUrl + " - " + e.getMessage());
+        }
+
         JsonArray jsonFaces = JsonUtil.getAsArray(jsonCard, "card_faces");
         if (jsonFaces == null) {
             throw new MageException("Couldn't find card_faces in card's JSON data: " + jsonUrl);
@@ -288,7 +298,12 @@ public class ScryfallImageSource implements CardImageSource {
             throw new MageException("Couldn't find image_uris in card's JSON data: " + jsonUrl);
         }
 
-        return JsonUtil.getAsString(jsonImages, "display");
+        String quality = getImageQuality();
+        String url = JsonUtil.getAsString(jsonImages, quality);
+        if (url == null || url.isEmpty()) {
+            throw new MageException("Couldn't find image url for quality '" + quality + "' in card's JSON data: " + jsonUrl);
+        }
+        return url;
     }
 
     @Override
@@ -336,7 +351,9 @@ public class ScryfallImageSource implements CardImageSource {
                 currentPrepareCount++;
                 try {
                     String url = getFaceImageUrl(card, card.isToken());
-                    preparedUrls.put(card, url);
+                    if (url != null && !url.isEmpty()) {
+                        preparedUrls.put(card, url);
+                    }
                 } catch (RateLimitException e) {
                     downloadServiceInfo.stopOnRateLimit(e.url, e.retryAfter);
                     return false;
