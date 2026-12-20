@@ -10,6 +10,7 @@ import mage.abilities.costs.mana.GenericManaCost;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DamagePlayersEffect;
 import mage.abilities.effects.common.GainLifeEffect;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
@@ -55,6 +56,7 @@ public final class PapalymoTotolymo extends CardImpl {
         ability = new SimpleActivatedAbility(new PapalymoTotolymoEffect(), new GenericManaCost(4));
         ability.addCost(new TapSourceCost());
         ability.addCost(new SacrificeSourceCost());
+        ability.addHint(PlayersLostLifeHint.instance);
         this.addAbility(ability);
     }
 

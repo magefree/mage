@@ -9,6 +9,7 @@ import mage.abilities.effects.common.LookLibraryAndPickControllerEffect;
 import mage.abilities.effects.common.LoseLifeOpponentsEffect;
 import mage.abilities.effects.common.continuous.GainClassAbilitySourceEffect;
 import mage.abilities.hint.common.MorbidHint;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.abilities.keyword.ClassLevelAbility;
 import mage.abilities.keyword.ClassReminderAbility;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
@@ -57,7 +58,7 @@ public final class WarlockClass extends CardImpl {
                 new BeginningOfEndStepTriggeredAbility(
                         new WarlockClassEffect()
                 ), 3
-        )));
+        )).addHint(PlayersLostLifeHint.instance));
     }
 
     private WarlockClass(final WarlockClass card) {

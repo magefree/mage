@@ -10,6 +10,7 @@ import mage.abilities.effects.common.continuous.GainAbilitySourceEffect;
 import mage.abilities.effects.common.counter.AddCountersSourceEffect;
 import mage.abilities.hint.ConditionHint;
 import mage.abilities.hint.Hint;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.abilities.keyword.DeathtouchAbility;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.cards.CardImpl;
@@ -47,7 +48,9 @@ public final class KnightOfTheEbonLegion extends CardImpl {
 
         // At the beginning of your end step, if a player lost 4 or more life this turn, put a +1/+1 counter on Knight of the Ebon Legion.
         this.addAbility(new BeginningOfEndStepTriggeredAbility(new AddCountersSourceEffect(CounterType.P1P1.createInstance()))
-                .withInterveningIf(KnightOfTheEbonLegionCondition.instance).addHint(KnightOfTheEbonLegionCondition.getHint()));
+                .withInterveningIf(KnightOfTheEbonLegionCondition.instance)
+                .addHint(KnightOfTheEbonLegionCondition.getHint())
+                .addHint(PlayersLostLifeHint.instance));
     }
 
     private KnightOfTheEbonLegion(final KnightOfTheEbonLegion card) {

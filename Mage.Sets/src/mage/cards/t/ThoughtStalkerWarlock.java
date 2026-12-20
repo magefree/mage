@@ -7,6 +7,7 @@ import mage.abilities.condition.Condition;
 import mage.abilities.decorator.ConditionalOneShotEffect;
 import mage.abilities.effects.common.discard.DiscardCardYouChooseTargetEffect;
 import mage.abilities.effects.common.discard.DiscardTargetEffect;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.abilities.keyword.MenaceAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
@@ -43,6 +44,7 @@ public final class ThoughtStalkerWarlock extends CardImpl {
                 "a nonland card from it, and they discard that card. Otherwise, they discard a card"
         ));
         ability.addTarget(new TargetOpponent());
+        ability.addHint(PlayersLostLifeHint.instance);
         this.addAbility(ability);
     }
 

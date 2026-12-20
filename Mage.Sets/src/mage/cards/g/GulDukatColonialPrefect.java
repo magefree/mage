@@ -3,6 +3,7 @@ package mage.cards.g;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.abilities.keyword.MenaceAbility;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.cards.CardImpl;
@@ -36,7 +37,8 @@ public final class GulDukatColonialPrefect extends CardImpl {
         this.addAbility(new MenaceAbility());
 
         // At the beginning of each end step, each opponent loses life equal to the life that player lost this turn. You gain life equal to the life lost this way.
-        this.addAbility(new BeginningOfEndStepTriggeredAbility(TargetController.ANY, new GulDukatColonialPrefectEffect(), false));
+        this.addAbility(new BeginningOfEndStepTriggeredAbility(TargetController.ANY, new GulDukatColonialPrefectEffect(), false)
+                .addHint(PlayersLostLifeHint.instance));
     }
 
     private GulDukatColonialPrefect(final GulDukatColonialPrefect card) {

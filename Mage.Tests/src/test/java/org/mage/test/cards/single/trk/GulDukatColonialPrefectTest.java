@@ -1,10 +1,16 @@
 package org.mage.test.cards.single.trk;
 
+import mage.abilities.hint.HintUtils;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
 import mage.counters.CounterType;
+import mage.game.permanent.Permanent;
+import org.jsoup.Jsoup;
+import org.junit.Assert;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
+
+import java.util.List;
 
 /**
  * @author BrandonPurvis, JayDi85
@@ -273,5 +279,57 @@ public class GulDukatColonialPrefectTest extends CardTestPlayerBase {
 
         assertLife(playerB, 20 - 3 - 3);
         assertLife(playerA, 20);
+    }
+
+    @Test
+    public void test_LostLifeHint_ShowsLostLifeThisTurn() {
+        // At the beginning of each end step, each opponent loses life equal to the life that
+        // player lost this turn. You gain life equal to the life lost this way.
+        addCard(Zone.BATTLEFIELD, playerA, dukat);
+        // Lightning Bolt deals 3 damage to any target.
+        addCard(Zone.HAND, playerA, "Lightning Bolt"); // {R}
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+
+        runCode("check initial hint", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+            Permanent perm = getPermanent(dukat, playerA);
+            List<String> rules = perm.getRules(game);
+            int hintMarkIndex = rules.indexOf(HintUtils.HINT_START_MARK);
+            Assert.assertTrue("Expected hint section in rules: " + rules, hintMarkIndex >= 0);
+            String lostLifeHint = rules.subList(hintMarkIndex + 1, rules.size()).stream()
+                    .filter(h -> h.startsWith("Lost life this turn: "))
+                    .findFirst()
+                    .orElse(null);
+            Assert.assertNotNull("Expected lost-life hint in " + rules, lostLifeHint);
+            Assert.assertEquals(
+                    "Lost life this turn: PlayerA (0), PlayerB (0)",
+                    Jsoup.parse(lostLifeHint).text()
+            );
+        });
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        runCode("check updated hint", 1, PhaseStep.POSTCOMBAT_MAIN, playerA, (info, player, game) -> {
+            Permanent perm = getPermanent(dukat, playerA);
+            List<String> rules = perm.getRules(game);
+            int hintMarkIndex = rules.indexOf(HintUtils.HINT_START_MARK);
+            Assert.assertTrue("Expected hint section in rules: " + rules, hintMarkIndex >= 0);
+            String lostLifeHint = rules.subList(hintMarkIndex + 1, rules.size()).stream()
+                    .filter(h -> h.startsWith("Lost life this turn: "))
+                    .findFirst()
+                    .orElse(null);
+            Assert.assertNotNull("Expected lost-life hint in " + rules, lostLifeHint);
+            Assert.assertEquals(
+                    "Lost life this turn: PlayerA (0), PlayerB (3)",
+                    Jsoup.parse(lostLifeHint).text()
+            );
+        });
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.CLEANUP);
+        execute();
+
+        assertLife(playerB, 20 - 3 - 3);
+        assertLife(playerA, 20 + 3);
     }
 }
