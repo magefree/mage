@@ -59,7 +59,14 @@ jobs:
           ref: master
           path: ymage-website
           persist-credentials: false
+      - name: Get release timestamp
+        uses: josStorer/get-current-time@v2
+        id: timestamp
+        with:
+          format: YYYYMMDDTHHmmss
       - name: Build mage-full.zip
+        env:
+          VERSION_TAG: ${{ steps.timestamp.outputs.formattedTime }}
         run: |
           perl -MArchive::Zip <<'PERL'
           use strict;
@@ -80,16 +87,20 @@ jobs:
           die "no launcher files found in ymage-website/files/\n" unless @launcher_files;
           for my $path (@launcher_files) {
               my ($file) = $path =~ m{([^/]+)\z};
-              die "cannot add $path\n" unless defined $zip->addFile($path, $file);
+              if ($file eq "installed.properties") {
+                  open(my $fh, "<:raw", $path) or die "cannot read $path: $!\n";
+                  my $content = do { local $/; <$fh> };
+                  close($fh);
+                  my $eol = $content =~ s/^\Qxmage.version\E=[^\r\n]*(\r?\n?)$/xmage.version=$ENV{VERSION_TAG}$1/m ? $1 : undef;
+                  die "no xmage.version line in $path\n" unless defined $eol;
+                  die "cannot add installed.properties\n" unless defined $zip->addString($content, $file);
+              } else {
+                  die "cannot add $path\n" unless defined $zip->addFile($path, $file);
+              }
           }
 
           die "cannot write mage-full.zip\n" unless $zip->writeToFileNamed("mage-full.zip") == Archive::Zip::AZ_OK();
           PERL
-      - name: Get release timestamp
-        uses: josStorer/get-current-time@v2
-        id: timestamp
-        with:
-          format: YYYYMMDDTHHmmss
       - name: Create tag
         uses: rickstaa/action-create-tag@v1
         with:
