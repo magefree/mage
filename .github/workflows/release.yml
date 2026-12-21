@@ -49,6 +49,17 @@ jobs:
         with:
           path: ~/.m2/repository
           key: maven-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-${{ steps.maven.outputs.version }}-${{ hashFiles('**/pom.xml') }}
+      - name: Get release timestamp
+        uses: josStorer/get-current-time@v2
+        id: timestamp
+        with:
+          format: YYYYMMDDTHHmmss
+      - name: Stamp release version
+        env:
+          VERSION_TAG: ${{ steps.timestamp.outputs.formattedTime }}
+        run: |
+          perl -i -pe 's/(MAGE_VERSION_RELEASE_INFO = ")[^"]*"/$1Vymage-$ENV{VERSION_TAG}"/' Mage.Common/src/main/java/mage/utils/MageVersion.java
+          grep -n 'MAGE_VERSION_RELEASE_INFO =' Mage.Common/src/main/java/mage/utils/MageVersion.java
       - name: Build and test
         run: ./build-and-package.pl
         working-directory: Utils
@@ -59,11 +70,6 @@ jobs:
           ref: master
           path: ymage-website
           persist-credentials: false
-      - name: Get release timestamp
-        uses: josStorer/get-current-time@v2
-        id: timestamp
-        with:
-          format: YYYYMMDDTHHmmss
       - name: Build mage-full.zip
         env:
           VERSION_TAG: ${{ steps.timestamp.outputs.formattedTime }}
