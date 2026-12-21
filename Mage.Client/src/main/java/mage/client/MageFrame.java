@@ -58,6 +58,8 @@ import org.apache.log4j.Logger;
 import org.mage.card.arcane.ManaSymbols;
 import org.mage.card.arcane.SvgUtils;
 import org.mage.plugins.card.images.DownloadPicturesService;
+import org.mage.plugins.card.images.ImageStorageConfig;
+import org.mage.plugins.card.images.ImageStorageManager;
 import org.mage.plugins.card.info.CardInfoPaneImpl;
 import org.mage.plugins.card.utils.CardImageUtils;
 import org.mage.plugins.card.utils.impl.ImageManagerImpl;
@@ -1606,6 +1608,14 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
                 PreferencesDialog.saveValue(PreferencesDialog.KEY_SETTINGS_VERSION, String.valueOf(1));
             }
 
+            // images storage compatibility: recover lost prefs from ~/xmage/config/images.properties,
+            // pin legacy plugins/images on upgrade (version < 2), and auto-detect real disk storage mode
+            boolean migrateImagesToV2 = settingsVersion < 2;
+            ImageStorageConfig.initializeOnStartup(migrateImagesToV2);
+            if (migrateImagesToV2) {
+                PreferencesDialog.saveValue(PreferencesDialog.KEY_SETTINGS_VERSION, String.valueOf(2));
+            }
+
             // FIRST GUI CALL (create main window with all prepared frames, dialogs, etc)
             try {
                 instance = new MageFrame();
@@ -1880,6 +1890,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private void doClientShutdownAndExit() {
         tablesPane.cleanUp();
         CardRepository.instance.closeDB(true);
+        ImageStorageManager.closeActiveStorage();
         Plugins.instance.shutdown();
         dispose();
         System.exit(0);

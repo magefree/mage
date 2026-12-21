@@ -14,6 +14,7 @@ import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.DownloadLog;
 import org.mage.plugins.card.images.ImageFormat;
+import org.mage.plugins.card.images.ImageStorageConfig;
 import org.mage.plugins.card.images.ImageStorageManager;
 import org.mage.plugins.card.images.storage.ImageStorage;
 
@@ -65,9 +66,9 @@ public final class CardImageUtils {
             path = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_CARD_IMAGES_PATH, null);
         }
 
-        // default path
-        if (path == null) {
-            path = Constants.IO.DEFAULT_IMAGES_DIR;
+        // default path (~/xmage/images)
+        if (path == null || path.trim().isEmpty()) {
+            path = ImageStorageConfig.getDefaultImagesDir().toString();
         }
 
         while (path.endsWith(File.separator)) {

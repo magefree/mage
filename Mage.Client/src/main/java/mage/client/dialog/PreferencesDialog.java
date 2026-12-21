@@ -15,6 +15,8 @@ import mage.remote.Connection;
 import mage.remote.Connection.ProxyType;
 import mage.view.UserRequestMessage;
 import org.apache.log4j.Logger;
+import org.mage.plugins.card.images.ImageStorageConfig;
+import org.mage.plugins.card.images.ImageStorageManager;
 
 import javax.swing.*;
 import javax.swing.border.Border;
@@ -3122,13 +3124,15 @@ public class PreferencesDialog extends javax.swing.JDialog {
         prefs.put(KEY_AVATAR, String.valueOf(selectedAvatarId));
         updateCache(KEY_AVATAR, String.valueOf(selectedAvatarId));
 
-        // refresh full GUI
+        // refresh full GUI (invalidate image storage index first so changed path/zip mode takes effect immediately)
+        ImageStorageManager.invalidateActiveIndex();
         GUISizeHelper.refreshGUIAndCards(true);
 
         // send server side settings
         try {
             SessionHandler.updatePreferencesForServer(getUserData());
             prefs.flush();
+            ImageStorageConfig.syncMirrorFromPreferences();
         } catch (BackingStoreException ex) {
             logger.error("Error: couldn't save preferences", ex);
             UserRequestMessage message = new UserRequestMessage("Error", "Error: couldn't save preferences. Please try once again.");
@@ -3166,7 +3170,7 @@ public class PreferencesDialog extends javax.swing.JDialog {
     }//GEN-LAST:event_exitButtonActionPerformed
 
     private void useDefaultPath() {
-        txtImageFolderPath.setText("./plugins/images/");
+        txtImageFolderPath.setText(ImageStorageConfig.getDefaultImagesDir().toString());
         txtImageFolderPath.setEnabled(false);
         btnBrowseImageLocation.setEnabled(false);
     }
