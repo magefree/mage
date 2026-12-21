@@ -52,6 +52,39 @@ jobs:
       - name: Build and test
         run: ./build-and-package.pl
         working-directory: Utils
+      - name: Checkout launcher files
+        uses: actions/checkout@v7
+        with:
+          repository: ymage-project/ymage-project.github.io
+          ref: master
+          path: ymage-website
+          persist-credentials: false
+      - name: Build mage-full.zip
+        run: |
+          perl -MArchive::Zip <<'PERL'
+          use strict;
+          use warnings;
+
+          my $zip = Archive::Zip->new();
+          die "cannot read mage-bundle.zip\n" unless $zip->read("mage-bundle.zip") == Archive::Zip::AZ_OK();
+
+          my @members = $zip->members();
+          for my $member (@members) {
+              my $name = $member->fileName();
+              next if $name =~ m{\Axmage/};
+              $member->fileName("xmage/" . $name);
+          }
+          $zip->addDirectory("xmage") unless defined $zip->memberNamed("xmage/");
+
+          my @launcher_files = glob("ymage-website/files/*");
+          die "no launcher files found in ymage-website/files/\n" unless @launcher_files;
+          for my $path (@launcher_files) {
+              my ($file) = $path =~ m{([^/]+)\z};
+              die "cannot add $path\n" unless defined $zip->addFile($path, $file);
+          }
+
+          die "cannot write mage-full.zip\n" unless $zip->writeToFileNamed("mage-full.zip") == Archive::Zip::AZ_OK();
+          PERL
       - name: Get release timestamp
         uses: josStorer/get-current-time@v2
         id: timestamp
@@ -64,6 +97,8 @@ jobs:
       - name: Upload release
         uses: softprops/action-gh-release@v3
         with:
-          files: 'mage-bundle.zip'
+          files: |
+            mage-bundle.zip
+            mage-full.zip
           tag_name: ${{ steps.timestamp.outputs.formattedTime }}
           make_latest: true

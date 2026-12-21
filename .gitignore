@@ -56,6 +56,8 @@ Utils/data
 
 # build tools
 mage-bundle.zip
+mage-full.zip
+ymage-website/
 .env
 
 # build targets
