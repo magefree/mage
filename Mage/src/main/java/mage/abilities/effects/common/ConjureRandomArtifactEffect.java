@@ -60,6 +60,12 @@ public class ConjureRandomArtifactEffect extends OneShotEffect {
             return false;
         }
 
+        // The AI's simulations run on threads that get interrupted, and an interrupted read closes the
+        // card database for the whole server. Cards must not query it there (magefree/mage#7014).
+        if (game.isSimulation()) {
+            return true;
+        }
+
         int value = manaValue.calculate(game, source, this);
         List<CardInfo> options = CardRepository.instance.findCards(
                 new CardCriteria().types(CardType.ARTIFACT).manaValue(value)
