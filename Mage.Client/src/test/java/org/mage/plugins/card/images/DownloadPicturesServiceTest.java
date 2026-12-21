@@ -232,8 +232,7 @@ public class DownloadPicturesServiceTest {
         // a game reads images while download runs (old image from a previous download, new images, missing images):
         // must work without errors and must find saved images
         writeImageFile("OLD", "Old card", IMAGE_SIZE_BYTES);
-        File zipFile = new File(imagesDir, "TS1.zip");
-        long zipSizeBefore = zipFile.length();
+        long zipSizeBefore = totalSetArchivesLength();
         List<String> readErrors = Collections.synchronizedList(new ArrayList<>());
         AtomicInteger foundNewImages = new AtomicInteger();
         AtomicInteger zipSaves = new AtomicInteger();
@@ -248,14 +247,19 @@ public class DownloadPicturesServiceTest {
                     if (readImageFile("TS1", "Card 5") == IMAGE_SIZE_BYTES) {
                         foundNewImages.incrementAndGet();
                     }
-                    if (zipFile.length() != lastSize) {
-                        lastSize = zipFile.length();
+                    long currentSize = totalSetArchivesLength();
+                    if (currentSize != lastSize) {
+                        lastSize = currentSize;
                         zipSaves.incrementAndGet();
                     }
                     sleep(200);
                 } catch (Throwable e) {
                     readErrors.add(e.toString());
                 }
+            }
+            // Check once more after download finishes (fast indexed stats can finish before the 200 ms poll wakes up)
+            if (totalSetArchivesLength() != lastSize) {
+                zipSaves.incrementAndGet();
             }
         }, "test-images-reader");
         reader.start();
@@ -1185,6 +1189,14 @@ public class DownloadPicturesServiceTest {
             }
         }
         return other;
+    }
+
+    private long totalSetArchivesLength() {
+        long total = 0;
+        for (String setCode : SET_CODES) {
+            total += new File(imagesDir, setCode + ".zip").length();
+        }
+        return total;
     }
 
     /**

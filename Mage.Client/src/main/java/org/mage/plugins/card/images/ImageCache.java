@@ -10,6 +10,7 @@ import net.java.truevfs.access.TFile;
 import net.java.truevfs.access.TFileInputStream;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.dl.sources.DirectLinksForDownload;
+import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.utils.CardImageUtils;
 import org.mage.plugins.card.utils.impl.ImageManagerImpl;
 
@@ -64,32 +65,27 @@ public final class ImageCache {
             }
 
             CardDownloadData info = new CardDownloadData(name, setCode, collectorId, usesVariousArt, imageNumber);
-
-            String path;
-            if (collectorId.isEmpty() || "0".equals(collectorId)) {
+            boolean isToken = collectorId.isEmpty() || "0".equals(collectorId);
+            if (isToken) {
                 // TOKEN (tokens copied from cards keep cardNumber and use the CARD branch below)
                 info.setToken(true);
-                path = CardImageUtils.findImagePathToCardOrToken(info);
-                TFile tokenFile = getTFile(path);
-
-                // try unknown token image
-                if (tokenFile == null || !tokenFile.exists()) {
-                    // TODO: replace empty token by other default card, not cardback
-                    path = CardImageUtils.buildImagePathToDefault(DirectLinksForDownload.cardbackFilename);
-                }
-            } else {
-                // CARD
-                path = CardImageUtils.findImagePathToCardOrToken(info);
             }
 
-            TFile file = getTFile(path);
-            if (file == null) {
-                return new ImageCacheData(path, null);
+            ImageStorage storage = ImageStorageManager.getActiveStorage();
+            ImageStorage.LoadedImage loaded = storage.readImage(info);
+            if (loaded != null) {
+                return new ImageCacheData(loaded.getResolvedPath(), getRoundCorner(loaded.getImage()));
             }
 
-            BufferedImage image = loadImage(file);
-            image = getRoundCorner(image);
-            return new ImageCacheData(path, image);
+            if (isToken) {
+                // try unknown token image (default cardback)
+                String fallbackPath = CardImageUtils.buildImagePathToDefault(storage.getRootPath(), DirectLinksForDownload.cardbackFilename);
+                BufferedImage fallbackImage = loadImage(getTFile(fallbackPath));
+                return new ImageCacheData(fallbackPath, getRoundCorner(fallbackImage));
+            }
+
+            String missingPath = storage.resolveCardPath(info, ImageFormat.WEBP);
+            return new ImageCacheData(missingPath, null);
         } else {
             throw new IllegalArgumentException("Unknown card image's key format: " + key);
         }

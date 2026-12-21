@@ -13,6 +13,9 @@ import net.java.truevfs.kernel.spec.FsSyncWarningException;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.DownloadLog;
+import org.mage.plugins.card.images.ImageFormat;
+import org.mage.plugins.card.images.ImageStorageManager;
+import org.mage.plugins.card.images.storage.ImageStorage;
 
 import java.io.File;
 import java.io.IOException;
@@ -79,6 +82,13 @@ public final class CardImageUtils {
         return getImagesDir() + Constants.RESOURCE_PATH_DEFAULT_IMAGES + File.separator + defaultFileName;
     }
 
+    public static String buildImagePathToDefault(Path imagesRootPath, String defaultFileName) {
+        if (imagesRootPath == null) {
+            return buildImagePathToDefault(defaultFileName);
+        }
+        return imagesRootPath.toString() + Constants.RESOURCE_PATH_DEFAULT_IMAGES + File.separator + defaultFileName;
+    }
+
     public static String fixSetNameForWindows(String setCode) {
         if (setCode == null) {
             return "";
@@ -129,14 +139,9 @@ public final class CardImageUtils {
     }
 
     /**
-     * Default image file extension, used only when there is no image file on disk yet for missing image info text.
+     * Default image format, used only when there is no image file on disk yet for missing image info text.
      */
-    private static final String IMAGE_EXTENSION_DEFAULT = ".webp";
-
-    /**
-     * Supported image file extensions for loading, ordered by preference.
-     */
-    private static final List<String> IMAGE_EXTENSIONS_BY_PREFERENCE = Arrays.asList(".webp", ".jpg");
+    private static final ImageFormat IMAGE_FORMAT_DEFAULT = ImageFormat.WEBP;
 
     /**
      * Card or token image file name without extension (e.g., "Burgeoning.full" or "Plains.145star.full").
@@ -184,31 +189,23 @@ public final class CardImageUtils {
      * Use findImagePathToCardOrToken to LOAD an image instead.
      */
     public static String buildImagePathToCardOrToken(CardDownloadData card) {
-        return buildImagePathToCardOrToken(card, IMAGE_EXTENSION_DEFAULT);
+        return buildImagePathToCardOrToken(card, IMAGE_FORMAT_DEFAULT.getExtension());
     }
 
     /**
-     * Image path to LOAD a card or token image. Searches all supported extensions so old and new
-     * image collections can be mixed.
+     * Image path to LOAD a card or token image. Searches all supported extensions through the active
+     * indexed ImageStorage so old and new image collections can be mixed cleanly.
      *
      * @return Path to the existing image file or path with the default extension if nothing found
      */
     public static String findImagePathToCardOrToken(CardDownloadData card) {
-        String pathWithoutExtension = buildImagePathToCardOrTokenWithoutExtension(card);
-
-        for (String extension : IMAGE_EXTENSIONS_BY_PREFERENCE) {
-            String possiblePath = pathWithoutExtension + extension;
-            try {
-                if (new TFile(possiblePath).exists()) {
-                    return possiblePath;
-                }
-            } catch (Exception e) {
-                // broken path or archive, try next extension
-            }
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        String existing = storage.resolveExistingPath(card);
+        if (existing != null) {
+            return existing;
         }
-
         // nothing found, so return default path (used for missing images info, nothing else)
-        return pathWithoutExtension + IMAGE_EXTENSION_DEFAULT;
+        return storage.resolveCardPath(card, IMAGE_FORMAT_DEFAULT);
     }
 
     /**
@@ -221,35 +218,29 @@ public final class CardImageUtils {
      */
     public static List<String> findOtherFormatImagePaths(String imagePath) {
         List<String> res = new ArrayList<>();
-        for (String extension : IMAGE_EXTENSIONS_BY_PREFERENCE) {
-            if (imagePath.endsWith(extension)) {
-                String pathWithoutExtension = imagePath.substring(0, imagePath.length() - extension.length());
-                for (String otherExtension : IMAGE_EXTENSIONS_BY_PREFERENCE) {
-                    if (!otherExtension.equals(extension)) {
-                        res.add(pathWithoutExtension + otherExtension);
-                    }
-                }
-                break;
+        ImageFormat currentFormat = ImageFormat.fromExtension(imagePath);
+        if (currentFormat == null) {
+            return res;
+        }
+        String pathWithoutExtension = ImageStorage.stripKnownImageExtension(imagePath);
+        if (pathWithoutExtension == null) {
+            return res;
+        }
+        for (ImageFormat otherFormat : ImageFormat.getLoadPreferenceOrder()) {
+            if (otherFormat != currentFormat) {
+                res.add(pathWithoutExtension + otherFormat.getExtension());
             }
         }
         return res;
     }
 
-    /**
-     * Special version for CardView and direct images info
-     * (real card images uses image cache and key logic, see ImageCache.getKey)
-     *
-     * @return relative image path or "ERROR + reason"
-     */
-    public static String buildImagePathToCardView(CardView card) {
-        String imageFile;
+    private static CardDownloadData buildCardDownloadData(CardView card) {
         String imageFileName = card.getImageFileName();
         if (imageFileName.isEmpty()) {
             imageFileName = card.getName();
         }
-
         if (imageFileName.isEmpty()) {
-            return "ERROR: empty image file name, object type - " + card.getMageObjectType();
+            return null;
         }
 
         boolean isTokenRepository = card.getMageObjectType().isUseTokensRepository()
@@ -268,23 +259,61 @@ public final class CardImageUtils {
                     card.getUsesVariousArt(),
                     card.getImageNumber());
             cardData.setToken(true);
-            imageFile = CardImageUtils.findImagePathToCardOrToken(cardData);
+            return cardData;
         } else {
             // images from cards repository (card + token from cards)
-            CardDownloadData cardData = new CardDownloadData(
+            return new CardDownloadData(
                     imageFileName,
                     card.getExpansionSetCode(),
                     card.getCardNumber(),
-                    card.getUsesVariousArt(), // TODO: need to use usesVariousArt instead card?
-                    card.getImageNumber()
-            );
-            imageFile = CardImageUtils.findImagePathToCardOrToken(cardData);
+                    card.getUsesVariousArt(),
+                    card.getImageNumber());
         }
-        return imageFile;
+    }
+
+    /**
+     * Special version for CardView and direct images info
+     * (real card images uses image cache and key logic, see ImageCache.getKey)
+     *
+     * @return relative image path or "ERROR + reason"
+     */
+    public static String buildImagePathToCardView(CardView card) {
+        CardDownloadData cardData = buildCardDownloadData(card);
+        if (cardData == null) {
+            return "ERROR: empty image file name, object type - " + card.getMageObjectType();
+        }
+        return findImagePathToCardOrToken(cardData);
+    }
+
+    /**
+     * Check via the active indexed ImageStorage whether a CardView's image is missing.
+     *
+     * @return null if image exists on disk, or expected path / "ERROR: ..." text for missing image tooltip
+     */
+    public static String findMissingImagePathForCardView(CardView card) {
+        CardDownloadData cardData = buildCardDownloadData(card);
+        if (cardData == null) {
+            return "ERROR: empty image file name, object type - " + card.getMageObjectType();
+        }
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        if (storage.exists(cardData)) {
+            return null;
+        }
+        return storage.resolveCardPath(cardData, IMAGE_FORMAT_DEFAULT);
     }
 
     public static String generateFaceImagePath(String cardName, String setCode) {
-        return getImagesDir() + File.separator + "FACE" + File.separator + fixSetNameForWindows(setCode) + File.separator + prepareCardNameForFile(cardName) + IMAGE_EXTENSION_DEFAULT;
+        Path faceDir = ImageStorageManager.getActiveStorage().getRootPath()
+                .resolve("FACE")
+                .resolve(fixSetNameForWindows(setCode));
+        String baseName = prepareCardNameForFile(cardName);
+        for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+            Path candidate = faceDir.resolve(baseName + format.getExtension());
+            if (Files.isRegularFile(candidate)) {
+                return candidate.toString();
+            }
+        }
+        return faceDir.resolve(baseName + IMAGE_FORMAT_DEFAULT.getExtension()).toString();
     }
 
     public static final String DOWNLOADING_FOLDER = "downloading"; // temp files of the images download
@@ -447,6 +476,7 @@ public final class CardImageUtils {
             }
         }
 
+        ImageStorageManager.invalidateActiveIndex();
         return problems;
     }
 
@@ -492,6 +522,7 @@ public final class CardImageUtils {
                 problems.add("can't delete broken archive: " + archive);
             }
         }
+        ImageStorageManager.invalidateActiveIndex();
         return problems;
     }
 }

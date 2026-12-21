@@ -16,7 +16,6 @@ import mage.client.util.sets.ConstructedFormats;
 import mage.util.ThreadUtils;
 import mage.util.XmageThreadFactory;
 import net.java.truevfs.access.TFile;
-import net.java.truevfs.access.TFileInputStream;
 import net.java.truevfs.access.TFileOutputStream;
 import net.java.truevfs.access.TVFS;
 import net.java.truevfs.kernel.spec.FsSyncException;
@@ -24,13 +23,12 @@ import net.java.truevfs.kernel.spec.FsSyncOptions;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.dl.DownloadServiceInfo;
 import org.mage.plugins.card.dl.sources.*;
+import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.utils.CardImageUtils;
 
-import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ItemEvent;
-import java.awt.image.BufferedImage;
 import java.io.*;
 import java.net.MalformedURLException;
 import java.net.SocketException;
@@ -690,7 +688,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
             logger.error("Error on prepare images list: " + e, e);
         }
 
-        // find missing files
+        // find missing files using indexed ImageStorage (avoids per-card TrueVFS exists() overhead)
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        storage.invalidateIndex();
         List<CardDownloadData> cardsToDownload = Collections.synchronizedList(new ArrayList<>());
         AtomicInteger badContentChecks = new AtomicInteger();
         allCardsUrls.parallelStream().forEach(card -> {
@@ -699,27 +699,25 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                 cardsToDownload.add(card);
             } else {
                 // need missing cards
-                String imagePath = CardImageUtils.findImagePathToCardOrToken(card);
-                File file = new TFile(imagePath);
-                if (!file.exists()) {
+                long fileSize = storage.getEntrySize(card);
+                if (fileSize < 0) {
                     cardsToDownload.add(card);
-                } else if (file.length() < MIN_FILE_SIZE_OF_GOOD_IMAGE) {
+                } else if (fileSize < MIN_FILE_SIZE_OF_GOOD_IMAGE) {
                     // too small, e.g. contains http error page instead image data
                     // how-to fix: if it really downloads image data then set lower file size
-                    logger.error("Found broken file (small size): " + imagePath);
+                    logger.error("Found broken file (small size): " + storage.resolveExistingPath(card));
                     cardsToDownload.add(card);
-                } else if (file.length() < MIN_FILE_SIZE_OF_POSSIBLE_BAD_IMAGE) {
+                } else if (fileSize < MIN_FILE_SIZE_OF_POSSIBLE_BAD_IMAGE) {
                     // bad image format, e.g. contains redirected site page
                     badContentChecks.incrementAndGet();
                     try {
-                        try (TFileInputStream inputStream = new TFileInputStream(file)) {
-                            BufferedImage image = ImageIO.read(inputStream);
-                            if (image == null || image.getWidth() <= 0) {
-                                throw new IOException("bad format");
-                            }
+                        byte[] bytes = storage.readBytes(card);
+                        if (bytes == null) {
+                            throw new IOException("missing image");
                         }
+                        ImageFormat.decode(bytes);
                     } catch (Exception e) {
-                        logger.error("Found broken file (bad format): " + imagePath);
+                        logger.error("Found broken file (bad format): " + storage.resolveExistingPath(card));
                         cardsToDownload.add(card);
                     }
                 }
@@ -953,10 +951,12 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         AtomicInteger checked = new AtomicInteger();
         updateStatsProgress(0, total);
 
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        storage.invalidateIndex();
         List<CardDownloadData> downloadedCards = Collections.synchronizedList(new ArrayList<>());
         this.cardsMissing.parallelStream().forEach(card -> {
-            TFile file = new TFile(CardImageUtils.findImagePathToCardOrToken(card));
-            if (file.exists() && file.length() > MIN_FILE_SIZE_OF_GOOD_IMAGE) {
+            Objects.requireNonNull(card, "card");
+            if (storage.getEntrySize(card) > MIN_FILE_SIZE_OF_GOOD_IMAGE) {
                 downloadedCards.add(card);
             }
 
