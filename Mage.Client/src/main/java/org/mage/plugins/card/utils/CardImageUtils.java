@@ -34,6 +34,9 @@ public final class CardImageUtils {
     private static final Logger LOGGER = Logger.getLogger(CardImageUtils.class);
 
     public static String prepareCardNameForFile(String cardName) {
+        if (cardName == null) {
+            return "";
+        }
         // remove characters that are invalid in Windows file names: \ / : * ? " < > |
         // note: // is used in split card names like "Fire // Ice" and replaced with -
         return cardName
@@ -77,6 +80,9 @@ public final class CardImageUtils {
     }
 
     public static String fixSetNameForWindows(String setCode) {
+        if (setCode == null) {
+            return "";
+        }
         // windows can't create con folders
         if (setCode.equals("CON") || setCode.equals("con")) {
             return "COX";
@@ -133,25 +139,32 @@ public final class CardImageUtils {
     private static final List<String> IMAGE_EXTENSIONS_BY_PREFERENCE = Arrays.asList(".webp", ".jpg");
 
     /**
-     * Image file path without the extension. E.g., ...\C16\Burgeoning.full
+     * Card or token image file name without extension (e.g., "Burgeoning.full" or "Plains.145star.full").
      */
-    private static String buildImagePathToCardOrTokenWithoutExtension(CardDownloadData card) {
-        String setPath = buildImagePathToSet(card);
-
+    public static String buildCardOrTokenFileNameWithoutExtension(CardDownloadData card) {
         String prefixType = "";
-        if (card.getImageNumber() != 0) {
-            prefixType = " " + card.getImageNumber();
+        Integer imageNumber = card.getImageNumber();
+        if (imageNumber != null && imageNumber != 0) {
+            prefixType = " " + imageNumber;
         }
 
         String cardName = prepareCardNameForFile(card.getName());
 
         if (card.getUsesVariousArt()) {
             // different arts uses name + collector id
-            return setPath + cardName + prefixType + '.' + card.getCollectorIdAsFileName() + ".full";
+            String collectorFile = card.getCollectorId() == null ? "" : card.getCollectorIdAsFileName();
+            return cardName + prefixType + '.' + collectorFile + ".full";
         } else {
             // basic arts uses name
-            return setPath + cardName + prefixType + ".full";
+            return cardName + prefixType + ".full";
         }
+    }
+
+    /**
+     * Image file path without the extension. E.g., ...\C16\Burgeoning.full
+     */
+    private static String buildImagePathToCardOrTokenWithoutExtension(CardDownloadData card) {
+        return buildImagePathToSet(card) + buildCardOrTokenFileNameWithoutExtension(card);
     }
 
     /**
@@ -283,17 +296,31 @@ public final class CardImageUtils {
      * @return error message or null on fine
      */
     public static String checkImagesFolderWritable() {
-        File tempFolder = new File(getImagesDir() + File.separator + DOWNLOADING_FOLDER);
+        return checkImagesFolderWritable(new File(getImagesDir()).toPath());
+    }
+
+    /**
+     * Check whether the given images root folder is writable for temp and image files.
+     *
+     * @return error message or null on fine
+     */
+    public static String checkImagesFolderWritable(Path imagesRootPath) {
+        if (imagesRootPath == null) {
+            return "Images folder is not writable, choose another folder in preferences: null";
+        }
+        Path tempFolder = imagesRootPath.resolve(DOWNLOADING_FOLDER);
         try {
-            if (!tempFolder.exists() && !tempFolder.mkdirs()) {
-                throw new IOException("can't create folder " + tempFolder);
+            Files.createDirectories(tempFolder);
+            Path probe = Files.createTempFile(tempFolder, "write-test", ".tmp");
+            try {
+                Files.write(probe, new byte[]{1});
+            } finally {
+                Files.deleteIfExists(probe);
             }
-            Path probe = Files.createTempFile(tempFolder.toPath(), "write-test", ".tmp");
-            Files.write(probe, new byte[]{1});
-            Files.delete(probe);
             return null;
         } catch (Throwable e) {
-            return "Images folder is not writable, choose another folder in preferences: " + getImagesDir() + " (" + e.getMessage() + ")";
+            return "Images folder is not writable, choose another folder in preferences: "
+                    + imagesRootPath + " (" + e.getMessage() + ")";
         }
     }
 
