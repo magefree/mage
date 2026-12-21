@@ -83,6 +83,7 @@ public class PreferencesDialog extends javax.swing.JDialog {
     public static final String KEY_CARD_IMAGES_USE_DEFAULT = "cardImagesUseDefault";
     public static final String KEY_CARD_IMAGES_PATH = "cardImagesPath";
     public static final String KEY_CARD_IMAGES_SAVE_TO_ZIP = "cardImagesSaveToZip";
+    public static final String KEY_CARD_IMAGES_FORMAT_POLICY = "cardImagesFormatPolicy";
     public static final String KEY_CARD_IMAGES_PREF_LANGUAGE = "cardImagesPreferredImageLaguage";
 
     public static final String KEY_CARD_RENDERING_IMAGE_MODE = "cardRenderingMode";
