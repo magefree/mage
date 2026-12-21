@@ -748,9 +748,9 @@ public class ConnectDialog extends MageDialog {
     }
 
     private void connectBeta(java.awt.event.ActionEvent evt) {
-        String serverAddress = "beta.xmage.today";
+        String serverAddress = "ymage.matoro.cc";
         this.txtServer.setText(serverAddress);
-        this.txtPort.setText("17171");
+        this.txtPort.setText("13370");
         // Update userName and password according to the chosen server.
         this.txtUserName.setText(MagePreferences.getUserName(serverAddress));
         this.txtPassword.setText(MagePreferences.getPassword(serverAddress));
