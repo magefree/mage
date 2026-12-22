@@ -111,7 +111,7 @@ class KrovikanVampireInterveningIfCondition implements Condition {
             Set<UUID> creaturesThatDiedThisTurn = watcherDied.getDiedThisTurn();
             creaturesThatDiedThisTurn.stream().filter((mor) -> (watcherDamaged != null)).forEachOrdered((mor) -> {
                 watcherDamaged.getDamagedBySource().stream().filter((mor2) -> (mor2 != null
-                        && mor == mor2)).forEachOrdered((_item) -> {
+                        && mor.equals(mor2))).forEachOrdered((_item) -> {
                     creaturesAffected.add(mor);
                 });
             });
