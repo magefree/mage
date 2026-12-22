@@ -23,4 +23,4 @@ jobs:
       pull-requests: write
     steps:
       # https://github.com/ldeluigi/mtg-fetch-action/pull/380
-      - uses: matoro/mtg-fetch-action@e9507d0
+      - uses: matoro/mtg-fetch-action@e9507d018032240a93fa3c8f39ae3811dac2ce17
