@@ -19,6 +19,7 @@ import mage.filter.common.FilterControlledArtifactPermanent;
 import mage.filter.common.FilterControlledPermanent;
 import mage.filter.predicate.Predicates;
 import mage.filter.predicate.mageobject.AnotherPredicate;
+import mage.game.ExileZone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
@@ -111,7 +112,10 @@ class MechtitanCoreTriggeredAbility extends DelayedTriggeredAbility {
 
     MechtitanCoreTriggeredAbility(Token token, Ability source, Game game) {
         super(new MechtitanCoreReturnEffect(), Duration.Custom, false, false);
-        this.getEffects().setTargetPointer(new FixedTargets(game.getExile().getExileZone(CardUtil.getExileZoneId(game, source)), game));
+        ExileZone exileZone = game.getExile().getExileZone(CardUtil.getExileZoneId(game, source));
+        this.getEffects().setTargetPointer(new FixedTargets(
+                exileZone == null ? new CardsImpl() : new CardsImpl(exileZone.getCards(game)), game
+        ));
         tokenIds.addAll(token.getLastAddedTokenIds());
     }
 
