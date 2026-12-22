@@ -88,13 +88,14 @@ public class IgnoreListTest {
 
     @Test
     public void ignoreMaxSize() throws Exception {
-        for (int i = 0; i < 500; i++) {
+        for (int i = 0; i < IgnoreList.MAX_IGNORE_LIST_SIZE; i++) {
             IgnoreList.ignore("test.com.xx", "" + i);
         }
         final String response = IgnoreList.ignore("test.com.xx", "lul");
-        assertEquals(response, "Your ignore list is too big (max 500), remove a user to be able to add a new one.");
+        assertEquals(response, "Your ignore list is too big (max " + IgnoreList.MAX_IGNORE_LIST_SIZE
+                + "), remove a user to be able to add a new one.");
 
-        assertEquals(IgnoreList.getIgnoredUsers("test.com.xx").size(), 500);
+        assertEquals(IgnoreList.getIgnoredUsers("test.com.xx").size(), IgnoreList.MAX_IGNORE_LIST_SIZE);
     }
 
     @Test
