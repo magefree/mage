@@ -38,6 +38,7 @@ public final class NauctisTheSunkenRealm extends ExpansionSet {
         cards.add(new SetCardInfo("Salinae, the Ocean Mother", 70, Rarity.MYTHIC, mage.cards.s.SalinaeTheOceanMother.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Shimmering Citadel", 260, Rarity.RARE, mage.cards.s.ShimmeringCitadel.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Shimmering Citadel", 346, Rarity.RARE, mage.cards.s.ShimmeringCitadel.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Synchronized Swim", 53, Rarity.RARE, mage.cards.s.SynchronizedSwim.class));
         cards.add(new SetCardInfo("Tecton, Malignant Ruin", 121, Rarity.MYTHIC, mage.cards.t.TectonMalignantRuin.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Tecton, Malignant Ruin", 341, Rarity.MYTHIC, mage.cards.t.TectonMalignantRuin.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Tecton, Malignant Ruin", 354, Rarity.MYTHIC, mage.cards.t.TectonMalignantRuin.class, NON_FULL_USE_VARIOUS));
