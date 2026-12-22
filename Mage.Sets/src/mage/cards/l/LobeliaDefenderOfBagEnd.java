@@ -14,6 +14,7 @@ import mage.abilities.effects.ContinuousEffect;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.GainLifeEffect;
 import mage.abilities.effects.common.LoseLifeOpponentsEffect;
+import mage.abilities.effects.common.asthought.MayLookAtTargetCardEffect;
 import mage.cards.*;
 import mage.constants.*;
 import mage.filter.StaticFilters;
@@ -124,49 +125,12 @@ class LobeliaDefenderOfBagEndETBEffect extends OneShotEffect {
             // You may look at these face-down exiled cards any time you wish. No other player may look at the face-down cards you exiled with Lobelia, Defender of Bag End, even if another player takes control of it.
             // (2023-06-16)
             for (Card card : cardSet) {
-                ContinuousEffect effect = new LobeliaDefenderOfBagLookEffect(controller.getId());
+                ContinuousEffect effect = new MayLookAtTargetCardEffect(controller.getId());
                 effect.setTargetPointer(new FixedTarget(card.getId(), game));
                 game.addEffect(effect, source);
             }
         }
         return true;
-    }
-
-}
-
-class LobeliaDefenderOfBagLookEffect extends AsThoughEffectImpl {
-
-    private final UUID authorizedPlayerId;
-
-    public LobeliaDefenderOfBagLookEffect(UUID authorizedPlayerId) {
-        super(AsThoughEffectType.LOOK_AT_FACE_DOWN, Duration.EndOfGame, Outcome.Benefit);
-        this.authorizedPlayerId = authorizedPlayerId;
-        staticText = "You may look at the cards exiled with {this}";
-    }
-
-    private LobeliaDefenderOfBagLookEffect(final LobeliaDefenderOfBagLookEffect effect) {
-        super(effect);
-        this.authorizedPlayerId = effect.authorizedPlayerId;
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        return true;
-    }
-
-    @Override
-    public LobeliaDefenderOfBagLookEffect copy() {
-        return new LobeliaDefenderOfBagLookEffect(this);
-    }
-
-    @Override
-    public boolean applies(UUID objectId, Ability source, UUID affectedControllerId, Game game) {
-        UUID cardId = getTargetPointer().getFirst(game, source);
-        if (cardId == null) {
-            this.discard(); // card is no longer in the origin zone, effect can be discarded
-        }
-        return affectedControllerId.equals(authorizedPlayerId)
-                && objectId.equals(cardId);
     }
 
 }
