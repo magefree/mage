@@ -1299,6 +1299,11 @@ public class ScryfallImageSource implements CardImageSource {
     }
 
     @Override
+    public boolean isOnlineSingleCardFetchSupported() {
+        return true;
+    }
+
+    @Override
     public void onFinished() {
         // cleanup resources
         bulkCardsDatabaseAll.clear();
