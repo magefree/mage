@@ -7,6 +7,8 @@ on:
     types: [opened]
   pull_request:
     types: [opened]
+  pull_request_target:
+    types: [opened]
   pull_request_review:
     types: [submitted]
   pull_request_review_comment:
@@ -20,4 +22,5 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: ldeluigi/mtg-fetch-action@v1
+      # https://github.com/ldeluigi/mtg-fetch-action/pull/380
+      - uses: matoro/mtg-fetch-action@e9507d0
