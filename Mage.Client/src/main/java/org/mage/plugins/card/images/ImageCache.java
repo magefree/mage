@@ -6,8 +6,6 @@ import mage.client.util.ImageCaches;
 import mage.client.util.SoftValuesLoadingCache;
 import mage.client.util.TransformedImageCache;
 import mage.view.CardView;
-import net.java.truevfs.access.TFile;
-import net.java.truevfs.access.TFileInputStream;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.dl.sources.DirectLinksForDownload;
 import org.mage.plugins.card.images.storage.ImageStorage;
@@ -18,6 +16,10 @@ import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -80,7 +82,7 @@ public final class ImageCache {
             if (isToken) {
                 // try unknown token image (default cardback)
                 String fallbackPath = CardImageUtils.buildImagePathToDefault(storage.getRootPath(), DirectLinksForDownload.cardbackFilename);
-                BufferedImage fallbackImage = loadImage(getTFile(fallbackPath));
+                BufferedImage fallbackImage = loadImage(Paths.get(fallbackPath));
                 return new ImageCacheData(fallbackPath, getRoundCorner(fallbackImage));
             }
 
@@ -242,19 +244,19 @@ public final class ImageCache {
      * Load image from file
      *
      * @param file file to load image from
-     * @return {@link BufferedImage}
+     * @return BufferedImage or null
      */
-    public static BufferedImage loadImage(TFile file) {
+    public static BufferedImage loadImage(Path file) {
         if (file == null) {
             return null;
         }
-        if (!file.exists()) {
-            LOGGER.debug("File does not exist: " + file.toString());
+        if (!Files.exists(file)) {
+            LOGGER.debug("File does not exist: " + file);
             return null;
         }
         BufferedImage image = null;
         try {
-            try (TFileInputStream inputStream = new TFileInputStream(file)) {
+            try (InputStream inputStream = Files.newInputStream(file)) {
                 image = ImageIO.read(inputStream);
             }
             if (image == null) {
@@ -345,17 +347,5 @@ public final class ImageCache {
         BufferedImage newImage = TransformedImageCache.getResizedImage(data.getImage(), (int) (data.getImage().getWidth() * scale), (int) (data.getImage().getHeight() * scale));
         data.setImage(newImage);
         return data;
-    }
-
-    public static TFile getTFile(String path) {
-        try {
-            if (path != null) {
-                return new TFile(path);
-            }
-        } catch (NullPointerException ex) {
-            // TODO: raise error on path == null -- is it actual?!
-            LOGGER.warn("Imagefile does not exist: " + path);
-        }
-        return null;
     }
 }

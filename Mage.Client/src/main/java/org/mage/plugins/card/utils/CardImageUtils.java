@@ -4,12 +4,6 @@ import mage.cards.repository.TokenRepository;
 import mage.client.constants.Constants;
 import mage.client.dialog.PreferencesDialog;
 import mage.view.CardView;
-import net.java.truevfs.access.TFile;
-import net.java.truevfs.access.TVFS;
-import net.java.truevfs.kernel.spec.FsMountPoint;
-import net.java.truevfs.kernel.spec.FsSyncException;
-import net.java.truevfs.kernel.spec.FsSyncOptions;
-import net.java.truevfs.kernel.spec.FsSyncWarningException;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.DownloadLog;
@@ -20,14 +14,12 @@ import org.mage.plugins.card.images.storage.ImageStorage;
 
 import java.io.File;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -357,20 +349,20 @@ public final class CardImageUtils {
     /**
      * Search and delete broken, temp or outdated files and broken archives
      * <p>
-     * WARNING: call it only when no one writes images (TrueVFS keeps an output buffer of a mounted zip
-     * as SET.zip.NNN.tmp file next to it, so it will be deleted here as a temp file)
+     * WARNING: call it only when no one writes images (temporary archive and staging .tmp files
+     * are deleted during cleanup)
      *
      * @return list of found problems
      */
     public static List<String> checkAndFixImageFiles() {
         List<String> problems = new ArrayList<>();
 
-        // make sure all archives was closed (e.g. on second call of download dialog)
+        // make sure any pending storage writes are flushed before checking files and archives
         try {
-            TVFS.umount();
-        } catch (FsSyncException e) {
-            LOGGER.error("Couldn't unmount zip files on searching broken images " + e, e);
-            problems.addAll(deleteBrokenArchives(e));
+            ImageStorageManager.getActiveStorage().flush();
+        } catch (IOException e) {
+            LOGGER.error("Couldn't flush image storage on searching broken images " + e, e);
+            problems.add("can't flush image storage: " + e.getMessage());
         }
 
         // real images check is slow, so it used on images download only (not here)
@@ -477,52 +469,6 @@ public final class CardImageUtils {
             }
         }
 
-        ImageStorageManager.invalidateActiveIndex();
-        return problems;
-    }
-
-    /**
-     * Delete archives that can't be saved anymore (e.g. a broken zip file - any save will fail again and again,
-     * so a user must re-download the whole set to a new file)
-     *
-     * @param e error from TVFS.umount
-     * @return list of deleted archives
-     */
-    public static List<String> deleteBrokenArchives(FsSyncException e) {
-        List<String> problems = new ArrayList<>();
-        List<Throwable> errors = new ArrayList<>();
-        errors.add(e);
-        errors.addAll(Arrays.asList(e.getSuppressed()));
-        for (Throwable error : errors) {
-            if (!(error instanceof FsSyncException) || error instanceof FsSyncWarningException) {
-                // warning is a success with some notes (e.g. still opened streams)
-                continue;
-            }
-
-            // exception knows a mount point of the failed archive, but keep it in message only
-            File archive;
-            try {
-                FsMountPoint mountPoint = FsMountPoint.create(URI.create(error.getMessage()));
-                archive = new File(mountPoint.getPath().getUri());
-            } catch (Exception e2) {
-                LOGGER.error("Images: can't find broken archive by error message: " + error.getMessage(), e2);
-                continue;
-            }
-
-            LOGGER.error("Images: can't save archive, deleting it (re-run images download to restore): " + archive + " - " + error.getCause());
-            try {
-                // reset archive's state (unsaved data will be lost anyway)
-                TVFS.sync(new TFile(archive), FsSyncOptions.RESET);
-            } catch (Throwable e2) {
-                LOGGER.error("Images: can't reset broken archive: " + archive, e2);
-            }
-            if (archive.delete()) {
-                problems.add("deleted broken archive: " + archive + " - " + error.getCause());
-            } else {
-                LOGGER.error("Images: ERROR, can't delete broken archive: " + archive);
-                problems.add("can't delete broken archive: " + archive);
-            }
-        }
         ImageStorageManager.invalidateActiveIndex();
         return problems;
     }

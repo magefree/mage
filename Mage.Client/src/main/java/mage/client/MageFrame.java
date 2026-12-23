@@ -51,9 +51,6 @@ import mage.util.XmageThreadFactory;
 import mage.utils.MageVersion;
 import mage.view.GameEndView;
 import mage.view.UserRequestMessage;
-import net.java.truevfs.access.TArchiveDetector;
-import net.java.truevfs.access.TConfig;
-import net.java.truevfs.kernel.spec.FsAccessOption;
 import org.apache.log4j.Logger;
 import org.mage.card.arcane.ManaSymbols;
 import org.mage.card.arcane.SvgUtils;
@@ -221,10 +218,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         });
 
         Toolkit.getDefaultToolkit().addAWTEventListener(event -> handleEvent(event), AWTEvent.KEY_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK);
-
-        TConfig config = TConfig.current();
-        config.setArchiveDetector(new TArchiveDetector("zip"));
-        config.setAccessPreference(FsAccessOption.STORE, true);
 
         // apply current theme
         GUISizeHelper.calculateGUISizes();

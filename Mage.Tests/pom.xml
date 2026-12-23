@@ -67,10 +67,6 @@
             <artifactId>jaxb-core</artifactId>
         </dependency>
         <dependency>
-            <groupId>net.java.truevfs</groupId>
-            <artifactId>truevfs-profile-base</artifactId>
-        </dependency>
-        <dependency>
             <groupId>org.jsoup</groupId>
             <artifactId>jsoup</artifactId>
         </dependency>

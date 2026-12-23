@@ -8,10 +8,6 @@ import mage.MageException;
 import mage.client.remote.XmageURLConnection;
 import mage.client.util.CardLanguage;
 import mage.util.JsonUtil;
-import net.java.truevfs.access.TFile;
-import net.java.truevfs.access.TFileInputStream;
-import net.java.truevfs.access.TFileOutputStream;
-import net.java.truevfs.access.TVFS;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.dl.DownloadServiceInfo;
 import org.mage.plugins.card.images.CardDownloadData;
@@ -424,12 +420,11 @@ public class ScryfallImageSource implements CardImageSource {
         }
 
         // clean
-        TFile bulkTempFile = prepareTempFileForBulkData();
-        if (bulkTempFile.exists()) {
+        Path bulkTempPath = prepareTempFileForBulkData();
+        if (Files.exists(bulkTempPath)) {
             try {
                 if (!SCRYFALL_BULK_FILES_DEBUG_READ_ONLY_MODE) {
-                    bulkTempFile.rm();
-                    TVFS.umount();
+                    Files.deleteIfExists(bulkTempPath);
                 }
             } catch (IOException e) {
                 return false;
@@ -485,7 +480,7 @@ public class ScryfallImageSource implements CardImageSource {
                         logger.error("Can't get bulk data from scryfall api " + url);
                         return false;
                     }
-                    outputStream = new TFileOutputStream(bulkTempFile);
+                    outputStream = Files.newOutputStream(bulkTempPath);
 
                     byte[] buf = new byte[5 * 1024 * 1024]; // 5 MB buffer
                     int len;
@@ -496,10 +491,10 @@ public class ScryfallImageSource implements CardImageSource {
                         if (downloadServiceInfo.isNeedCancel()) {
                             // stop download and delete current file
                             inputStream.close();
+                            inputStream = null;
                             outputStream.close();
-                            if (bulkTempFile.exists()) {
-                                bulkTempFile.rm();
-                            }
+                            outputStream = null;
+                            Files.deleteIfExists(bulkTempPath);
                             return false;
                         }
 
@@ -510,6 +505,8 @@ public class ScryfallImageSource implements CardImageSource {
                         updateBulkDownloadStats(downloadServiceInfo, doneDownload, needDownload);
                     }
                     outputStream.flush();
+                    outputStream.close();
+                    outputStream = null;
 
                     // unpack
                     logger.info("Scryfall: unpacking files...");
@@ -626,7 +623,7 @@ public class ScryfallImageSource implements CardImageSource {
         int cardsWithRawImageUris = 0;
         int cardsWithCompatibleImages = 0;
         boolean incompatibleSchema = false;
-        try (TFileInputStream inputStream = new TFileInputStream(textBulkPath.toFile());
+        try (InputStream inputStream = Files.newInputStream(textBulkPath);
              InputStreamReader inputReader = new InputStreamReader(inputStream, StandardCharsets.UTF_8);
              BufferedReader bufferedReader = new BufferedReader(inputReader, 1024 * 1024)) {
 
@@ -1110,12 +1107,14 @@ public class ScryfallImageSource implements CardImageSource {
         Files.deleteIfExists(Paths.get(getLegacyBulkStaticFileName()));
     }
 
-    private TFile prepareTempFileForBulkData() {
-        TFile file = new TFile(getBulkTempFileName());
-        TFile parent = file.getParentFile();
-        if (parent != null) {
-            if (!parent.exists()) {
-                parent.mkdirs();
+    private Path prepareTempFileForBulkData() {
+        Path file = Paths.get(getBulkTempFileName());
+        Path parent = file.getParent();
+        if (parent != null && !Files.exists(parent)) {
+            try {
+                Files.createDirectories(parent);
+            } catch (IOException e) {
+                logger.error("Can't create folder for Scryfall bulk data: " + parent, e);
             }
         }
         return file;

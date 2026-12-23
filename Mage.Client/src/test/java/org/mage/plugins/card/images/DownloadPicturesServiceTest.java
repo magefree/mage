@@ -16,9 +16,6 @@ import mage.constants.CardType;
 import mage.constants.Rarity;
 import mage.constants.SubType;
 import mage.view.CardView;
-import net.java.truevfs.access.TFile;
-import net.java.truevfs.access.TFileOutputStream;
-import net.java.truevfs.access.TVFS;
 import org.apache.log4j.AppenderSkeleton;
 import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
@@ -31,6 +28,7 @@ import org.mage.plugins.card.dl.DownloadServiceInfo;
 import org.mage.plugins.card.dl.sources.CardImageSource;
 import org.mage.plugins.card.dl.sources.CardImageUrls;
 import org.mage.plugins.card.dl.sources.DirectLinksForDownload;
+import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.utils.CardImageUtils;
 
 import javax.imageio.ImageIO;
@@ -149,7 +147,6 @@ public class DownloadPicturesServiceTest {
     @After
     public void tearDown() throws Exception {
         ImageStorageManager.closeActiveStorage();
-        TVFS.umount();
         for (Map.Entry<String, String> entry : oldSettings.entrySet()) {
             setCachedSetting(entry.getKey(), entry.getValue());
         }
@@ -223,7 +220,6 @@ public class DownloadPicturesServiceTest {
 
             CardDownloadData zipCatCard = new CardDownloadData("Sacred Cat", "AKH", "27", false, 0);
             String zipCatCardPath = writeValidJpgImage(zipCatCard);
-            TVFS.umount();
 
             ImageCacheData zipMissingTokenData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Sacred Cat", "AKH", "0")));
             Assert.assertEquals("missing token in zip mode must fall back to default cardback",
@@ -240,16 +236,11 @@ public class DownloadPicturesServiceTest {
     }
 
     private String writeValidJpgImage(CardDownloadData data) throws IOException {
-        String path = CardImageUtils.buildImagePathToCardOrToken(data, ".jpg");
-        TFile file = new TFile(path);
-        if (file.getParentFile() != null && !file.getParentFile().exists()) {
-            file.getParentFile().mkdirs();
-        }
-        BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
-        try (OutputStream out = new TFileOutputStream(file)) {
-            ImageIO.write(img, "jpg", out);
-        }
-        return path;
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        byte[] jpgBytes = ImageFormatTest.createJpgBytes(16, 16);
+        storage.write(data, jpgBytes, ImageFormat.JPG);
+        storage.flush();
+        return storage.resolveCardPath(data, ImageFormat.JPG);
     }
 
     @Test
@@ -717,22 +708,20 @@ public class DownloadPicturesServiceTest {
         // and the re-download is useless (old image is webp, test source saves jpg images)
         writeImageFile("TS1", "Card 0", IMAGE_SIZE_BYTES);
         CardDownloadData card = new CardDownloadData("Card 0", "TS1", "1", false, 0);
-        String webpPath = CardImageUtils.buildImagePathToCardOrToken(card, ".webp");
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
         String jpgPath = CardImageUtils.buildImagePathToCardOrToken(card, ".jpg");
-        Assert.assertTrue("wrong test: old webp image must exist", new TFile(webpPath).exists());
+        Assert.assertNotNull("wrong test: old webp image must exist", storage.resolveExistingPath(card, ImageFormat.WEBP));
 
         TestDownloadService service = runDownload(cards("TS1", 0, 2), 10);
 
-        Assert.assertFalse("old image in other format must be deleted", new TFile(webpPath).exists());
-        Assert.assertTrue("new image must be saved", new TFile(jpgPath).exists());
+        Assert.assertNull("old image in other format must be deleted", storage.resolveExistingPath(card, ImageFormat.WEBP));
+        Assert.assertNotNull("new image must be saved", storage.resolveExistingPath(card, ImageFormat.JPG));
         Assert.assertEquals("new image must be loaded", jpgPath, CardImageUtils.findImagePathToCardOrToken(card));
         assertLogContains(service, "REPLACED: ");
         assertNoTempFiles();
         assertMissing(service, 0);
 
         if (zipMode) {
-            // real archive's data (not a mounted archive's state)
-            TVFS.umount();
             File zipFile = new File(imagesDir, "TS1.zip");
             Assert.assertEquals("old image must be deleted from archive", 0, countZipEntries(zipFile, "TS1/Card 0.full.webp"));
             Assert.assertEquals("new image must be saved in archive", 1, countZipEntries(zipFile, "TS1/Card 0.full.jpg"));
