@@ -68,6 +68,7 @@ public class ZipImageStorage implements ImageStorage {
     private final ConcurrentHashMap<String, ReentrantLock> containerWriteLocks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ReentrantReadWriteLock> archiveSwapLocks = new ConcurrentHashMap<>();
     private volatile RootZipMap rootZipMapCache;
+    private final Object stagingDirLock = new Object();
     private volatile Path stagingRootDir;
 
     public ZipImageStorage(Path rootPath) {
@@ -855,19 +856,16 @@ public class ZipImageStorage implements ImageStorage {
     }
 
     private Path ensureStagingDir(String containerKey) throws IOException {
-        Path root = stagingRootDir;
-        if (root == null) {
-            synchronized (this) {
-                root = stagingRootDir;
-                if (root == null) {
-                    root = rootPath.resolve(CardImageUtils.DOWNLOADING_FOLDER).resolve(".zip-stage-" + instanceId);
-                    stagingRootDir = root;
-                }
+        synchronized (stagingDirLock) {
+            Path root = stagingRootDir;
+            if (root == null) {
+                root = rootPath.resolve(CardImageUtils.DOWNLOADING_FOLDER).resolve(".zip-stage-" + instanceId);
+                stagingRootDir = root;
             }
+            Path containerDir = root.resolve(containerKey);
+            Files.createDirectories(containerDir);
+            return containerDir;
         }
-        Path containerDir = root.resolve(containerKey);
-        Files.createDirectories(containerDir);
-        return containerDir;
     }
 
     private void clearPendingLocked(String containerKey) {
@@ -886,8 +884,11 @@ public class ZipImageStorage implements ImageStorage {
     }
 
     private void cleanupStagingDirIfEmpty() {
-        if (pendingByContainer.isEmpty() && stagingRootDir != null) {
-            deleteDirectoryRecursivelyQuietly(stagingRootDir);
+        synchronized (stagingDirLock) {
+            if (pendingByContainer.isEmpty() && stagingRootDir != null) {
+                // Non-recursive delete only removes stagingRootDir when truly empty, never clobbering concurrent writes
+                deleteQuietly(stagingRootDir);
+            }
         }
     }
 
