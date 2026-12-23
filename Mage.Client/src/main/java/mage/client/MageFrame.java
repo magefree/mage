@@ -550,9 +550,10 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
                     !PreferencesDialog.getCachedValue(PreferencesDialog.KEY_BACKGROUND_IMAGE_DEFAULT, "true").equals("true")) {
                 backgroundPane = (ImagePanel) Plugins.instance.updateTablePanel(new HashMap<>());
             } else {
-                InputStream is = this.getClass().getResourceAsStream(PreferencesDialog.getCurrentTheme().getLoginBackgroundPath());
-                BufferedImage background = ImageIO.read(is);
-                backgroundPane = new ImagePanel(background, ImagePanelStyle.SCALED);
+                try (InputStream is = this.getClass().getResourceAsStream(PreferencesDialog.getCurrentTheme().getLoginBackgroundPath())) {
+                    BufferedImage background = ImageIO.read(is);
+                    backgroundPane = new ImagePanel(background, ImagePanelStyle.SCALED);
+                }
             }
             backgroundPane.setSize(1024, 768);
             desktopPane.add(backgroundPane, JLayeredPane.DEFAULT_LAYER);
@@ -596,8 +597,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             ratio = 509.0f / 288.0f;
         }
 
-        try {
-            InputStream is = this.getClass().getResourceAsStream(filename);
+        try (InputStream is = this.getClass().getResourceAsStream(filename)) {
             if (is != null) {
                 titleRectangle = new Rectangle(540, (int) (640 / ratio));
 
