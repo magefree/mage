@@ -1246,6 +1246,33 @@ public class DownloadPicturesServiceTest {
         }
     }
 
+    @Test
+    public void test_CustomDeckDownload_QueuesAndDownloadsOnlySelectedDeckCards() throws Exception {
+        // User scenario: a player checks a deck in CheckDeckImagesDialog and clicks Download for 2 missing cards.
+        // DownloadPicturesService must queue ONLY those 2 selected cards (not the full catalog), display the deck
+        // title hint in currentInfo, save both into active storage, and clear missing count on finish.
+        CardDownloadData cardA = new CardDownloadData("Card 0", SET_CODES[0], "1", false, 0);
+        CardDownloadData cardB = new CardDownloadData("Card 1", SET_CODES[1], "2", false, 0);
+        List<CardDownloadData> selected = Arrays.asList(cardA, cardB, new CardDownloadData(cardA)); // duplicate ignored
+
+        TestDownloadService service = new TestDownloadService(0);
+        service.prepareCustomDownloadForTests(new TestImageSource(), selected, "Modern Burn.dck", 2);
+
+        Assert.assertEquals("Only deduplicated selected deck cards must be queued", 2, service.getDownloadQueueForTests().size());
+        Assert.assertTrue("Current info must identify deck check title: " + service.getCurrentInfoForTests(),
+                service.getCurrentInfoForTests().contains("Modern Burn.dck"));
+
+        service.run();
+        SwingUtilities.invokeAndWait(() -> {
+            // drain finishDownloadInSwingThread
+        });
+
+        Assert.assertEquals(2, service.finishedDownloads.get());
+        Assert.assertEquals(0, service.getCardsMissingForTests().size());
+        Assert.assertTrue(ImageStorageManager.getActiveStorage().getEntrySize(cardA) > 0);
+        Assert.assertTrue(ImageStorageManager.getActiveStorage().getEntrySize(cardB) > 0);
+    }
+
     private List<CardDownloadData> cards(String setCode, int from, int to) {
         List<CardDownloadData> missingCards = new ArrayList<>();
         for (int i = from; i < to; i++) {

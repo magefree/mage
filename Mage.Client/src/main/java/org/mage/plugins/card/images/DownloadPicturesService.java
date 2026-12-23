@@ -58,6 +58,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     private static final String ALL_STANDARD_IMAGES = "- STANDARD images";
     private static final String ALL_TOKENS = "- TOKEN images";
     private static final String ALL_BASICS = "- BASIC LAND images";
+    private static final String SELECTED_DECK_CARDS = "- SELECTED deck cards";
 
     private static final List<String> basicList = Arrays.asList("Plains", "Island", "Swamp", "Mountain", "Forest");
 
@@ -86,6 +87,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     private List<CardInfo> cardsAll;
     private List<CardDownloadData> cardsMissing;
     private List<CardDownloadData> cardsDownloadQueue;
+    private final List<CardDownloadData> customDownloadCards = Collections.synchronizedList(new ArrayList<>());
+    private volatile String customDownloadTitle = "";
 
     private final List<String> selectedSets = new ArrayList<>();
     private CardImageSource selectedSource;
@@ -123,6 +126,21 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     public static void startDownload() {
+        startDownloadInternal(null, null);
+    }
+
+    /**
+     * Open Download Images dialog preloaded with a specific list of card/token images (for example from CheckDeckImagesDialog).
+     */
+    public static void startDownloadForCards(List<CardDownloadData> cardsToDownload, String titleHint) {
+        if (cardsToDownload == null || cardsToDownload.isEmpty()) {
+            startDownload();
+            return;
+        }
+        startDownloadInternal(cardsToDownload, titleHint);
+    }
+
+    private static void startDownloadInternal(List<CardDownloadData> customCards, String titleHint) {
         // workaround to keep first db connection in main thread (not images thread) - so it will keep connection after close
         // TODO: no needs?
         CardRepository.instance.getNonLandAndNonCreatureNames();
@@ -131,6 +149,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         if (instance == null) {
             instance = new DownloadPicturesService();
         }
+
+        instance.setCustomDownloadList(customCards, titleHint);
 
         if (loadMissingDataThread != null) {
             // stop old thread
@@ -151,6 +171,26 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
             // on finish/close/cancel
             doStopAndClose();
         });
+    }
+
+    private void setCustomDownloadList(List<CardDownloadData> customCards, String titleHint) {
+        synchronized (customDownloadCards) {
+            customDownloadCards.clear();
+            if (customCards != null) {
+                Set<CardDownloadData> unique = new LinkedHashSet<>();
+                for (CardDownloadData data : customCards) {
+                    if (data != null) {
+                        unique.add(new CardDownloadData(data));
+                    }
+                }
+                customDownloadCards.addAll(unique);
+            }
+        }
+        this.customDownloadTitle = titleHint == null ? "" : titleHint.trim();
+    }
+
+    private boolean isCustomDownloadMode() {
+        return !customDownloadCards.isEmpty();
     }
 
     static private void doStopAndClose() {
@@ -315,6 +355,26 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
         String storageError = null;
         try {
+            if (isCustomDownloadMode()) {
+                if (!downloadRunning) {
+                    updateGlobalMessage("Checking images storage...");
+                    storageError = CardImageUtils.checkImagesFolderWritable();
+                    if (storageError != null) {
+                        logger.error(storageError);
+                    }
+                }
+                synchronized (customDownloadCards) {
+                    this.cardsMissing.addAll(customDownloadCards);
+                }
+                if (isNeedCancel()) {
+                    return;
+                }
+                this.uiDialog.getRedownloadCheckbox().setSelected(false);
+                this.uiDialog.getSetsCombo().setModel(new DefaultComboBoxModel<>(getSetsForCurrentImageSource()));
+                reloadCardsToDownload(this.uiDialog.getSetsCombo().getSelectedItem().toString());
+                return;
+            }
+
             updateGlobalMessage("Loading cards list...");
             this.cardsAll.addAll(CardRepository.instance.findCards(
                     new CardCriteria().nightCard(null) // meld cards need to be in the target cards, so we allow for night cards
@@ -355,12 +415,29 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
      * Prepare download data without cards database and dialog (for tests, see findMissingCards)
      */
     void prepareDownloadForTests(CardImageSource source, List<CardDownloadData> missingCards, int downloadThreads) {
+        setCustomDownloadList(null, null);
         this.selectedSource = source;
         this.cardsMissing.clear();
         this.cardsMissing.addAll(missingCards);
         this.uiDialog.getDownloadThreadsCombo().setSelectedItem(String.valueOf(downloadThreads));
         this.uiDialog.getSetsCombo().setModel(new DefaultComboBoxModel<>(getSetsForCurrentImageSource()));
         reloadCardsToDownload(this.uiDialog.getSetsCombo().getSelectedItem().toString());
+    }
+
+    void prepareCustomDownloadForTests(CardImageSource source, List<CardDownloadData> targetCards, String titleHint, int downloadThreads) {
+        setCustomDownloadList(targetCards, titleHint);
+        this.selectedSource = source;
+        this.cardsMissing.clear();
+        synchronized (customDownloadCards) {
+            this.cardsMissing.addAll(customDownloadCards);
+        }
+        this.uiDialog.getDownloadThreadsCombo().setSelectedItem(String.valueOf(downloadThreads));
+        this.uiDialog.getSetsCombo().setModel(new DefaultComboBoxModel<>(getSetsForCurrentImageSource()));
+        reloadCardsToDownload(this.uiDialog.getSetsCombo().getSelectedItem().toString());
+    }
+
+    List<CardDownloadData> getDownloadQueueForTests() {
+        return new ArrayList<>(this.cardsDownloadQueue);
     }
 
     List<CardDownloadData> getCardsMissingForTests() {
@@ -444,6 +521,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     private Object[] getSetsForCurrentImageSource() {
+        if (isCustomDownloadMode()) {
+            return new Object[]{SELECTED_DECK_CARDS};
+        }
         // Set the available sets to the combo box
         List<String> supportedSets = selectedSource.getSupportedSets();
         List<String> setNames = new ArrayList<>();
@@ -484,6 +564,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         List<String> sourceSets = selectedSource.getSupportedSets();
         switch (selectedItem) {
 
+            case SELECTED_DECK_CARDS:
             case ALL_IMAGES:
                 selectedSets.addAll(selectedSource.getSupportedSets());
                 break;
@@ -598,7 +679,12 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         String missingNote = (missingCardsCount > 0 || missingTokensCount > 0)
                 ? " (some missing images may be added to Scryfall or other sources later)"
                 : "";
-        uiDialog.setCurrentInfo("Missing: " + missingCardsCount + " card images / " + missingTokensCount + " token images" + missingNote);
+        if (isCustomDownloadMode()) {
+            String label = customDownloadTitle.isEmpty() ? "Selected deck cards" : "Deck check: " + customDownloadTitle;
+            uiDialog.setCurrentInfo(label + " - " + missingCardsCount + " card image(s) / " + missingTokensCount + " token image(s) queued" + missingNote);
+        } else {
+            uiDialog.setCurrentInfo("Missing: " + missingCardsCount + " card images / " + missingTokensCount + " token images" + missingNote);
+        }
         int imageSum = cardCount + tokenCount;
         float mb = (imageSum * selectedSource.getAverageSizeKb()) / 1024;
         String statusEnd;
