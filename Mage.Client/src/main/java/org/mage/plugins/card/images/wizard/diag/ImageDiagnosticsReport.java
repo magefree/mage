@@ -16,7 +16,7 @@ import java.util.List;
  * <p>
  * Provides:
  * - severity counts (errors, warnings, info) and quick-health flags for UI badges
- * - symbols-missing flag for handoff reminder ("Images -> Download symbols")
+ * - symbols-missing flag for handoff reminder ("Download Images -> Download mana symbols")
  * - buildFixPlan(selectedIssues) converting user-checked table rows into an executable offline ImagePlan
  *
  * @author JayDi85

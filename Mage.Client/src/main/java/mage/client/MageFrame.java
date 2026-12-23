@@ -995,6 +995,8 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         menuDebugSeparator = new javax.swing.JPopupMenu.Separator();
         menuDebugTestCustomCode = new javax.swing.JMenuItem();
         popupDownload = new javax.swing.JPopupMenu();
+        menuDownloadVerifyCollection = new javax.swing.JMenuItem();
+        menuDownloadSeparator = new javax.swing.JPopupMenu.Separator();
         menuDownloadSymbols = new javax.swing.JMenuItem();
         menuDownloadImages = new javax.swing.JMenuItem();
         desktopPane = new MageJDesktop();
@@ -1041,6 +1043,15 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             }
         });
         popupDebug.add(menuDebugTestCustomCode);
+
+        menuDownloadVerifyCollection.setText("Verify and download cards collection");
+        menuDownloadVerifyCollection.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuDownloadVerifyCollectionActionPerformed(evt);
+            }
+        });
+        popupDownload.add(menuDownloadVerifyCollection);
+        popupDownload.add(menuDownloadSeparator);
 
         menuDownloadSymbols.setText("Download mana symbols");
         menuDownloadSymbols.addActionListener(new java.awt.event.ActionListener() {
@@ -1135,8 +1146,8 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         mageToolbar.add(jSeparator6);
 
         btnDownload.setIcon(new javax.swing.ImageIcon(getClass().getResource("/menu/images.png"))); // NOI18N
-        btnDownload.setText("Download");
-        btnDownload.setToolTipText("Download cards images and mana symbols");
+        btnDownload.setText("Download Images");
+        btnDownload.setToolTipText("Verify and download card images and mana symbols");
         btnDownload.setFocusable(false);
         btnDownload.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
         btnDownload.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -1270,6 +1281,10 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         popupDownload.show(evt.getComponent(), 0, evt.getComponent().getHeight());
     }//GEN-LAST:event_btnDownloadMouseClicked
 
+    private void menuDownloadVerifyCollectionActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuDownloadVerifyCollectionActionPerformed
+        showImagesWizard();
+    }//GEN-LAST:event_menuDownloadVerifyCollectionActionPerformed
+
     private void menuDownloadSymbolsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuDownloadSymbolsActionPerformed
         downloadAdditionalResources();
     }//GEN-LAST:event_menuDownloadSymbolsActionPerformed
@@ -1281,6 +1296,10 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private void menuDebugTestCustomCodeActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuDebugTestCustomCodeActionPerformed
         LOGGER.info("debug: insert custom code here or set breakpoint");
     }//GEN-LAST:event_menuDebugTestCustomCodeActionPerformed
+
+    public void showImagesWizard() {
+        ImagesStorageWizardDialog.showWizardDialog();
+    }
 
     public void downloadImages() {
         DownloadPicturesService.startDownload();
@@ -1653,7 +1672,9 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private javax.swing.JMenuItem menuDebugTestCustomCode;
     private javax.swing.JMenuItem menuDebugTestModalDialog;
     private javax.swing.JMenuItem menuDownloadImages;
+    private javax.swing.JPopupMenu.Separator menuDownloadSeparator;
     private javax.swing.JMenuItem menuDownloadSymbols;
+    private javax.swing.JMenuItem menuDownloadVerifyCollection;
     private javax.swing.JPopupMenu popupDebug;
     private javax.swing.JPopupMenu popupDownload;
     private javax.swing.JToolBar.Separator separatorDebug;
@@ -1967,6 +1988,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         this.connectDialog.changeGUISize();
         this.errorDialog.changeGUISize();
 
+        menuDownloadVerifyCollection.setFont(font);
         menuDownloadSymbols.setFont(font);
         menuDownloadImages.setFont(font);
         menuDebugTestModalDialog.setFont(font);

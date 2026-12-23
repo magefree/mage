@@ -52,6 +52,7 @@ public final class ThreadUtils {
     public final static String THREAD_PREFIX_CLIENT_IMAGES_DOWNLOADER = "XMAGE images downloader";
     public final static String THREAD_PREFIX_CLIENT_IMAGES_TRANSFER = "XMAGE images transfer";
     public final static String THREAD_PREFIX_CLIENT_IMAGES_SCAN = "XMAGE images scan";
+    public final static String THREAD_PREFIX_CLIENT_IMAGES_WIZARD = "XMAGE images wizard";
     public final static String THREAD_PREFIX_CLIENT_PING_SENDER = "XMAGE ping sender";
     public final static String THREAD_PREFIX_CLIENT_SUBMIT_TIMER = "XMAGE submit timer";
     public final static String THREAD_PREFIX_CLIENT_AUTO_CLOSE_TIMER = "XMAGE auto-close timer";

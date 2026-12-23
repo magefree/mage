@@ -18,7 +18,7 @@ import java.util.function.BooleanSupplier;
  * <p>
  * Reuses ManaSymbols.getExpectedManaSymbols() and ManaSymbols.getResourceSymbolsPath() as a single source of truth.
  * Never downloads from the network; emits a WARNING with suggestsDownloadSymbols=true so the completion screen
- * reminds the user to run Images -> Download symbols.
+ * reminds the user to run Download Images -> Download mana symbols.
  *
  * @author JayDi85
  */
@@ -92,8 +92,8 @@ public final class SymbolsHealthCheck implements ImageHealthCheck {
 
         int affected = missingSvg + (missingSvg == 0 ? missingPng : 0) + (missingCardback ? 1 : 0);
         String detailHint = missingSvg > 0 || missingCardback
-                ? "Run 'Images -> Download symbols' from the main menu to download missing mana/set icons and default images."
-                : "SVG symbols are present; PNG copies will regenerate automatically on next XMage startup (or run 'Images -> Download symbols').";
+                ? "Run 'Download Images -> Download mana symbols' from the main menu to download missing mana/set icons and default images."
+                : "SVG symbols are present; PNG copies will regenerate automatically on next XMage startup (or run 'Download Images -> Download mana symbols').";
 
         return Collections.singletonList(ImageHealthIssue.builder(
                         CHECK_ID,
@@ -105,7 +105,7 @@ public final class SymbolsHealthCheck implements ImageHealthCheck {
                 .impactText(affected + " missing icon(s)")
                 .affectedCount(affected)
                 .samplePath(sampleMissing)
-                .plannedActionText("Run Images -> Download symbols")
+                .plannedActionText("Run Download Images -> Download mana symbols")
                 .suggestsDownloadSymbols(true)
                 .build());
     }

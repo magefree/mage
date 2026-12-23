@@ -42,6 +42,16 @@
         <Property name="useNullLayout" type="boolean" value="true"/>
       </Layout>
       <SubComponents>
+        <MenuItem class="javax.swing.JMenuItem" name="menuDownloadVerifyCollection">
+          <Properties>
+            <Property name="text" type="java.lang.String" value="Verify and download cards collection"/>
+          </Properties>
+          <Events>
+            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="menuDownloadVerifyCollectionActionPerformed"/>
+          </Events>
+        </MenuItem>
+        <Component class="javax.swing.JPopupMenu$Separator" name="menuDownloadSeparator">
+        </Component>
         <MenuItem class="javax.swing.JMenuItem" name="menuDownloadSymbols">
           <Properties>
             <Property name="text" type="java.lang.String" value="Download mana symbols"/>
@@ -220,8 +230,8 @@
             <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
               <Image iconType="3" name="/menu/images.png"/>
             </Property>
-            <Property name="text" type="java.lang.String" value="Download"/>
-            <Property name="toolTipText" type="java.lang.String" value="Download cards images and mana symbols"/>
+            <Property name="text" type="java.lang.String" value="Download Images"/>
+            <Property name="toolTipText" type="java.lang.String" value="Verify and download card images and mana symbols"/>
             <Property name="focusable" type="boolean" value="false"/>
             <Property name="horizontalTextPosition" type="int" value="4"/>
           </Properties>
