@@ -1,8 +1,12 @@
 package org.mage.test.cards.abilities.keywords;
 
+import mage.cards.Card;
+import mage.constants.AsThoughEffectType;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
 import mage.counters.CounterType;
+import mage.players.Player;
+import org.junit.Assert;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
@@ -343,5 +347,32 @@ public class ForetellTest extends CardTestPlayerBase {
         assertLife(playerB, 20 - 3);
         assertGraveyardCount(playerA, "Blaze", 1);
         assertTappedCount("Mountain", true, 2);
+    }
+
+    @Test
+    public void test_OnlyOwnerCanLookAtForetoldCard() {
+        // Foretell {1}{U}
+        addCard(Zone.HAND, playerA, "Behold the Multiverse");
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 2);
+        // opponent has own card with foretell
+        addCard(Zone.HAND, playerB, "Doomskar");
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Fore");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertExileCount(playerA, "Behold the Multiverse", 1);
+        Card foretoldCard = currentGame.getExile().getAllCards(currentGame).get(0);
+        Assert.assertTrue("foretold card must be face down", foretoldCard.isFaceDown(currentGame));
+        Assert.assertTrue("owner must be able to look at foretold card", canLookAt(foretoldCard, playerA));
+        Assert.assertFalse("opponent must not be able to look at foretold card", canLookAt(foretoldCard, playerB));
+    }
+
+    private boolean canLookAt(Card card, Player player) {
+        return !currentGame.getContinuousEffects().asThough(
+                card.getId(), AsThoughEffectType.LOOK_AT_FACE_DOWN, null, player.getId(), currentGame
+        ).isEmpty();
     }
 }

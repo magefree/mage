@@ -274,7 +274,8 @@ class ForetellLookAtCardEffect extends AsThoughEffectImpl {
     public boolean applies(UUID objectId, Ability source, UUID affectedControllerId, Game game) {
         if (affectedControllerId.equals(source.getControllerId())) {
             Card card = game.getCard(objectId);
-            if (card != null) {
+            // 702.143a, 702.143d: only the owner can look at foretold card
+            if (card != null && card.isOwnedBy(affectedControllerId)) {
                 MageObject sourceObject = game.getObject(source);
                 if (sourceObject == null) {
                     return false;
