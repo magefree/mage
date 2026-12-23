@@ -9,6 +9,7 @@ import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.DownloadPicturesService;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.ImageStorageConfig;
+import org.mage.plugins.card.images.ImagesToolsLock;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.images.wizard.actions.DiagnosticsWizardAction;
 import org.mage.plugins.card.images.wizard.actions.ImageWizardAction;
@@ -225,6 +226,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
     private volatile AtomicBoolean activeScanCancel = new AtomicBoolean(false);
     private volatile AtomicBoolean activePlanCancel = new AtomicBoolean(false);
     private volatile CountDownLatch activeWorkerLatch = new CountDownLatch(0);
+    private ImagesToolsLock.LockHandle lockHandle;
 
     public ImagesStorageWizardDialog() {
         this(WizardEnvironment.createProduction(null));
@@ -325,19 +327,28 @@ public class ImagesStorageWizardDialog extends MageDialog {
         Runnable opener = () -> {
             ImagesStorageWizardDialog existing = findVisibleDialog(MageFrame.getDesktop());
             if (existing != null) {
-                try {
-                    if (existing.isIcon()) {
-                        existing.setIcon(false);
-                    }
-                    existing.setSelected(true);
-                } catch (Exception ignored) {
-                    // ignore veto when restoring focus
-                }
-                existing.toFront();
+                ImagesToolsLock.focusInternalFrame(existing);
+                return;
+            }
+            if (!ImagesToolsLock.checkAvailableOrNotify(ImagesToolsLock.Tool.STORAGE_WIZARD)) {
                 return;
             }
             ImagesStorageWizardDialog dialog = new ImagesStorageWizardDialog(environment);
-            dialog.showDialog(startStep);
+            ImagesToolsLock.LockHandle handle = ImagesToolsLock.tryAcquireOrNotify(
+                    ImagesToolsLock.Tool.STORAGE_WIZARD,
+                    () -> dialog.isVisible() || dialog.isIcon() || dialog.finalPanel.isRunning(),
+                    () -> ImagesToolsLock.focusInternalFrame(dialog)
+            );
+            if (handle == null) {
+                return;
+            }
+            dialog.lockHandle = handle;
+            try {
+                dialog.showDialog(startStep);
+            } catch (RuntimeException ex) {
+                dialog.releaseLockHandle();
+                throw ex;
+            }
         };
         if (SwingUtilities.isEventDispatchThread()) {
             opener.run();
@@ -351,7 +362,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
             return null;
         }
         for (JInternalFrame frame : desktop.getAllFrames()) {
-            if (frame instanceof ImagesStorageWizardDialog && frame.isVisible()) {
+            if (frame instanceof ImagesStorageWizardDialog && (frame.isVisible() || frame.isIcon())) {
                 return (ImagesStorageWizardDialog) frame;
             }
         }
@@ -769,8 +780,17 @@ public class ImagesStorageWizardDialog extends MageDialog {
 
     private void closeDialogCleanly() {
         hideDialog();
+        releaseLockHandle();
         if (MageFrame.getInstance() != null && MageFrame.getDesktop() != null) {
             removeDialog();
+        }
+    }
+
+    private void releaseLockHandle() {
+        ImagesToolsLock.LockHandle handle = this.lockHandle;
+        this.lockHandle = null;
+        if (handle != null) {
+            handle.release();
         }
     }
 

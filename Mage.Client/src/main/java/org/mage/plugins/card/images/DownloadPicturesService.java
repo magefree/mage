@@ -83,9 +83,11 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     private static final int SMALL_FILE_VERIFY_THRESHOLD_BYTES = 1024 * 5;
 
     private final DownloadImagesDialog uiDialog;
+    private ImagesToolsLock.LockHandle lockHandle;
     private volatile boolean needCancel; // set from GUI thread, read by download threads
     private volatile boolean downloadRunning; // from start button until the finish GUI update (lists must not be changed)
     private boolean reloadAfterDownload; // dialog re-opened while a previous download was finishing (swing thread only)
+    private final AtomicInteger loadMissingGeneration = new AtomicInteger(); // invalidates stale background missing-card scans
     private final AtomicInteger errorCount = new AtomicInteger(); // increased by download threads
     private final AtomicInteger networkErrorsInRow = new AtomicInteger(); // failed images (http errors), reset by any good image
     private final AtomicBoolean rateLimitStop = new AtomicBoolean(); // server's rate limit error (HTTP 429), download stopped
@@ -151,6 +153,23 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     private static void startDownloadInternal(List<CardDownloadData> customCards, String titleHint) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> startDownloadInternal(customCards, titleHint));
+            return;
+        }
+
+        // If Download Images is already open, focus it without disturbing any active download or form state
+        if (instance != null && (instance.uiDialog.isVisible() || instance.uiDialog.isIcon())) {
+            ImagesToolsLock.focusInternalFrame(instance.uiDialog);
+            return;
+        }
+
+        // Re-opening while a previously cancelled download is finishing reuses the existing DOWNLOAD_IMAGES lock
+        boolean reopeningFinishingDownload = instance != null && instance.downloadRunning;
+        if (!reopeningFinishingDownload && !ImagesToolsLock.checkAvailableOrNotify(ImagesToolsLock.Tool.DOWNLOAD_IMAGES)) {
+            return;
+        }
+
         // workaround to keep first db connection in main thread (not images thread) - so it will keep connection after close
         // TODO: no needs?
         CardRepository.instance.getNonLandAndNonCreatureNames();
@@ -158,6 +177,19 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         // load images info in background task
         if (instance == null) {
             instance = new DownloadPicturesService();
+        }
+
+        if (!reopeningFinishingDownload || instance.lockHandle == null) {
+            ImagesToolsLock.LockHandle handle = ImagesToolsLock.tryAcquireOrNotify(
+                    ImagesToolsLock.Tool.DOWNLOAD_IMAGES,
+                    instance::isDialogOrDownloadActive,
+                    () -> ImagesToolsLock.focusInternalFrame(instance.uiDialog),
+                    instance::getActiveLockDescription
+            );
+            if (handle == null) {
+                return;
+            }
+            instance.lockHandle = handle;
         }
 
         instance.setCustomDownloadList(customCards, titleHint);
@@ -178,10 +210,36 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         }
 
         // show control dialog
-        instance.uiDialog.showDialog(() -> {
-            // on finish/close/cancel
-            doStopAndClose();
-        });
+        try {
+            instance.uiDialog.showDialog(() -> {
+                // on finish/close/cancel
+                doStopAndClose();
+            });
+        } catch (RuntimeException ex) {
+            if (!instance.downloadRunning) {
+                instance.releaseLockHandle();
+            }
+            throw ex;
+        }
+    }
+
+    private boolean isDialogOrDownloadActive() {
+        return uiDialog.isVisible() || uiDialog.isIcon() || downloadRunning;
+    }
+
+    private String getActiveLockDescription() {
+        if (!uiDialog.isVisible() && !uiDialog.isIcon() && downloadRunning) {
+            return ImagesToolsLock.Tool.DOWNLOAD_IMAGES.getDisplayName() + " - finishing save";
+        }
+        return ImagesToolsLock.Tool.DOWNLOAD_IMAGES.getDisplayName();
+    }
+
+    private void releaseLockHandle() {
+        ImagesToolsLock.LockHandle handle = this.lockHandle;
+        this.lockHandle = null;
+        if (handle != null) {
+            handle.release();
+        }
     }
 
     private void setCustomDownloadList(List<CardDownloadData> customCards, String titleHint) {
@@ -205,9 +263,13 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     static private void doStopAndClose() {
+        instance.invalidateLoadMissingGeneration();
         instance.setNeedCancel(true);
         instance.reloadAfterDownload = false;
         instance.uiDialog.hideDialog();
+        if (!instance.downloadRunning) {
+            instance.releaseLockHandle();
+        }
     }
 
     /**
@@ -234,9 +296,28 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
      * Find missing cards in background (tests can override it to work without cards database)
      */
     void loadMissingCardsInBackground() {
-        loadMissingDataThread = new Thread(new LoadMissingCardDataNew(this));
+        int generation = nextLoadMissingGeneration();
+        loadMissingDataThread = new Thread(new LoadMissingCardDataNew(this, generation));
         loadMissingDataThread.setDaemon(true);
         loadMissingDataThread.start();
+    }
+
+    int nextLoadMissingGeneration() {
+        return loadMissingGeneration.incrementAndGet();
+    }
+
+    void invalidateLoadMissingGeneration() {
+        loadMissingGeneration.incrementAndGet();
+    }
+
+    private boolean isLoadMissingStale(int generation) {
+        return isNeedCancel() || loadMissingGeneration.get() != generation;
+    }
+
+    private void updateGlobalMessageIfActive(int generation, String text) {
+        if (!isLoadMissingStale(generation)) {
+            updateGlobalMessage(text);
+        }
     }
 
     @Override
@@ -302,7 +383,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         cardsAll = Collections.synchronizedList(new ArrayList<>());
         cardsMissing = Collections.synchronizedList(new ArrayList<>());
         cardsDownloadQueue = Collections.synchronizedList(new ArrayList<>());
-        uiDialog = new DownloadImagesDialog();
+        uiDialog = createDialog();
 
         // SOURCES - scryfall normal is default source
         DownloadSources defaultSource = DownloadSources.SCRYFALL_NORM;
@@ -338,6 +419,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
         // BUTTON START
         uiDialog.getStartButton().addActionListener(e -> {
+            if (downloadRunning) {
+                return;
+            }
             // selected language setup
             if (selectedSource != null) {
                 if (selectedSource.isLanguagesSupport()) {
@@ -462,69 +546,102 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     public void findMissingCards() {
-        updateGlobalMessage("Loading...");
-        this.cardsAll.clear();
-        this.cardsMissing.clear();
-        this.cardsDownloadQueue.clear();
+        findMissingCards(nextLoadMissingGeneration());
+    }
 
+    void findMissingCards(int generation) {
+        if (isLoadMissingStale(generation)) {
+            return;
+        }
+        updateGlobalMessageIfActive(generation, "Loading...");
+
+        final boolean customMode = isCustomDownloadMode();
+        final boolean redownloadSelected = !customMode && uiDialog.getRedownloadCheckbox().isSelected();
+        final List<CardInfo> loadedAll = new ArrayList<>();
+        final List<CardDownloadData> loadedMissing = new ArrayList<>();
         String storageError = null;
+        boolean completed = false;
         try {
-            if (isCustomDownloadMode()) {
+            if (customMode) {
                 if (!downloadRunning) {
-                    updateGlobalMessage("Checking images storage...");
+                    updateGlobalMessageIfActive(generation, "Checking images storage...");
                     storageError = CardImageUtils.checkImagesFolderWritable();
                     if (storageError != null) {
                         logger.error(storageError);
                     }
                 }
-                synchronized (customDownloadCards) {
-                    this.cardsMissing.addAll(customDownloadCards);
-                }
-                if (isNeedCancel()) {
+                if (isLoadMissingStale(generation)) {
                     return;
                 }
-                this.uiDialog.getRedownloadCheckbox().setSelected(false);
-                this.uiDialog.getRedownloadCheckbox().setEnabled(false);
-                this.uiDialog.getSetsCombo().setModel(new DefaultComboBoxModel<>(getSetsForCurrentImageSource()));
-                reloadCardsToDownload(this.uiDialog.getSetsCombo().getSelectedItem().toString());
+                synchronized (customDownloadCards) {
+                    loadedMissing.addAll(customDownloadCards);
+                }
+                completed = true;
                 return;
             }
-            this.uiDialog.getRedownloadCheckbox().setEnabled(true);
 
-            updateGlobalMessage("Loading cards list...");
-            this.cardsAll.addAll(CardRepository.instance.findCards(
+            updateGlobalMessageIfActive(generation, "Loading cards list...");
+            loadedAll.addAll(CardRepository.instance.findCards(
                     new CardCriteria().nightCard(null) // meld cards need to be in the target cards, so we allow for night cards
             ));
-            if (isNeedCancel()) {
-                // fast stop on cancel
+            if (isLoadMissingStale(generation)) {
+                // fast stop on cancel or newer load
                 return;
             }
 
             // storage check before missing search (e.g. delete broken archives, so a download will save to a new file)
             // (dialog loads lists after the previous download finished only, see prepareDialogOpen)
-            if (!downloadRunning) {
-                updateGlobalMessage("Checking images storage...");
+            if (!downloadRunning && !ImageStorageManager.isWriteLocked()) {
+                updateGlobalMessageIfActive(generation, "Checking images storage...");
                 storageError = CardImageUtils.checkImagesFolderWritable();
                 if (storageError != null) {
                     logger.error(storageError);
                 }
                 CardImageUtils.checkAndFixImageFiles();
             }
-
-            updateGlobalMessage("Finding missing images...");
-            this.cardsMissing.addAll(prepareMissingCards(this.cardsAll, uiDialog.getRedownloadCheckbox().isSelected()));
-            if (isNeedCancel()) {
-                // fast stop on cancel
+            if (isLoadMissingStale(generation)) {
                 return;
             }
 
-            updateGlobalMessage("Finding available sets from selected source...");
-            this.uiDialog.getSetsCombo().setModel(new DefaultComboBoxModel<>(getSetsForCurrentImageSource()));
-            reloadCardsToDownload(this.uiDialog.getSetsCombo().getSelectedItem().toString());
+            updateGlobalMessageIfActive(generation, "Finding missing images...");
+            loadedMissing.addAll(prepareMissingCards(loadedAll, redownloadSelected));
+            if (isLoadMissingStale(generation)) {
+                // fast stop on cancel or newer load
+                return;
+            }
+
+            updateGlobalMessageIfActive(generation, "Finding available sets from selected source...");
+            completed = true;
         } finally {
-            updateGlobalMessage(storageError == null ? "" : storageError);
-            this.uiDialog.showDownloadControls(true);
+            final String finalStorageError = storageError;
+            final boolean finalCompleted = completed;
+            SwingUtilities.invokeLater(() -> {
+                if (isLoadMissingStale(generation)) {
+                    return;
+                }
+                if (finalCompleted) {
+                    this.cardsAll.clear();
+                    this.cardsAll.addAll(loadedAll);
+                    this.cardsMissing.clear();
+                    this.cardsMissing.addAll(loadedMissing);
+                    this.cardsDownloadQueue.clear();
+                    if (customMode) {
+                        this.uiDialog.getRedownloadCheckbox().setSelected(false);
+                        this.uiDialog.getRedownloadCheckbox().setEnabled(false);
+                    } else {
+                        this.uiDialog.getRedownloadCheckbox().setEnabled(true);
+                    }
+                    this.uiDialog.getSetsCombo().setModel(new DefaultComboBoxModel<>(getSetsForCurrentImageSource()));
+                    reloadCardsToDownload(this.uiDialog.getSetsCombo().getSelectedItem().toString());
+                }
+                updateGlobalMessage(finalStorageError == null ? "" : finalStorageError);
+                this.uiDialog.showDownloadControls(true);
+            });
         }
+    }
+
+    DownloadImagesDialog createDialog() {
+        return new DownloadImagesDialog();
     }
 
     /**
@@ -757,6 +874,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         if (this.downloadRunning || this.cardsAll.isEmpty()) {
             return;
         }
+        final int generation = loadMissingGeneration.get();
         final boolean redownload = uiDialog.getRedownloadCheckbox().isSelected();
         final List<CardInfo> allCardsSnapshot = new ArrayList<>(this.cardsAll);
         uiDialog.enableActionControls(false);
@@ -766,7 +884,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         Thread worker = scanThreadFactory.newThread(() -> {
             List<CardDownloadData> recalculated = prepareMissingCards(allCardsSnapshot, redownload);
             SwingUtilities.invokeLater(() -> {
-                if (this.downloadRunning) {
+                if (this.downloadRunning || isLoadMissingStale(generation)) {
                     return;
                 }
                 this.cardsMissing.clear();
@@ -1135,8 +1253,10 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         } finally {
             enableDialogButtons();
             this.downloadRunning = false;
-            if (this.uiDialog.isVisible()) {
+            if (this.uiDialog.isVisible() || this.uiDialog.isIcon()) {
                 refreshStorageStatusAsync();
+            } else {
+                releaseLockHandle();
             }
 
             // dialog was opened again while the download was finishing - now it can load missing cards
@@ -1463,14 +1583,16 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
 class LoadMissingCardDataNew implements Runnable {
 
-    private static DownloadPicturesService downloadPicturesService;
+    private final DownloadPicturesService downloadPicturesService;
+    private final int generation;
 
-    public LoadMissingCardDataNew(DownloadPicturesService downloadPicturesService) {
-        LoadMissingCardDataNew.downloadPicturesService = downloadPicturesService;
+    public LoadMissingCardDataNew(DownloadPicturesService downloadPicturesService, int generation) {
+        this.downloadPicturesService = downloadPicturesService;
+        this.generation = generation;
     }
 
     @Override
     public void run() {
-        downloadPicturesService.findMissingCards();
+        downloadPicturesService.findMissingCards(generation);
     }
 }

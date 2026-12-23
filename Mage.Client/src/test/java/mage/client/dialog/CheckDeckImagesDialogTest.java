@@ -321,9 +321,82 @@ public class CheckDeckImagesDialogTest {
             dialog.setVisible(true);
             Assert.assertSame(dialog, CheckDeckImagesDialog.findVisibleDialog(desktop));
 
+            // Minimized (iconified) internal frame has isVisible() == false, so findVisibleDialog must still locate it
+            dialog.setIconifiable(true);
+            try {
+                dialog.setIcon(true);
+            } catch (Exception e) {
+                Assert.fail("Unexpected veto when iconifying dialog: " + e.getMessage());
+            }
+            Assert.assertSame("Iconified dialog must still be detected by findVisibleDialog",
+                    dialog, CheckDeckImagesDialog.findVisibleDialog(desktop));
+
+            try {
+                dialog.setIcon(false);
+            } catch (Exception e) {
+                Assert.fail("Unexpected veto when restoring dialog: " + e.getMessage());
+            }
             dialog.hideDialog();
             Assert.assertNull(CheckDeckImagesDialog.findVisibleDialog(desktop));
         });
+    }
+
+    @Test
+    public void test_TitleBarCloseButton_CancelsActiveScanAndHidesDialog() throws Exception {
+        // User scenario: a player clicks the title-bar [X] close button while a deck check is running;
+        // the dialog must cancel the active scan and close cleanly instead of ignoring [X].
+        CountDownLatch scanStarted = new CountDownLatch(1);
+        CountDownLatch allowExit = new CountDownLatch(1);
+
+        DeckImagesChecker blockingChecker = new DeckImagesChecker(new DeckImagesChecker.CardInfoResolver() {
+            @Override
+            public CardInfo findCard(String setCode, String cardNumber, String cardName) {
+                scanStarted.countDown();
+                try {
+                    allowExit.await(3, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return null;
+            }
+
+            @Override
+            public CardInfo findMeldResult(String meldCardName, String preferredSetCode) {
+                return null;
+            }
+        });
+
+        DeckCardLists deck = new DeckCardLists();
+        deck.setName("Closing Test Deck");
+        deck.getCards().add(new DeckCardInfo("Lightning Bolt", "149", "M11"));
+
+        CheckDeckImagesDialog.Environment env = CheckDeckImagesDialog.Environment.builder()
+                .storageSupplier(() -> new FolderImageStorage(tempDir))
+                .checkerSupplier(() -> blockingChecker)
+                .build();
+
+        AtomicReference<CheckDeckImagesDialog> dialogRef = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            JDesktopPane desktop = new JDesktopPane();
+            CheckDeckImagesDialog dialog = new CheckDeckImagesDialog(env);
+            desktop.add(dialog);
+            dialog.setVisible(true);
+            dialogRef.set(dialog);
+            dialog.loadDeckListsAndCheck("Closing Test Deck", deck);
+        });
+
+        Assert.assertTrue("Background check must start promptly", scanStarted.await(5, TimeUnit.SECONDS));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            CheckDeckImagesDialog dialog = dialogRef.get();
+            Assert.assertTrue(dialog.isVisible());
+            dialog.doDefaultCloseAction();
+            Assert.assertFalse("Title-bar [X] close button must hide the dialog", dialog.isVisible());
+        });
+
+        allowExit.countDown();
+        Assert.assertTrue(dialogRef.get().awaitActiveWorker(5000));
     }
 
     @Test

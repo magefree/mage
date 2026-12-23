@@ -418,6 +418,20 @@ public class ImagesStorageWizardDialogTest {
             dialog.setVisible(true);
             Assert.assertSame(dialog, ImagesStorageWizardDialog.findVisibleDialog(desktop));
 
+            dialog.setIconifiable(true);
+            try {
+                dialog.setIcon(true);
+            } catch (Exception e) {
+                Assert.fail("Unexpected veto when iconifying wizard: " + e.getMessage());
+            }
+            Assert.assertSame("Iconified wizard must still be detected by findVisibleDialog",
+                    dialog, ImagesStorageWizardDialog.findVisibleDialog(desktop));
+
+            try {
+                dialog.setIcon(false);
+            } catch (Exception e) {
+                Assert.fail("Unexpected veto when restoring wizard: " + e.getMessage());
+            }
             dialog.hideDialog();
             Assert.assertNull(ImagesStorageWizardDialog.findVisibleDialog(desktop));
 

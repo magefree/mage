@@ -57,6 +57,7 @@ import org.mage.card.arcane.SvgUtils;
 import org.mage.plugins.card.images.DownloadPicturesService;
 import org.mage.plugins.card.images.ImageStorageConfig;
 import org.mage.plugins.card.images.ImageStorageManager;
+import org.mage.plugins.card.images.ImagesToolsLock;
 import org.mage.plugins.card.info.CardInfoPaneImpl;
 import org.mage.plugins.card.utils.CardImageUtils;
 import org.mage.plugins.card.utils.impl.ImageManagerImpl;
@@ -1251,6 +1252,9 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     }//GEN-LAST:event_btnSendFeedbackActionPerformed
 
     public void downloadAdditionalResources() {
+        if (!ImagesToolsLock.checkAvailableOrNotify(ImagesToolsLock.Tool.DOWNLOAD_SYMBOLS)) {
+            return;
+        }
         UserRequestMessage message = new UserRequestMessage("Download additional resources", "Do you want to download game symbols and additional image files?");
         message.setButton1("No", null);
         message.setButton2("Yes", PlayerAction.CLIENT_DOWNLOAD_SYMBOLS);

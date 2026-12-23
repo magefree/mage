@@ -8,6 +8,7 @@ import mage.cards.MeldCard;
 import mage.cards.ModalDoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.cards.repository.CardInfo;
+import mage.client.dialog.DownloadImagesDialog;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.remote.XmageURLConnection;
 import mage.client.util.GUISizeHelper;
@@ -1273,6 +1274,40 @@ public class DownloadPicturesServiceTest {
         Assert.assertTrue(ImageStorageManager.getActiveStorage().getEntrySize(cardB) > 0);
     }
 
+    @Test
+    public void test_FindMissingCards_StaleGenerationIgnoredWhileActiveGenerationLoadsCleanly() throws Exception {
+        // User scenario: a player cancels Download Images and rapidly reopens it; an older background
+        // missing-cards scan must not overwrite the new download list or flip dialog controls, whereas the
+        // current active generation populates the list and reveals controls on the Swing EDT cleanly.
+        CardDownloadData cardA = new CardDownloadData("Card 0", SET_CODES[0], "1", false, 0);
+        CardDownloadData cardB = new CardDownloadData("Card 1", SET_CODES[1], "2", false, 0);
+
+        TestDownloadService service = new TestDownloadService(0);
+        service.prepareCustomDownloadForTests(new TestImageSource(), Arrays.asList(cardA, cardB), "Stale Guard Deck", 2);
+
+        // Positive case: active generation populates cardsMissing and switches controls visible on EDT
+        int activeGen = service.nextLoadMissingGeneration();
+        service.getCardsMissingForTests().clear();
+        service.findMissingCards(activeGen);
+        SwingUtilities.invokeAndWait(() -> {
+            // drain EDT update from findMissingCards
+        });
+        Assert.assertEquals("Active generation must populate custom cardsMissing list", 2, service.getCardsMissingForTests().size());
+        Assert.assertTrue("Active generation must clear loading message on finish", service.getGlobalMessageForTests().isEmpty());
+
+        // Negative case: after generation is invalidated (cancel/reopen), stale generation must not touch state or message
+        service.invalidateLoadMissingGeneration();
+        service.getCardsMissingForTests().clear();
+        service.updateGlobalMessage("Waiting for new open...");
+        service.findMissingCards(activeGen);
+        SwingUtilities.invokeAndWait(() -> {
+            // drain EDT queue
+        });
+        Assert.assertEquals("Stale generation must not repopulate cardsMissing", 0, service.getCardsMissingForTests().size());
+        Assert.assertEquals("Stale generation must not overwrite global message",
+                "Waiting for new open...", service.getGlobalMessageForTests());
+    }
+
     private List<CardDownloadData> cards(String setCode, int from, int to) {
         List<CardDownloadData> missingCards = new ArrayList<>();
         for (int i = from; i < to; i++) {
@@ -1519,6 +1554,16 @@ public class DownloadPicturesServiceTest {
 
         TestDownloadService(int imageDownloadMillis) {
             this.imageDownloadMillis = imageDownloadMillis;
+        }
+
+        @Override
+        DownloadImagesDialog createDialog() {
+            return new DownloadImagesDialog() {
+                @Override
+                public void makeWindowCentered() {
+                    // headless tests have no display screen
+                }
+            };
         }
 
         @Override

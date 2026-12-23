@@ -12,6 +12,7 @@ import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.DownloadPicturesService;
 import org.mage.plugins.card.images.ImageStorageManager;
+import org.mage.plugins.card.images.ImagesToolsLock;
 import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.images.wizard.diag.DeckImageCheckEntry;
 import org.mage.plugins.card.images.wizard.diag.DeckImageCheckReport;
@@ -41,6 +42,8 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -194,6 +197,7 @@ public class CheckDeckImagesDialog extends MageDialog {
     private final AtomicInteger scanGeneration = new AtomicInteger();
     private volatile AtomicBoolean activeCancel = new AtomicBoolean(false);
     private volatile CountDownLatch activeWorkerLatch = new CountDownLatch(0);
+    private ImagesToolsLock.LockHandle lockHandle;
 
     private DeckImageCheckReport currentReport;
     private boolean scanning;
@@ -212,6 +216,12 @@ public class CheckDeckImagesDialog extends MageDialog {
         setResizable(true);
         setMaximizable(true);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        addInternalFrameListener(new InternalFrameAdapter() {
+            @Override
+            public void internalFrameClosing(InternalFrameEvent e) {
+                closeDialogCleanly();
+            }
+        });
 
         // Top controls card
         JPanel topCard = new JPanel();
@@ -504,15 +514,7 @@ public class CheckDeckImagesDialog extends MageDialog {
         Runnable opener = () -> {
             CheckDeckImagesDialog existing = findVisibleDialog(MageFrame.getDesktop());
             if (existing != null) {
-                try {
-                    if (existing.isIcon()) {
-                        existing.setIcon(false);
-                    }
-                    existing.setSelected(true);
-                } catch (Exception ignored) {
-                    // ignore veto when restoring focus
-                }
-                existing.toFront();
+                ImagesToolsLock.focusInternalFrame(existing);
                 if (initialDeck != null) {
                     existing.loadDeckAndCheck(initialDeck);
                 } else if (initialFiles != null && !initialFiles.isEmpty()) {
@@ -520,8 +522,25 @@ public class CheckDeckImagesDialog extends MageDialog {
                 }
                 return;
             }
+            if (!ImagesToolsLock.checkAvailableOrNotify(ImagesToolsLock.Tool.CHECK_DECK_IMAGES)) {
+                return;
+            }
             CheckDeckImagesDialog dialog = new CheckDeckImagesDialog(Environment.createProduction());
-            dialog.showOnDesktop(initialDeck, initialFiles);
+            ImagesToolsLock.LockHandle handle = ImagesToolsLock.tryAcquireOrNotify(
+                    ImagesToolsLock.Tool.CHECK_DECK_IMAGES,
+                    () -> dialog.isVisible() || dialog.isIcon(),
+                    () -> ImagesToolsLock.focusInternalFrame(dialog)
+            );
+            if (handle == null) {
+                return;
+            }
+            dialog.lockHandle = handle;
+            try {
+                dialog.showOnDesktop(initialDeck, initialFiles);
+            } catch (RuntimeException ex) {
+                dialog.releaseLockHandle();
+                throw ex;
+            }
         };
         if (SwingUtilities.isEventDispatchThread()) {
             opener.run();
@@ -535,7 +554,7 @@ public class CheckDeckImagesDialog extends MageDialog {
             return null;
         }
         for (JInternalFrame frame : desktop.getAllFrames()) {
-            if (frame instanceof CheckDeckImagesDialog && frame.isVisible()) {
+            if (frame instanceof CheckDeckImagesDialog && (frame.isVisible() || frame.isIcon())) {
                 return (CheckDeckImagesDialog) frame;
             }
         }
@@ -549,13 +568,13 @@ public class CheckDeckImagesDialog extends MageDialog {
         MageFrame.getDesktop().remove(this);
         MageFrame.getDesktop().add(this, this.isModal() ? JLayeredPane.MODAL_LAYER : JLayeredPane.PALETTE_LAYER);
         makeWindowCentered();
-        setVisible(true);
 
         if (initialDeck != null) {
             loadDeckAndCheck(initialDeck);
         } else if (initialFiles != null && !initialFiles.isEmpty()) {
             addDeckFilesAndCheck(initialFiles);
         }
+        setVisible(true);
     }
 
     public void loadDeckAndCheck(Deck deck) {
@@ -1031,8 +1050,17 @@ public class CheckDeckImagesDialog extends MageDialog {
     private void closeDialogCleanly() {
         cancelActiveScan();
         hideDialog();
+        releaseLockHandle();
         if (MageFrame.getInstance() != null && MageFrame.getDesktop() != null) {
             removeDialog();
+        }
+    }
+
+    private void releaseLockHandle() {
+        ImagesToolsLock.LockHandle handle = this.lockHandle;
+        this.lockHandle = null;
+        if (handle != null) {
+            handle.release();
         }
     }
 

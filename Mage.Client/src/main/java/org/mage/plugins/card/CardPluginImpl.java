@@ -21,6 +21,7 @@ import org.mage.plugins.card.dl.sources.DirectLinksForDownload;
 import org.mage.plugins.card.dl.sources.GathererSets;
 import org.mage.plugins.card.dl.sources.ScryfallSymbolsSource;
 import org.mage.plugins.card.images.ImageCache;
+import org.mage.plugins.card.images.ImagesToolsLock;
 import org.mage.plugins.card.info.CardInfoPaneImpl;
 
 import javax.swing.*;
@@ -654,6 +655,9 @@ public class CardPluginImpl implements CardPlugin {
      */
     @Override
     public void downloadSymbols(String imagesDir) {
+        if (!ImagesToolsLock.checkAvailableOrNotify(ImagesToolsLock.Tool.DOWNLOAD_SYMBOLS)) {
+            return;
+        }
         final Downloader downloader = new Downloader();
         final DownloadGui downloadGui = new DownloadGui(downloader);
 
@@ -683,11 +687,34 @@ public class CardPluginImpl implements CardPlugin {
         // download GUI dialog
         JDialog dialog = new JDialog((Frame) null, "Download symbols", false);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        final ImagesToolsLock.LockHandle lockHandle = ImagesToolsLock.tryAcquireOrNotify(
+                ImagesToolsLock.Tool.DOWNLOAD_SYMBOLS,
+                () -> dialog.isDisplayable() && dialog.isVisible(),
+                () -> {
+                    if (dialog.isDisplayable()) {
+                        SwingUtilities.invokeLater(() -> {
+                            dialog.setVisible(true);
+                            dialog.toFront();
+                            dialog.requestFocus();
+                        });
+                    }
+                }
+        );
+        if (lockHandle == null) {
+            downloader.cleanup();
+            dialog.dispose();
+            return;
+        }
         dialog.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
                 // user force to close window/downloader
                 downloader.cleanup();
+            }
+
+            @Override
+            public void windowClosed(WindowEvent e) {
+                lockHandle.release();
             }
         });
         dialog.setLayout(new BorderLayout());
@@ -714,6 +741,7 @@ public class CardPluginImpl implements CardPlugin {
                     if (evt.getNewValue() == SwingWorker.StateValue.DONE) {
                         // all done, can close dialog and refresh symbols for UI
                         LOGGER.info("Download: symbols download finished");
+                        lockHandle.release();
                         dialog.dispose();
                         ManaSymbols.loadImages();
                         GUISizeHelper.refreshGUIAndCards(false);
