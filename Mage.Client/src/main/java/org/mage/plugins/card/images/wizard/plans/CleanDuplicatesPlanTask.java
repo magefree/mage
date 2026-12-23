@@ -348,7 +348,7 @@ public final class CleanDuplicatesPlanTask implements ImagePlanTask {
         return byBaseLower;
     }
 
-    static List<Path> collectFolderImageDirs(Path root) {
+    public static List<Path> collectFolderImageDirs(Path root) {
         List<Path> dirs = new ArrayList<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
             for (Path child : stream) {
@@ -381,7 +381,7 @@ public final class CleanDuplicatesPlanTask implements ImagePlanTask {
         return dirs;
     }
 
-    static List<Path> collectRootZipArchives(Path root) {
+    public static List<Path> collectRootZipArchives(Path root) {
         List<Path> archives = new ArrayList<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
             for (Path child : stream) {

@@ -54,7 +54,8 @@ public final class ImageDiagnosticsRunner {
                 new TempAndOutdatedFilesHealthCheck(),
                 new ZeroByteAndBrokenArchivesHealthCheck(),
                 new DuplicateFormatImagesHealthCheck(),
-                new SymbolsHealthCheck()
+                new SymbolsHealthCheck(),
+                new ContentAndFormatHealthCheck()
         ));
     }
 
