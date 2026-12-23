@@ -619,87 +619,109 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         return className.substring(className.lastIndexOf('.') + 1);
     }
 
-    static List<CardDownloadData> prepareMissingCards(List<CardInfo> allCards, boolean redownloadMode) {
-        // prepare checking list
+    /**
+     * Build the full logical download catalog (all cards, DFC/flip/meld faces, and tokens) from local repositories.
+     */
+    public static List<CardDownloadData> buildFullDownloadCatalog() {
+        List<CardInfo> allCards = CardRepository.instance.findCards(
+                new CardCriteria().nightCard(null) // meld cards need to be in the target cards, so we allow for night cards
+        );
+        return buildDownloadCatalog(allCards, true);
+    }
+
+    /**
+     * Expand the provided CardInfo records (plus optionally all tokens from TokenRepository) into CardDownloadData entries.
+     */
+    public static List<CardDownloadData> buildDownloadCatalog(List<CardInfo> allCards, boolean includeTokens) {
         List<CardDownloadData> allCardsUrls = Collections.synchronizedList(new ArrayList<>());
         try {
-            allCards.forEach(card -> {
-                if (!card.getCardNumber().isEmpty()
-                        && !"0".equals(card.getCardNumber())
-                        && !card.getSetCode().isEmpty()) {
+            if (allCards != null) {
+                allCards.forEach(card -> {
+                    if (!card.getCardNumber().isEmpty()
+                            && !"0".equals(card.getCardNumber())
+                            && !card.getSetCode().isEmpty()) {
 
-                    // main side for non-night cards, plus meld cards (their melded face is stored as its own card entry)
-                    if (!card.isNightCard() || card.isMeldCard()) {
-                        String cardName = card.getName();
-                        CardDownloadData url = new CardDownloadData(
-                                cardName,
-                                card.getSetCode(),
-                                card.getCardNumber(),
-                                card.usesVariousArt(),
-                                0);
+                        // main side for non-night cards, plus meld cards (their melded face is stored as its own card entry)
+                        if (!card.isNightCard() || card.isMeldCard()) {
+                            String cardName = card.getName();
+                            CardDownloadData url = new CardDownloadData(
+                                    cardName,
+                                    card.getSetCode(),
+                                    card.getCardNumber(),
+                                    card.usesVariousArt(),
+                                    0);
 
-                        // variations must have diff file names with additional postfix
-                        if (url.getUsesVariousArt()) {
-                            url.setDownloadName(createDownloadName(card));
-                        }
+                            // variations must have diff file names with additional postfix
+                            if (url.getUsesVariousArt()) {
+                                url.setDownloadName(createDownloadName(card));
+                            }
 
-                        url.setSplitCard(card.isSplitCard());
-                        allCardsUrls.add(url);
-                    }
-                    // second side for cards whose other side is not stored as a separate database entry (flip and double-faced cards)
-                    if (card.isFlipCard()) {
-                        if (card.getFlipCardName() == null || card.getFlipCardName().trim().isEmpty()) {
-                            throw new IllegalStateException("Flipped card can't have empty name.");
+                            url.setSplitCard(card.isSplitCard());
+                            allCardsUrls.add(url);
                         }
-                        CardDownloadData cardDownloadData = new CardDownloadData(
-                                card.getFlipCardName(),
-                                card.getSetCode(),
-                                card.getCardNumber(),
-                                card.usesVariousArt(),
-                                0
-                        );
-                        cardDownloadData.setFlippedSide(true);
-                        // meld cards urls are on their own
-                        cardDownloadData.setSecondSide(card.isNightCard() && !card.isMeldCard());
-                        allCardsUrls.add(cardDownloadData);
-                    }
-                    if (card.isDoubleFacedCard()) {
-                        if (card.getDoubleFacedSecondSideName() == null || card.getDoubleFacedSecondSideName().trim().isEmpty()) {
-                            throw new IllegalStateException("Double-faced card second side can't have empty name.");
+                        // second side for cards whose other side is not stored as a separate database entry (flip and double-faced cards)
+                        if (card.isFlipCard()) {
+                            if (card.getFlipCardName() == null || card.getFlipCardName().trim().isEmpty()) {
+                                throw new IllegalStateException("Flipped card can't have empty name.");
+                            }
+                            CardDownloadData cardDownloadData = new CardDownloadData(
+                                    card.getFlipCardName(),
+                                    card.getSetCode(),
+                                    card.getCardNumber(),
+                                    card.usesVariousArt(),
+                                    0
+                            );
+                            cardDownloadData.setFlippedSide(true);
+                            // meld cards urls are on their own
+                            cardDownloadData.setSecondSide(card.isNightCard() && !card.isMeldCard());
+                            allCardsUrls.add(cardDownloadData);
                         }
-                        CardDownloadData cardDownloadData = new CardDownloadData(
-                                card.getDoubleFacedSecondSideName(),
-                                card.getSetCode(),
-                                card.getCardNumber(),
-                                card.usesVariousArt(),
-                                0
-                        );
-                        cardDownloadData.setSecondSide(true);
-                        allCardsUrls.add(cardDownloadData);
+                        if (card.isDoubleFacedCard()) {
+                            if (card.getDoubleFacedSecondSideName() == null || card.getDoubleFacedSecondSideName().trim().isEmpty()) {
+                                throw new IllegalStateException("Double-faced card second side can't have empty name.");
+                            }
+                            CardDownloadData cardDownloadData = new CardDownloadData(
+                                    card.getDoubleFacedSecondSideName(),
+                                    card.getSetCode(),
+                                    card.getCardNumber(),
+                                    card.usesVariousArt(),
+                                    0
+                            );
+                            cardDownloadData.setSecondSide(true);
+                            allCardsUrls.add(cardDownloadData);
+                        }
+                    } else if (card.getCardNumber().isEmpty() || "0".equals(card.getCardNumber())) {
+                        logger.error("Card has no collector ID and won't be sent to client: " + card.getName());
+                    } else if (card.getSetCode().isEmpty()) {
+                        logger.error("Card has no set name and won't be sent to client:" + card.getName());
+                    } else {
+                        logger.info("Card was not selected: " + card.getName());
                     }
-                } else if (card.getCardNumber().isEmpty() || "0".equals(card.getCardNumber())) {
-                    logger.error("Card has no collector ID and won't be sent to client: " + card.getName());
-                } else if (card.getSetCode().isEmpty()) {
-                    logger.error("Card has no set name and won't be sent to client:" + card.getName());
-                } else {
-                    logger.info("Card was not selected: " + card.getName());
-                }
-            });
+                });
+            }
 
             // tokens
-            TokenRepository.instance.getAll().forEach(token -> {
-                CardDownloadData card = new CardDownloadData(
-                        token.getName(),
-                        token.getSetCode(),
-                        "0",
-                        false,
-                        token.getImageNumber());
-                card.setToken(true);
-                allCardsUrls.add(card);
-            });
+            if (includeTokens) {
+                TokenRepository.instance.getAll().forEach(token -> {
+                    CardDownloadData card = new CardDownloadData(
+                            token.getName(),
+                            token.getSetCode(),
+                            "0",
+                            false,
+                            token.getImageNumber());
+                    card.setToken(true);
+                    allCardsUrls.add(card);
+                });
+            }
         } catch (Exception e) {
             logger.error("Error on prepare images list: " + e, e);
         }
+        return allCardsUrls;
+    }
+
+    static List<CardDownloadData> prepareMissingCards(List<CardInfo> allCards, boolean redownloadMode) {
+        // prepare checking list
+        List<CardDownloadData> allCardsUrls = buildDownloadCatalog(allCards, true);
 
         // find missing files using indexed ImageStorage (avoids per-card TrueVFS exists() overhead)
         ImageStorage storage = ImageStorageManager.getActiveStorage();

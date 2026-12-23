@@ -11,6 +11,7 @@ import mage.util.JsonUtil;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.dl.DownloadServiceInfo;
 import org.mage.plugins.card.images.CardDownloadData;
+import org.mage.plugins.card.utils.CardImageUtils;
 
 import java.io.*;
 import java.net.URLDecoder;
@@ -1084,12 +1085,14 @@ public class ScryfallImageSource implements CardImageSource {
         return res;
     }
 
+    public static final String BULK_STATIC_FILE_NAME = "scryfall_bulk_cards.jsonl";
+
     String getBulkTempFileName() {
-        return getImagesDir() + File.separator + "downloading" + File.separator + "scryfall_bulk_cards.jsonl.gz";
+        return getImagesDir() + File.separator + CardImageUtils.DOWNLOADING_FOLDER + File.separator + "scryfall_bulk_cards.jsonl.gz";
     }
 
     String getBulkStaticFileName() {
-        return getImagesDir() + File.separator + "downloading" + File.separator + "scryfall_bulk_cards.jsonl";
+        return getImagesDir() + File.separator + CardImageUtils.DOWNLOADING_FOLDER + File.separator + BULK_STATIC_FILE_NAME;
     }
 
     private String getLegacyBulkTempFileName() {
