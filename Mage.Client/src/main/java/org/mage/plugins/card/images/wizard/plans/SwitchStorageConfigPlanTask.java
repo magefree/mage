@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images.wizard.plans;
 
+import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.ImageStorageConfig;
 import org.mage.plugins.card.images.storage.ImageStorageType;
@@ -97,6 +98,10 @@ public final class SwitchStorageConfigPlanTask implements ImagePlanTask {
     @Override
     public String validate(ImagePlanContext context) {
         if (targetRootPath != null) {
+            String pathErr = ImageCollectionPathGuard.validateTargetCollectionPath(targetRootPath);
+            if (pathErr != null) {
+                return pathErr;
+            }
             String writeErr = CardImageUtils.checkImagesFolderWritable(targetRootPath);
             if (writeErr != null) {
                 return writeErr;

@@ -281,8 +281,9 @@ public class ImagePlanMigrationTasksTest {
         Files.write(Files.createDirectories(srcDir.resolve("M21")).resolve("Card1.full.jpg"), validJpg);
         Files.write(Files.createDirectories(srcDir.resolve("SLD")).resolve("Card2.full.jpg"), validJpg);
 
-        // Pre-create read-only SLD folder in target so moving SLD fails while M21 succeeds
+        // Pre-create read-only SLD folder in target (already holding an existing card) so moving SLD fails while M21 succeeds
         Path lockedTargetSet = Files.createDirectories(dstDir.resolve("SLD"));
+        Files.write(lockedTargetSet.resolve("Existing.full.jpg"), validJpg);
         boolean locked = lockedTargetSet.toFile().setWritable(false, false);
         org.junit.Assume.assumeTrue("OS/user must enforce read-only directory permissions",
                 locked && !Files.isWritable(lockedTargetSet));

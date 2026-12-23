@@ -1,6 +1,7 @@
 package org.mage.plugins.card.images.wizard.plans;
 
 import org.apache.log4j.Logger;
+import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.utils.CardImageUtils;
@@ -118,11 +119,19 @@ public final class MoveOrCopyCollectionPlanTask implements ImagePlanTask {
         if (!Files.isDirectory(sourceRoot)) {
             return "Source images folder does not exist: " + sourceRoot;
         }
+        String srcGuardErr = ImageCollectionPathGuard.validateSourceCollectionPath(sourceRoot);
+        if (srcGuardErr != null) {
+            return srcGuardErr;
+        }
         if (sourceRoot.equals(targetRoot)) {
             return "Target folder must be different from the current images folder";
         }
         if (targetRoot.startsWith(sourceRoot) || sourceRoot.startsWith(targetRoot)) {
             return "Target folder cannot be inside (or contain) the current images folder";
+        }
+        String dstGuardErr = ImageCollectionPathGuard.validateTargetCollectionPath(targetRoot);
+        if (dstGuardErr != null) {
+            return dstGuardErr;
         }
         String writeErr = CardImageUtils.checkImagesFolderWritable(targetRoot);
         if (writeErr != null) {
@@ -170,7 +179,12 @@ public final class MoveOrCopyCollectionPlanTask implements ImagePlanTask {
         String sampleError = null;
 
         if (storageType == ImageStorageType.ZIP) {
-            List<Path> archives = CleanDuplicatesPlanTask.collectRootZipArchives(sourceRoot);
+            List<Path> archives = new ArrayList<>();
+            for (Path candidate : CleanDuplicatesPlanTask.collectRootZipArchives(sourceRoot)) {
+                if (ImageCollectionPathGuard.isLikelySetZipFileName(candidate.getFileName().toString())) {
+                    archives.add(candidate);
+                }
+            }
             int total = archives.size() + 1;
             for (int i = 0; i < archives.size(); i++) {
                 if (context.isCancelled()) {
@@ -298,7 +312,7 @@ public final class MoveOrCopyCollectionPlanTask implements ImagePlanTask {
         List<Path> dirs = new ArrayList<>();
         try (java.nio.file.DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
             for (Path child : stream) {
-                if (Files.isDirectory(child) && !ImageStorage.isUtilityFolderName(child.getFileName().toString())) {
+                if (ImageCollectionPathGuard.isRecognizedCollectionSetDir(child)) {
                     dirs.add(child);
                 }
             }

@@ -7,6 +7,7 @@ import mage.view.CardView;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.DownloadLog;
+import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormat;
 import org.mage.plugins.card.images.ImageStorageConfig;
 import org.mage.plugins.card.images.ImageStorageManager;
@@ -370,6 +371,12 @@ public final class CardImageUtils {
         // real images check is slow, so it used on images download only (not here)
         Path rootPath = new File(CardImageUtils.getImagesDir()).toPath();
         if (!Files.exists(rootPath)) {
+            return problems;
+        }
+        String pathSafetyErr = ImageCollectionPathGuard.validateSafeForCleanup(rootPath);
+        if (pathSafetyErr != null) {
+            LOGGER.error("Images check: refusing to scan/clean unsafe images folder " + rootPath + " - " + pathSafetyErr);
+            problems.add("unsafe images folder skipped: " + pathSafetyErr);
             return problems;
         }
 

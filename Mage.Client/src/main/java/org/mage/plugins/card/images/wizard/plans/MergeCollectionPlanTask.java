@@ -2,6 +2,7 @@ package org.mage.plugins.card.images.wizard.plans;
 
 import org.mage.plugins.card.dl.sources.StorageImageSource;
 import org.mage.plugins.card.images.CardDownloadData;
+import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.ImageTransferService;
 import org.mage.plugins.card.images.storage.ImageStorage;
@@ -94,10 +95,18 @@ public final class MergeCollectionPlanTask implements ImagePlanTask {
         if (!Files.isDirectory(sourceRoot)) {
             return "Source collection folder does not exist: " + sourceRoot;
         }
+        String srcGuardErr = ImageCollectionPathGuard.validateSourceCollectionPath(sourceRoot);
+        if (srcGuardErr != null) {
+            return srcGuardErr;
+        }
         Path targetRoot = targetRootOverride != null ? targetRootOverride : context.getActiveRootPath();
         ImageStorageType targetType = targetTypeOverride != null ? targetTypeOverride : context.getActiveStorageType();
         if (sourceRoot.equals(targetRoot) && sourceType == targetType) {
             return "Source and target collections point to the same folder and storage type";
+        }
+        String dstGuardErr = ImageCollectionPathGuard.validateTargetCollectionPath(targetRoot);
+        if (dstGuardErr != null) {
+            return dstGuardErr;
         }
         String writeErr = CardImageUtils.checkImagesFolderWritable(targetRoot);
         if (writeErr != null) {
