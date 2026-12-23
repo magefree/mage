@@ -15,6 +15,14 @@ import java.util.function.BooleanSupplier;
  */
 public interface ImageHealthCheck {
 
+    /**
+     * Images: optional fine-grained progress callback emitted by long-running health checks
+     */
+    @FunctionalInterface
+    interface DetailProgressListener {
+        void onDetailProgress(int doneItems, int totalItems, String detailText);
+    }
+
     String getId();
 
     String getCategory();
@@ -32,4 +40,14 @@ public interface ImageHealthCheck {
     List<ImageHealthIssue> check(ImageCollectionSnapshot snapshot,
                                  ImageDiagnosticsMode mode,
                                  BooleanSupplier cancelCheck);
+
+    /**
+     * Inspect the collection snapshot with an optional detailed progress callback for long-running checks.
+     */
+    default List<ImageHealthIssue> check(ImageCollectionSnapshot snapshot,
+                                         ImageDiagnosticsMode mode,
+                                         BooleanSupplier cancelCheck,
+                                         DetailProgressListener progressListener) {
+        return check(snapshot, mode, cancelCheck);
+    }
 }

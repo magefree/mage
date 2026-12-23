@@ -1,5 +1,7 @@
 package org.mage.plugins.card.images.wizard.ui;
 
+import mage.components.table.MageTable;
+import mage.components.table.TableModelWithTooltip;
 import org.mage.plugins.card.images.storage.ImageStorageScanResult;
 import org.mage.plugins.card.images.wizard.diag.ImageCollectionSnapshot;
 import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsMode;
@@ -67,7 +69,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
     private final JTextArea symbolsTipArea;
 
     private final IssuesTableModel tableModel;
-    private final JTable issuesTable;
+    private final MageTable issuesTable;
     private final JScrollPane tableScrollPane;
     private final JTextArea detailTextArea;
 
@@ -156,7 +158,9 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         modeControls.add(cancelScanButton);
 
         this.scanProgressBar = new JProgressBar(0, 100);
-        this.scanProgressBar.setPreferredSize(new Dimension(theme.scale(160), theme.scale(16)));
+        this.scanProgressBar.setPreferredSize(new Dimension(theme.scale(190), theme.scale(18)));
+        this.scanProgressBar.setFont(theme.smallFont());
+        this.scanProgressBar.setStringPainted(true);
         this.scanProgressBar.setVisible(false);
 
         controlsRow.add(modeControls, BorderLayout.WEST);
@@ -191,8 +195,9 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         bannersPanel.add(healthyBannerArea, BorderLayout.NORTH);
         bannersPanel.add(symbolsTipArea, BorderLayout.SOUTH);
 
-        this.tableModel = new IssuesTableModel(this::updateActionButtons);
-        this.issuesTable = new JTable(tableModel);
+        this.tableModel = new IssuesTableModel(theme, this::updateActionButtons);
+        this.issuesTable = new MageTable();
+        this.issuesTable.setModel(tableModel);
         this.issuesTable.setFont(theme.smallFont());
         this.issuesTable.setRowHeight(Math.max(theme.scale(24), theme.smallFont().getSize() + theme.scale(10)));
         this.issuesTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -314,20 +319,53 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         scanProgressBar.setVisible(scanning);
         if (scanning) {
             scanProgressBar.setIndeterminate(true);
+            scanProgressBar.setString("");
             scanStatusLabel.setText("Running " + (mode != null ? mode.getDescription() : "diagnostics") + "...");
             continueButton.setEnabled(false);
         } else {
             scanProgressBar.setIndeterminate(false);
+            scanProgressBar.setString("");
         }
     }
 
     public void updateScanProgress(int completed, int total, String category) {
         if (total > 0) {
+            int clamped = Math.max(0, Math.min(completed, total));
+            int pct = (int) Math.min(100L, (clamped * 100L) / total);
             scanProgressBar.setIndeterminate(false);
             scanProgressBar.setMaximum(total);
-            scanProgressBar.setValue(Math.min(completed, total));
+            scanProgressBar.setValue(clamped);
+            scanProgressBar.setString(pct + "%");
         }
         scanStatusLabel.setText("Checking " + (category != null ? category : "...") + " (" + completed + "/" + total + ")");
+    }
+
+    public void updateScanDetailProgress(int completedChecks, int totalChecks, String category,
+                                         int doneItems, int totalItems, String detailText) {
+        if (totalItems > 0) {
+            int clamped = Math.max(0, Math.min(doneItems, totalItems));
+            int pct = (int) Math.min(100L, (clamped * 100L) / totalItems);
+            scanProgressBar.setIndeterminate(false);
+            scanProgressBar.setMaximum(totalItems);
+            scanProgressBar.setValue(clamped);
+            scanProgressBar.setString(pct + "%");
+        } else if (totalChecks > 0) {
+            int clamped = Math.max(0, Math.min(completedChecks, totalChecks));
+            int pct = (int) Math.min(100L, (clamped * 100L) / totalChecks);
+            scanProgressBar.setIndeterminate(false);
+            scanProgressBar.setMaximum(totalChecks);
+            scanProgressBar.setValue(clamped);
+            scanProgressBar.setString(pct + "%");
+        }
+        if (detailText != null && !detailText.isEmpty()) {
+            scanStatusLabel.setText(detailText);
+        } else {
+            scanStatusLabel.setText("Checking " + (category != null ? category : "...") + " (" + completedChecks + "/" + totalChecks + ")");
+        }
+    }
+
+    public String getScanStatusText() {
+        return scanStatusLabel.getText();
     }
 
     public void updateReport(ImageCollectionSnapshot snapshot, ImageDiagnosticsReport report) {
@@ -405,6 +443,9 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         }
         StringBuilder sb = new StringBuilder();
         sb.append("[").append(issue.getSeverity().name()).append("] ").append(issue.getSummary());
+        if (issue.getPlannedActionText() != null && !issue.getPlannedActionText().isEmpty()) {
+            sb.append("\nPlanned task: ").append(issue.getPlannedActionText());
+        }
         if (!issue.getDetails().isEmpty()) {
             sb.append("\n").append(issue.getDetails());
         }
@@ -444,13 +485,15 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         cm.getColumn(1).setCellRenderer(new SeverityCellRenderer(theme));
     }
 
-    private static final class IssuesTableModel extends AbstractTableModel {
+    private static final class IssuesTableModel extends AbstractTableModel implements TableModelWithTooltip {
         private static final String[] COLUMNS = {"Fix", "Sev", "Category", "Details", "Impact", "Planned Local Task"};
+        private final ImageWizardTheme theme;
         private final Runnable onSelectionChanged;
         private final List<ImageHealthIssue> issues = new ArrayList<>();
         private final List<Boolean> selected = new ArrayList<>();
 
-        IssuesTableModel(Runnable onSelectionChanged) {
+        IssuesTableModel(ImageWizardTheme theme, Runnable onSelectionChanged) {
+            this.theme = theme;
             this.onSelectionChanged = onSelectionChanged;
         }
 
@@ -562,6 +605,36 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
                 fireTableCellUpdated(rowIndex, columnIndex);
                 onSelectionChanged.run();
             }
+        }
+
+        @Override
+        public String getTooltipAt(int rowIndex, int columnIndex) {
+            ImageHealthIssue issue = getIssueAt(rowIndex);
+            if (issue == null) {
+                return null;
+            }
+            String sevLabel = issue.getSeverity() == ImageHealthSeverity.WARNING
+                    ? "WARN"
+                    : issue.getSeverity().name();
+            String header = "[" + sevLabel + "] " + issue.getCategory();
+            List<String> lines = new ArrayList<>();
+            if (issue.getSummary() != null && !issue.getSummary().isEmpty()) {
+                lines.add(issue.getSummary());
+            }
+            if (issue.getImpactText() != null && !issue.getImpactText().isEmpty()) {
+                lines.add("Impact: " + issue.getImpactText());
+            }
+            if (issue.getPlannedActionText() != null && !issue.getPlannedActionText().isEmpty()) {
+                lines.add("Planned task: " + issue.getPlannedActionText());
+            }
+            if (issue.getDetails() != null && !issue.getDetails().isEmpty()) {
+                lines.add("");
+                lines.add(issue.getDetails());
+            }
+            if (issue.getSamplePath() != null && !issue.getSamplePath().isEmpty()) {
+                lines.add("Example: " + issue.getSamplePath());
+            }
+            return theme.formatRowTooltipHtml(header, lines);
         }
     }
 

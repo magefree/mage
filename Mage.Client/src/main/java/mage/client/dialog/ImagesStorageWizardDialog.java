@@ -548,11 +548,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
                         snapshot,
                         ImageDiagnosticsMode.QUICK,
                         cancelFlag::get,
-                        updateDiagnosticsTable ? (done, total, cat) -> SwingUtilities.invokeLater(() -> {
-                            if (scanGeneration.get() == gen) {
-                                diagnosticsPanel.updateScanProgress(done, total, cat);
-                            }
-                        }) : null
+                        updateDiagnosticsTable ? createDiagnosticsProgressListener(gen) : null
                 );
                 SwingUtilities.invokeLater(() -> {
                     if (scanGeneration.get() != gen) {
@@ -599,11 +595,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
                         snapshot,
                         effectiveMode,
                         cancelFlag::get,
-                        (done, total, cat) -> SwingUtilities.invokeLater(() -> {
-                            if (scanGeneration.get() == gen) {
-                                diagnosticsPanel.updateScanProgress(done, total, cat);
-                            }
-                        })
+                        createDiagnosticsProgressListener(gen)
                 );
                 SwingUtilities.invokeLater(() -> {
                     if (scanGeneration.get() != gen) {
@@ -716,6 +708,30 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 .progressListener(progressListener)
                 .refreshClientCaches(env.refreshClientCaches)
                 .build();
+    }
+
+    private ImageDiagnosticsRunner.DiagnosticsProgressListener createDiagnosticsProgressListener(int gen) {
+        return new ImageDiagnosticsRunner.DiagnosticsProgressListener() {
+            @Override
+            public void onCheckProgress(int completedChecks, int totalChecks, String currentCategory) {
+                SwingUtilities.invokeLater(() -> {
+                    if (scanGeneration.get() == gen) {
+                        diagnosticsPanel.updateScanProgress(completedChecks, totalChecks, currentCategory);
+                    }
+                });
+            }
+
+            @Override
+            public void onDetailProgress(int completedChecks, int totalChecks, String currentCategory,
+                                         int doneItems, int totalItems, String detailText) {
+                SwingUtilities.invokeLater(() -> {
+                    if (scanGeneration.get() == gen) {
+                        diagnosticsPanel.updateScanDetailProgress(
+                                completedChecks, totalChecks, currentCategory, doneItems, totalItems, detailText);
+                    }
+                });
+            }
+        };
     }
 
     private void cancelActiveScan() {

@@ -28,6 +28,11 @@ public final class ImageDiagnosticsRunner {
     @FunctionalInterface
     public interface DiagnosticsProgressListener {
         void onCheckProgress(int completedChecks, int totalChecks, String currentCategory);
+
+        default void onDetailProgress(int completedChecks, int totalChecks, String currentCategory,
+                                      int doneItems, int totalItems, String detailText) {
+            onCheckProgress(completedChecks, totalChecks, currentCategory);
+        }
     }
 
     private final List<ImageHealthCheck> checks;
@@ -99,11 +104,17 @@ public final class ImageDiagnosticsRunner {
                 break;
             }
             ImageHealthCheck check = activeChecks.get(i);
+            final int checkIndex = i;
+            final String category = check.getCategory();
             if (progressListener != null) {
-                progressListener.onCheckProgress(i, total, check.getCategory());
+                progressListener.onCheckProgress(checkIndex, total, category);
             }
+            ImageHealthCheck.DetailProgressListener detailListener = progressListener == null
+                    ? null
+                    : (doneItems, totalItems, detailText) -> progressListener.onDetailProgress(
+                            checkIndex, total, category, doneItems, totalItems, detailText);
             try {
-                List<ImageHealthIssue> checkIssues = check.check(snapshot, effectiveMode, effectiveCancel);
+                List<ImageHealthIssue> checkIssues = check.check(snapshot, effectiveMode, effectiveCancel, detailListener);
                 if (checkIssues != null && !checkIssues.isEmpty()) {
                     foundIssues.addAll(checkIssues);
                 }
@@ -111,7 +122,7 @@ public final class ImageDiagnosticsRunner {
                 LOGGER.error("Images diagnostics: check [" + check.getId() + "] failed: " + t.getMessage(), t);
             }
             if (progressListener != null) {
-                progressListener.onCheckProgress(i + 1, total, check.getCategory());
+                progressListener.onCheckProgress(checkIndex + 1, total, category);
             }
         }
 

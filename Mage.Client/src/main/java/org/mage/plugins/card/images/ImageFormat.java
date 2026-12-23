@@ -31,6 +31,11 @@ public enum ImageFormat {
     private static final byte[] PNG_SIGNATURE = new byte[]{
             (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
     };
+    private static final byte[] PNG_IEND_CHUNK = new byte[]{
+            0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, (byte) 0xAE, 0x42, 0x60, (byte) 0x82
+    };
+    public static final int STRUCTURE_HEADER_BYTES = 32;
+    public static final int STRUCTURE_TAIL_BYTES = 64;
 
     private final String extension;
     private final String formatName;
@@ -182,6 +187,80 @@ public enum ImageFormat {
     }
 
     /**
+     * Fast structural integrity check without pixel decoding.
+     * Verifies magic header plus format-specific completeness markers:
+     * - WEBP: total file/entry size covers RIFF declared chunk length (riffSize + 8)
+     * - JPG: JPEG EOI marker (FF D9) is present in the trailing bytes (allowing trailing padding)
+     * - PNG: standard 12-byte IEND chunk is present in the trailing bytes (allowing trailing padding)
+     */
+    public static boolean hasValidStructure(byte[] data) {
+        if (data == null || data.length == 0) {
+            return false;
+        }
+        int tailLen = Math.min(STRUCTURE_TAIL_BYTES, data.length);
+        byte[] tail = tailLen == data.length
+                ? data
+                : Arrays.copyOfRange(data, data.length - tailLen, data.length);
+        return hasValidStructure(data, data.length, tail, tailLen, data.length);
+    }
+
+    /**
+     * Fast structural integrity check from header bytes, tail bytes, and total file/entry length.
+     */
+    public static boolean hasValidStructure(byte[] header, int headerLength,
+                                            byte[] tail, int tailLength,
+                                            long totalLength) {
+        ImageFormat format = detect(header, headerLength);
+        if (format == null || totalLength <= 0L) {
+            return false;
+        }
+        int safeTailLen = tail == null ? 0 : Math.min(tailLength, tail.length);
+        switch (format) {
+            case WEBP: {
+                if (headerLength < 16) {
+                    return false;
+                }
+                long riffSize = ((long) (header[4] & 0xFF))
+                        | (((long) (header[5] & 0xFF)) << 8)
+                        | (((long) (header[6] & 0xFF)) << 16)
+                        | (((long) (header[7] & 0xFF)) << 24);
+                return riffSize >= 8L && totalLength >= riffSize + 8L;
+            }
+            case JPG: {
+                if (totalLength < 4L || safeTailLen < 2) {
+                    return false;
+                }
+                for (int i = safeTailLen - 2; i >= 0; i--) {
+                    if ((tail[i] & 0xFF) == 0xFF && (tail[i + 1] & 0xFF) == 0xD9) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            case PNG: {
+                if (totalLength < 33L || safeTailLen < PNG_IEND_CHUNK.length) {
+                    return false;
+                }
+                for (int i = safeTailLen - PNG_IEND_CHUNK.length; i >= 0; i--) {
+                    boolean match = true;
+                    for (int j = 0; j < PNG_IEND_CHUNK.length; j++) {
+                        if (tail[i + j] != PNG_IEND_CHUNK[j]) {
+                            match = false;
+                            break;
+                        }
+                    }
+                    if (match) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            default:
+                return false;
+        }
+    }
+
+    /**
      * Validate magic bytes and fully decode image data via ImageIO.
      * Rejects empty, non-image (HTML/JSON), corrupted, or truncated payloads.
      *
@@ -192,21 +271,15 @@ public enum ImageFormat {
         if (format == null) {
             throw new IOException("Unsupported or invalid image header");
         }
-
-        // For RIFF/WebP verify complete container length upfront so truncated payloads fail cleanly
-        if (format == WEBP) {
-            long riffSize = ((long) (data[4] & 0xFF))
-                    | (((long) (data[5] & 0xFF)) << 8)
-                    | (((long) (data[6] & 0xFF)) << 16)
-                    | (((long) (data[7] & 0xFF)) << 24);
-            if (data.length < riffSize + 8) {
-                throw new IOException("Truncated WEBP image data (expected at least " + (riffSize + 8)
-                        + " bytes, got " + data.length + ")");
-            }
+        if (!hasValidStructure(data)) {
+            throw new IOException("Truncated or incomplete " + format + " image data (" + data.length + " bytes)");
         }
 
         try (ImageInputStream iis = new MemoryCacheImageInputStream(new ByteArrayInputStream(data))) {
-            Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+            Iterator<ImageReader> readers = ImageIO.getImageReadersByFormatName(format.getFormatName());
+            if (!readers.hasNext()) {
+                readers = ImageIO.getImageReaders(iis);
+            }
             if (!readers.hasNext()) {
                 throw new IOException("No ImageIO reader available for " + format);
             }

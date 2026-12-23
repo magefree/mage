@@ -5,16 +5,16 @@ package org.mage.plugins.card.images.wizard.diag;
  * <p>
  * Modes:
  * - QUICK: fast structural and filesystem scan (< 1-2 s, no image byte decoding)
- * - DEEP_MAGIC: includes reading image headers/magic bytes to detect mismatched extensions and HTML/corrupt stubs
- * - DEEP_FULL_DECODE: includes full ImageFormat.decode verification of every image file/ZIP entry
+ * - DEEP_MAGIC: checks image headers, extensions, and structural integrity (RIFF size / JPG EOI / PNG IEND)
+ * - DEEP_FULL_DECODE: includes full multi-threaded ImageFormat.decode verification of every image file/ZIP entry
  *
  * @author JayDi85
  */
 public enum ImageDiagnosticsMode {
 
-    QUICK("Quick scan (fast, no image decoding)"),
-    DEEP_MAGIC("Deep scan (check image headers & extensions)"),
-    DEEP_FULL_DECODE("Full decode scan (verify every image thoroughly)");
+    QUICK("Quick scan (fast, structure & metadata)"),
+    DEEP_MAGIC("Deep scan (headers, extensions & file integrity)"),
+    DEEP_FULL_DECODE("Full decode scan (every image - slow on large sets)");
 
     private final String description;
 

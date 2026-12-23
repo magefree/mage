@@ -265,6 +265,38 @@ public class ImageFormatTest {
     }
 
     @Test
+    public void test_HasValidStructure_AcceptsValidAndPaddedImages_RejectsTruncatedPayloads() throws Exception {
+        // User scenario: fast Deep Scan checks magic header plus format completeness markers (RIFF length,
+        // JPG EOI FF D9, PNG IEND) to catch truncated downloads quickly without decoding pixels, while
+        // never producing false positives on healthy or zero-padded real-world images.
+        byte[] validWebp = decodeBase64(WEBP_VP8_LOSSY_RGB_B64);
+        byte[] validWebpAlpha = decodeBase64(WEBP_VP8X_LOSSY_ALPHA_B64);
+        byte[] validJpg = createJpgBytes(32, 32);
+        byte[] validPng = createPngBytes(32, 32, true);
+
+        Assert.assertTrue(ImageFormat.hasValidStructure(validWebp));
+        Assert.assertTrue(ImageFormat.hasValidStructure(validWebpAlpha));
+        Assert.assertTrue(ImageFormat.hasValidStructure(validJpg));
+        Assert.assertTrue(ImageFormat.hasValidStructure(validPng));
+
+        // Healthy JPEG and PNG with trailing zero-byte padding (seen in real-world encoders) must still pass
+        byte[] paddedJpg = Arrays.copyOf(validJpg, validJpg.length + 12);
+        byte[] paddedPng = Arrays.copyOf(validPng, validPng.length + 8);
+        Assert.assertTrue("Padded JPEG with FF D9 inside tail window must pass", ImageFormat.hasValidStructure(paddedJpg));
+        Assert.assertTrue("Padded PNG with IEND inside tail window must pass", ImageFormat.hasValidStructure(paddedPng));
+
+        // Truncated WebP, JPEG, and PNG must all be rejected by fast structural check
+        Assert.assertFalse("Truncated WebP must fail RIFF length check",
+                ImageFormat.hasValidStructure(Arrays.copyOf(validWebp, validWebp.length - 4)));
+        Assert.assertFalse("Truncated JPEG missing FF D9 must fail EOI check",
+                ImageFormat.hasValidStructure(Arrays.copyOf(validJpg, validJpg.length - 2)));
+        Assert.assertFalse("Truncated PNG missing IEND must fail trailer check",
+                ImageFormat.hasValidStructure(Arrays.copyOf(validPng, validPng.length - 6)));
+        Assert.assertFalse("HTML error payload must fail structural check",
+                ImageFormat.hasValidStructure("<html><body>502</body></html>".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
     public void test_ImageFormatPolicy_FromCode() {
         Assert.assertEquals(ImageFormatPolicy.AUTO, ImageFormatPolicy.fromCode("auto"));
         Assert.assertEquals(ImageFormatPolicy.AUTO, ImageFormatPolicy.fromCode(" AUTO "));

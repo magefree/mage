@@ -19,10 +19,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -130,17 +132,68 @@ public class ImageDiagnosticsDeepChecksTest {
     }
 
     @Test
-    public void test_FullDecodeScan_CatchesTruncatedJpegThatPassesHeaderOnlyCheck() throws Exception {
-        // User scenario: a card download was cut off mid-stream leaving a valid JPEG header (FF D8 FF) followed
-        // by truncated garbage. Magic-byte scan sees a JPEG header, while Full Decode catches the broken stream
-        // and deletes it cleanly so the user can re-download that card.
+    public void test_DeepMagicScan_CatchesTruncatedWebpJpgAndPngInFolderAndZip() throws Exception {
+        // User scenario: card downloads were cut off mid-stream leaving truncated WebP, JPEG, and PNG files.
+        // Fast Deep Scan (header + structural integrity) must detect all three in both Folder and ZIP collections
+        // without waiting for full pixel decoding, while keeping healthy images untouched.
         byte[] fullJpg = createValidJpgBytes(Color.BLUE);
         byte[] truncatedJpg = Arrays.copyOf(fullJpg, Math.min(48, fullJpg.length / 4));
+        byte[] truncatedWebp = Arrays.copyOf(VALID_WEBP, VALID_WEBP.length / 2);
+        byte[] fullPng = createValidPngBytes(Color.GREEN);
+        byte[] truncatedPng = Arrays.copyOf(fullPng, fullPng.length / 2);
+
+        ImageDiagnosticsRunner deepOnly = new ImageDiagnosticsRunner(
+                Collections.singletonList(new ContentAndFormatHealthCheck())
+        );
+
+        // 1. Folder mode
+        Path folderRoot = Files.createDirectories(tempDir.resolve("deep-truncated-folder"));
+        Path m21Dir = Files.createDirectories(folderRoot.resolve("M21"));
+        Files.write(m21Dir.resolve("TruncJpg.full.jpg"), truncatedJpg);
+        Files.write(m21Dir.resolve("TruncWebp.full.webp"), truncatedWebp);
+        Files.write(m21Dir.resolve("TruncPng.full.png"), truncatedPng);
+        Files.write(m21Dir.resolve("Healthy.full.jpg"), fullJpg);
+
+        ImageCollectionSnapshot folderSnap = ImageCollectionSnapshot.capture(
+                folderRoot, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO
+        );
+        ImageDiagnosticsReport folderReport = deepOnly.run(folderSnap, ImageDiagnosticsMode.DEEP_MAGIC);
+        Assert.assertEquals(1, folderReport.getErrorCount());
+        Assert.assertEquals(ContentAndFormatHealthCheck.CHECK_ID_CORRUPT_CONTENT, folderReport.getIssues().get(0).getCheckId());
+        Assert.assertEquals(3, folderReport.getIssues().get(0).getAffectedCount());
+
+        // 2. ZIP mode
+        Path zipRoot = Files.createDirectories(tempDir.resolve("deep-truncated-zip"));
+        writeStoredZip(zipRoot.resolve("M21.zip"),
+                new String[]{"M21/TruncJpg.full.jpg", "M21/TruncWebp.full.webp", "M21/TruncPng.full.png", "M21/Healthy.full.png"},
+                new byte[][]{truncatedJpg, truncatedWebp, truncatedPng, fullPng});
+
+        ImageCollectionSnapshot zipSnap = ImageCollectionSnapshot.capture(
+                zipRoot, false, ImageStorageType.ZIP, ImageFormatPolicy.AUTO
+        );
+        ImageDiagnosticsReport zipReport = deepOnly.run(zipSnap, ImageDiagnosticsMode.DEEP_MAGIC);
+        Assert.assertEquals(1, zipReport.getErrorCount());
+        Assert.assertEquals(3, zipReport.getIssues().get(0).getAffectedCount());
+    }
+
+    @Test
+    public void test_FullDecodeScan_CatchesCorruptedBodyWithValidHeaderAndEoiTrailer() throws Exception {
+        // User scenario: a JPEG image has intact header (FF D8 FF) and intact EOI trailer (FF D9),
+        // but its compressed middle bytes are corrupted. Fast Deep Scan accepts the container boundaries,
+        // while Full Decode catches the broken bitstream and deletes it so the user can re-download that card.
+        byte[] corruptedBodyWithValidBounds = new byte[128];
+        corruptedBodyWithValidBounds[0] = (byte) 0xFF;
+        corruptedBodyWithValidBounds[1] = (byte) 0xD8;
+        corruptedBodyWithValidBounds[2] = (byte) 0xFF;
+        corruptedBodyWithValidBounds[3] = (byte) 0xE0;
+        Arrays.fill(corruptedBodyWithValidBounds, 4, corruptedBodyWithValidBounds.length - 2, (byte) 0x55);
+        corruptedBodyWithValidBounds[corruptedBodyWithValidBounds.length - 2] = (byte) 0xFF;
+        corruptedBodyWithValidBounds[corruptedBodyWithValidBounds.length - 1] = (byte) 0xD9;
 
         Path folderRoot = Files.createDirectories(tempDir.resolve("full-decode"));
         Path m21Dir = Files.createDirectories(folderRoot.resolve("M21"));
-        Path truncFile = m21Dir.resolve("Truncated.full.jpg");
-        Files.write(truncFile, truncatedJpg);
+        Path badFile = m21Dir.resolve("CorruptMiddle.full.jpg");
+        Files.write(badFile, corruptedBodyWithValidBounds);
 
         ImageDiagnosticsRunner deepOnly = new ImageDiagnosticsRunner(
                 Collections.singletonList(new ContentAndFormatHealthCheck())
@@ -149,7 +202,7 @@ public class ImageDiagnosticsDeepChecksTest {
                 folderRoot, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO
         );
 
-        Assert.assertTrue("Header-only magic check does not catch truncated JPEG body",
+        Assert.assertTrue("Fast header+EOI check passes when container boundaries are intact",
                 deepOnly.run(snap, ImageDiagnosticsMode.DEEP_MAGIC).getIssues().isEmpty());
 
         ImageDiagnosticsReport fullReport = deepOnly.run(snap, ImageDiagnosticsMode.DEEP_FULL_DECODE);
@@ -159,7 +212,93 @@ public class ImageDiagnosticsDeepChecksTest {
         ImagePlanExecutionResult execRes = fullReport.buildFixPlan(fullReport.getDefaultSelectedFixIssues())
                 .execute(createContext(folderRoot, ImageStorageType.FOLDER));
         Assert.assertEquals(ImagePlanExecutionResult.Status.SUCCESS, execRes.getStatus());
-        Assert.assertFalse("Truncated JPEG must be deleted after executing full-decode fix plan", Files.exists(truncFile));
+        Assert.assertFalse("Corrupted JPEG must be deleted after executing full-decode fix plan", Files.exists(badFile));
+    }
+
+    @Test
+    public void test_DeepScan_MultiFolderAndZipParallelScanReportsLiveProgress() throws Exception {
+        // User scenario: a player runs Full Decode across many set folders (or ZIP archives) and sees live
+        // progress showing checked folders/archives and files instead of a frozen indicator, while multi-threaded
+        // scanning still finds every corrupt and mismatched image accurately.
+        byte[] validJpg = createValidJpgBytes(Color.ORANGE);
+        byte[] htmlError = "<html>503</html>".getBytes(StandardCharsets.UTF_8);
+
+        Path folderRoot = Files.createDirectories(tempDir.resolve("parallel-folders"));
+        for (int s = 0; s < 12; s++) {
+            Path setDir = Files.createDirectories(folderRoot.resolve(String.format("S%02d", s)));
+            for (int c = 0; c < 5; c++) {
+                Files.write(setDir.resolve("Card " + c + ".full.webp"), VALID_WEBP);
+            }
+        }
+        // Inject 2 corrupt files and 1 wrong-extension file across different sets
+        Files.write(folderRoot.resolve("S03").resolve("BrokenA.full.jpg"), htmlError);
+        Files.write(folderRoot.resolve("S09").resolve("BrokenB.full.webp"), Arrays.copyOf(VALID_WEBP, VALID_WEBP.length / 2));
+        Files.write(folderRoot.resolve("S07").resolve("WrongExt.full.webp"), validJpg);
+
+        ImageCollectionSnapshot snap = ImageCollectionSnapshot.capture(
+                folderRoot, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO
+        );
+        ImageDiagnosticsRunner runner = new ImageDiagnosticsRunner(
+                Collections.singletonList(new ContentAndFormatHealthCheck())
+        );
+
+        List<String> progressMessages = Collections.synchronizedList(new ArrayList<>());
+        List<int[]> progressCounts = Collections.synchronizedList(new ArrayList<>());
+        ImageDiagnosticsReport report = runner.run(snap, ImageDiagnosticsMode.DEEP_FULL_DECODE, () -> false,
+                new ImageDiagnosticsRunner.DiagnosticsProgressListener() {
+                    @Override
+                    public void onCheckProgress(int completedChecks, int totalChecks, String currentCategory) {
+                        // check-level callback
+                    }
+
+                    @Override
+                    public void onDetailProgress(int completedChecks, int totalChecks, String currentCategory,
+                                                 int doneItems, int totalItems, String detailText) {
+                        progressCounts.add(new int[]{doneItems, totalItems});
+                        progressMessages.add(detailText);
+                    }
+                });
+
+        Assert.assertEquals(1, report.getErrorCount());
+        Assert.assertEquals(1, report.getWarningCount());
+        Assert.assertFalse("Live detail progress events must be emitted", progressMessages.isEmpty());
+        String lastMsg = progressMessages.get(progressMessages.size() - 1);
+        Assert.assertTrue("Final status must mention folders and files: " + lastMsg,
+                lastMsg.contains("12 / 12 folders") && lastMsg.contains("63 / 63 files"));
+        int[] lastCounts = progressCounts.get(progressCounts.size() - 1);
+        Assert.assertEquals(63, lastCounts[0]);
+        Assert.assertEquals(63, lastCounts[1]);
+
+        // Also verify ZIP multi-archive scan reports "archives"
+        Path zipRoot = Files.createDirectories(tempDir.resolve("parallel-zips"));
+        for (int s = 0; s < 6; s++) {
+            String code = String.format("Z%02d", s);
+            writeStoredZip(zipRoot.resolve(code + ".zip"),
+                    new String[]{code + "/CardA.full.webp", code + "/CardB.full.jpg"},
+                    new byte[][]{VALID_WEBP, s == 4 ? htmlError : validJpg});
+        }
+        ImageCollectionSnapshot zipSnap = ImageCollectionSnapshot.capture(
+                zipRoot, false, ImageStorageType.ZIP, ImageFormatPolicy.AUTO
+        );
+        List<String> zipMessages = Collections.synchronizedList(new ArrayList<>());
+        ImageDiagnosticsReport zipReport = runner.run(zipSnap, ImageDiagnosticsMode.DEEP_MAGIC, () -> false,
+                new ImageDiagnosticsRunner.DiagnosticsProgressListener() {
+                    @Override
+                    public void onCheckProgress(int completedChecks, int totalChecks, String currentCategory) {
+                    }
+
+                    @Override
+                    public void onDetailProgress(int completedChecks, int totalChecks, String currentCategory,
+                                                 int doneItems, int totalItems, String detailText) {
+                        zipMessages.add(detailText);
+                    }
+                });
+
+        Assert.assertEquals(1, zipReport.getErrorCount());
+        Assert.assertFalse(zipMessages.isEmpty());
+        String lastZipMsg = zipMessages.get(zipMessages.size() - 1);
+        Assert.assertTrue("ZIP progress must mention archives and files: " + lastZipMsg,
+                lastZipMsg.contains("6 / 6 archives") && lastZipMsg.contains("12 / 12 files"));
     }
 
     @Test
@@ -224,6 +363,20 @@ public class ImageDiagnosticsDeepChecksTest {
         }
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         Assert.assertTrue(ImageIO.write(img, "jpg", baos));
+        return baos.toByteArray();
+    }
+
+    private static byte[] createValidPngBytes(Color color) throws IOException {
+        BufferedImage img = new BufferedImage(32, 32, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        try {
+            g.setColor(color);
+            g.fillRect(0, 0, 32, 32);
+        } finally {
+            g.dispose();
+        }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        Assert.assertTrue(ImageIO.write(img, "png", baos));
         return baos.toByteArray();
     }
 

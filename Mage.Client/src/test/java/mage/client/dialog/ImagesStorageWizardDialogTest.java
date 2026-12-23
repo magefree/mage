@@ -17,6 +17,10 @@ import org.mage.plugins.card.images.wizard.actions.MoveOrCopyWizardAction;
 import org.mage.plugins.card.images.wizard.actions.MoveToDefaultWizardAction;
 import org.mage.plugins.card.images.wizard.actions.SwitchStorageWizardAction;
 import org.mage.plugins.card.images.wizard.diag.ImageCollectionSnapshot;
+import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsMode;
+import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsReport;
+import org.mage.plugins.card.images.wizard.diag.ImageHealthIssue;
+import org.mage.plugins.card.images.wizard.diag.ImageHealthSeverity;
 import org.mage.plugins.card.images.wizard.plans.ConvertStoragePlanTask;
 import org.mage.plugins.card.images.wizard.plans.SwitchStorageConfigPlanTask;
 
@@ -26,15 +30,19 @@ import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -412,6 +420,105 @@ public class ImagesStorageWizardDialogTest {
 
             dialog.hideDialog();
             Assert.assertNull(ImagesStorageWizardDialog.findVisibleDialog(desktop));
+
+            // Verify live detail progress text updates the diagnostics status label cleanly
+            dialog.getDiagnosticsPanel().updateScanDetailProgress(
+                    8, 9, "Image Content & Format", 50, 126,
+                    "Checking images: 10 / 27 folders (50 / 126 files) - XLN"
+            );
+            Assert.assertEquals(
+                    "Checking images: 10 / 27 folders (50 / 126 files) - XLN",
+                    dialog.getDiagnosticsPanel().getScanStatusText()
+            );
+        });
+    }
+
+    @Test
+    public void test_DiagnosticsTable_HoverTooltipShowsFullTextAndRespectsSorting() throws Exception {
+        // User scenario: when long diagnostic Details or Planned Local Task values are truncated with '...' in the
+        // table, hovering the mouse over any cell in that row displays a tooltip containing the full untruncated
+        // summary, planned task path, details, and example path (properly HTML-escaped and matching sorted rows).
+        Path collection = tempDir.resolve("tooltip-check");
+        Files.createDirectories(collection);
+        ImageCollectionSnapshot snapshot = ImageCollectionSnapshot.capture(
+                collection, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO
+        );
+
+        String longPlannedPath = "/home/user_with_long_name/xmage/images & backups/<cards>";
+        List<ImageHealthIssue> issues = Arrays.asList(
+                ImageHealthIssue.builder(
+                                "z-issue",
+                                "Storage Mode",
+                                ImageHealthSeverity.WARNING,
+                                "Mixed storage detected: 1 ZIP archive(s) and 27 set folder(s)"
+                        )
+                        .details("Both ZIP archives and set folders exist in the same folder.")
+                        .impactText("1 ZIP + 27 folders")
+                        .plannedActionText("Merge zip into folder (offline)")
+                        .samplePath(collection.toString())
+                        .build(),
+                ImageHealthIssue.builder(
+                                "a-issue",
+                                "Legacy Location",
+                                ImageHealthSeverity.INFO,
+                                "Image collection is still inside legacy plugins/images folder"
+                        )
+                        .details("Moving keeps card images outside client installation files.")
+                        .impactText("3.52 GB")
+                        .plannedActionText("Move collection to " + longPlannedPath)
+                        .samplePath(collection.resolve("plugins").toString())
+                        .build()
+        );
+        ImageDiagnosticsReport report = new ImageDiagnosticsReport(
+                snapshot, ImageDiagnosticsMode.QUICK, issues, false, 12L
+        );
+
+        ImagesStorageWizardDialog.WizardEnvironment env = ImagesStorageWizardDialog.WizardEnvironment.builder()
+                .snapshotSupplier(() -> snapshot)
+                .refreshClientCaches(false)
+                .build();
+
+        SwingUtilities.invokeAndWait(() -> {
+            ImagesStorageWizardDialog dialog = new ImagesStorageWizardDialog(env);
+            dialog.getDiagnosticsPanel().updateReport(snapshot, report);
+            JTable table = dialog.getDiagnosticsPanel().getIssuesTable();
+            table.setSize(860, 220);
+            table.doLayout();
+
+            // Hover over truncated Planned Local Task cell on row 1 (Legacy Location)
+            Rectangle row1Col5 = table.getCellRect(1, 5, false);
+            MouseEvent hoverRow1 = new MouseEvent(
+                    table, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0,
+                    row1Col5.x + 10, row1Col5.y + 5, 0, false
+            );
+            String tip1 = table.getToolTipText(hoverRow1);
+            Assert.assertNotNull("Hovering over a diagnostics row must show a tooltip", tip1);
+            String unwrappedTip1 = tip1.replace("<br>", " ");
+            Assert.assertTrue("Tooltip must include full untruncated summary: " + tip1,
+                    unwrappedTip1.contains("Image collection is still inside legacy plugins/images folder"));
+            Assert.assertTrue("Tooltip must include full untruncated Planned Local Task with HTML escaping: " + tip1,
+                    unwrappedTip1.contains("Move collection to /home/user_with_long_name/xmage/images &amp; backups/&lt;cards&gt;"));
+            Assert.assertTrue("Tooltip must include full details: " + tip1,
+                    unwrappedTip1.contains("Moving keeps card images outside client installation files."));
+
+            // Hover over empty space below last row must safely return null
+            MouseEvent hoverEmpty = new MouseEvent(
+                    table, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0,
+                    20, 200, 0, false
+            );
+            Assert.assertNull("Hovering below rows must not show a tooltip", table.getToolTipText(hoverEmpty));
+
+            // Sort by Category ascending ("Legacy Location" moves to view row 0) and verify tooltip follows sorted row
+            table.getRowSorter().toggleSortOrder(2);
+            Rectangle row0Col3 = table.getCellRect(0, 3, false);
+            MouseEvent hoverSortedRow0 = new MouseEvent(
+                    table, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0,
+                    row0Col3.x + 10, row0Col3.y + 5, 0, false
+            );
+            String sortedTip0 = table.getToolTipText(hoverSortedRow0);
+            Assert.assertNotNull(sortedTip0);
+            Assert.assertTrue("Sorted view row 0 must show Legacy Location tooltip: " + sortedTip0,
+                    sortedTip0.contains("Legacy Location"));
         });
     }
 

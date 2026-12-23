@@ -18,6 +18,8 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.LayoutManager;
 import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Images: adaptive luminance-aware color palette and font helpers for ImagesStorageWizardDialog
@@ -321,6 +323,71 @@ public final class ImageWizardTheme {
         public boolean getScrollableTracksViewportHeight() {
             return false;
         }
+    }
+
+    public String formatRowTooltipHtml(String headerLine, List<String> bodyLines) {
+        return formatRowTooltipHtml(smallFont(), 88, headerLine, bodyLines);
+    }
+
+    public static String formatRowTooltipHtml(Font font, int maxCharsPerLine, String headerLine, List<String> bodyLines) {
+        int fontSize = font != null ? font.getSize() : 12;
+        StringBuilder html = new StringBuilder();
+        html.append("<html><div style=\"font-size: ").append(fontSize).append("pt;\">");
+        boolean hasContent = false;
+        if (headerLine != null && !headerLine.isEmpty()) {
+            html.append("<b>").append(escapeHtml(headerLine)).append("</b>");
+            hasContent = true;
+        }
+        if (bodyLines != null) {
+            for (String rawLine : bodyLines) {
+                if (rawLine == null) {
+                    continue;
+                }
+                if (rawLine.isEmpty()) {
+                    if (hasContent) {
+                        html.append("<br>");
+                    }
+                    continue;
+                }
+                for (String wrapped : wrapLine(rawLine, maxCharsPerLine)) {
+                    if (hasContent) {
+                        html.append("<br>");
+                    }
+                    html.append(escapeHtml(wrapped));
+                    hasContent = true;
+                }
+            }
+        }
+        if (!hasContent) {
+            return null;
+        }
+        html.append("</div></html>");
+        return html.toString();
+    }
+
+    private static List<String> wrapLine(String text, int maxChars) {
+        List<String> lines = new ArrayList<>();
+        if (text == null || text.isEmpty()) {
+            return lines;
+        }
+        int limit = Math.max(20, maxChars);
+        String[] paragraphs = text.split("\n", -1);
+        for (String paragraph : paragraphs) {
+            String remaining = paragraph;
+            while (remaining.length() > limit) {
+                int splitAt = remaining.lastIndexOf(' ', limit);
+                if (splitAt <= 0) {
+                    // No space before limit (e.g. long filesystem path): keep intact on one line
+                    break;
+                }
+                lines.add(remaining.substring(0, splitAt).trim());
+                remaining = remaining.substring(splitAt + 1).trim();
+            }
+            if (!remaining.isEmpty()) {
+                lines.add(remaining);
+            }
+        }
+        return lines;
     }
 
     public static String escapeHtml(String text) {
