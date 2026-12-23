@@ -10,11 +10,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -250,7 +248,7 @@ public class ZipImageStorage implements ImageStorage {
         swapLock.readLock().lock();
         try {
             PendingWrite staged = getStagedWrite(containerKey, baseLower, format);
-            if (staged != null && staged.size > 0) {
+            if (staged != null && staged.size > 0 && Files.isRegularFile(staged.tempFile)) {
                 return Files.readAllBytes(staged.tempFile);
             }
             ZipEntryInfo committed = findBestCommittedNonZeroEntry(containerKey, baseLower, format);
@@ -567,9 +565,13 @@ public class ZipImageStorage implements ImageStorage {
                         }
                         preservedEntryNames.add(name);
                     }
-                } catch (IOException e) {
+                } catch (ZipException e) {
                     LOGGER.error("Images: existing archive is corrupt during flush, rebuilding from new entries: "
                             + archivePath + " - " + e.getMessage());
+                } catch (IOException e) {
+                    // Do NOT treat a locked or inaccessible archive as corrupt (rebuilding would overwrite existing cards)
+                    throw new IOException("Existing archive can't be read (may be open in another program): "
+                            + archivePath + " - " + e.getMessage(), e);
                 }
             }
 
@@ -612,9 +614,13 @@ public class ZipImageStorage implements ImageStorage {
                                             + archivePath + "!" + entryName + " - " + e.getMessage());
                                 }
                             }
-                        } catch (IOException e) {
-                            LOGGER.error("Images: failed reading existing archive during flush: "
+                        } catch (ZipException e) {
+                            LOGGER.error("Images: existing archive became corrupt during flush: "
                                     + archivePath + " - " + e.getMessage());
+                        } catch (IOException e) {
+                            // Abort flush without replacing archivePath if another program locked it mid-read
+                            throw new IOException("Existing archive can't be read during flush (may be open in another program): "
+                                    + archivePath + " - " + e.getMessage(), e);
                         }
                     }
 
@@ -654,7 +660,7 @@ public class ZipImageStorage implements ImageStorage {
                 ReentrantReadWriteLock swapLock = getSwapLock(normalized);
                 swapLock.writeLock().lock();
                 try {
-                    moveReplacing(tmpArchive, archivePath);
+                    ImageStorage.moveReplacingWithRetry(tmpArchive, archivePath);
                     clearPendingLocked(normalized);
                     archiveIndexCache.remove(normalized);
                     rootZipMapCache = null;
@@ -690,6 +696,48 @@ public class ZipImageStorage implements ImageStorage {
         if (firstError != null) {
             throw firstError;
         }
+    }
+
+    @Override
+    public void discardPendingSet(String containerKey) {
+        if (containerKey == null || containerKey.trim().isEmpty()) {
+            return;
+        }
+        String normalized = normalizeContainerKey(containerKey);
+        ReentrantLock writeLock = getWriteLock(normalized);
+        writeLock.lock();
+        try {
+            ReentrantReadWriteLock swapLock = getSwapLock(normalized);
+            swapLock.writeLock().lock();
+            try {
+                clearPendingLocked(normalized);
+                archiveIndexCache.remove(normalized);
+                rootZipMapCache = null;
+            } finally {
+                swapLock.writeLock().unlock();
+            }
+        } finally {
+            writeLock.unlock();
+        }
+        cleanupStagingDirIfEmpty();
+    }
+
+    @Override
+    public void discardPending() {
+        List<String> dirtyKeys = new ArrayList<>(pendingByContainer.keySet());
+        Collections.sort(dirtyKeys);
+        for (String key : dirtyKeys) {
+            discardPendingSet(key);
+        }
+    }
+
+    @Override
+    public boolean isActiveStagingPath(Path path) {
+        Path stageRoot = stagingRootDir;
+        if (stageRoot == null || path == null) {
+            return false;
+        }
+        return path.toAbsolutePath().normalize().startsWith(stageRoot.toAbsolutePath().normalize());
     }
 
     @Override
@@ -775,7 +823,9 @@ public class ZipImageStorage implements ImageStorage {
         }
 
         ArchiveIndex loaded = buildArchiveIndex(archivePath);
-        archiveIndexCache.put(containerKey, loaded);
+        if (loaded.lastModified != null) {
+            archiveIndexCache.put(containerKey, loaded);
+        }
         return loaded;
     }
 
@@ -810,9 +860,14 @@ public class ZipImageStorage implements ImageStorage {
                         .add(new ZipEntryInfo(exactName, format, size));
             }
             return new ArchiveIndex(archivePath, true, false, mtime, fileSize, null, map);
-        } catch (IOException e) {
+        } catch (ZipException e) {
             LOGGER.error("Images: broken or unreadable zip archive: " + archivePath + " - " + e.getMessage());
             return new ArchiveIndex(archivePath, true, true, mtime, fileSize, null, Collections.emptyMap());
+        } catch (IOException e) {
+            // Do NOT mark a temporarily locked archive as broken or cache it with empty entries
+            LOGGER.warn("Images: zip archive is locked or inaccessible (may be open in another program): "
+                    + archivePath + " - " + e.getMessage());
+            return new ArchiveIndex(archivePath, true, false, null, fileSize, null, Collections.emptyMap());
         }
     }
 
@@ -1013,14 +1068,6 @@ public class ZipImageStorage implements ImageStorage {
     private static String formatArchiveDisplayPath(Path archivePath, String entryName) {
         String normalizedEntry = normalizeEntryPath(entryName).replace(ZIP_ENTRY_SEPARATOR, File.separatorChar);
         return archivePath.toString() + File.separator + normalizedEntry;
-    }
-
-    private static void moveReplacing(Path source, Path target) throws IOException {
-        try {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException e) {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
-        }
     }
 
     private static void deleteQuietly(Path path) {

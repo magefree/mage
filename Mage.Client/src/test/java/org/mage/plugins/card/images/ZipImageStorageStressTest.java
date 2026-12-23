@@ -77,6 +77,9 @@ public class ZipImageStorageStressTest {
 
     @Test
     public void test_MultiArchiveConcurrentWritesFlushesAndGameReads_NoBlockingOrCorruption() throws Exception {
+        // User scenario: a player starts a background image download (replacing old .jpg files with .webp and adding
+        // new cards/tokens across many set ZIP archives) while actively playing a game or opening a large deck in
+        // the Deck Editor (concurrent reads through ZipImageStorage and ImageCache, including cardback fallback).
         final String[] setCodes = {"TS1", "TS2", "TS3", "TS4", "TS5", "TS6", "TS7", "TS8"};
         final int existingPerContainer = 20;
         final int newPerContainer = 20;
@@ -334,6 +337,9 @@ public class ZipImageStorageStressTest {
 
     @Test
     public void test_UnaffectedArchiveReadsStayFastDuringHeavyZipFlush() throws Exception {
+        // User scenario: a player is in a match viewing cards from one set (PLY.zip) while a background download is
+        // rebuilding a multi-megabyte archive for another set (HVY.zip) - in-game reads of PLY (and even HVY itself)
+        // must stay responsive with no long freeze while the archive is being rebuilt.
         // Create a multi-megabyte HEAVY.zip (120 x ~40 KB JPEGs ~= 5 MB) plus a small PLAY.zip for active game reads
         byte[] heavyJpg = createNoisyJpgBytes(256, 256);
         byte[] smallJpg = ImageFormatTest.createJpgBytes(16, 16);
@@ -471,6 +477,8 @@ public class ZipImageStorageStressTest {
 
     @Test
     public void test_ConcurrentGlobalFlushDuringMultiSetWrites_NoStagingLoss() throws Exception {
+        // User scenario: multiple download threads save cards into different sets at the same time as a full storage
+        // flush runs - staging cleanup must never delete another set's in-flight temporary image files.
         final String[] sets = {"FA1", "FA2", "FA3", "FA4"};
         final int cardsPerSet = 40;
         final byte[] webpBytes = ImageFormatTest.decodeBase64(ImageFormatTest.WEBP_VP8_LOSSY_RGB_B64);

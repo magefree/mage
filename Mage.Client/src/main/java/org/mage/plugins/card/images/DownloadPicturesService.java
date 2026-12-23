@@ -863,9 +863,11 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                     downloadLog.add("archives saved");
                 }
             } catch (IOException e) {
-                logger.error("Couldn't flush image storage archives: " + e, e);
+                logger.error("Couldn't flush image storage archives (file may be open in another program): " + e, e);
                 downloadLog.add("ERROR: archives save failed: " + e);
-                problems.add("can't save archives: " + e.getMessage());
+                problems.add("can't save archives (close open files/archives and retry): " + e.getMessage());
+                // discard uncommitted staging so missing-card scan and ImageCache reflect actual disk state
+                storage.discardPending();
             } finally {
                 if (writeLock != null) {
                     writeLock.close();
@@ -973,18 +975,26 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         Collections.sort(containers);
         int total = containers.size();
         int done = 0;
+        List<String> failedContainers = new ArrayList<>();
         for (String containerKey : containers) {
             updateProgressMessage(String.format("Image download DONE, saving archives... %d of %d", done, total), done, total);
             try {
                 storage.flushSet(containerKey);
             } catch (IOException e) {
-                logger.error("Couldn't save zip file for " + containerKey + " - " + e, e);
+                failedContainers.add(containerKey);
+                logger.error("Couldn't save zip file for " + containerKey + " (archive may be open in another program) - " + e, e);
                 downloadLog.add("ERROR: archive save failed (" + containerKey + "): " + e);
-                problems.add("can't save archive " + containerKey + ": " + e.getMessage());
+                problems.add("can't save archive " + containerKey + " (may be open in another program): " + e.getMessage());
+                // discard uncommitted staging for this locked archive so cards remain missing and disk archive stays intact
+                storage.discardPendingSet(containerKey);
             }
             done++;
         }
-        downloadLog.add("archives saved: " + total);
+        if (!failedContainers.isEmpty() && !rateLimitStop.get()) {
+            updateGlobalMessage("Couldn't save archive(s): " + String.join(", ", failedContainers)
+                    + " (may be open in another program). Close them and start download again.");
+        }
+        downloadLog.add("archives saved: " + (total - failedContainers.size()));
     }
 
     private void removeDownloadedFromMissing() {

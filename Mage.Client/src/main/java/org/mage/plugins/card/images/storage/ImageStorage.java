@@ -8,7 +8,12 @@ import org.mage.plugins.card.utils.CardImageUtils;
 import java.awt.image.BufferedImage;
 import java.io.Closeable;
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -221,8 +226,70 @@ public interface ImageStorage extends Closeable {
      */
     void flush() throws IOException;
 
+    /**
+     * Discard uncommitted staged changes for one container (e.g. after a final flush failed because
+     * the target archive is locked by another program) so subsequent reads and missing scans stay consistent.
+     */
+    default void discardPendingSet(String containerKey) {
+        // no-op for storages without staged writes
+    }
+
+    /**
+     * Discard all uncommitted staged changes across all containers.
+     */
+    default void discardPending() {
+        // no-op for storages without staged writes
+    }
+
+    /**
+     * True when the given path belongs to this storage's live staging directory and must not be
+     * deleted by stray temp-file cleanup.
+     */
+    default boolean isActiveStagingPath(Path path) {
+        return false;
+    }
+
     @Override
     void close() throws IOException;
+
+    /**
+     * Atomically replace target with source, retrying briefly on transient Windows file locks
+     * (e.g. Explorer thumbnail preview or antivirus scan holding a file for tens of milliseconds).
+     */
+    static void moveReplacingWithRetry(Path source, Path target) throws IOException {
+        final int[] retryDelaysMs = {50, 150, 300};
+        for (int attempt = 0; ; attempt++) {
+            try {
+                try {
+                    Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+                return;
+            } catch (IOException e) {
+                if (attempt >= retryDelaysMs.length || !isTransientFileLockError(e)) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(retryDelaysMs[attempt]);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns true for OS file-lock / sharing-violation errors (Windows throws plain FileSystemException
+     * for ERROR_SHARING_VIOLATION and AccessDeniedException for ERROR_ACCESS_DENIED).
+     */
+    static boolean isTransientFileLockError(IOException e) {
+        if (e == null) {
+            return false;
+        }
+        return e instanceof AccessDeniedException || e.getClass() == FileSystemException.class;
+    }
 
     static boolean isUtilityFolderName(String folderName) {
         if (folderName == null || folderName.isEmpty()) {

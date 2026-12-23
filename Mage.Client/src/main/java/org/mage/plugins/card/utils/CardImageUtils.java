@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
 public final class CardImageUtils {
@@ -358,8 +359,9 @@ public final class CardImageUtils {
         List<String> problems = new ArrayList<>();
 
         // make sure any pending storage writes are flushed before checking files and archives
+        ImageStorage activeStorage = ImageStorageManager.getActiveStorage();
         try {
-            ImageStorageManager.getActiveStorage().flush();
+            activeStorage.flush();
         } catch (IOException e) {
             LOGGER.error("Couldn't flush image storage on searching broken images " + e, e);
             problems.add("can't flush image storage: " + e.getMessage());
@@ -382,6 +384,10 @@ public final class CardImageUtils {
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
                     // 0. ignore download log file (stays open during download finish and can't be deleted, see #16966)
                     if (file.equals(downloadLogPath)) {
+                        return FileVisitResult.CONTINUE;
+                    }
+                    // 0b. ignore active storage staging files (managed by ImageStorage, never stray leftovers)
+                    if (activeStorage.isActiveStagingPath(file)) {
                         return FileVisitResult.CONTINUE;
                     }
 
@@ -457,7 +463,7 @@ public final class CardImageUtils {
         for (Path archive : archivesList) {
             try (ZipFile zip = new ZipFile(archive.toFile())) {
                 zip.stream().count(); // read all entries info
-            } catch (Throwable e) {
+            } catch (ZipException e) {
                 LOGGER.error("Images check: found broken archive, deleting it (re-run images download to restore): " + archive + " - " + e.getMessage());
                 try {
                     Files.delete(archive);
@@ -466,6 +472,14 @@ public final class CardImageUtils {
                     LOGGER.error("Images check: ERROR, can't delete broken archive: " + archive.toAbsolutePath(), e2);
                     problems.add("can't delete broken archive: " + archive + " - " + e2.getMessage());
                 }
+            } catch (IOException e) {
+                // Do NOT delete a healthy archive that is currently locked/open in another program (e.g. 7-Zip or Explorer on Windows)
+                LOGGER.warn("Images check: archive is locked or unreadable (may be open in another program), skipping: "
+                        + archive.toAbsolutePath() + " - " + e.getMessage());
+                problems.add("locked or unreadable archive (close other programs and retry): " + archive + " - " + e.getMessage());
+            } catch (Throwable e) {
+                LOGGER.error("Images check: ERROR verifying archive: " + archive.toAbsolutePath() + " - " + e.getMessage(), e);
+                problems.add("can't verify archive: " + archive + " - " + e.getMessage());
             }
         }
 

@@ -21,6 +21,8 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -359,6 +361,111 @@ public class ZipImageStorageTest {
             }
         }
         assertNoTempFiles(tempDir);
+    }
+
+    @Test
+    public void test_LockedExistingArchiveDuringFlush_PreservesOldCardsAndDiscardsPendingCleanly() throws Exception {
+        // User scenario: while downloading new cards for a set, the user has that set's .zip archive open/locked
+        // in another program (e.g. 7-Zip or Windows Explorer). Saving must fail cleanly without mistaking the
+        // locked archive for a corrupt one, must keep all existing cards intact, and after discarding failed
+        // pending writes the user can close the external program and download again without restarting XMage.
+        byte[] jpgBytes = FolderImageStorageTest.createSolidImageBytes("jpg", Color.BLUE);
+        byte[] webpBytes = FolderImageStorageTest.VALID_WEBP_BYTES;
+
+        CardDownloadData existingCard = new CardDownloadData("Existing Card", "TS1", "1", false, 0);
+        CardDownloadData newCard = new CardDownloadData("New Card", "TS1", "2", false, 0);
+
+        try (ZipImageStorage storage = new ZipImageStorage(tempDir)) {
+            storage.write(existingCard, jpgBytes, ImageFormat.JPG);
+            storage.flushSet("TS1");
+
+            Path zipPath = tempDir.resolve("TS1.zip");
+            Assert.assertTrue(Files.isRegularFile(zipPath));
+
+            // Stage a new card while the user holds TS1.zip locked/unreadable in another program
+            storage.write(newCard, webpBytes, ImageFormat.WEBP);
+            Path stagingEntry;
+            try (java.util.stream.Stream<Path> s = Files.list(tempDir.resolve("downloading"))) {
+                stagingEntry = s.findFirst().orElse(null);
+            }
+            Assert.assertNotNull("Active staging directory must exist while writes are pending", stagingEntry);
+            Assert.assertTrue("Active staging dir must be recognized so cleanup never deletes live staging files",
+                    storage.isActiveStagingPath(stagingEntry));
+
+            boolean locked = zipPath.toFile().setReadable(false, false);
+            org.junit.Assume.assumeTrue("OS/user must enforce unreadable file permissions for lock simulation",
+                    locked && !Files.isReadable(zipPath));
+            try {
+                // Flush must fail instead of treating the locked archive as corrupt and wiping Existing Card
+                try {
+                    storage.flushSet("TS1");
+                    Assert.fail("flushSet must fail when existing archive is locked/unreadable");
+                } catch (IOException expected) {
+                    Assert.assertTrue("Error should hint archive may be open in another program: " + expected.getMessage(),
+                            expected.getMessage().contains("another program"));
+                }
+
+                // Summary scan must NOT report a locked healthy archive as broken
+                ImageStorageScanResult scan = storage.scanSummary();
+                Assert.assertEquals("Locked archive must not be misclassified as broken", 0, scan.getBrokenArchivesCount());
+
+                // Discard uncommitted staging after final flush failure (same recovery DownloadPicturesService performs)
+                storage.discardPendingSet("TS1");
+            } finally {
+                Assert.assertTrue(zipPath.toFile().setReadable(true, false));
+            }
+
+            // User closes external viewer: original archive and Existing Card must still be 100% intact
+            Assert.assertTrue("Existing card must remain intact inside TS1.zip", storage.exists(existingCard));
+            Assert.assertArrayEquals(jpgBytes, storage.readBytes(existingCard));
+            Assert.assertFalse("Discarded new card must report as missing until re-downloaded", storage.exists(newCard));
+
+            // Next download after unlocking must succeed cleanly without restarting XMage
+            storage.write(newCard, webpBytes, ImageFormat.WEBP);
+            storage.flushSet("TS1");
+            Assert.assertTrue(storage.exists(existingCard));
+            Assert.assertTrue(storage.exists(newCard));
+            Assert.assertArrayEquals(webpBytes, storage.readBytes(newCard));
+        }
+        assertNoTempFiles(tempDir);
+    }
+
+    @Test
+    public void test_TransientFileLockOnMove_RetriesAndSucceedsWhenExternalProgramReleasesFile() throws Exception {
+        // User scenario: Windows Explorer preview or antivirus briefly locks a destination folder/file for ~100 ms
+        // right when XMage replaces an image or archive. Bounded retry backoff lets the save succeed seamlessly.
+        Path srcDir = Files.createDirectories(tempDir.resolve("src"));
+        Path dstDir = Files.createDirectories(tempDir.resolve("dst"));
+        Path source = srcDir.resolve("temp.tmp");
+        Path target = dstDir.resolve("TS1.zip");
+        byte[] payload = "updated-archive-bytes".getBytes(StandardCharsets.UTF_8);
+        Files.write(source, payload);
+
+        boolean locked = dstDir.toFile().setWritable(false, false);
+        org.junit.Assume.assumeTrue("OS/user must enforce read-only directory permissions for lock simulation",
+                locked && !Files.isWritable(dstDir));
+
+        CountDownLatch unlocked = new CountDownLatch(1);
+        Thread releaser = new Thread(() -> {
+            try {
+                Thread.sleep(90);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            } finally {
+                dstDir.toFile().setWritable(true, false);
+                unlocked.countDown();
+            }
+        }, "test-lock-releaser");
+        releaser.start();
+        try {
+            ImageStorage.moveReplacingWithRetry(source, target);
+            Assert.assertTrue(unlocked.await(5, TimeUnit.SECONDS));
+            Assert.assertTrue("Target file must exist after retry succeeded", Files.isRegularFile(target));
+            Assert.assertArrayEquals(payload, Files.readAllBytes(target));
+        } finally {
+            dstDir.toFile().setWritable(true, false);
+            releaser.join(5000);
+        }
     }
 
     private static void writeRawZipEntry(ZipOutputStream zos, String name, byte[] bytes) throws IOException {

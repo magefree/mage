@@ -1143,6 +1143,109 @@ public class DownloadPicturesServiceTest {
         }
     }
 
+    @Test
+    public void test_LockedZipArchiveDuringDownload_KeepsArchiveIntactAndOtherSetsSaved() throws Exception {
+        // User scenario: the user starts downloading images for multiple sets (TS1, TS2) while keeping TS1.zip
+        // open/locked in an external archive viewer (e.g. 7-Zip or Explorer on Windows). TS2.zip must still save
+        // normally, TS1.zip must NOT be deleted or wiped by checkAndFixImageFiles, TS1 cards must remain in Missing
+        // with a clear user warning, and closing the viewer lets the next download succeed cleanly without restart.
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "true");
+        CardDownloadData oldCard = new CardDownloadData("Old Card", "TS1", "90", false, 0);
+        ImageStorage initialStorage = ImageStorageManager.getActiveStorage();
+        initialStorage.write(oldCard, VALID_TEST_JPG, ImageFormat.JPG);
+        initialStorage.flushSet("TS1");
+
+        File ts1Zip = new File(imagesDir, "TS1.zip");
+        Assert.assertTrue("Initial TS1.zip must exist", ts1Zip.isFile());
+
+        List<CardDownloadData> toDownload = new ArrayList<>();
+        toDownload.addAll(cards("TS1", 0, 2));
+        toDownload.addAll(cards("TS2", 0, 2));
+
+        boolean locked = ts1Zip.setReadable(false, false);
+        org.junit.Assume.assumeTrue("OS/user must enforce unreadable file permissions for lock simulation",
+                locked && !java.nio.file.Files.isReadable(ts1Zip.toPath()));
+        try {
+            TestDownloadService service = new TestDownloadService(5);
+            service.payloadProvider = card -> VALID_TEST_WEBP;
+            service.prepareDownloadForTests(new TestImageSource(), toDownload, 2);
+            service.run();
+
+            // Unlocked TS2.zip must save normally with both downloaded cards
+            File ts2Zip = new File(imagesDir, "TS2.zip");
+            Assert.assertTrue("Unlocked TS2.zip must be saved", ts2Zip.isFile());
+            Assert.assertEquals(2, countZipEntries(ts2Zip, "TS2/"));
+
+            // Locked TS1.zip must NOT be deleted by checkAndFixImageFiles
+            Assert.assertTrue("Locked TS1.zip must NOT be deleted as a broken archive", ts1Zip.isFile());
+
+            // User must see a clear warning mentioning TS1 and another program, and TS1 cards must stay missing
+            Assert.assertTrue("Global message must warn about locked TS1 archive: " + service.getGlobalMessageForTests(),
+                    service.getGlobalMessageForTests().contains("TS1")
+                            && service.getGlobalMessageForTests().contains("another program"));
+            assertMissing(service, 2);
+            for (CardDownloadData remaining : service.getCardsMissingForTests()) {
+                Assert.assertEquals("Only locked TS1 cards should remain missing", "TS1", remaining.getSet());
+            }
+            assertNoTempFiles();
+        } finally {
+            Assert.assertTrue(ts1Zip.setReadable(true, false));
+        }
+
+        // User closes external viewer: Old Card in TS1.zip must still be intact, and re-running finishes TS1 cleanly
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        Assert.assertTrue("Old Card inside TS1.zip must survive untouched", storage.exists(oldCard));
+        Assert.assertArrayEquals(VALID_TEST_JPG, storage.readBytes(oldCard));
+
+        TestDownloadService retryService = new TestDownloadService(5);
+        retryService.payloadProvider = card -> VALID_TEST_WEBP;
+        retryService.prepareDownloadForTests(new TestImageSource(), cards("TS1", 0, 2), 2);
+        retryService.run();
+
+        Assert.assertEquals("TS1.zip must now hold Old Card plus 2 new cards", 3, countZipEntries(ts1Zip, "TS1/"));
+        assertMissing(retryService, 0);
+        assertNoTempFiles();
+    }
+
+    @Test
+    public void test_FolderMode_LockedSetFolderDuringDownload_PreservesOpenFileAndDownloadsOthers() throws Exception {
+        // User scenario: in folder mode, the user has card images open/locked in an external viewer or editor
+        // inside one set folder (TS1) while downloading multiple sets (TS1, TS2). The existing open file in TS1
+        // must stay intact with no stray temp files, while all cards in TS2 finish downloading normally.
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "false");
+        CardDownloadData lockedCard = new CardDownloadData("Card 0", "TS1", "1", false, 0);
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        storage.write(lockedCard, VALID_TEST_JPG, ImageFormat.JPG);
+
+        File ts1Dir = new File(imagesDir, "TS1");
+        Assert.assertTrue(ts1Dir.isDirectory());
+
+        List<CardDownloadData> toDownload = new ArrayList<>();
+        toDownload.add(lockedCard);
+        toDownload.addAll(cards("TS2", 0, 2));
+
+        boolean locked = ts1Dir.setWritable(false, false);
+        org.junit.Assume.assumeTrue("OS/user must enforce read-only folder permissions for lock simulation",
+                locked && !java.nio.file.Files.isWritable(ts1Dir.toPath()));
+        try {
+            TestDownloadService service = new TestDownloadService(5);
+            service.payloadProvider = card -> VALID_TEST_WEBP;
+            service.prepareDownloadForTests(new TestImageSource(), toDownload, 2);
+            service.run();
+
+            // TS2 cards must download normally despite TS1 being locked
+            for (CardDownloadData ts2Card : cards("TS2", 0, 2)) {
+                Assert.assertTrue("Unlocked TS2 card must save cleanly: " + ts2Card, storage.exists(ts2Card));
+            }
+            // Existing open TS1 card must remain completely intact
+            Assert.assertEquals(ImageFormat.JPG, storage.findExistingFormat(lockedCard));
+            Assert.assertArrayEquals(VALID_TEST_JPG, storage.readBytes(lockedCard));
+            assertNoTempFiles();
+        } finally {
+            Assert.assertTrue(ts1Dir.setWritable(true, false));
+        }
+    }
+
     private List<CardDownloadData> cards(String setCode, int from, int to) {
         List<CardDownloadData> missingCards = new ArrayList<>();
         for (int i = from; i < to; i++) {

@@ -7,11 +7,9 @@ import org.mage.plugins.card.utils.CardImageUtils;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
@@ -204,7 +202,7 @@ public class FolderImageStorage implements ImageStorage {
             Path tempFile = Files.createTempFile(targetDir, ".xmage-img-", ".tmp");
             try {
                 Files.write(tempFile, data);
-                moveReplacing(tempFile, targetFile);
+                ImageStorage.moveReplacingWithRetry(tempFile, targetFile);
             } catch (IOException e) {
                 deleteQuietly(tempFile);
                 throw e;
@@ -606,7 +604,12 @@ public class FolderImageStorage implements ImageStorage {
                 if (isSameFileSafe(file, keepTarget)) {
                     continue;
                 }
-                deleteQuietly(file);
+                try {
+                    Files.deleteIfExists(file);
+                } catch (IOException e) {
+                    LOGGER.warn("Images: can't delete replaced image (file may be open in another program): "
+                            + file + " - " + e.getMessage());
+                }
             }
         } catch (IOException e) {
             LOGGER.warn("Can't clean other-format variants in folder " + dir + ": " + e.getMessage());
@@ -626,14 +629,6 @@ public class FolderImageStorage implements ImageStorage {
             return Files.isSameFile(a, b);
         } catch (IOException e) {
             return false;
-        }
-    }
-
-    private static void moveReplacing(Path source, Path target) throws IOException {
-        try {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException e) {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
