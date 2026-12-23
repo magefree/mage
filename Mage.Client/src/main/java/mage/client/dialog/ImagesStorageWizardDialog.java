@@ -794,7 +794,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
         return null;
     }
 
-    private static ImageCollectionSnapshot captureActiveSnapshot() {
+    public static ImageCollectionSnapshot captureActiveSnapshot() {
         boolean useDefault = "true".equals(PreferencesDialog.getCachedValue(PreferencesDialog.KEY_CARD_IMAGES_USE_DEFAULT, "true"));
         Path rootPath = Paths.get(CardImageUtils.getImagesDir()).toAbsolutePath().normalize();
         ImageStorageType storageType = PreferencesDialog.isSaveImagesToZip()

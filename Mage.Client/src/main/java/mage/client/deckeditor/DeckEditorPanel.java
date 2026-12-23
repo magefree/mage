@@ -39,6 +39,7 @@ import mage.client.constants.Constants.DeckEditorMode;
 import mage.client.deck.generator.DeckGenerator;
 import mage.client.deck.generator.DeckGenerator.DeckGeneratorException;
 import mage.client.dialog.AddLandDialog;
+import mage.client.dialog.CheckDeckImagesDialog;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.plugins.impl.Plugins;
 import mage.client.util.Event;
@@ -256,10 +257,12 @@ public class DeckEditorPanel extends javax.swing.JPanel {
                 this.btnAddLand.setVisible(true);
                 this.txtTimeRemaining.setVisible(true);
                 this.btnLegality.setVisible(false); // legality check available only in free building mode
+                this.panelDeckImages.setVisible(false);
                 // Fall through to sideboarding (no break)
             case SIDEBOARDING:
                 this.btnSubmit.setVisible(true);
                 this.btnSubmitTimer.setVisible(true);
+                this.panelDeckImages.setVisible(false);
                 /*(if (mode == LIMITED_BUILDING)*/
                 /*limitedBuildingOrientation = */
                 this.deckArea.setOrientation(/*limitedBuildingOrientation = */mode != DeckEditorMode.SIDEBOARDING);
@@ -297,6 +300,7 @@ public class DeckEditorPanel extends javax.swing.JPanel {
                 this.btnSubmitTimer.setVisible(false);
                 this.btnAddLand.setVisible(true);
                 this.btnLegality.setVisible(true);
+                this.panelDeckImages.setVisible(true);
                 this.cardSelector.setVisible(true);
                 this.cardSelector.loadCards(this.bigCard);
                 //this.cardTableSelector.loadCards(this.bigCard);
@@ -312,6 +316,7 @@ public class DeckEditorPanel extends javax.swing.JPanel {
             case VIEW_LIMITED_DECK:
                 this.btnExit.setVisible(true);
                 this.btnSave.setVisible(true);
+                this.panelDeckImages.setVisible(true);
                 this.btnAddLand.setVisible(false);
                 this.btnGenDeck.setVisible(false);
                 this.btnImport.setVisible(false);
@@ -1036,6 +1041,8 @@ public class DeckEditorPanel extends javax.swing.JPanel {
         panelDeckLands = new javax.swing.JPanel();
         btnAddLand = new javax.swing.JButton();
         btnLegality = new javax.swing.JButton();
+        panelDeckImages = new javax.swing.JPanel();
+        btnCheckImages = new javax.swing.JButton();
         panelDeckExit = new javax.swing.JPanel();
         btnExit = new javax.swing.JButton();
         txtTimeRemaining = new javax.swing.JTextField();
@@ -1303,6 +1310,38 @@ public class DeckEditorPanel extends javax.swing.JPanel {
         );
 
         panelDeck.add(panelDeckLands);
+
+        panelDeckImages.setOpaque(false);
+
+        btnCheckImages.setIcon(new javax.swing.ImageIcon(getClass().getResource("/menu/images.png"))); // NOI18N
+        btnCheckImages.setText("Check images");
+        btnCheckImages.setToolTipText("Check missing or broken card images for this deck");
+        btnCheckImages.setIconTextGap(4);
+        btnCheckImages.setName("btnCheckImages"); // NOI18N
+        btnCheckImages.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnCheckImagesActionPerformed(evt);
+            }
+        });
+
+        javax.swing.GroupLayout panelDeckImagesLayout = new javax.swing.GroupLayout(panelDeckImages);
+        panelDeckImages.setLayout(panelDeckImagesLayout);
+        panelDeckImagesLayout.setHorizontalGroup(
+                panelDeckImagesLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                        .addGroup(panelDeckImagesLayout.createSequentialGroup()
+                                .addContainerGap()
+                                .addComponent(btnCheckImages, javax.swing.GroupLayout.PREFERRED_SIZE, 206, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addContainerGap(70, Short.MAX_VALUE))
+        );
+        panelDeckImagesLayout.setVerticalGroup(
+                panelDeckImagesLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                        .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, panelDeckImagesLayout.createSequentialGroup()
+                                .addContainerGap()
+                                .addComponent(btnCheckImages, javax.swing.GroupLayout.PREFERRED_SIZE, 30, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addGap(0, 0, 0))
+        );
+
+        panelDeck.add(panelDeckImages);
 
         panelDeckExit.setOpaque(false);
 
@@ -1632,9 +1671,22 @@ public class DeckEditorPanel extends javax.swing.JPanel {
         validateDeck();
     }//GEN-LAST:event_btnLegalityActionPerformed
 
+    private void btnCheckImagesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCheckImagesActionPerformed
+        if (deck != null && (!deck.getCards().isEmpty() || !deck.getSideboard().isEmpty())) {
+            if ((deck.getName() == null || deck.getName().trim().isEmpty())
+                    && txtDeckName != null && !txtDeckName.getText().trim().isEmpty()) {
+                deck.setName(txtDeckName.getText().trim());
+            }
+            CheckDeckImagesDialog.showForDeck(deck);
+        } else {
+            CheckDeckImagesDialog.showDialog();
+        }
+    }//GEN-LAST:event_btnCheckImagesActionPerformed
+
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private mage.client.cards.BigCard bigCard;
     private javax.swing.JButton btnAddLand;
+    private javax.swing.JButton btnCheckImages;
     private javax.swing.JButton btnExit;
     private javax.swing.JButton btnExport;
     private javax.swing.JButton btnGenDeck;
@@ -1657,6 +1709,7 @@ public class DeckEditorPanel extends javax.swing.JPanel {
     private javax.swing.JPanel panelDeckCreate;
     private javax.swing.JPanel panelDeckDraft;
     private javax.swing.JPanel panelDeckExit;
+    private javax.swing.JPanel panelDeckImages;
     private javax.swing.JPanel panelDeckLands;
     private javax.swing.JPanel panelDeckLoad;
     private javax.swing.JPanel panelDeckName;

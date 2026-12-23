@@ -7,7 +7,9 @@ import mage.cards.repository.CardInfo;
 import mage.cards.repository.CardRepository;
 import mage.cards.repository.TokenRepository;
 import mage.client.MageFrame;
+import mage.client.dialog.CheckDeckImagesDialog;
 import mage.client.dialog.DownloadImagesDialog;
+import mage.client.dialog.ImagesStorageWizardDialog;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.remote.XmageURLConnection;
 import mage.client.util.CardLanguage;
@@ -19,6 +21,14 @@ import org.apache.log4j.Logger;
 import org.mage.plugins.card.dl.DownloadServiceInfo;
 import org.mage.plugins.card.dl.sources.*;
 import org.mage.plugins.card.images.storage.ImageStorage;
+import org.mage.plugins.card.images.storage.ImageStorageScanResult;
+import org.mage.plugins.card.images.storage.ImageStorageType;
+import org.mage.plugins.card.images.wizard.diag.ImageCollectionSnapshot;
+import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsMode;
+import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsReport;
+import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsRunner;
+import org.mage.plugins.card.images.wizard.diag.ImageHealthIssue;
+import org.mage.plugins.card.images.wizard.plans.ImageCollectionUtilityFiles;
 import org.mage.plugins.card.utils.CardImageUtils;
 
 import javax.swing.*;
@@ -160,6 +170,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         // refresh ui
         instance.uiDialog.setGlobalInfo("Initializing image download...");
         instance.uiDialog.getProgressBar().setValue(0);
+        instance.refreshStorageStatusAsync();
 
         // load images info in background task (or after the previous download finished)
         if (instance.prepareDialogOpen()) {
@@ -345,6 +356,109 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         // BUTTON CANCEL (dialog and loading)
         uiDialog.getCancelButton().addActionListener(e -> doStopAndClose());
         uiDialog.getStopButton().addActionListener(e -> doStopAndClose());
+
+        // STORAGE STRIP NAVIGATION (100% offline wizard & deck image checker)
+        uiDialog.setNavigationActions(
+                () -> {
+                    if (!downloadRunning) {
+                        doStopAndClose();
+                        ImagesStorageWizardDialog.showDiagnosticsDialog();
+                    }
+                },
+                () -> {
+                    if (!downloadRunning) {
+                        doStopAndClose();
+                        ImagesStorageWizardDialog.showWizardDialog();
+                    }
+                },
+                () -> {
+                    if (!downloadRunning) {
+                        doStopAndClose();
+                        CheckDeckImagesDialog.showDialog();
+                    }
+                }
+        );
+    }
+
+    private void refreshStorageStatusAsync() {
+        // Show immediate config summary before running quick background collection scan
+        String activeDir = CardImageUtils.getImagesDir();
+        String storageModeLabel = PreferencesDialog.isSaveImagesToZip() ? "ZIP" : "Folder";
+        String policyLabel = formatPolicyShortLabel(ImageStorageConfig.getFormatPolicy());
+        String initialSummary = "Storage: " + truncatePathForStrip(activeDir) + "  |  " + storageModeLabel + "  |  Format: " + policyLabel;
+        SwingUtilities.invokeLater(() -> uiDialog.setStorageSummary(initialSummary, activeDir));
+
+        Thread worker = scanThreadFactory.newThread(() -> {
+            try {
+                ImageCollectionSnapshot snapshot = ImagesStorageWizardDialog.captureActiveSnapshot();
+                ImageDiagnosticsReport quickReport = new ImageDiagnosticsRunner().run(
+                        snapshot, ImageDiagnosticsMode.QUICK, () -> false, null
+                );
+                String summary = formatStorageSummary(snapshot);
+                String tooltip = snapshot.getRootPath().toString();
+                String warning = formatStorageWarning(quickReport);
+                SwingUtilities.invokeLater(() -> {
+                    uiDialog.setStorageSummary(summary, tooltip);
+                    uiDialog.setStorageWarning(warning);
+                });
+            } catch (Throwable t) {
+                logger.warn("Images: failed to refresh storage status strip - " + t.getMessage(), t);
+            }
+        });
+        worker.start();
+    }
+
+    public static String formatStorageSummary(ImageCollectionSnapshot snapshot) {
+        if (snapshot == null) {
+            return "Storage: unavailable";
+        }
+        String path = truncatePathForStrip(snapshot.getRootPath().toString());
+        String mode = snapshot.getConfiguredStorageType() == ImageStorageType.ZIP ? "ZIP" : "Folder";
+        ImageStorageScanResult scan = snapshot.getScanResult();
+        String stats;
+        if (scan == null || scan.getTotalImageFiles() == 0) {
+            stats = "empty";
+        } else {
+            stats = ImageCollectionUtilityFiles.formatBytes(scan.getTotalBytes())
+                    + ", " + String.format(Locale.ENGLISH, "%,d", scan.getTotalImageFiles()) + " images";
+        }
+        String policy = formatPolicyShortLabel(snapshot.getConfiguredFormatPolicy());
+        return "Storage: " + path + "  |  " + mode + " (" + stats + ")  |  Format: " + policy;
+    }
+
+    public static String formatStorageWarning(ImageDiagnosticsReport report) {
+        if (report == null || report.getIssues().isEmpty()) {
+            return null;
+        }
+        List<ImageHealthIssue> issues = report.getIssues();
+        StringBuilder sb = new StringBuilder();
+        sb.append("Found ").append(issues.size()).append(" collection issue(s): ");
+        int shown = Math.min(2, issues.size());
+        for (int i = 0; i < shown; i++) {
+            if (i > 0) {
+                sb.append("; ");
+            }
+            sb.append(issues.get(i).getSummary());
+        }
+        if (issues.size() > shown) {
+            sb.append(" (+").append(issues.size() - shown).append(" more)");
+        }
+        sb.append(" - click 'Check / Fix...' to review.");
+        return sb.toString();
+    }
+
+    private static String formatPolicyShortLabel(ImageFormatPolicy policy) {
+        return policy == ImageFormatPolicy.JPG ? "JPG" : "Auto";
+    }
+
+    private static String truncatePathForStrip(String path) {
+        if (path == null) {
+            return "";
+        }
+        if (path.length() <= 38) {
+            return path;
+        }
+        return "..." + path.substring(path.length() - 35);
     }
 
     public void findMissingCards() {
@@ -370,10 +484,12 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                     return;
                 }
                 this.uiDialog.getRedownloadCheckbox().setSelected(false);
+                this.uiDialog.getRedownloadCheckbox().setEnabled(false);
                 this.uiDialog.getSetsCombo().setModel(new DefaultComboBoxModel<>(getSetsForCurrentImageSource()));
                 reloadCardsToDownload(this.uiDialog.getSetsCombo().getSelectedItem().toString());
                 return;
             }
+            this.uiDialog.getRedownloadCheckbox().setEnabled(true);
 
             updateGlobalMessage("Loading cards list...");
             this.cardsAll.addAll(CardRepository.instance.findCards(
@@ -1019,6 +1135,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         } finally {
             enableDialogButtons();
             this.downloadRunning = false;
+            if (this.uiDialog.isVisible()) {
+                refreshStorageStatusAsync();
+            }
 
             // dialog was opened again while the download was finishing - now it can load missing cards
             if (this.reloadAfterDownload) {
