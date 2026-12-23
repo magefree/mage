@@ -43,11 +43,9 @@ public final class JaniceRandEssentialAide extends CardImpl {
 
         // Whenever a commander you control enters or attacks, put a +1/+1 counter on it, then reveal cards from the top of your library until you reveal a land card. Put that card onto the battlefield tapped and the rest on the bottom of your library in a random order.
         Ability ability = new EntersBattlefieldOrAttacksAllTriggeredAbility(
-                Zone.BATTLEFIELD, new AddCountersTargetEffect(CounterType.P1P1.createInstance()).setText("put a +1/+1 counter on it"),
-                filter, false, SetTargetPointer.PERMANENT,
-                "Whenever a commander you control enters or attacks, put a +1/+1 counter on it, " +
-                        "then reveal cards from the top of your library until you reveal a land card. " +
-                        "Put that card onto the battlefield tapped and the rest on the bottom of your library in a random order."
+                Zone.BATTLEFIELD,
+                new AddCountersTargetEffect(CounterType.P1P1.createInstance()).withTargetDescription("it"),
+                filter, false, SetTargetPointer.PERMANENT, null
         );
         ability.addEffect(new RevealCardsFromLibraryUntilEffect(
                 StaticFilters.FILTER_CARD_LAND_A, PutCards.BATTLEFIELD_TAPPED, PutCards.BOTTOM_RANDOM
