@@ -74,6 +74,7 @@ final class ZipArchiveRewriteHelper {
 
         Path tmpArchive = Files.createTempFile(parent, archivePath.getFileName() + ".", ".tmp");
         int entriesWritten = 0;
+        boolean rewriteLoopCompleted = false;
         try {
             try (ZipFile existingZip = new ZipFile(archivePath.toFile());
                  ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(tmpArchive)))) {
@@ -101,13 +102,16 @@ final class ZipArchiveRewriteHelper {
                     writeStoredBytes(zos, name, data);
                     entriesWritten++;
                 }
+                rewriteLoopCompleted = true;
             } catch (ZipException e) {
-                if (entriesWritten != 0) {
+                // Java 8 ZipOutputStream.close() throws ZipException when all entries were intentionally removed;
+                // never swallow a ZipException thrown while opening or reading the existing archive
+                if (!rewriteLoopCompleted || entriesWritten != 0) {
                     throw e;
                 }
             }
 
-            if (entriesWritten == 0) {
+            if (rewriteLoopCompleted && entriesWritten == 0) {
                 Files.deleteIfExists(tmpArchive);
                 Files.deleteIfExists(archivePath);
                 return -oldSize;

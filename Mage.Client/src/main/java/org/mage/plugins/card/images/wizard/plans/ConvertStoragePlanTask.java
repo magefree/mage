@@ -170,9 +170,21 @@ public final class ConvertStoragePlanTask implements ImagePlanTask {
                 );
             }
 
-            ImagePlanTaskResult.Status status = transfer.isCancelled()
-                    ? ImagePlanTaskResult.Status.CANCELLED
-                    : ImagePlanTaskResult.Status.SUCCESS;
+            ImagePlanTaskResult.Status status;
+            String detailMessage;
+            if (transfer.isCancelled()) {
+                status = ImagePlanTaskResult.Status.CANCELLED;
+                detailMessage = "Cancelled storage conversion (" + transfer.getSavedCount() + " image(s) converted)";
+            } else if (transfer.getFailedCount() > 0) {
+                // Fail when any card/archive couldn't be converted so a chained SwitchStorageConfigPlanTask does not switch prematurely
+                status = ImagePlanTaskResult.Status.FAILED;
+                detailMessage = "Converted " + transfer.getSavedCount() + " image(s), but " + transfer.getFailedCount()
+                        + " failed (may be open in another program). Close external programs and retry.";
+            } else {
+                status = ImagePlanTaskResult.Status.SUCCESS;
+                detailMessage = "Converted " + transfer.getSavedCount() + " image(s) from "
+                        + sourceType.getCode() + " to " + targetType.getCode();
+            }
 
             return ImagePlanTaskResult.builder(this, status)
                     .processedCount(transfer.getProcessedCount())
@@ -181,8 +193,7 @@ public final class ConvertStoragePlanTask implements ImagePlanTask {
                     .errorCount(transfer.getFailedCount())
                     .sampleError(transfer.getSampleError())
                     .elapsedMillis(System.currentTimeMillis() - start)
-                    .detailMessage("Converted " + transfer.getSavedCount() + " image(s) from "
-                            + sourceType.getCode() + " to " + targetType.getCode())
+                    .detailMessage(detailMessage)
                     .build();
         } catch (IOException e) {
             return ImagePlanTaskResult.builder(this, ImagePlanTaskResult.Status.FAILED)

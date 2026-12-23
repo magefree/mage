@@ -8,6 +8,7 @@ import org.mage.plugins.card.images.wizard.plans.DeleteBrokenFilesPlanTask;
 import org.mage.plugins.card.images.wizard.plans.FixWrongExtensionPlanTask;
 
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.DirectoryStream;
@@ -23,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
 /**
@@ -32,9 +34,10 @@ import java.util.zip.ZipFile;
  * - DEEP_MAGIC: reads only image header bytes (fast) to catch real JPEG/PNG saved under .webp or HTML error stubs
  * - DEEP_FULL_DECODE: decodes every image via ImageFormat.decode to catch truncated or damaged streams
  * <p>
- * Emits up to two targeted offline fixes:
+ * Emits up to three findings:
  * - FixWrongExtensionPlanTask for valid images with wrong extension (renamed locally, zero network traffic)
  * - DeleteBrokenFilesPlanTask for truly corrupt/unreadable payloads (with Download Images handoff hint)
+ * - non-destructive WARNING for locked/inaccessible files or archives (never queued for deletion)
  *
  * @author JayDi85
  */
@@ -42,6 +45,7 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
 
     public static final String CHECK_ID_WRONG_EXTENSION = "content-wrong-extension";
     public static final String CHECK_ID_CORRUPT_CONTENT = "content-corrupt-image";
+    public static final String CHECK_ID_UNREADABLE = "content-unreadable-locked";
     private static final Logger LOGGER = Logger.getLogger(ContentAndFormatHealthCheck.class);
     private static final int HEADER_READ_BYTES = 32;
     private static final int STREAM_BUFFER_SIZE = 32 * 1024;
@@ -82,8 +86,10 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
         Map<Path, Set<String>> corruptZipEntries = new LinkedHashMap<>();
         int mismatchedCount = 0;
         int corruptCount = 0;
+        int unreadableCount = 0;
         String sampleMismatch = null;
         String sampleCorrupt = null;
+        String sampleUnreadable = null;
 
         if (storageType == ImageStorageType.ZIP) {
             List<Path> archives = CleanDuplicatesPlanTask.collectRootZipArchives(root);
@@ -119,9 +125,21 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
                             if (sampleMismatch == null) {
                                 sampleMismatch = archive + "!" + name;
                             }
+                        } else if (outcome == InspectionOutcome.UNREADABLE) {
+                            unreadableCount++;
+                            if (sampleUnreadable == null) {
+                                sampleUnreadable = archive + "!" + name;
+                            }
                         }
                     }
+                } catch (ZipException e) {
+                    // Structurally broken archives are already handled by ZeroByteAndBrokenArchivesHealthCheck
+                    LOGGER.debug("Images deep check: skipping broken archive " + archive + " - " + e.getMessage());
                 } catch (IOException e) {
+                    unreadableCount++;
+                    if (sampleUnreadable == null) {
+                        sampleUnreadable = archive.toString();
+                    }
                     LOGGER.warn("Images deep check: skipping unreadable/locked archive " + archive + " - " + e.getMessage());
                 }
             }
@@ -147,7 +165,12 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
                             if (Files.size(file) <= 0L) {
                                 continue;
                             }
-                        } catch (IOException ignored) {
+                        } catch (IOException e) {
+                            unreadableCount++;
+                            if (sampleUnreadable == null) {
+                                sampleUnreadable = file.toString();
+                            }
+                            LOGGER.warn("Images deep check: can't stat file " + file + " - " + e.getMessage());
                             continue;
                         }
                         InspectionOutcome outcome = inspectFile(file, declared, fullDecode);
@@ -163,9 +186,18 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
                             if (sampleMismatch == null) {
                                 sampleMismatch = file.toString();
                             }
+                        } else if (outcome == InspectionOutcome.UNREADABLE) {
+                            unreadableCount++;
+                            if (sampleUnreadable == null) {
+                                sampleUnreadable = file.toString();
+                            }
                         }
                     }
                 } catch (IOException e) {
+                    unreadableCount++;
+                    if (sampleUnreadable == null) {
+                        sampleUnreadable = dir.toString();
+                    }
                     LOGGER.warn("Images deep check: can't read folder " + dir + " - " + e.getMessage());
                 }
             }
@@ -209,18 +241,35 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
                     .build());
         }
 
+        if (unreadableCount > 0) {
+            issues.add(ImageHealthIssue.builder(
+                            CHECK_ID_UNREADABLE,
+                            getCategory(),
+                            ImageHealthSeverity.WARNING,
+                            "Could not read " + unreadableCount + " locked or inaccessible image file(s)/archive(s)"
+                    )
+                    .details("These files could not be opened for inspection (for example, opened in another program or blocked by permissions). "
+                            + "XMage will NOT delete locked or unreadable files. Close external programs and re-scan.")
+                    .impactText(unreadableCount + " locked item(s)")
+                    .affectedCount(unreadableCount)
+                    .samplePath(sampleUnreadable)
+                    .plannedActionText("Close external programs and re-scan")
+                    .build());
+        }
+
         return issues;
     }
 
     private enum InspectionOutcome {
         OK,
         WRONG_EXTENSION,
-        CORRUPT
+        CORRUPT,
+        UNREADABLE
     }
 
     private static InspectionOutcome inspectFile(Path file, ImageFormat declared, boolean fullDecode) {
+        byte[] data;
         try {
-            byte[] data;
             if (fullDecode) {
                 data = Files.readAllBytes(file);
             } else {
@@ -228,19 +277,25 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
                     data = readHeader(in);
                 }
             }
-            return evaluateBytes(data, declared, fullDecode);
         } catch (IOException e) {
-            return InspectionOutcome.CORRUPT;
+            // Never mistake an OS read lock / permission error for a corrupt image file
+            LOGGER.warn("Images deep check: skipping locked/unreadable file " + file + " - " + e.getMessage());
+            return InspectionOutcome.UNREADABLE;
         }
+        return evaluateBytes(data, declared, fullDecode);
     }
 
     private static InspectionOutcome inspectZipEntry(ZipFile zf, ZipEntry entry, ImageFormat declared, boolean fullDecode) {
+        byte[] data;
         try (InputStream in = zf.getInputStream(entry)) {
-            byte[] data = fullDecode ? readAll(in) : readHeader(in);
-            return evaluateBytes(data, declared, fullDecode);
-        } catch (IOException e) {
+            data = fullDecode ? readAll(in) : readHeader(in);
+        } catch (ZipException | EOFException e) {
             return InspectionOutcome.CORRUPT;
+        } catch (IOException e) {
+            LOGGER.warn("Images deep check: skipping unreadable ZIP entry " + entry.getName() + " - " + e.getMessage());
+            return InspectionOutcome.UNREADABLE;
         }
+        return evaluateBytes(data, declared, fullDecode);
     }
 
     private static InspectionOutcome evaluateBytes(byte[] data, ImageFormat declared, boolean fullDecode) {

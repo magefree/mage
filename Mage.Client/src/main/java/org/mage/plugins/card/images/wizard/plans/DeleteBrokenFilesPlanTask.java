@@ -2,6 +2,7 @@ package org.mage.plugins.card.images.wizard.plans;
 
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.DownloadLog;
+import org.mage.plugins.card.images.ImageFormat;
 import org.mage.plugins.card.images.ImageStorageManager;
 import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.utils.CardImageUtils;
@@ -108,15 +109,16 @@ public final class DeleteBrokenFilesPlanTask implements ImagePlanTask {
         Path bulkFilePath = ImageCollectionUtilityFiles.getScryfallBulkStaticFile(root);
         ImageStorage activeStorage = ImageStorageManager.getActiveStorage();
 
-        Set<Path> filesToDelete = new LinkedHashSet<>();
+        Set<Path> explicitFilesToDelete = new LinkedHashSet<>();
         for (Path p : extraCorruptFiles) {
             if (p != null) {
                 Path norm = p.toAbsolutePath().normalize();
                 if (!norm.equals(downloadLogPath) && !norm.equals(bulkFilePath) && !activeStorage.isActiveStagingPath(norm)) {
-                    filesToDelete.add(norm);
+                    explicitFilesToDelete.add(norm);
                 }
             }
         }
+        Set<Path> zeroByteFilesToDelete = new LinkedHashSet<>();
 
         Map<Path, Set<String>> zipEntriesToRemove = new LinkedHashMap<>();
         for (Map.Entry<Path, Set<String>> e : extraCorruptZipEntries.entrySet()) {
@@ -140,7 +142,7 @@ public final class DeleteBrokenFilesPlanTask implements ImagePlanTask {
                             return FileVisitResult.CONTINUE;
                         }
                         if (attrs.size() == 0L) {
-                            filesToDelete.add(file);
+                            zeroByteFilesToDelete.add(file.toAbsolutePath().normalize());
                             return FileVisitResult.CONTINUE;
                         }
                         if (lowerName.endsWith(".zip") && root.equals(file.getParent())) {
@@ -165,21 +167,73 @@ public final class DeleteBrokenFilesPlanTask implements ImagePlanTask {
 
         int processed = 0;
         int deletedCount = 0;
+        int skippedCount = 0;
         int errors = 0;
         long bytesDelta = 0L;
         String samplePath = null;
         String sampleError = null;
-        int totalWork = filesToDelete.size() + archivesToCheck.size() + zipEntriesToRemove.size();
+        int totalWork = zeroByteFilesToDelete.size() + explicitFilesToDelete.size()
+                + archivesToCheck.size() + zipEntriesToRemove.size();
 
-        // 1. Delete 0-byte and explicitly verified corrupt files
-        for (Path file : filesToDelete) {
+        // 1a. Delete 0-byte files discovered during scan
+        for (Path file : zeroByteFilesToDelete) {
             if (context.isCancelled()) {
-                return buildCancelled(start, processed, deletedCount, errors, bytesDelta, samplePath, sampleError);
+                return buildCancelled(start, processed, deletedCount, skippedCount, errors, bytesDelta, samplePath, sampleError);
             }
             processed++;
             context.reportProgress(processed, Math.max(processed, totalWork), file.getFileName().toString());
             try {
                 long size = Files.isRegularFile(file) ? Files.size(file) : 0L;
+                if (size > 0L) {
+                    // File became non-empty since scan -> do not blindly delete
+                    skippedCount++;
+                    continue;
+                }
+                if (Files.deleteIfExists(file)) {
+                    deletedCount++;
+                    bytesDelta -= size;
+                    if (samplePath == null) {
+                        samplePath = file.toString();
+                    }
+                }
+            } catch (IOException e) {
+                errors++;
+                if (sampleError == null) {
+                    sampleError = file + " - " + e.getMessage();
+                }
+                LOGGER.warn("Images repair: couldn't delete 0-byte file " + file + " - " + e.getMessage());
+            }
+        }
+
+        // 1b. Re-verify and delete explicitly reported corrupt files (never delete locked or healthy images)
+        for (Path file : explicitFilesToDelete) {
+            if (context.isCancelled()) {
+                return buildCancelled(start, processed, deletedCount, skippedCount, errors, bytesDelta, samplePath, sampleError);
+            }
+            if (zeroByteFilesToDelete.contains(file) || !Files.isRegularFile(file)) {
+                continue;
+            }
+            processed++;
+            context.reportProgress(processed, Math.max(processed, totalWork), file.getFileName().toString());
+            byte[] currentBytes;
+            try {
+                currentBytes = Files.readAllBytes(file);
+            } catch (IOException e) {
+                // Locked or inaccessible right now -> NEVER delete
+                errors++;
+                if (sampleError == null) {
+                    sampleError = file + " (may be open in another program) - " + e.getMessage();
+                }
+                LOGGER.warn("Images repair: skipping locked/unreadable file " + file + " - " + e.getMessage());
+                continue;
+            }
+            if (isHealthyImageBytes(currentBytes)) {
+                skippedCount++;
+                LOGGER.info("Images repair: skipping valid image file that is no longer corrupt: " + file);
+                continue;
+            }
+            try {
+                long size = currentBytes.length;
                 if (Files.deleteIfExists(file)) {
                     deletedCount++;
                     bytesDelta -= size;
@@ -199,7 +253,7 @@ public final class DeleteBrokenFilesPlanTask implements ImagePlanTask {
         // 2. Check root ZIP archives for structural corruption (ZipException only!) and 0-byte inner entries
         for (Path archive : archivesToCheck) {
             if (context.isCancelled()) {
-                return buildCancelled(start, processed, deletedCount, errors, bytesDelta, samplePath, sampleError);
+                return buildCancelled(start, processed, deletedCount, skippedCount, errors, bytesDelta, samplePath, sampleError);
             }
             processed++;
             context.reportProgress(processed, Math.max(processed, totalWork), archive.getFileName().toString());
@@ -245,7 +299,7 @@ public final class DeleteBrokenFilesPlanTask implements ImagePlanTask {
         // 3. Rebuild archives containing 0-byte or verified corrupt entries
         for (Map.Entry<Path, Set<String>> entry : zipEntriesToRemove.entrySet()) {
             if (context.isCancelled()) {
-                return buildCancelled(start, processed, deletedCount, errors, bytesDelta, samplePath, sampleError);
+                return buildCancelled(start, processed, deletedCount, skippedCount, errors, bytesDelta, samplePath, sampleError);
             }
             Path archive = entry.getKey();
             Set<String> removeNames = entry.getValue();
@@ -273,6 +327,7 @@ public final class DeleteBrokenFilesPlanTask implements ImagePlanTask {
         return ImagePlanTaskResult.builder(this, ImagePlanTaskResult.Status.SUCCESS)
                 .processedCount(processed)
                 .changedCount(deletedCount)
+                .skippedCount(skippedCount)
                 .errorCount(errors)
                 .bytesDelta(bytesDelta)
                 .samplePath(samplePath)
@@ -283,9 +338,22 @@ public final class DeleteBrokenFilesPlanTask implements ImagePlanTask {
                 .build();
     }
 
+    private static boolean isHealthyImageBytes(byte[] data) {
+        if (data == null || data.length == 0 || ImageFormat.detect(data) == null) {
+            return false;
+        }
+        try {
+            ImageFormat.decode(data);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     private ImagePlanTaskResult buildCancelled(long start,
                                                int processed,
                                                int deleted,
+                                               int skipped,
                                                int errors,
                                                long bytesDelta,
                                                String samplePath,
@@ -293,6 +361,7 @@ public final class DeleteBrokenFilesPlanTask implements ImagePlanTask {
         return ImagePlanTaskResult.builder(this, ImagePlanTaskResult.Status.CANCELLED)
                 .processedCount(processed)
                 .changedCount(deleted)
+                .skippedCount(skipped)
                 .errorCount(errors)
                 .bytesDelta(bytesDelta)
                 .samplePath(samplePath)

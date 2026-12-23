@@ -5,6 +5,7 @@ import org.mage.plugins.card.images.ImageFormat;
 import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
 /**
@@ -303,13 +305,21 @@ public final class FixWrongExtensionPlanTask implements ImagePlanTask {
 
         Path target = file.getParent().resolve(base + real.getExtension());
         if (Files.isRegularFile(target)) {
-            try {
-                ImageFormat.decode(Files.readAllBytes(target));
+            // Read target outside corrupt-check so an OS read lock aborts safely instead of overwriting target
+            byte[] targetBytes = Files.readAllBytes(target);
+            boolean targetValid = false;
+            if (targetBytes.length > 0 && ImageFormat.detect(targetBytes) != null) {
+                try {
+                    ImageFormat.decode(targetBytes);
+                    targetValid = true;
+                } catch (IOException corruptExisting) {
+                    // Existing target is genuinely corrupt -> safe to overwrite with verified image
+                }
+            }
+            if (targetValid) {
                 // Valid copy under the real extension already exists -> remove the mismatched copy
                 Files.deleteIfExists(file);
                 return target;
-            } catch (IOException corruptExisting) {
-                // Existing target is corrupt -> overwrite it with the verified image
             }
         }
         ImageStorage.moveReplacingWithRetry(file, target);
@@ -355,11 +365,19 @@ public final class FixWrongExtensionPlanTask implements ImagePlanTask {
                 ZipEntry existingTarget = zf.getEntry(realName);
                 boolean keepExisting = false;
                 if (existingTarget != null && !existingTarget.isDirectory() && existingTarget.getSize() > 0L) {
+                    byte[] existingBytes = null;
                     try {
-                        ImageFormat.decode(ZipArchiveRewriteHelper.readZipEntryBytes(zf, existingTarget));
-                        keepExisting = true;
-                    } catch (IOException ignored) {
-                        // overwrite corrupt target entry
+                        existingBytes = ZipArchiveRewriteHelper.readZipEntryBytes(zf, existingTarget);
+                    } catch (ZipException | EOFException corruptEntry) {
+                        // Corrupt target entry in ZIP -> safe to overwrite with verified image
+                    }
+                    if (existingBytes != null && existingBytes.length > 0 && ImageFormat.detect(existingBytes) != null) {
+                        try {
+                            ImageFormat.decode(existingBytes);
+                            keepExisting = true;
+                        } catch (IOException ignored) {
+                            // Corrupt target image payload -> safe to overwrite
+                        }
                     }
                 }
                 if (!keepExisting) {

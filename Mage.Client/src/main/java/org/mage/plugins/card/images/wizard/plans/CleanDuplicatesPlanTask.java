@@ -6,6 +6,7 @@ import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -21,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
 /**
@@ -142,7 +144,19 @@ public final class CleanDuplicatesPlanTask implements ImagePlanTask {
                 processedGroups++;
                 sortPathsByPreference(group, preferenceOrder);
 
-                Path winner = findFirstDecodableFile(group);
+                Path winner;
+                try {
+                    winner = findFirstDecodableFile(group);
+                } catch (IOException readErr) {
+                    // One of the files in this group is locked/unreadable -> skip entire group without deleting anything
+                    errors++;
+                    skipped++;
+                    if (sampleError == null) {
+                        sampleError = dir + " - " + readErr.getMessage();
+                    }
+                    LOGGER.warn("Images dedup: skipping locked/unreadable duplicate group in " + dir + " - " + readErr.getMessage());
+                    continue;
+                }
                 if (winner == null) {
                     // Do not delete anything if none of the copies decoded cleanly (broken-files task handles corrupt files)
                     skipped++;
@@ -264,31 +278,38 @@ public final class CleanDuplicatesPlanTask implements ImagePlanTask {
                 "Removed " + removed + " duplicate ZIP image(s), delta " + ImageCollectionUtilityFiles.formatBytes(bytesDelta));
     }
 
-    private static Path findFirstDecodableFile(List<Path> candidates) {
+    private static Path findFirstDecodableFile(List<Path> candidates) throws IOException {
         for (Path p : candidates) {
-            try {
-                byte[] bytes = Files.readAllBytes(p);
-                if (bytes.length > 0) {
+            // Propagate OS read locks (AccessDeniedException / FileSystemException) instead of treating locked file as corrupt
+            byte[] bytes = Files.readAllBytes(p);
+            if (bytes.length > 0 && ImageFormat.detect(bytes) != null) {
+                try {
                     ImageFormat.decode(bytes);
                     return p;
+                } catch (IOException ignored) {
+                    // Genuinely corrupt payload -> try next candidate format
                 }
-            } catch (IOException ignored) {
-                // try next candidate format
             }
         }
         return null;
     }
 
-    private static ZipEntry findFirstDecodableZipEntry(ZipFile zf, List<ZipEntry> candidates) {
+    private static ZipEntry findFirstDecodableZipEntry(ZipFile zf, List<ZipEntry> candidates) throws IOException {
         for (ZipEntry entry : candidates) {
+            byte[] bytes;
             try {
-                byte[] bytes = ZipArchiveRewriteHelper.readZipEntryBytes(zf, entry);
-                if (bytes.length > 0) {
+                bytes = ZipArchiveRewriteHelper.readZipEntryBytes(zf, entry);
+            } catch (ZipException | EOFException corruptEntry) {
+                // Corrupt compressed stream / CRC in ZIP entry -> try next candidate format
+                continue;
+            }
+            if (bytes.length > 0 && ImageFormat.detect(bytes) != null) {
+                try {
                     ImageFormat.decode(bytes);
                     return entry;
+                } catch (IOException ignored) {
+                    // Genuinely corrupt image bytes -> try next candidate format
                 }
-            } catch (IOException ignored) {
-                // try next candidate format
             }
         }
         return null;

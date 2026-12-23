@@ -272,9 +272,15 @@ public final class MoveOrCopyCollectionPlanTask implements ImagePlanTask {
             return buildCancelled(start, processed, transferred, errors, bytesCopied, samplePath, sampleError);
         }
 
-        ImagePlanTaskResult.Status status = (errors > 0 && transferred == 0)
+        // Any transfer error fails this task so a chained SwitchStorageConfigPlanTask does NOT switch away prematurely
+        ImagePlanTaskResult.Status status = errors > 0
                 ? ImagePlanTaskResult.Status.FAILED
                 : ImagePlanTaskResult.Status.SUCCESS;
+        String detailMessage = errors > 0
+                ? (move ? "Moved " : "Copied ") + transferred + " item(s), but " + errors
+                + " item(s) failed (may be open in another program). Close external programs and retry."
+                : (move ? "Moved " : "Copied ") + transferred + " item(s) ("
+                + ImageCollectionUtilityFiles.formatBytes(bytesCopied) + ") to " + targetRoot;
 
         return ImagePlanTaskResult.builder(this, status)
                 .processedCount(processed)
@@ -284,8 +290,7 @@ public final class MoveOrCopyCollectionPlanTask implements ImagePlanTask {
                 .samplePath(samplePath)
                 .sampleError(sampleError)
                 .elapsedMillis(System.currentTimeMillis() - start)
-                .detailMessage((move ? "Moved " : "Copied ") + transferred + " item(s) ("
-                        + ImageCollectionUtilityFiles.formatBytes(bytesCopied) + ") to " + targetRoot)
+                .detailMessage(detailMessage)
                 .build();
     }
 

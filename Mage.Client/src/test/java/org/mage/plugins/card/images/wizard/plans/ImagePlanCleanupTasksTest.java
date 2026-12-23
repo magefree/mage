@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
@@ -31,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
@@ -336,6 +338,128 @@ public class ImagePlanCleanupTasksTest {
         Assert.assertEquals(2, progressEvents.size());
         Assert.assertEquals("START:" + SwitchStorageConfigPlanTask.TASK_ID, progressEvents.get(0));
         Assert.assertEquals("END:" + SwitchStorageConfigPlanTask.TASK_ID + ":SUCCESS", progressEvents.get(1));
+    }
+
+    @Test
+    public void test_DeleteBrokenFiles_RefusesToDeleteLockedOrRepairedExplicitFiles() throws Exception {
+        // User scenario: between a Deep Diagnostics scan and clicking Start, a file either becomes locked by an
+        // external program or was replaced by a valid image. DeleteBrokenFilesPlanTask must re-verify explicit
+        // targets right before deleting: remove only genuinely corrupt files, skip healthy ones, and never delete locked ones.
+        Path folderRoot = Files.createDirectories(tempDir.resolve("reverify-delete"));
+        Path setDir = Files.createDirectories(folderRoot.resolve("SLD"));
+        Path lockedHealthy = setDir.resolve("Locked.full.webp");
+        Path nowHealthy = setDir.resolve("Repaired.full.webp");
+        Path reallyCorrupt = setDir.resolve("Corrupt.full.jpg");
+        Files.write(lockedHealthy, VALID_WEBP);
+        Files.write(nowHealthy, VALID_WEBP);
+        Files.write(reallyCorrupt, "<html>503</html>".getBytes(StandardCharsets.UTF_8));
+
+        boolean locked = lockedHealthy.toFile().setReadable(false, false);
+        org.junit.Assume.assumeTrue("OS/user must enforce unreadable permissions", locked && !Files.isReadable(lockedHealthy));
+        try {
+            DeleteBrokenFilesPlanTask task = new DeleteBrokenFilesPlanTask(
+                    folderRoot,
+                    false,
+                    Arrays.asList(lockedHealthy, nowHealthy, reallyCorrupt),
+                    Collections.emptyMap(),
+                    3
+            );
+            ImagePlanExecutionResult res = ImagePlan.builder("Re-verify broken delete")
+                    .addTask(task)
+                    .build()
+                    .execute(createTestContext(folderRoot, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO));
+            Assert.assertEquals(ImagePlanExecutionResult.Status.SUCCESS, res.getStatus());
+            Assert.assertEquals("Only genuinely corrupt HTML stub may be deleted", 1, res.getTotalChangedCount());
+            Assert.assertFalse(Files.exists(reallyCorrupt));
+            Assert.assertTrue("Valid image must be skipped, never deleted", Files.isRegularFile(nowHealthy));
+            Assert.assertTrue("Locked image must NEVER be deleted", Files.isRegularFile(lockedHealthy));
+            Assert.assertTrue(res.getTotalErrorCount() >= 1);
+            Assert.assertTrue(res.getTotalSkippedCount() >= 1);
+        } finally {
+            Assert.assertTrue(lockedHealthy.toFile().setReadable(true, false));
+        }
+        Assert.assertArrayEquals(VALID_WEBP, Files.readAllBytes(lockedHealthy));
+    }
+
+    @Test
+    public void test_ZipArchiveRewriteHelper_ZipExceptionBeforeLoopCompletes_NeverDeletesArchive() throws Exception {
+        // User scenario: a ZIP rewrite task attempts to rewrite an archive, but opening or reading it fails with
+        // ZipException before any entries are copied. The helper must propagate the error and leave the original
+        // file untouched instead of mistaking 0 written entries for an intentionally emptied archive.
+        Path fakeZip = tempDir.resolve("UNEXPECTED.zip");
+        byte[] originalPayload = "not-a-valid-zip-file".getBytes(StandardCharsets.UTF_8);
+        Files.write(fakeZip, originalPayload);
+
+        try {
+            ZipArchiveRewriteHelper.rewriteZipArchive(
+                    fakeZip,
+                    Collections.singleton("SLD/Card.full.jpg"),
+                    Collections.emptyMap()
+            );
+            Assert.fail("Expected ZipException when opening unreadable/non-ZIP archive");
+        } catch (ZipException expected) {
+            // expected
+        }
+        Assert.assertTrue("Archive file must NOT be deleted when rewrite fails before loop completes",
+                Files.isRegularFile(fakeZip));
+        Assert.assertArrayEquals(originalPayload, Files.readAllBytes(fakeZip));
+    }
+
+    @Test
+    public void test_CleanDuplicatesAndFixWrongExtension_SkipSafelyWhenTargetOrPreferredFileIsLocked() throws Exception {
+        // User scenario 1: card has duplicate .webp + .jpg in folder mode, and the preferred .webp is currently
+        // open/locked in another program. CleanDuplicatesPlanTask must skip that card cleanly without deleting either copy.
+        // User scenario 2: card has JPEG saved as .webp alongside a locked healthy .jpg. FixWrongExtensionPlanTask
+        // must abort cleanly on that file instead of mistaking the locked .jpg for corrupt and overwriting it.
+        byte[] jpgA = createValidJpgBytes(Color.ORANGE);
+        byte[] jpgB = createValidJpgBytes(Color.CYAN);
+
+        // 1. CleanDuplicates with locked preferred .webp
+        Path dedupRoot = Files.createDirectories(tempDir.resolve("dedup-locked"));
+        Path dedupSet = Files.createDirectories(dedupRoot.resolve("M21"));
+        Path lockedWebp = dedupSet.resolve("Bolt.full.webp");
+        Path healthyJpg = dedupSet.resolve("Bolt.full.jpg");
+        Files.write(lockedWebp, VALID_WEBP);
+        Files.write(healthyJpg, jpgA);
+
+        // 2. FixWrongExtension with locked existing .jpg target
+        Path extRoot = Files.createDirectories(tempDir.resolve("ext-locked"));
+        Path extSet = Files.createDirectories(extRoot.resolve("M21"));
+        Path wrongWebp = extSet.resolve("Bolt.full.webp");
+        Path lockedTargetJpg = extSet.resolve("Bolt.full.jpg");
+        Files.write(wrongWebp, jpgB);
+        Files.write(lockedTargetJpg, jpgA);
+
+        boolean locked1 = lockedWebp.toFile().setReadable(false, false);
+        boolean locked2 = lockedTargetJpg.toFile().setReadable(false, false);
+        org.junit.Assume.assumeTrue("OS/user must enforce unreadable permissions",
+                locked1 && locked2 && !Files.isReadable(lockedWebp) && !Files.isReadable(lockedTargetJpg));
+        try {
+            ImagePlanExecutionResult dedupRes = ImagePlan.builder("Dedup locked")
+                    .addTask(new CleanDuplicatesPlanTask(dedupRoot, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, 1, 0L))
+                    .build()
+                    .execute(createTestContext(dedupRoot, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO));
+            Assert.assertEquals(0, dedupRes.getTotalChangedCount());
+            Assert.assertTrue(dedupRes.getTotalErrorCount() >= 1);
+            Assert.assertTrue(dedupRes.getTotalSkippedCount() >= 1);
+            Assert.assertTrue("Locked .webp must stay untouched", Files.isRegularFile(lockedWebp));
+            Assert.assertTrue("Companion .jpg must stay untouched while group is locked", Files.isRegularFile(healthyJpg));
+
+            ImagePlanExecutionResult extRes = ImagePlan.builder("Fix ext locked")
+                    .addTask(new FixWrongExtensionPlanTask(extRoot, ImageStorageType.FOLDER, null, null, 1))
+                    .build()
+                    .execute(createTestContext(extRoot, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO));
+            Assert.assertEquals(0, extRes.getTotalChangedCount());
+            Assert.assertTrue(extRes.getTotalErrorCount() >= 1);
+            Assert.assertTrue("Mismatched source must remain untouched on locked target", Files.isRegularFile(wrongWebp));
+            Assert.assertTrue("Locked target .jpg must remain untouched", Files.isRegularFile(lockedTargetJpg));
+        } finally {
+            Assert.assertTrue(lockedWebp.toFile().setReadable(true, false));
+            Assert.assertTrue(lockedTargetJpg.toFile().setReadable(true, false));
+        }
+
+        Assert.assertArrayEquals("Original locked .jpg bytes must NOT be overwritten",
+                jpgA, Files.readAllBytes(lockedTargetJpg));
     }
 
     private static ImagePlanContext createTestContext(Path root, ImageStorageType type, ImageFormatPolicy policy) {

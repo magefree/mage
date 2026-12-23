@@ -162,6 +162,47 @@ public class ImageDiagnosticsDeepChecksTest {
         Assert.assertFalse("Truncated JPEG must be deleted after executing full-decode fix plan", Files.exists(truncFile));
     }
 
+    @Test
+    public void test_DeepCheck_LockedUnreadableFolderImage_ReportsWarningAndNeverQueuesForDeletion() throws Exception {
+        // User scenario: a player runs Deep Scan (or Full Decode) while a healthy card image in a set folder is
+        // locked by another program (for example an image editor or antivirus on Windows). Diagnostics must report
+        // a non-destructive WARNING without any delete fix, and the healthy image must survive even after unlocking.
+        Path folderRoot = Files.createDirectories(tempDir.resolve("deep-locked"));
+        Path sldDir = Files.createDirectories(folderRoot.resolve("SLD"));
+        Path lockedCard = sldDir.resolve("Open In Editor.full.webp");
+        Files.write(lockedCard, VALID_WEBP);
+
+        boolean locked = lockedCard.toFile().setReadable(false, false);
+        org.junit.Assume.assumeTrue("OS/user must enforce unreadable permissions", locked && !Files.isReadable(lockedCard));
+        try {
+            ImageDiagnosticsRunner deepOnly = new ImageDiagnosticsRunner(
+                    Collections.singletonList(new ContentAndFormatHealthCheck())
+            );
+            ImageCollectionSnapshot snap = ImageCollectionSnapshot.capture(
+                    folderRoot, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO
+            );
+
+            for (ImageDiagnosticsMode mode : new ImageDiagnosticsMode[]{
+                    ImageDiagnosticsMode.DEEP_MAGIC, ImageDiagnosticsMode.DEEP_FULL_DECODE}) {
+                ImageDiagnosticsReport report = deepOnly.run(snap, mode);
+                Assert.assertEquals("Locked file must NEVER be reported as a corrupt ERROR in " + mode,
+                        0, report.getErrorCount());
+                Assert.assertEquals("Locked file must emit one non-destructive WARNING in " + mode,
+                        1, report.getWarningCount());
+                ImageHealthIssue issue = report.getIssues().get(0);
+                Assert.assertEquals(ContentAndFormatHealthCheck.CHECK_ID_UNREADABLE, issue.getCheckId());
+                Assert.assertFalse("Locked-file warning must NEVER offer a delete fix", issue.hasFix());
+                Assert.assertTrue("Default fix plan must be empty for locked files",
+                        report.buildFixPlan(report.getDefaultSelectedFixIssues()).isEmpty());
+            }
+        } finally {
+            Assert.assertTrue(lockedCard.toFile().setReadable(true, false));
+        }
+
+        Assert.assertArrayEquals("Healthy image must remain completely intact after unlocking",
+                VALID_WEBP, Files.readAllBytes(lockedCard));
+    }
+
     private static ImagePlanContext createContext(Path root, ImageStorageType type) {
         return ImagePlanContext.builder(root, type, ImageFormatPolicy.AUTO)
                 .catalog(Collections.emptyList())

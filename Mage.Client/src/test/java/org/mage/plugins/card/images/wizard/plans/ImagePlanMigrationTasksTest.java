@@ -270,6 +270,53 @@ public class ImagePlanMigrationTasksTest {
         }
     }
 
+    @Test
+    public void test_MoveCollection_PartialLockedFailureBlocksPrematureConfigSwitch() throws Exception {
+        // User scenario: the user moves a multi-set folder collection to a new location, and one set cannot be
+        // moved because a file/folder is locked by another program. MoveOrCopyCollectionPlanTask must fail cleanly
+        // so the chained SwitchStorageConfigPlanTask does NOT switch active settings until the user retries.
+        byte[] validJpg = createValidJpgBytes(Color.GREEN);
+        Path srcDir = Files.createDirectories(tempDir.resolve("partial-src"));
+        Path dstDir = Files.createDirectories(tempDir.resolve("partial-dst"));
+        Files.write(Files.createDirectories(srcDir.resolve("M21")).resolve("Card1.full.jpg"), validJpg);
+        Files.write(Files.createDirectories(srcDir.resolve("SLD")).resolve("Card2.full.jpg"), validJpg);
+
+        // Pre-create read-only SLD folder in target so moving SLD fails while M21 succeeds
+        Path lockedTargetSet = Files.createDirectories(dstDir.resolve("SLD"));
+        boolean locked = lockedTargetSet.toFile().setWritable(false, false);
+        org.junit.Assume.assumeTrue("OS/user must enforce read-only directory permissions",
+                locked && !Files.isWritable(lockedTargetSet));
+
+        AtomicReference<Path> switchedPath = new AtomicReference<>();
+        ImagePlan plan = ImagePlan.builder("Move with locked set")
+                .addTask(new MoveOrCopyCollectionPlanTask(srcDir, dstDir, ImageStorageType.FOLDER, true, 4096L))
+                .addTask(new SwitchStorageConfigPlanTask(false, dstDir, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO))
+                .build();
+        ImagePlanContext ctx = ImagePlanContext.builder(srcDir, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO)
+                .catalog(Collections.emptyList())
+                .refreshClientCaches(false)
+                .settingsApplier((u, r, t, p) -> switchedPath.set(r))
+                .build();
+
+        try {
+            ImagePlanExecutionResult res = plan.execute(ctx);
+            Assert.assertEquals("Partial move failure must stop plan with FAILED",
+                    ImagePlanExecutionResult.Status.FAILED, res.getStatus());
+            Assert.assertNull("SwitchStorageConfigPlanTask must NOT run when move had errors", switchedPath.get());
+            Assert.assertTrue("Unmoved source file must remain intact in source folder",
+                    Files.isRegularFile(srcDir.resolve("SLD").resolve("Card2.full.jpg")));
+        } finally {
+            Assert.assertTrue(lockedTargetSet.toFile().setWritable(true, false));
+        }
+
+        // Retrying the exact same plan after unlocking finishes cleanly and switches active settings
+        ImagePlanExecutionResult retryRes = plan.execute(ctx);
+        Assert.assertEquals(ImagePlanExecutionResult.Status.SUCCESS, retryRes.getStatus());
+        Assert.assertEquals(dstDir.toAbsolutePath().normalize(), switchedPath.get());
+        Assert.assertTrue(Files.isRegularFile(dstDir.resolve("M21").resolve("Card1.full.jpg")));
+        Assert.assertTrue(Files.isRegularFile(dstDir.resolve("SLD").resolve("Card2.full.jpg")));
+    }
+
     private static ImagePlanContext createContext(Path root,
                                                   ImageStorageType type,
                                                   ImageFormatPolicy policy,

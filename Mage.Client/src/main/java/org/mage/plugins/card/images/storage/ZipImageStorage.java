@@ -594,6 +594,7 @@ public class ZipImageStorage implements ImageStorage {
             Files.createDirectories(rootPath);
             Path tmpArchive = Files.createTempFile(rootPath, normalized + ".zip.", ".tmp");
             int entriesWritten = 0;
+            boolean flushLoopCompleted = false;
             try {
                 try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(tmpArchive)))) {
                     Set<String> writtenNames = new LinkedHashSet<>();
@@ -615,6 +616,11 @@ public class ZipImageStorage implements ImageStorage {
                                 }
                             }
                         } catch (ZipException e) {
+                            if (stagedWrites.isEmpty()) {
+                                // Never drop/delete an existing archive when reopen failed with no replacement writes
+                                throw new IOException("Existing archive failed to reopen during flush: "
+                                        + archivePath + " - " + e.getMessage(), e);
+                            }
                             LOGGER.error("Images: existing archive became corrupt during flush: "
                                     + archivePath + " - " + e.getMessage());
                         } catch (IOException e) {
@@ -632,14 +638,15 @@ public class ZipImageStorage implements ImageStorage {
                         writeStoredEntryFromFile(zos, staged.exactEntryName, staged.tempFile);
                         entriesWritten++;
                     }
+                    flushLoopCompleted = true;
                 } catch (ZipException e) {
-                    // Java 8 ZipOutputStream throws ZipException on close() when 0 entries were written
-                    if (entriesWritten != 0) {
+                    // Java 8 ZipOutputStream throws ZipException on close() ONLY when 0 entries were intentionally written
+                    if (!flushLoopCompleted || entriesWritten != 0) {
                         throw e;
                     }
                 }
 
-                if (entriesWritten == 0) {
+                if (flushLoopCompleted && entriesWritten == 0) {
                     deleteQuietly(tmpArchive);
                     ReentrantReadWriteLock swapLock = getSwapLock(normalized);
                     swapLock.writeLock().lock();
