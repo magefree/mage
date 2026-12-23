@@ -17,7 +17,6 @@ import mage.constants.Rarity;
 import mage.constants.SubType;
 import mage.view.CardView;
 import net.java.truevfs.access.TFile;
-import net.java.truevfs.access.TFileInputStream;
 import net.java.truevfs.access.TFileOutputStream;
 import net.java.truevfs.access.TVFS;
 import org.apache.log4j.AppenderSkeleton;
@@ -102,9 +101,36 @@ public class DownloadPicturesServiceTest {
 
     private static final Logger logger = Logger.getLogger(DownloadPicturesServiceTest.class);
 
-    private static final int IMAGE_SIZE_BYTES = 10 * 1024; // must be bigger than a broken image size limit
+    private static final byte[] VALID_TEST_JPG = createValidLargeJpg();
+    private static final byte[] VALID_TEST_WEBP = ImageFormatTest.decodeBase64(ImageFormatTest.WEBP_VP8_LOSSY_RGB_B64);
+    private static final int IMAGE_SIZE_BYTES = VALID_TEST_JPG.length; // valid JPEG > 5 KB
     private static final String[] SET_CODES = {"TS1", "TS2", "TS3", "TS4", "TS5"};
     private static final int DOWNLOAD_THREADS = 10;
+
+    private static byte[] createValidLargeJpg() {
+        try {
+            BufferedImage img = new BufferedImage(160, 160, BufferedImage.TYPE_INT_RGB);
+            for (int y = 0; y < 160; y++) {
+                for (int x = 0; x < 160; x++) {
+                    int r = (x * 7 + y * 13) & 0xFF;
+                    int g = (x * 11 ^ y * 5) & 0xFF;
+                    int b = ((x * y) + x + y) & 0xFF;
+                    img.setRGB(x, y, (r << 16) | (g << 8) | b);
+                }
+            }
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            if (!ImageIO.write(img, "jpg", baos)) {
+                throw new IllegalStateException("No JPEG writer available");
+            }
+            byte[] bytes = baos.toByteArray();
+            if (bytes.length < 5 * 1024) {
+                throw new IllegalStateException("Test JPEG too small: " + bytes.length);
+            }
+            return bytes;
+        } catch (IOException e) {
+            throw new IllegalStateException("Can't build test JPEG", e);
+        }
+    }
 
     private File imagesDir;
     private final Map<String, String> oldSettings = new HashMap<>();
@@ -117,10 +143,12 @@ public class DownloadPicturesServiceTest {
         setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_USE_DEFAULT, "false");
         setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_PATH, imagesDir.getAbsolutePath());
         setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "true");
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_FORMAT_POLICY, ImageFormatPolicy.AUTO.getCode());
     }
 
     @After
     public void tearDown() throws Exception {
+        ImageStorageManager.closeActiveStorage();
         TVFS.umount();
         for (Map.Entry<String, String> entry : oldSettings.entrySet()) {
             setCachedSetting(entry.getKey(), entry.getValue());
@@ -329,8 +357,8 @@ public class DownloadPicturesServiceTest {
 
     @Test
     public void test_ArchiveRewrittenByAnotherProgramWhileDownload() throws Exception {
-        // another program rewrote the file in place (same file, other bytes) while download runs:
-        // archive can't be saved (broken), so it must be deleted and the next download restores the set
+        // another program overwrote TS1.zip with corrupted bytes in place while download runs:
+        // ZipImageStorage recovers cleanly on flushSet by rebuilding a valid TS1.zip with all newly downloaded cards
         int imagesPerSet = 10;
         runDownload(cards(imagesPerSet), 10);
         File zipFile = new File(imagesDir, "TS1.zip");
@@ -339,13 +367,9 @@ public class DownloadPicturesServiceTest {
         TestDownloadService service = new TestDownloadService(10);
         service.onDownload = card -> {
             if (card.getCollectorId().equals("15")) {
-                sleep(500); // other download threads must save their images into the mounted archive first
-                try {
-                    File other = writeOtherZip();
-                    try (OutputStream out = new java.io.FileOutputStream(zipFile, false)) { // same file, new bytes
-                        Files.copy(other.toPath(), out);
-                    }
-                    Files.delete(other.toPath());
+                sleep(200);
+                try (OutputStream out = new java.io.FileOutputStream(zipFile, false)) {
+                    out.write("corrupted by external program".getBytes(StandardCharsets.UTF_8));
                 } catch (IOException e) {
                     throw new IllegalStateException(e);
                 }
@@ -355,10 +379,11 @@ public class DownloadPicturesServiceTest {
         service.run();
 
         Assert.assertEquals(moreCards.size(), service.finishedDownloads.get());
-        Assert.assertFalse("broken archive must be deleted", zipFile.exists());
-        assertLogContains(service, "PROBLEM: deleted broken archive");
+        Assert.assertTrue("rebuilt archive must exist and contain all newly downloaded cards",
+                countZipEntries(zipFile, "TS1/") >= imagesPerSet);
         assertNoTempFiles();
 
+        // next download restores any missing old cards cleanly
         TestDownloadService restore = runDownload(cards("TS1", 0, imagesPerSet * 2), 10);
         Assert.assertEquals(imagesPerSet * 2, countZipEntries(zipFile, "TS1/"));
         assertMissing(restore, 0);
@@ -1013,28 +1038,120 @@ public class DownloadPicturesServiceTest {
 
     @Test
     public void test_BrokenArchive_DeletedOnSaveFail() throws Exception {
-        // archive with a broken image entry: zip structure is readable, but any save of new images fails
+        // archive with one broken image entry: zip central directory is readable, while Card 5's local header is damaged.
+        // ZipImageStorage skips the damaged entry during flush, preserving all healthy old entries plus new ones.
         int imagesPerSet = 10;
         runDownload(cards(imagesPerSet), 10);
         File zipFile = new File(imagesDir, "TS1.zip");
         damageZipEntry(zipFile, "TS1/Card 5.full.jpg");
         Assert.assertEquals("damaged archive must be readable", imagesPerSet, countZipEntries(zipFile, "TS1/"));
 
-        // new download to the damaged archive
+        // new download to the archive with 1 damaged entry
         List<CardDownloadData> moreCards = new ArrayList<>();
         for (int i = imagesPerSet; i < imagesPerSet * 2; i++) {
             moreCards.add(new CardDownloadData("Card " + i, "TS1", String.valueOf(i + 1), false, 0));
         }
-        TestDownloadService service = runDownload(moreCards, 10);
+        runDownload(moreCards, 10);
 
-        Assert.assertFalse("broken archive must be deleted on save fail", zipFile.exists());
+        Assert.assertTrue("rebuilt healthy archive must exist", zipFile.exists());
+        Assert.assertEquals("all 9 healthy old entries + 10 new entries must survive",
+                imagesPerSet * 2 - 1, countZipEntries(zipFile, "TS1/"));
         assertNoTempFiles();
-        assertLogContains(service, "PROBLEM: deleted broken archive");
 
-        // next download restores the whole set to a new archive
+        // next download restores the 1 skipped damaged entry
         List<CardDownloadData> allCards = cards(imagesPerSet * 2).stream().filter(card -> card.getSet().equals("TS1")).collect(Collectors.toList());
         runDownload(allCards, 10);
         Assert.assertEquals(imagesPerSet * 2, countZipEntries(zipFile, "TS1/"));
+    }
+
+    @Test
+    public void test_RealFormatDetection_JpegBytesSavedAsJpgEvenUnderWebpSource() throws Exception {
+        // Source claims .webp (like Scryfall), but server returns real JPEG bytes (like Wikimedia tokens):
+        // must save under .jpg so file extension always matches real content
+        TestImageSource webpClaimingSource = new TestImageSource() {
+            @Override
+            public String getImageExtension() {
+                return ".webp";
+            }
+        };
+        List<CardDownloadData> cards = cards("TS1", 0, 2);
+        TestDownloadService service = new TestDownloadService(5);
+        service.payloadProvider = card -> VALID_TEST_JPG;
+        service.prepareDownloadForTests(webpClaimingSource, cards, 2);
+        service.run();
+
+        File zipFile = new File(imagesDir, "TS1.zip");
+        Assert.assertEquals(2, countZipEntries(zipFile, "TS1/"));
+        Assert.assertEquals("Real JPEG bytes must be saved with .jpg extension", 1, countZipEntries(zipFile, "TS1/Card 0.full.jpg"));
+        Assert.assertEquals("Must not save JPEG bytes under .webp extension", 0, countZipEntries(zipFile, "TS1/Card 0.full.webp"));
+        assertMissing(service, 0);
+    }
+
+    @Test
+    public void test_CorruptHttp200Payload_RejectedWithoutDestroyingExistingJpg() throws Exception {
+        // Existing valid .jpg must survive when re-download receives HTTP 200 HTML error page
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "false");
+        CardDownloadData card = new CardDownloadData("Card 0", "TS1", "1", false, 0);
+        ImageStorageManager.getActiveStorage().write(card, VALID_TEST_JPG, ImageFormat.JPG);
+
+        TestDownloadService service = new TestDownloadService(5);
+        service.payloadProvider = c -> "<html><body>502 Bad Gateway</body></html>".getBytes(StandardCharsets.UTF_8);
+        service.prepareDownloadForTests(new TestImageSource(), Collections.singletonList(card), 1);
+        service.run();
+
+        Assert.assertEquals("Existing valid JPG must remain intact after corrupt HTTP 200 response",
+                ImageFormat.JPG, ImageStorageManager.getActiveStorage().findExistingFormat(card));
+        Assert.assertArrayEquals(VALID_TEST_JPG, ImageStorageManager.getActiveStorage().readBytes(card));
+        assertLogContains(service, "ERROR: TS1 - Card 0");
+        assertNoTempFiles();
+    }
+
+    @Test
+    public void test_FormatPolicyJpg_ConvertsDownloadedWebpToJpg() throws Exception {
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_FORMAT_POLICY, ImageFormatPolicy.JPG.getCode());
+        List<CardDownloadData> cards = cards("TS1", 0, 2);
+
+        TestDownloadService service = new TestDownloadService(5);
+        service.payloadProvider = card -> VALID_TEST_WEBP;
+        service.prepareDownloadForTests(new TestImageSource(), cards, 2);
+        service.run();
+
+        File zipFile = new File(imagesDir, "TS1.zip");
+        Assert.assertEquals(2, countZipEntries(zipFile, "TS1/"));
+        Assert.assertEquals("JPG policy must convert WebP to .jpg", 1, countZipEntries(zipFile, "TS1/Card 0.full.jpg"));
+        Assert.assertEquals(0, countZipEntries(zipFile, "TS1/Card 0.full.webp"));
+        Assert.assertEquals(ImageFormat.JPG, ImageFormat.detect(ImageStorageManager.getActiveStorage().readBytes(cards.get(0))));
+        assertMissing(service, 0);
+    }
+
+    @Test
+    public void test_BusyWriteLock_SkipsDownloadWithClearMessage() throws Exception {
+        List<CardDownloadData> cards = cards("TS1", 0, 2);
+        java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        Thread otherWriter = new Thread(() -> {
+            try (ImageStorageManager.WriteLockGuard guard = ImageStorageManager.tryLockForWrite("Storage Migration")) {
+                Assert.assertNotNull(guard);
+                locked.countDown();
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        otherWriter.start();
+        Assert.assertTrue(locked.await(5, TimeUnit.SECONDS));
+        try {
+            TestDownloadService service = new TestDownloadService(5);
+            service.prepareDownloadForTests(new TestImageSource(), cards, 2);
+            service.run();
+
+            Assert.assertEquals(0, service.finishedDownloads.get());
+            Assert.assertTrue("User must see busy storage message: " + service.getGlobalMessageForTests(),
+                    service.getGlobalMessageForTests().contains("Storage Migration"));
+        } finally {
+            release.countDown();
+            otherWriter.join(5000);
+        }
     }
 
     private List<CardDownloadData> cards(String setCode, int from, int to) {
@@ -1166,12 +1283,9 @@ public class DownloadPicturesServiceTest {
 
     private void writeImageFile(String setCode, String cardName, int size) throws IOException {
         CardDownloadData card = new CardDownloadData(cardName, setCode, "1", false, 0);
-        TFile file = new TFile(CardImageUtils.buildImagePathToCardOrToken(card));
-        file.getParentFile().mkdirs();
-        try (OutputStream out = new TFileOutputStream(file)) {
-            out.write(new byte[size]);
-        }
-        TVFS.umount();
+        byte[] content = (size == IMAGE_SIZE_BYTES) ? VALID_TEST_JPG : new byte[size];
+        ImageStorageManager.getActiveStorage().write(card, content, ImageFormat.WEBP);
+        ImageStorageManager.getActiveStorage().flush();
     }
 
     /**
@@ -1204,20 +1318,8 @@ public class DownloadPicturesServiceTest {
      */
     private int readImageFile(String setCode, String cardName) throws IOException {
         CardDownloadData card = new CardDownloadData(cardName, setCode, "1", false, 0);
-        // a game searches all supported image formats, same as ImageCache (test source saves jpg images)
-        TFile file = new TFile(CardImageUtils.findImagePathToCardOrToken(card));
-        if (!file.exists()) {
-            return -1;
-        }
-        int total = 0;
-        try (InputStream in = new TFileInputStream(file)) {
-            byte[] buf = new byte[4096];
-            int len;
-            while ((len = in.read(buf)) != -1) {
-                total += len;
-            }
-        }
-        return total;
+        byte[] bytes = ImageStorageManager.getActiveStorage().readBytes(card);
+        return bytes == null ? -1 : bytes.length;
     }
 
     /**
@@ -1291,6 +1393,7 @@ public class DownloadPicturesServiceTest {
         Function<CardDownloadData, Boolean> failFilter = card -> false;
         java.util.function.Consumer<CardDownloadData> onDownload = card -> {
         }; // e.g. a storage change by another program
+        Function<CardDownloadData, byte[]> payloadProvider = card -> VALID_TEST_JPG;
         Function<String, Integer> httpCodes = null; // fake http mode: response code by url (null - fake images stream only)
         final List<String> httpRequests = Collections.synchronizedList(new ArrayList<>()); // urls in requests order
         final AtomicInteger loadMissingCalls = new AtomicInteger(); // dialog's lists reload (no cards database in tests)
@@ -1320,7 +1423,7 @@ public class DownloadPicturesServiceTest {
             }
 
             onDownload.accept(card);
-            return createImageStream();
+            return createImageStream(payloadProvider.apply(card));
         }
 
         @Override
@@ -1373,14 +1476,12 @@ public class DownloadPicturesServiceTest {
 
                 @Override
                 public InputStream getGoodResponseAsStream() {
-                    return createImageStream();
+                    return createImageStream(VALID_TEST_JPG);
                 }
             };
         }
 
-        private InputStream createImageStream() {
-            byte[] data = new byte[IMAGE_SIZE_BYTES];
-            ThreadLocalRandom.current().nextBytes(data);
+        private InputStream createImageStream(byte[] data) {
             activeDownloads.incrementAndGet();
             return new ByteArrayInputStream(data) {
                 boolean started = false;

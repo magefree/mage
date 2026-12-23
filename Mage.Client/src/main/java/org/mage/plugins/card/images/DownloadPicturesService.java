@@ -15,11 +15,6 @@ import mage.client.util.GUISizeHelper;
 import mage.client.util.sets.ConstructedFormats;
 import mage.util.ThreadUtils;
 import mage.util.XmageThreadFactory;
-import net.java.truevfs.access.TFile;
-import net.java.truevfs.access.TFileOutputStream;
-import net.java.truevfs.access.TVFS;
-import net.java.truevfs.kernel.spec.FsSyncException;
-import net.java.truevfs.kernel.spec.FsSyncOptions;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.dl.DownloadServiceInfo;
 import org.mage.plugins.card.dl.sources.*;
@@ -27,7 +22,6 @@ import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.utils.CardImageUtils;
 
 import javax.swing.*;
-import java.awt.*;
 import java.awt.event.ItemEvent;
 import java.io.*;
 import java.net.MalformedURLException;
@@ -73,11 +67,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     private static final int STATS_PROGRESS_STEP = 500; // refresh stats progress after each N cards
     private static final int DEFAULT_DOWNLOAD_THREADS = 5;
 
-    // protect from wrong data save
-    // there are possible land images with small sizes, so must research content in check
-    // WARNING: do not raise these without serious testing
-    private static final int MIN_FILE_SIZE_OF_GOOD_IMAGE = 1024 * 2; // smaller files will be mark as broken
-    private static final int MIN_FILE_SIZE_OF_POSSIBLE_BAD_IMAGE = 1024 * 5; // smaller files will be checked for possible broken mark (slow)
+    // files smaller than this threshold are decoded during missing-cards scan to catch HTML error pages / broken stubs
+    // (valid small images like Scryfall thumb WebP pass ImageFormat.decode cleanly)
+    private static final int SMALL_FILE_VERIFY_THRESHOLD_BYTES = 1024 * 5;
 
     private final DownloadImagesDialog uiDialog;
     private volatile boolean needCancel; // set from GUI thread, read by download threads
@@ -86,7 +78,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     private final AtomicInteger errorCount = new AtomicInteger(); // increased by download threads
     private final AtomicInteger networkErrorsInRow = new AtomicInteger(); // failed images (http errors), reset by any good image
     private final AtomicBoolean rateLimitStop = new AtomicBoolean(); // server's rate limit error (HTTP 429), download stopped
-    private final Set<String> changedArchives = ConcurrentHashMap.newKeySet(); // archives used by download threads (to save it one by one with progress)
+    private final Set<String> changedContainers = ConcurrentHashMap.newKeySet(); // set/TOK keys modified by download threads (flushed per container)
+    private final XmageThreadFactory scanThreadFactory = new XmageThreadFactory(ThreadUtils.THREAD_PREFIX_CLIENT_IMAGES_SCAN, true);
     private int cardIndex;
     private DownloadLog downloadLog; // details of the last download (debug only)
 
@@ -563,14 +556,34 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     private void checkboxRedowloadChanged(ItemEvent event) {
-        MageFrame.getDesktop().setCursor(new Cursor(Cursor.WAIT_CURSOR));
-        try {
-            this.cardsMissing.clear();
-            this.cardsMissing.addAll(prepareMissingCards(this.cardsAll, uiDialog.getRedownloadCheckbox().isSelected()));
-            reloadCardsToDownload(uiDialog.getSetsCombo().getSelectedItem().toString());
-        } finally {
-            MageFrame.getDesktop().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+        // Recompute missing cards off the Swing EDT so toggling the checkbox never freezes the dialog
+        if (this.downloadRunning || this.cardsAll.isEmpty()) {
+            return;
         }
+        final boolean redownload = uiDialog.getRedownloadCheckbox().isSelected();
+        final List<CardInfo> allCardsSnapshot = new ArrayList<>(this.cardsAll);
+        uiDialog.enableActionControls(false);
+        uiDialog.getStartButton().setEnabled(false);
+        updateGlobalMessage("Finding missing images...");
+
+        Thread worker = scanThreadFactory.newThread(() -> {
+            List<CardDownloadData> recalculated = prepareMissingCards(allCardsSnapshot, redownload);
+            SwingUtilities.invokeLater(() -> {
+                if (this.downloadRunning) {
+                    return;
+                }
+                this.cardsMissing.clear();
+                this.cardsMissing.addAll(recalculated);
+                Object selectedSet = uiDialog.getSetsCombo().getSelectedItem();
+                if (selectedSet != null) {
+                    reloadCardsToDownload(selectedSet.toString());
+                }
+                updateGlobalMessage("");
+                uiDialog.enableActionControls(true);
+                uiDialog.getStartButton().setEnabled(true);
+            });
+        });
+        worker.start();
     }
 
     private void updateProgressText(int cardCount, int tokenCount) {
@@ -700,23 +713,12 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
             } else {
                 // need missing cards
                 long fileSize = storage.getEntrySize(card);
-                if (fileSize < 0) {
+                if (fileSize <= 0) {
                     cardsToDownload.add(card);
-                } else if (fileSize < MIN_FILE_SIZE_OF_GOOD_IMAGE) {
-                    // too small, e.g. contains http error page instead image data
-                    // how-to fix: if it really downloads image data then set lower file size
-                    logger.error("Found broken file (small size): " + storage.resolveExistingPath(card));
-                    cardsToDownload.add(card);
-                } else if (fileSize < MIN_FILE_SIZE_OF_POSSIBLE_BAD_IMAGE) {
-                    // bad image format, e.g. contains redirected site page
+                } else if (fileSize < SMALL_FILE_VERIFY_THRESHOLD_BYTES) {
+                    // verify small files via real image decoding (accepts valid small thumb WebP, rejects HTML/corrupt stubs)
                     badContentChecks.incrementAndGet();
-                    try {
-                        byte[] bytes = storage.readBytes(card);
-                        if (bytes == null) {
-                            throw new IOException("missing image");
-                        }
-                        ImageFormat.decode(bytes);
-                    } catch (Exception e) {
+                    if (!isValidExistingSmallImage(storage, card)) {
                         logger.error("Found broken file (bad format): " + storage.resolveExistingPath(card));
                         cardsToDownload.add(card);
                     }
@@ -732,15 +734,31 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         return Collections.synchronizedList(new ArrayList<>(cardsToDownload));
     }
 
+    private static boolean isValidExistingSmallImage(ImageStorage storage, CardDownloadData card) {
+        try {
+            byte[] bytes = storage.readBytes(card);
+            if (bytes == null || bytes.length == 0) {
+                return false;
+            }
+            ImageFormat.decode(bytes);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @Override
     public void run() {
         this.cardIndex = 0;
         this.resetErrorCount();
         this.rateLimitStop.set(false);
-        this.changedArchives.clear();
+        this.changedContainers.clear();
         this.downloadRunning = true;
         List<String> problems = new ArrayList<>(); // storage problems found and fixed on finish
 
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        ImageFormatPolicy formatPolicy = ImageStorageConfig.getFormatPolicy();
+        ImageStorageManager.WriteLockGuard writeLock = null;
         try {
             File base = new File(getImagesDir());
             if (!base.exists()) {
@@ -756,10 +774,22 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
             logger.info(info);
             this.downloadLog = new DownloadLog(new File(getImagesDir() + File.separator + CardImageUtils.DOWNLOADING_FOLDER));
             this.downloadLog.start();
-            this.downloadLog.add(info + ", storage: " + (PreferencesDialog.isSaveImagesToZip() ? "zip" : "folders") + ", " + getImagesDir());
+            this.downloadLog.add(info + ", storage: " + storage.getType().getCode()
+                    + ", format: " + formatPolicy.getCode() + ", " + getImagesDir());
 
-            // nothing to download if images can't be saved (e.g. Program Files on Windows)
-            String storageError = CardImageUtils.checkImagesFolderWritable();
+            // Coordinate exclusive write access across download and migration tools
+            writeLock = ImageStorageManager.tryLockForWrite("Images Download");
+            String storageError = null;
+            if (writeLock == null) {
+                String busyOwner = ImageStorageManager.getActiveWriterOwner();
+                storageError = "Images storage is currently busy ("
+                        + (busyOwner != null ? busyOwner : "another operation")
+                        + "). Please wait and try again.";
+            } else {
+                // nothing to download if images can't be saved (e.g. Program Files on Windows)
+                storageError = storage.checkWritable();
+            }
+
             if (storageError != null) {
                 logger.error(storageError);
                 downloadLog.add("ERROR: " + storageError);
@@ -798,7 +828,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                                 update(cardIndex + 1, cardsDownloadQueue.size());
                             }
                         } else {
-                            Runnable task = new DownloadTask(card, urls, cardsDownloadQueue.size());
+                            Runnable task = new DownloadTask(card, urls, cardsDownloadQueue.size(), storage, formatPolicy);
                             executor.execute(task);
                         }
                     } catch (Exception ex) {
@@ -806,21 +836,17 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                     }
                 }
 
-                // all download threads must be finished before any archives work (umount, broken files check):
-                // - umount cuts off active archive streams
-                // - broken files check deletes temp files, but it's a TrueVFS's output buffer of a mounted zip (SET.zip.NNN.tmp)
-                // So a download thread that works after it will lose all its images from the current zip (see issue #12833)
+                // all download threads must finish before flushing final archives and checking broken files
                 executor.shutdown();
                 downloadLog.add("all images queued, waiting download threads");
-                waitDownloadThreads(executor, problems);
+                waitDownloadThreads(executor, storage, problems);
                 downloadLog.add("download threads finished, cancel: " + isNeedCancel() + ", errors: " + errorCount.get()
                         + ", failed images in a row: " + networkErrorsInRow.get());
 
                 // ARCHIVES SAVE (one by one with progress, see issue #14014)
-                saveChangedArchives(problems);
+                saveChangedArchives(storage, problems);
 
-                // IMAGES CHECK (download process can break some files, so fix it here too)
-                // code executes on finish/cancel download (but not executes on app's close -- it's ok)
+                // IMAGES CHECK (download process can leave stray temp files, so fix it here too)
                 updateProgressMessage("Image download DONE, checking files... Please wait.");
                 logger.info("Images: search broken files...");
                 problems.addAll(CardImageUtils.checkAndFixImageFiles());
@@ -830,15 +856,20 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
             downloadLog.add("ERROR: unknown error while downloading: " + e);
             MageFrame.getInstance().showErrorDialog("Catch unknown error while downloading " + e, e);
         } finally {
-            // must close all active archives anyway
+            // flush any remaining staged archive writes and release exclusive write lock
             try {
-                TVFS.umount();
-                downloadLog.add("archives saved");
-            } catch (FsSyncException e) {
-                // broken archive can't be saved, so delete it and a user must re-run the download to restore the set
-                logger.error("Couldn't unmount zip files " + e, e);
+                if (writeLock != null) {
+                    storage.flush();
+                    downloadLog.add("archives saved");
+                }
+            } catch (IOException e) {
+                logger.error("Couldn't flush image storage archives: " + e, e);
                 downloadLog.add("ERROR: archives save failed: " + e);
-                problems.addAll(CardImageUtils.deleteBrokenArchives(e));
+                problems.add("can't save archives: " + e.getMessage());
+            } finally {
+                if (writeLock != null) {
+                    writeLock.close();
+                }
             }
         }
 
@@ -890,26 +921,33 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     /**
-     * Wait all download threads and save archives periodically:
-     * - saved data survives an app's crash;
-     * - a game can read a new image from a saved archive without a full re-save of that archive
-     * (TrueVFS re-saves an archive on any read of a non-saved image)
+     * Wait all download threads and periodically flush staged archives so downloaded data survives crashes.
      */
-    private void waitDownloadThreads(ExecutorService executor, List<String> problems) {
+    private void waitDownloadThreads(ExecutorService executor, ImageStorage storage, List<String> problems) {
         boolean interrupted = false;
         while (true) {
             try {
                 if (executor.awaitTermination(ARCHIVES_SAVE_PERIOD_SECS, TimeUnit.SECONDS)) {
                     break;
                 }
-                logger.info("Images: waiting for download threads, saving archives...");
-                try {
-                    TVFS.sync(FsSyncOptions.SYNC); // waits for active archive streams, keeps archives mounted
-                    downloadLog.add("archives saved (periodic)");
-                } catch (FsSyncException e) {
-                    logger.error("Couldn't save zip files " + e, e);
-                    downloadLog.add("ERROR: periodic archives save failed: " + e);
-                    problems.addAll(CardImageUtils.deleteBrokenArchives(e));
+                if (storage.requiresBatchFlush()) {
+                    logger.info("Images: waiting for download threads, saving archives...");
+                    List<String> keys = new ArrayList<>(this.changedContainers);
+                    Collections.sort(keys);
+                    boolean hadError = false;
+                    for (String containerKey : keys) {
+                        try {
+                            storage.flushSet(containerKey);
+                        } catch (IOException e) {
+                            hadError = true;
+                            logger.error("Couldn't save zip archive for " + containerKey + ": " + e, e);
+                            downloadLog.add("ERROR: periodic archive save failed (" + containerKey + "): " + e);
+                            problems.add("can't save archive " + containerKey + ": " + e.getMessage());
+                        }
+                    }
+                    if (!hadError) {
+                        downloadLog.add("archives saved (periodic)");
+                    }
                 }
             } catch (InterruptedException e) {
                 // stop all downloads, but keep waiting for the threads
@@ -923,23 +961,26 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     /**
-     * Save all archives changed by the download threads, one by one with progress (see issue #14014)
-     * <p>
-     * Must be called after all download threads finished
+     * Flush all changed archives one by one with progress (see issue #14014).
+     * Must be called after all download threads have finished.
      */
-    private void saveChangedArchives(List<String> problems) {
-        List<String> archives = new ArrayList<>(this.changedArchives);
-        int total = archives.size();
+    private void saveChangedArchives(ImageStorage storage, List<String> problems) {
+        if (!storage.requiresBatchFlush()) {
+            downloadLog.add("archives saved: 0");
+            return;
+        }
+        List<String> containers = new ArrayList<>(this.changedContainers);
+        Collections.sort(containers);
+        int total = containers.size();
         int done = 0;
-        for (String archive : archives) {
+        for (String containerKey : containers) {
             updateProgressMessage(String.format("Image download DONE, saving archives... %d of %d", done, total), done, total);
             try {
-                TVFS.umount(new TFile(archive));
-            } catch (FsSyncException e) {
-                // broken archive can't be saved, so delete it and a user must re-run the download to restore the set
-                logger.error("Couldn't save zip file " + archive + " - " + e, e);
-                downloadLog.add("ERROR: archive save failed: " + e);
-                problems.addAll(CardImageUtils.deleteBrokenArchives(e));
+                storage.flushSet(containerKey);
+            } catch (IOException e) {
+                logger.error("Couldn't save zip file for " + containerKey + " - " + e, e);
+                downloadLog.add("ERROR: archive save failed (" + containerKey + "): " + e);
+                problems.add("can't save archive " + containerKey + ": " + e.getMessage());
             }
             done++;
         }
@@ -956,7 +997,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         List<CardDownloadData> downloadedCards = Collections.synchronizedList(new ArrayList<>());
         this.cardsMissing.parallelStream().forEach(card -> {
             Objects.requireNonNull(card, "card");
-            if (storage.getEntrySize(card) > MIN_FILE_SIZE_OF_GOOD_IMAGE) {
+            long fileSize = storage.getEntrySize(card);
+            if (fileSize >= SMALL_FILE_VERIFY_THRESHOLD_BYTES
+                    || (fileSize > 0 && isValidExistingSmallImage(storage, card))) {
                 downloadedCards.add(card);
             }
 
@@ -982,11 +1025,15 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         private final CardDownloadData card;
         private final CardImageUrls urls;
         private final int count;
+        private final ImageStorage storage;
+        private final ImageFormatPolicy formatPolicy;
 
-        DownloadTask(CardDownloadData card, CardImageUrls urls, int count) {
+        DownloadTask(CardDownloadData card, CardImageUrls urls, int count, ImageStorage storage, ImageFormatPolicy formatPolicy) {
             this.card = card;
             this.urls = urls;
             this.count = count;
+            this.storage = storage;
+            this.formatPolicy = formatPolicy;
         }
 
         @Override
@@ -998,50 +1045,12 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                 return;
             }
 
-            TFile fileTempImage;
-            TFile destFile;
             try {
-
                 if (card == null) {
                     synchronized (sync) {
                         update(cardIndex + 1, count);
                     }
                     return;
-                }
-
-                // image data is saved as is (no transcode), so the file extension must match the source's format
-                String imageExtension = selectedSource.getImageExtension();
-
-                // gen temp file (download to images folder)
-                String tempPath = getImagesDir() + File.separator + CardImageUtils.DOWNLOADING_FOLDER + File.separator;
-                fileTempImage = new TFile(tempPath + CardImageUtils.prepareCardNameForFile(card.getName()) + "-" + card.hashCode() + imageExtension);
-                TFile parentFile = fileTempImage.getParentFile();
-                if (parentFile != null) {
-                    if (!parentFile.exists()) {
-                        parentFile.mkdirs();
-                    }
-                }
-
-                // gen dest file name
-                destFile = new TFile(CardImageUtils.buildImagePathToCardOrToken(card, imageExtension));
-
-                // check zip access
-                TFile testArchive = destFile.getTopLevelArchive();
-                if (testArchive != null) {
-                    changedArchives.add(testArchive.getPath());
-                }
-                if (testArchive != null && testArchive.exists()) {
-                    try {
-                        testArchive.list();
-                    } catch (Exception e) {
-                        logger.error("Error reading archive, it's can be corrupted. Try to delete it: " + testArchive.toString());
-                        downloadLog.add("ERROR: " + card + " - can't read archive " + testArchive + ": " + e.getMessage());
-
-                        synchronized (sync) {
-                            update(cardIndex + 1, count);
-                        }
-                        return;
-                    }
                 }
 
                 // can download images from many alternative urls
@@ -1052,64 +1061,28 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                     downloadUrls = new ArrayList<>();
                 }
 
-                // if workable link found then save result
+                // if workable link found then validate, optionally convert, and save via ImageTransferService
                 List<String> errorsList = new ArrayList<>();
                 InputStream imageStream = openImageStream(card, downloadUrls, errorsList);
                 if (imageStream != null) {
-                    // save data to temp
-                    try (InputStream in = new BufferedInputStream(imageStream);
-                         OutputStream tempFileStream = new TFileOutputStream(fileTempImage);
-                         OutputStream out = new BufferedOutputStream(tempFileStream)) {
-                        byte[] buf = new byte[1024];
-                        int len;
-                        while ((len = in.read(buf)) != -1) {
-                            // user cancelled
-                            if (isNeedCancel()) {
-                                // stop download, save current state and exit
-                                // real archives save will be done on download service finish
-                                try {
-                                    TFile.rm(fileTempImage);
-                                } catch (Exception e) {
-                                    logger.error("Can't delete temp file: " + e.getMessage(), e);
-                                }
-                                downloadLog.add("CANCELLED: " + card);
-                                return;
-                            }
-
-                            // all fine, can save data part
-                            out.write(buf, 0, len);
-                        }
+                    ImageTransferService.CardTransferOutcome outcome;
+                    try (InputStream in = new BufferedInputStream(imageStream)) {
+                        outcome = ImageTransferService.readValidateAndWrite(
+                                card, in, storage, formatPolicy, DownloadPicturesService.this::isNeedCancel
+                        );
                     }
-
-                    // SAVE final data
-                    // TODO: add image data check here instead use it on download dialog?
-                    if (fileTempImage.exists()) {
-                        if (!destFile.getParentFile().exists()) {
-                            destFile.getParentFile().mkdirs();
+                    if (outcome.isCancelled()) {
+                        downloadLog.add("CANCELLED: " + card);
+                        return;
+                    }
+                    if (outcome.isSaved()) {
+                        if (storage.requiresBatchFlush()) {
+                            changedContainers.add(ImageStorage.getContainerKey(card));
                         }
-                        new TFile(fileTempImage).cp_rp(destFile);
-                        try {
-                            TFile.rm(fileTempImage);
-                        } catch (Exception e) {
-                            logger.error("Can't delete temp file: " + e.getMessage(), e);
+                        downloadLog.add("SAVED: " + card + " - " + outcome.getSavedBytes() + " bytes - " + outcome.getSavedPath());
+                        for (String replacedPath : outcome.getReplacedPaths()) {
+                            downloadLog.add("REPLACED: " + card + " - " + replacedPath);
                         }
-                        downloadLog.add("SAVED: " + card + " - " + destFile.length() + " bytes - " + destFile);
-
-                        // keep one image only, e.g., an old jpg image must be replaced by a new webp image
-                        // (or an old webp image will be loaded instead a re-downloaded jpg image)
-                        for (String otherPath : CardImageUtils.findOtherFormatImagePaths(destFile.getPath())) {
-                            TFile otherFile = new TFile(otherPath);
-                            if (otherFile.exists()) {
-                                try {
-                                    TFile.rm(otherFile);
-                                    downloadLog.add("REPLACED: " + card + " - " + otherFile);
-                                } catch (Exception e) {
-                                    logger.warn("Can't delete image in other format: " + otherFile + " - " + e.getMessage());
-                                }
-                            }
-                        }
-                    } else {
-                        downloadLog.add("ERROR: " + card + " - downloaded temp file not found: " + fileTempImage);
                     }
                 } else {
                     // download errors
