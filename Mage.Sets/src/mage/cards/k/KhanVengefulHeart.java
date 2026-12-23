@@ -85,6 +85,7 @@ class KhanVengefulHeartEffect extends AsThoughEffectImpl {
         }
         Card card = game.getCard(objectId);
         return card != null
+                && !card.isFaceDown(game)
                 && card.isOwnedBy(affectedControllerId)
                 && game.getState().getZone(objectId) == Zone.EXILED;
     }
