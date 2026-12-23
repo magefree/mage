@@ -271,30 +271,33 @@ public final class ManaSymbols {
         return svgFails.isEmpty();
     }
 
-    private static String getResourceSymbolsPath(ResourceSymbolSize needSize) {
-        // return real path to symbols (default or user defined)
+    public static List<String> getExpectedManaSymbols() {
+        return Collections.unmodifiableList(Arrays.asList(symbols));
+    }
 
-        String path = CardImageUtils.getImagesDir() + Constants.RESOURCE_PATH_SYMBOLS + File.separator;
-
-        // folder by format
+    public static Path getResourceSymbolsPath(Path imagesRoot, ResourceSymbolSize needSize) {
+        String subFolder;
         switch (needSize) {
             case SVG:
-                path = path + Constants.RESOURCE_SYMBOL_FOLDER_SVG;
+                subFolder = Constants.RESOURCE_SYMBOL_FOLDER_SVG;
                 break;
             case PNG:
-                path = path + Constants.RESOURCE_SYMBOL_FOLDER_PNG;
+                subFolder = Constants.RESOURCE_SYMBOL_FOLDER_PNG;
                 break;
             default:
-                throw new java.lang.IllegalArgumentException(
-                        "ResourceSymbolSize value is unknown");
+                throw new IllegalArgumentException("ResourceSymbolSize value is unknown");
         }
-
-        // fix double separator if size folder is not set
-        while (path.endsWith(File.separator)) {
-            path = path.substring(0, path.length() - 1);
+        String relSymbols = Constants.RESOURCE_PATH_SYMBOLS;
+        while (relSymbols.startsWith(File.separator)) {
+            relSymbols = relSymbols.substring(File.separator.length());
         }
+        return imagesRoot.resolve(relSymbols).resolve(subFolder);
+    }
 
-        return path + File.separator;
+    private static String getResourceSymbolsPath(ResourceSymbolSize needSize) {
+        // return real path to symbols (default or user defined)
+        Path path = getResourceSymbolsPath(Paths.get(CardImageUtils.getImagesDir()), needSize);
+        return path.toString() + File.separator;
     }
 
     private static String getResourceSetsPath(ResourceSetSize needSize) {
