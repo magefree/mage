@@ -20,6 +20,7 @@ import mage.filter.predicate.mageobject.AbilityPredicate;
 import mage.filter.predicate.permanent.PermanentReferenceInCollectionPredicate;
 import mage.game.Game;
 import mage.game.combat.CombatGroup;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.Target;
@@ -120,6 +121,7 @@ class RagingRiverEffect extends OneShotEffect {
             sb.append(rightLog.stream().map(MageObject::getLogName).collect(Collectors.joining(", ")));
 
             game.informPlayers(sb.toString());
+            game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, defender.getId(), source, source.getControllerId(), leftLog.size() + rightLog.size()));
         }
 
         for (UUID attackers : game.getCombat().getAttackers()) {

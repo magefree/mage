@@ -168,6 +168,7 @@ class CamouflageEffect extends ContinuousRuleModifyingEffectImpl {
 
                     List<List<Permanent>> allPiles = masterMap.get(playerId);
                     Set<UUID> blockerIds = new HashSet<>();
+                    int pileCount = 0;
                     for (List<Permanent> pile : allPiles) {
                         if (available.isEmpty()) {
                             break;
@@ -192,7 +193,9 @@ class CamouflageEffect extends ContinuousRuleModifyingEffectImpl {
                                 }
                             }
                         }
+                        pileCount += pile.size();
                     }
+                    game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, playerId, source, source.getControllerId(), pileCount));
                     for (UUID blockerId : blockerIds) {
                         game.fireEvent(GameEvent.getEvent(GameEvent.EventType.CREATURE_BLOCKS, blockerId, source, null));
                     }

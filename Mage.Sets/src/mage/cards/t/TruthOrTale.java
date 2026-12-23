@@ -11,6 +11,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.Target;
 import mage.target.TargetCard;
@@ -96,6 +97,7 @@ class TruthOrTaleEffect extends OneShotEffect {
                     pile2.add(card);
                 }
             }
+            game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), pile1.size() + pile2.size()));
             boolean choice = opponent.choosePile(Outcome.Detriment, "Choose a pile for " + controller.getName() + " to choose a card from.", pile1, pile2, game);
 
             List<Card> chosen = choice ? pile1 : pile2;

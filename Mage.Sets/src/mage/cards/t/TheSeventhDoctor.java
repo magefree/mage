@@ -12,6 +12,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetCardInHand;
@@ -95,6 +96,7 @@ class TheSeventhDoctorEffect extends OneShotEffect {
         game.informPlayers(defender.getLogName() +
                 " has guessed that the chosen card's mana value is " + (guessedGreater ? "" : "not ") +
                 "greater than the number of artifacts controlled by " + controller.getLogName());
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.GUESSED, defender.getId(), source, source.getControllerId(), 1));
         if (card.getManaValue() > count == guessedGreater
                 || !CardUtil.castSpellWithAttributesForFree(controller, source, game, card)) {
             InvestigateEffect.doInvestigate(source.getControllerId(), 1, game, source);

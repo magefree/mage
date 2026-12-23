@@ -14,6 +14,7 @@ import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.filter.FilterCard;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetCardInHand;
@@ -103,6 +104,7 @@ class MasterOfPredicamentsEffect extends OneShotEffect {
                     + "card's mana value is not greater than 4");
             guessWrong = cardFromHand.getManaValue() > 4;
         }
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.GUESSED, attackedPlayer.getId(), source, source.getControllerId(), 1));
         if (!guessWrong || cardFromHand.isLand(game)) {
             // If they guessed correctly, nothing happens.
             // If the revealed card is a land, you can't cast it. So nothing happens

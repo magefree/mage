@@ -10,6 +10,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetOpponent;
@@ -92,6 +93,7 @@ class BrilliantUltimatumEffect extends OneShotEffect {
             }
             pileOne.addAll(pile1.getCards(game));
             pileTwo.addAll(pile2.getCards(game));
+            game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, opponent.getId(), source, source.getControllerId(), pile1.size() + pile2.size()));
             controller.revealCards("Pile 1 - " + sourceObject.getIdName(), pile1, game);
             controller.revealCards("Pile 2 - " + sourceObject.getIdName(), pile2, game);
 

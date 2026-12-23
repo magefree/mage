@@ -13,6 +13,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.Target;
 import mage.target.TargetCard;
@@ -95,6 +96,8 @@ class SauronsRansomEffect extends OneShotEffect {
 
         controller.revealCards(sourceObject.getIdName() + " - cards in face-up pile", cards, game);
         game.informPlayers(opponent.getLogName() + " puts " + faceDownPile.size() + " card(s) into the face-down pile");
+
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, opponent.getId(), source, source.getControllerId(), cards.size() + faceDownPile.size()));
 
         boolean pileChosen =
             controller.chooseUse(

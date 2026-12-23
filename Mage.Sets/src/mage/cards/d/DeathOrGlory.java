@@ -9,6 +9,7 @@ import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.Target;
 import mage.target.TargetCard;
@@ -82,6 +83,7 @@ class DeathOrGloryEffect extends OneShotEffect {
                 sb = new StringBuilder("Second pile of ").append(controller.getLogName()).append(": ");
                 sb.append(pile2.stream().map(Card::getLogName).collect(Collectors.joining(", ")));
                 game.informPlayers(sb.toString());
+                game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), pile1.size() + pile2.size()));
 
                 Set<UUID> opponents = game.getOpponents(source.getControllerId());
                 if (!opponents.isEmpty()) {

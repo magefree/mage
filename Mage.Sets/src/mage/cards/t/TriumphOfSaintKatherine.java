@@ -12,6 +12,7 @@ import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 
 import java.util.UUID;
@@ -82,6 +83,7 @@ class TriumphOfSaintKatherineEffect extends OneShotEffect {
             return false;
         }
         player.moveCards(cards, Zone.EXILED, source, game);
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, player.getId(), source, source.getControllerId(), cards.size()));
         cards.getCards(game)
                 .stream()
                 .forEach(c -> c.setFaceDown(true, game));

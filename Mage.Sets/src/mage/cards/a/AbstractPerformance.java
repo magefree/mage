@@ -8,6 +8,7 @@ import mage.cards.*;
 import mage.constants.*;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetOpponent;
@@ -73,6 +74,7 @@ class AbstractPerformanceEffect extends OneShotEffect {
                 exiled.add(card.getId());
             }
         }
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), exiled.size()));
         return exiled;
     }
 

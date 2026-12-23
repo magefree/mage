@@ -16,6 +16,7 @@ import mage.filter.predicate.Predicates;
 import mage.filter.predicate.permanent.ControllerIdPredicate;
 import mage.filter.predicate.permanent.PermanentReferenceInCollectionPredicate;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
@@ -89,6 +90,8 @@ class FightOrFlightEffect extends OneShotEffect {
                 pile2.add(p);
             }
         }
+
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, player.getId(), source, source.getControllerId(), pile1.size() + pile2.size()));
 
         boolean choice = targetPlayer.choosePile(outcome, "Choose which pile can attack this turn.", pile1, pile2, game);
         List<Permanent> canAttack = choice ? pile1 : pile2;

@@ -11,6 +11,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.TargetPlayer;
 
@@ -75,6 +76,7 @@ class GhastlyConscriptionEffect extends OneShotEffect {
         if (cardsToManifest.isEmpty()) {
             return true;
         }
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), cardsToManifest.size()));
         Collections.shuffle(cardsToManifest);
         game.informPlayers(controller.getLogName() + " shuffles the face-down pile");
         game.processAction();

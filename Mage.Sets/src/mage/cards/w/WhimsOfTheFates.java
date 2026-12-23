@@ -11,6 +11,7 @@ import mage.constants.Outcome;
 import mage.filter.FilterPermanent;
 import mage.filter.predicate.permanent.ControllerIdPredicate;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.players.PlayerList;
@@ -127,6 +128,7 @@ class WhimsOfTheFateEffect extends OneShotEffect {
                             message.append(permanent.getName()).append(' ');
                         }
                     }
+                    game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, currentPlayer.getId(), source, source.getControllerId(), playerPiles.get(1).size() + playerPiles.get(2).size() + playerPiles.get(3).size()));
                     if (playerPiles.get(3).isEmpty()) {
                         message.append(" (empty)");
                     }

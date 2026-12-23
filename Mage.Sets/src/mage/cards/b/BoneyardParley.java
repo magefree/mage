@@ -18,6 +18,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.Target;
 import mage.target.TargetCard;
@@ -94,6 +95,7 @@ class BoneyardParleyEffect extends OneShotEffect {
                         }
                         List<Card> pile2 = new ArrayList<>();
                         pile2.addAll(cards.getCards(game));
+                        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, opponent.getId(), source, source.getControllerId(), pile1.size() + pile2.size()));
                         boolean choice = player.choosePile(outcome, "Choose a pile to put onto the battlefield.", pile1, pile2, game);
 
                         Zone pile1Zone = Zone.GRAVEYARD;

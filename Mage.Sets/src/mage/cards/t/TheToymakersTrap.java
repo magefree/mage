@@ -10,6 +10,7 @@ import mage.choices.ChoiceImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.TargetPlayer;
 import mage.target.common.TargetOpponent;
@@ -101,6 +102,7 @@ class TheToymakersTrapEffect extends OneShotEffect {
         opponent.choose(outcome, choice, game);
         String guess = choice.getChoice();
         game.informPlayers(opponent.getLogName() + " has guessed " + guess);
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.GUESSED, opponent.getId(), source, source.getControllerId(), 1));
         game.informPlayers("The chosen number was " + number);
         alreadyChosen.add(number);
         alreadyChosen.sort(String::compareTo);

@@ -10,6 +10,7 @@ import mage.constants.*;
 import mage.filter.FilterCard;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetOpponent;
@@ -103,6 +104,7 @@ class GollumSchemingGuideEffect extends OneShotEffect {
         // An opponent guesses whether the top card of your library is the chosen kind.
         boolean guessOpp = opponent.chooseUse(Outcome.Neutral,
             "Is the top card of " + player.getLogName() + "'s library a " + textGuess + " card?", source, game);
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.GUESSED, opponent.getId(), source, source.getControllerId(), 1));
 
         // End of the choices, last check on whether the player still exist.
         Card card = player.getLibrary().getFromTop(game);

@@ -21,6 +21,7 @@ import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.filter.FilterCard;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.Thopter00ColorlessToken;
 import mage.game.permanent.token.Token;
@@ -99,6 +100,8 @@ class IntrudeOnTheMindEffect extends OneShotEffect {
         cards.removeIf(target.getTargets()::contains);
         List<Card> pile2 = new ArrayList<>();
         pile2.addAll(cards.getCards(game));
+
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), pile1.size() + pile2.size()));
 
         Player opponent = getOpponent(controller, game, source);
         if (opponent == null) {

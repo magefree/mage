@@ -82,6 +82,7 @@ class ParallelThoughtsSearchEffect extends OneShotEffect {
                         cardsInExilePile.add(card);
                     }
                 }
+                game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), cardsInExilePile.size()));
                 // shuffle that exiled pile
 
                 UUID[] shuffled = cardsInExilePile.toArray(new UUID[0]);

@@ -8,6 +8,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.filter.StaticFilters;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetCardInExile;
@@ -81,6 +82,7 @@ class SplitTheSpoilsEffect extends OneShotEffect {
         List<Card> pile2 = new ArrayList<>();
         cards.removeIf(target.getTargets()::contains);
         pile2.addAll(cards.getCards(game));
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, player.getId(), source, source.getControllerId(), pile1.size() + pile2.size()));
         TargetOpponent targetOpponent = new TargetOpponent();
         targetOpponent.withNotTarget(true);
         player.choose(outcome, targetOpponent, source, game);

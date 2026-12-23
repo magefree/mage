@@ -13,6 +13,7 @@ import mage.constants.Outcome;
 import mage.filter.StaticFilters;
 import mage.filter.common.FilterControlledCreaturePermanent;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetControlledCreaturePermanent;
@@ -84,6 +85,7 @@ class MakeAnExampleEffect extends OneShotEffect {
                     pile2.add(permanent);
                 }
             }
+            game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, opponent.getId(), source, source.getControllerId(), pile1.size() + pile2.size()));
             if (controller.choosePile(Outcome.Sacrifice, "Choose a pile for " + opponent.getName() + " to sacrifice", pile1, pile2, game)) {
                 toSacrifice.addAll(pile1);
             } else {

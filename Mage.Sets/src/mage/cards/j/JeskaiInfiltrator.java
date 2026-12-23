@@ -15,6 +15,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 
@@ -88,6 +89,7 @@ class JeskaiInfiltratorEffect extends OneShotEffect {
         if (cardsToManifest.isEmpty()) {
             return false;
         }
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), cardsToManifest.size()));
         for (Card card : cardsToManifest) {
             card.setFaceDown(true, game);
         }

@@ -13,6 +13,7 @@ import mage.constants.TargetController;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.Target;
 import mage.target.TargetCard;
@@ -121,6 +122,8 @@ public class RevealAndSeparatePilesEffect extends OneShotEffect {
                 .forEach(pile1::add);
         cards.removeIf(target.getTargets()::contains);
         List<Card> pile2 = new ArrayList<>(cards.getCards(game));
+
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, separatingPlayer.getId(), source, source.getControllerId(), pile1.size() + pile2.size()));
 
         Player choosingPlayer = getExecutingPlayer(controller, game, source, playerWhoChooses, "choose the piles");
         if (choosingPlayer == null) {

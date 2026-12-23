@@ -12,6 +12,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.Target;
 import mage.target.TargetCard;
@@ -81,6 +82,8 @@ class RiddlesInTheDarkEffect extends OneShotEffect {
         // Reveal the face-up pile to all players
         controller.revealCards(sourceObject.getIdName() + " - face-up pile", faceUpPile, game);
         game.informPlayers(controller.getLogName() + " puts " + faceDownPile.size() + " card(s) into the face-down pile");
+
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), faceUpPile.size() + faceDownPile.size()));
 
         // An opponent chooses which pile to put into controller's hand
         Player opponent;

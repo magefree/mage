@@ -642,6 +642,8 @@ public class GameEvent implements Serializable {
          flag        not used for this event
          */
         VOTE, VOTED,
+        GUESSED,
+        PILED,
         /* dungeons
          targetId    id of the room
          sourceId    sourceId of the ability causing player to venture

@@ -18,6 +18,7 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetOpponent;
@@ -88,6 +89,7 @@ class PhyrexianPortalEffect extends OneShotEffect {
 
                 game.informPlayers(opponent.getLogName() + " separated the top 10 cards of " + controller.getLogName() + "'s library into two face-down piles ("
                         + pile1.size() + " cards and " + pile2.size() + " cards)");
+                game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, opponent.getId(), source, source.getControllerId(), pile1.size() + pile2.size()));
                 // it's not viable to turn cards face down here for choosePile (since they're still library cards), this is a workaround
                 boolean choice = controller.chooseUse(outcome, "Choose pile to search for a card (the other will be exiled):",
                     source.getSourceObject(game).getLogName(), "Pile 1 (" + pile1.size() + " cards)", "Pile 2 (" + pile2.size() + " cards)", source, game);

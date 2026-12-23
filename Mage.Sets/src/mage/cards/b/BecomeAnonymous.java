@@ -12,6 +12,7 @@ import mage.filter.FilterPermanent;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.permanent.TokenPredicate;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
@@ -82,6 +83,7 @@ class BecomeAnonymousEffect extends OneShotEffect {
         }
         Set<Card> cardSet = cards.getCards(game);
         cardSet.stream().forEach(card -> card.setFaceDown(true, game));
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, source.getControllerId(), source, source.getControllerId(), cards.size()));
         game.processAction();
         return !ManifestEffect.doManifestCards(game, source, player, cardSet, true, true).isEmpty();
     }

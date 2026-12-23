@@ -91,6 +91,7 @@ class SixyBeastEffect extends OneShotEffect {
             if (opponent != null) {
                 int guessedAmount = opponent.getAmount(0, 6, "Guess the number of counters on " + permanent.getName(), source, game);
                 game.informPlayers(opponent.getLogName() + " guessed " + guessedAmount + " as the number of counters on " + permanent.getLogName());
+                game.fireEvent(GameEvent.getEvent(GameEvent.EventType.GUESSED, opponent.getId(), source, source.getControllerId(), 1));
                 if (counterAmount == guessedAmount) {
                     permanent.sacrifice(source, game);
                 }

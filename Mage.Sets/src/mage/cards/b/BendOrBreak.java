@@ -11,6 +11,7 @@ import mage.filter.common.FilterControlledLandPermanent;
 import mage.filter.predicate.Predicates;
 import mage.filter.predicate.other.PlayerIdPredicate;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.players.PlayerList;
@@ -119,6 +120,8 @@ class BendOrBreakEffect extends OneShotEffect {
             sb.append(secondPile.stream().map(Permanent::getLogName).collect(Collectors.joining(", ")));
 
             game.informPlayers(sb.toString());
+
+            game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, currentPlayer.getId(), source, source.getControllerId(), firstPile.size() + secondPile.size()));
 
             List<List<Permanent>> playerPiles = new ArrayList<>();
             playerPiles.add(firstPile);

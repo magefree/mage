@@ -13,6 +13,7 @@ import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.common.TargetOpponent;
 import mage.util.CardUtil;
@@ -82,6 +83,7 @@ class LiarsPendulumEffect extends OneShotEffect {
             }
         }
         game.informPlayers(opponent.getLogName() + " guesses that " + cardName + " is " + (opponentGuess ? "" : "not") + " in " + controller.getLogName() + "'s hand");
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.GUESSED, opponent.getId(), source, source.getControllerId(), 1));
 
         if (controller.chooseUse(outcome, "Reveal your hand?", source, game)) {
             controller.revealCards("hand of " + controller.getName(), controller.getHand(), game);

@@ -77,6 +77,7 @@ class MangarasTomeSearchEffect extends OneShotEffect {
                         card.setFaceDown(true, game);
                     }
                 }
+                game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), target.getTargets().size()));
             }
             return true;
         }

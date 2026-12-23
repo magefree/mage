@@ -11,6 +11,7 @@ import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.common.TargetOpponent;
 
@@ -65,6 +66,7 @@ class HostileNegotiationsEffect extends OneShotEffect {
                 exiled.add(cardId);
             }
         }
+        game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), exiled.size()));
         return exiled;
     }
 

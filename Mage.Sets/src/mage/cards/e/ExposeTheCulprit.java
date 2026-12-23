@@ -19,6 +19,7 @@ import mage.filter.predicate.Predicates;
 import mage.filter.predicate.card.FaceDownPredicate;
 import mage.filter.predicate.mageobject.AbilityPredicate;
 import mage.game.Game;
+import mage.game.events.GameEvent;
 import mage.players.Player;
 import mage.target.Target;
 import mage.target.TargetPermanent;
@@ -103,6 +104,7 @@ class ExposeTheCulpritEffect extends OneShotEffect {
                     }
             ).filter(Objects::nonNull).collect(Collectors.toList());
             if (controller.moveCards(new HashSet<>(cardsToCloak), Zone.EXILED, source, game)) {
+                game.fireEvent(GameEvent.getEvent(GameEvent.EventType.PILED, controller.getId(), source, source.getControllerId(), cardsToCloak.size()));
                 Collections.shuffle(cardsToCloak);
                 game.informPlayers(controller.getLogName() + " shuffles the face-down pile");
                 game.processAction();
