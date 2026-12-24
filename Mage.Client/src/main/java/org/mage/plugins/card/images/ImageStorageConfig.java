@@ -25,10 +25,10 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.Set;
 import java.util.prefs.Preferences;
 
 /**
@@ -558,24 +558,24 @@ public final class ImageStorageConfig {
     }
 
     /**
-     * Fast top-level probe of an images directory (ignores utility folders and .thumb.zip archives).
+     * Fast top-level probe of an images directory (ignores utility folders, foreign files/archives, and .thumb.zip).
      */
     public static DiskProbeResult probeImagesDir(Path dir) {
         if (dir == null || !Files.isDirectory(dir)) {
             return new DiskProbeResult(dir, false, 0, 0);
         }
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
         int setFolders = 0;
         int setZips = 0;
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
             for (Path child : stream) {
                 String name = child.getFileName().toString();
                 if (Files.isDirectory(child)) {
-                    if (!ImageStorage.isUtilityFolderName(name) && isNonEmptyDirectory(child)) {
+                    if (ImageStorage.isCardContainerName(name, knownKeys) && isNonEmptyDirectory(child)) {
                         setFolders++;
                     }
                 } else if (Files.isRegularFile(child)) {
-                    String lower = name.toLowerCase(Locale.ENGLISH);
-                    if (lower.endsWith(".zip") && !lower.endsWith(".thumb.zip") && getFileSizeQuietly(child) > 0) {
+                    if (ImageStorage.isCardContainerZipFileName(name, knownKeys) && getFileSizeQuietly(child) > 0) {
                         setZips++;
                     }
                 }

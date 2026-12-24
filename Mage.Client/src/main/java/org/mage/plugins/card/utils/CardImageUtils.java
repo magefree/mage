@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
@@ -404,6 +405,7 @@ public final class CardImageUtils {
         }
 
         Path downloadLogPath = rootPath.resolve(DOWNLOADING_FOLDER).resolve(DownloadLog.LOG_FILE_NAME);
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
         Collection<Path> brokenFilesList = new ArrayList<>();
         Collection<Path> tempFilesList = new ArrayList<>();
         Collection<Path> outdatedFilesList = new ArrayList<>();
@@ -441,8 +443,9 @@ public final class CardImageUtils {
                         return FileVisitResult.CONTINUE;
                     }
 
-                    // 4. archives must be readable (checks later)
-                    if (lowerName.endsWith(".zip") && rootPath.equals(file.getParent())) {
+                    // 4. card archives must be readable (checks later; ignore non-set/utility archives such as symbols.zip)
+                    if (rootPath.equals(file.getParent())
+                            && ImageStorage.isCardContainerZipFileName(file.getFileName().toString(), knownKeys)) {
                         archivesList.add(file);
                     }
 

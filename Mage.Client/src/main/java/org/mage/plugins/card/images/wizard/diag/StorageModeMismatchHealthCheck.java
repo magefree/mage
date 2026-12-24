@@ -1,12 +1,19 @@
 package org.mage.plugins.card.images.wizard.diag;
 
 import org.mage.plugins.card.images.ImageStorageConfig;
+import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.images.wizard.plans.ConvertStoragePlanTask;
 import org.mage.plugins.card.images.wizard.plans.SwitchStorageConfigPlanTask;
 
+import java.io.IOException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -43,6 +50,7 @@ public final class StorageModeMismatchHealthCheck implements ImageHealthCheck {
         ImageStorageType configured = snapshot.getConfiguredStorageType();
 
         if (probe.getState() == ImageStorageConfig.DiskContainerState.ZIP_ONLY && configured == ImageStorageType.FOLDER) {
+            List<String> containerItems = listCardContainers(snapshot.getRootPath(), true, false);
             return Collections.singletonList(ImageHealthIssue.builder(
                             CHECK_ID,
                             getCategory(),
@@ -55,6 +63,7 @@ public final class StorageModeMismatchHealthCheck implements ImageHealthCheck {
                     .impactText(probe.getSetZipArchivesCount() + " ZIP archive(s)")
                     .affectedCount(probe.getSetZipArchivesCount())
                     .samplePath(snapshot.getRootPath().toString())
+                    .affectedItems(containerItems)
                     .fixTask(new SwitchStorageConfigPlanTask(
                             snapshot.isUseDefaultPath(),
                             snapshot.getRootPath(),
@@ -68,6 +77,7 @@ public final class StorageModeMismatchHealthCheck implements ImageHealthCheck {
         }
 
         if (probe.getState() == ImageStorageConfig.DiskContainerState.FOLDER_ONLY && configured == ImageStorageType.ZIP) {
+            List<String> containerItems = listCardContainers(snapshot.getRootPath(), false, true);
             return Collections.singletonList(ImageHealthIssue.builder(
                             CHECK_ID,
                             getCategory(),
@@ -80,6 +90,7 @@ public final class StorageModeMismatchHealthCheck implements ImageHealthCheck {
                     .impactText(probe.getSetFoldersCount() + " set folder(s)")
                     .affectedCount(probe.getSetFoldersCount())
                     .samplePath(snapshot.getRootPath().toString())
+                    .affectedItems(containerItems)
                     .fixTask(new SwitchStorageConfigPlanTask(
                             snapshot.isUseDefaultPath(),
                             snapshot.getRootPath(),
@@ -93,6 +104,7 @@ public final class StorageModeMismatchHealthCheck implements ImageHealthCheck {
         }
 
         if (probe.getState() == ImageStorageConfig.DiskContainerState.MIXED) {
+            List<String> containerItems = listCardContainers(snapshot.getRootPath(), true, true);
             ImageStorageType targetType = ImageStorageConfig.resolveRecommendedMixedStorageType(probe);
             ImageStorageType sourceType = targetType == ImageStorageType.ZIP
                     ? ImageStorageType.FOLDER
@@ -130,6 +142,7 @@ public final class StorageModeMismatchHealthCheck implements ImageHealthCheck {
                     .impactText(probe.getSetZipArchivesCount() + " ZIP + " + probe.getSetFoldersCount() + " folders")
                     .affectedCount(sourceCount)
                     .samplePath(snapshot.getRootPath().toString())
+                    .affectedItems(containerItems)
                     .fixTask(new ConvertStoragePlanTask(
                             snapshot.getRootPath(),
                             sourceType,
@@ -156,5 +169,52 @@ public final class StorageModeMismatchHealthCheck implements ImageHealthCheck {
         }
 
         return Collections.emptyList();
+    }
+
+    private static List<String> listCardContainers(Path root, boolean includeZips, boolean includeFolders) {
+        if (root == null || !Files.isDirectory(root)) {
+            return Collections.emptyList();
+        }
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
+        List<String> zips = new ArrayList<>();
+        List<String> folders = new ArrayList<>();
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
+            for (Path child : stream) {
+                String name = child.getFileName().toString();
+                if (includeZips && Files.isRegularFile(child)
+                        && ImageStorage.isCardContainerZipFileName(name, knownKeys)
+                        && getFileSizeQuietly(child) > 0L) {
+                    zips.add(includeFolders ? "[ZIP] " + child : child.toString());
+                } else if (includeFolders && Files.isDirectory(child)
+                        && ImageStorage.isCardContainerName(name, knownKeys)
+                        && isNonEmptyDirectory(child)) {
+                    folders.add(includeZips ? "[Folder] " + child : child.toString());
+                }
+            }
+        } catch (IOException ignored) {
+            return Collections.emptyList();
+        }
+        Collections.sort(zips, String.CASE_INSENSITIVE_ORDER);
+        Collections.sort(folders, String.CASE_INSENSITIVE_ORDER);
+        List<String> result = new ArrayList<>(zips.size() + folders.size());
+        result.addAll(zips);
+        result.addAll(folders);
+        return result;
+    }
+
+    private static boolean isNonEmptyDirectory(Path dir) {
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+            return stream.iterator().hasNext();
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static long getFileSizeQuietly(Path file) {
+        try {
+            return Files.size(file);
+        } catch (IOException e) {
+            return 0L;
+        }
     }
 }

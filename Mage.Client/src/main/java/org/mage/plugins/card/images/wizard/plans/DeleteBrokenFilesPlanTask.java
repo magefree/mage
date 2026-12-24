@@ -143,6 +143,7 @@ public final class DeleteBrokenFilesPlanTask implements ImagePlanTask {
 
         List<Path> archivesToCheck = new ArrayList<>();
         if (scanZeroByteAndBrokenArchives) {
+            Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
             try {
                 Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
                     @Override
@@ -161,7 +162,8 @@ public final class DeleteBrokenFilesPlanTask implements ImagePlanTask {
                             zeroByteFilesToDelete.add(file.toAbsolutePath().normalize());
                             return FileVisitResult.CONTINUE;
                         }
-                        if (lowerName.endsWith(".zip") && root.equals(file.getParent())) {
+                        if (root.equals(file.getParent())
+                                && ImageStorage.isCardContainerZipFileName(file.getFileName().toString(), knownKeys)) {
                             archivesToCheck.add(file);
                         }
                         return FileVisitResult.CONTINUE;

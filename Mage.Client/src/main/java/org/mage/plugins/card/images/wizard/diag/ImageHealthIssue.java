@@ -3,6 +3,7 @@ package org.mage.plugins.card.images.wizard.diag;
 import org.mage.plugins.card.images.wizard.plans.ImagePlanTask;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
@@ -20,6 +21,8 @@ import java.util.List;
  */
 public final class ImageHealthIssue {
 
+    public static final int MAX_RECORDED_ITEMS = 5000;
+
     private final String checkId;
     private final String category;
     private final ImageHealthSeverity severity;
@@ -29,6 +32,7 @@ public final class ImageHealthIssue {
     private final int affectedCount;
     private final long diskImpactBytes;
     private final String samplePath;
+    private final List<String> affectedItems;
     private final boolean fixSelectedByDefault;
     private final List<ImagePlanTask> fixTasks;
     private final String plannedActionText;
@@ -43,7 +47,10 @@ public final class ImageHealthIssue {
         this.impactText = builder.impactText;
         this.affectedCount = builder.affectedCount;
         this.diskImpactBytes = builder.diskImpactBytes;
-        this.samplePath = builder.samplePath;
+        this.affectedItems = Collections.unmodifiableList(new ArrayList<>(builder.affectedItems));
+        this.samplePath = builder.samplePath != null
+                ? builder.samplePath
+                : (this.affectedItems.isEmpty() ? null : this.affectedItems.get(0));
         this.fixTasks = Collections.unmodifiableList(new ArrayList<>(builder.fixTasks));
         this.fixSelectedByDefault = !this.fixTasks.isEmpty() && builder.fixSelectedByDefault;
         this.plannedActionText = builder.plannedActionText;
@@ -84,6 +91,46 @@ public final class ImageHealthIssue {
 
     public String getSamplePath() {
         return samplePath;
+    }
+
+    public List<String> getAffectedItems() {
+        return affectedItems;
+    }
+
+    /**
+     * Build complete multi-line report text (summary, details, planned action, and full list of affected files/items)
+     * for display in the Diagnostics details memo window.
+     */
+    public String buildFullReportText() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Category: ").append(category).append('\n');
+        sb.append("Severity: ").append(severity.getLabel()).append('\n');
+        sb.append("Summary: ").append(summary).append('\n');
+        if (impactText != null && !impactText.isEmpty()) {
+            sb.append("Impact: ").append(impactText).append('\n');
+        }
+        String planned = getPlannedActionText();
+        if (planned != null && !planned.isEmpty()) {
+            sb.append("Planned task: ").append(planned).append('\n');
+        }
+        if (details != null && !details.isEmpty()) {
+            sb.append("\nDetails:\n").append(details).append('\n');
+        }
+        if (!affectedItems.isEmpty()) {
+            int total = Math.max(affectedCount, affectedItems.size());
+            sb.append("\nAffected files / items (").append(total).append("):\n");
+            for (String item : affectedItems) {
+                sb.append(item).append('\n');
+            }
+            if (total > affectedItems.size()) {
+                sb.append("... and ").append(total - affectedItems.size())
+                        .append(" more item(s) not shown (showing first ")
+                        .append(affectedItems.size()).append(" of ").append(total).append(").\n");
+            }
+        } else if (samplePath != null && !samplePath.isEmpty()) {
+            sb.append("\nPath:\n").append(samplePath).append('\n');
+        }
+        return sb.toString();
     }
 
     public boolean hasFix() {
@@ -140,6 +187,7 @@ public final class ImageHealthIssue {
         private int affectedCount;
         private long diskImpactBytes;
         private String samplePath;
+        private final List<String> affectedItems = new ArrayList<>();
         private boolean fixSelectedByDefault;
         private final List<ImagePlanTask> fixTasks = new ArrayList<>();
         private String plannedActionText = "";
@@ -175,6 +223,27 @@ public final class ImageHealthIssue {
         public Builder samplePath(String samplePath) {
             if (this.samplePath == null && samplePath != null && !samplePath.isEmpty()) {
                 this.samplePath = samplePath;
+            }
+            return this;
+        }
+
+        public Builder addAffectedItem(String item) {
+            if (item != null && !item.isEmpty()) {
+                if (this.samplePath == null) {
+                    this.samplePath = item;
+                }
+                if (this.affectedItems.size() < MAX_RECORDED_ITEMS) {
+                    this.affectedItems.add(item);
+                }
+            }
+            return this;
+        }
+
+        public Builder affectedItems(Collection<String> items) {
+            if (items != null) {
+                for (String item : items) {
+                    addAffectedItem(item);
+                }
             }
             return this;
         }

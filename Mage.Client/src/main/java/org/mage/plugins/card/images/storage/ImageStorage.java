@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images.storage;
 
+import mage.cards.repository.ExpansionRepository;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.ImageFormat;
@@ -20,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Images: base contract for instance-based card and token image storages
@@ -37,6 +39,8 @@ import java.util.Set;
 public interface ImageStorage extends Closeable {
 
     String TOKENS_CONTAINER_KEY = "TOK";
+
+    Pattern CARD_CONTAINER_NAME_PATTERN = Pattern.compile("^[A-Za-z0-9_]{2,8}$");
 
     Set<String> UTILITY_FOLDER_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
             CardImageUtils.DOWNLOADING_FOLDER,
@@ -296,6 +300,64 @@ public interface ImageStorage extends Closeable {
             return true;
         }
         return UTILITY_FOLDER_NAMES.contains(folderName.toLowerCase(Locale.ENGLISH));
+    }
+
+    /**
+     * Load uppercase on-disk container keys (TOK + known expansion set codes mapped through fixSetNameForWindows).
+     * Returns an empty set when the local expansion repository has not been populated yet (e.g. early startup or tests).
+     */
+    static Set<String> loadKnownSetContainerKeys() {
+        List<String> setCodes = ExpansionRepository.instance.getSetCodes();
+        if (setCodes == null || setCodes.isEmpty()) {
+            return Collections.emptySet();
+        }
+        Set<String> keys = new LinkedHashSet<>(setCodes.size() + 1);
+        keys.add(TOKENS_CONTAINER_KEY);
+        for (String code : setCodes) {
+            if (code != null && !code.trim().isEmpty()) {
+                keys.add(CardImageUtils.fixSetNameForWindows(code.trim().toUpperCase(Locale.ENGLISH)));
+            }
+        }
+        return keys;
+    }
+
+    /**
+     * Check whether a top-level container name (folder name or ZIP stem) represents an XMage card set or TOK container.
+     */
+    static boolean isCardContainerName(String name) {
+        return isCardContainerName(name, loadKnownSetContainerKeys());
+    }
+
+    static boolean isCardContainerName(String name, Set<String> knownSetKeys) {
+        if (name == null || name.isEmpty() || isUtilityFolderName(name)) {
+            return false;
+        }
+        if (TOKENS_CONTAINER_KEY.equalsIgnoreCase(name)) {
+            return true;
+        }
+        if (knownSetKeys != null && !knownSetKeys.isEmpty()) {
+            return knownSetKeys.contains(name.toUpperCase(Locale.ENGLISH));
+        }
+        return CARD_CONTAINER_NAME_PATTERN.matcher(name).matches();
+    }
+
+    /**
+     * Check whether a top-level file name is an XMage card set or token ZIP archive (excludes utility/foreign/thumb ZIPs).
+     */
+    static boolean isCardContainerZipFileName(String fileName) {
+        return isCardContainerZipFileName(fileName, loadKnownSetContainerKeys());
+    }
+
+    static boolean isCardContainerZipFileName(String fileName, Set<String> knownSetKeys) {
+        if (fileName == null || fileName.isEmpty()) {
+            return false;
+        }
+        String lower = fileName.toLowerCase(Locale.ENGLISH);
+        if (!lower.endsWith(".zip") || lower.endsWith(".thumb.zip")) {
+            return false;
+        }
+        String stem = fileName.substring(0, fileName.length() - 4);
+        return isCardContainerName(stem, knownSetKeys);
     }
 
     static String getNormalizedSetDir(CardDownloadData card) {

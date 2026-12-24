@@ -330,6 +330,8 @@ public class ImageDiagnosticsDeepChecksTest {
                         1, report.getWarningCount());
                 ImageHealthIssue issue = report.getIssues().get(0);
                 Assert.assertEquals(ContentAndFormatHealthCheck.CHECK_ID_UNREADABLE, issue.getCheckId());
+                Assert.assertEquals(1, issue.getAffectedItems().size());
+                Assert.assertTrue(issue.buildFullReportText().contains("Open In Editor.full.webp"));
                 Assert.assertFalse("Locked-file warning must NEVER offer a delete fix", issue.hasFix());
                 Assert.assertTrue("Default fix plan must be empty for locked files",
                         report.buildFixPlan(report.getDefaultSelectedFixIssues()).isEmpty());

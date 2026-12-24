@@ -1,8 +1,12 @@
 package org.mage.plugins.card.images.storage;
 
 import org.mage.plugins.card.images.ImageFormat;
+import org.mage.plugins.card.images.wizard.diag.ImageHealthIssue;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Images: fast non-decoding summary of an images directory on disk
@@ -32,6 +36,7 @@ public final class ImageStorageScanResult {
     private final String sampleZeroBytePath;
     private final String sampleDuplicatePath;
     private final String sampleBrokenArchivePath;
+    private final List<String> duplicateFormatPaths;
 
     private ImageStorageScanResult(Builder builder) {
         this.rootPath = builder.rootPath;
@@ -50,6 +55,7 @@ public final class ImageStorageScanResult {
         this.sampleZeroBytePath = builder.sampleZeroBytePath;
         this.sampleDuplicatePath = builder.sampleDuplicatePath;
         this.sampleBrokenArchivePath = builder.sampleBrokenArchivePath;
+        this.duplicateFormatPaths = Collections.unmodifiableList(new ArrayList<>(builder.duplicateFormatPaths));
     }
 
     public Path getRootPath() {
@@ -116,6 +122,10 @@ public final class ImageStorageScanResult {
         return sampleBrokenArchivePath;
     }
 
+    public List<String> getDuplicateFormatPaths() {
+        return duplicateFormatPaths;
+    }
+
     public boolean isEmpty() {
         return totalImageFiles == 0 && setFoldersCount == 0 && setZipArchivesCount == 0;
     }
@@ -165,6 +175,7 @@ public final class ImageStorageScanResult {
         private String sampleZeroBytePath;
         private String sampleDuplicatePath;
         private String sampleBrokenArchivePath;
+        private final List<String> duplicateFormatPaths = new ArrayList<>();
 
         private Builder(Path rootPath, ImageStorageType storageType) {
             this.rootPath = rootPath;
@@ -220,6 +231,9 @@ public final class ImageStorageScanResult {
             this.duplicateFormatCardsCount++;
             if (this.sampleDuplicatePath == null) {
                 this.sampleDuplicatePath = path;
+            }
+            if (path != null && !path.isEmpty() && this.duplicateFormatPaths.size() < ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                this.duplicateFormatPaths.add(path);
             }
             return this;
         }

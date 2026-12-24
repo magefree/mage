@@ -1,5 +1,8 @@
 package org.mage.plugins.card.images.wizard.ui;
 
+import mage.client.MageFrame;
+import mage.client.dialog.MageDialog;
+import mage.client.util.GUISizeHelper;
 import mage.components.table.MageTable;
 import mage.components.table.TableModelWithTooltip;
 import org.mage.plugins.card.images.storage.ImageStorageScanResult;
@@ -10,29 +13,51 @@ import org.mage.plugins.card.images.wizard.diag.ImageHealthIssue;
 import org.mage.plugins.card.images.wizard.diag.ImageHealthSeverity;
 import org.mage.plugins.card.images.wizard.plans.ImageCollectionUtilityFiles;
 
+import javax.swing.AbstractCellEditor;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JDesktopPane;
+import javax.swing.JDialog;
+import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableCellEditor;
+import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumnModel;
+import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
+import java.awt.Toolkit;
+import java.awt.Window;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -45,12 +70,21 @@ import java.util.function.Consumer;
  * Strictly offline collection health check (no .dck deck checking):
  * - storage usage strip (formats breakdown, utility size, free space)
  * - scan depth selector (Quick / Deep header check / Full decode) with [Re-scan] / [Cancel scan]
- * - sortable JTable: Fix | Sev | Category | Details | Impact | Planned Local Task
- * - detail preview area showing full issue description and example file path for the selected row
+ * - sortable JTable: Fix | Sev | Category | Details | ... | Impact | Planned Local Task
+ * - compact '...' button column next to Details opening a full-text memo dialog with all affected files/items
+ * - detail preview area showing issue description and example file path for the selected row
  *
  * @author JayDi85
  */
 public final class ImageWizardDiagnosticsPanel extends JPanel {
+
+    public static final int COL_FIX = 0;
+    public static final int COL_SEVERITY = 1;
+    public static final int COL_CATEGORY = 2;
+    public static final int COL_DETAILS = 3;
+    public static final int COL_VIEW_FULL = 4;
+    public static final int COL_IMPACT = 5;
+    public static final int COL_PLANNED_TASK = 6;
 
     private final ImageWizardTheme theme;
     private final Consumer<ImageDiagnosticsMode> onRescanRequested;
@@ -82,6 +116,9 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
     private ImageDiagnosticsReport currentReport;
     private boolean scanning;
     private boolean stopping;
+    private MageDialog openMageDetailsDialog;
+    private JDialog openWindowDetailsDialog;
+    private ImageHealthIssue lastOpenedDetailsIssue;
 
     public ImageWizardDiagnosticsPanel(ImageWizardTheme theme,
                                        Consumer<ImageDiagnosticsMode> onRescanRequested,
@@ -327,6 +364,9 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
     public void setBusy(boolean scanning, boolean stopping, ImageDiagnosticsMode mode) {
         this.scanning = scanning;
         this.stopping = scanning && stopping;
+        if (scanning) {
+            closeIssueDetailsDialog();
+        }
         modeCombo.setEnabled(!scanning);
         rescanButton.setEnabled(!scanning);
         cancelScanButton.setVisible(scanning);
@@ -482,9 +522,206 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         }
         if (issue.getSamplePath() != null && !issue.getSamplePath().isEmpty()) {
             sb.append("\nExample: ").append(issue.getSamplePath());
+            int totalItems = Math.max(issue.getAffectedCount(), issue.getAffectedItems().size());
+            if (issue.getAffectedItems().size() > 1) {
+                sb.append("  (click '...' to view all ").append(totalItems).append(" items)");
+            }
         }
         detailTextArea.setText(sb.toString());
         detailTextArea.setCaretPosition(0);
+    }
+
+    public ImageHealthIssue getLastOpenedDetailsIssue() {
+        return lastOpenedDetailsIssue;
+    }
+
+    public void openIssueDetailsForModelRow(int modelRow) {
+        ImageHealthIssue issue = tableModel.getIssueAt(modelRow);
+        if (issue != null) {
+            openIssueDetailsDialog(issue);
+        }
+    }
+
+    public void openIssueDetailsDialog(ImageHealthIssue issue) {
+        if (issue == null) {
+            return;
+        }
+        closeIssueDetailsDialog();
+        this.lastOpenedDetailsIssue = issue;
+
+        String title = "Diagnostics Details - " + issue.getCategory();
+        Dimension size = GUISizeHelper.dialogGuiScaleSize(new Dimension(760, 480));
+
+        if (MageFrame.getInstance() != null && MageFrame.getDesktop() != null) {
+            JDesktopPane desktop = MageFrame.getDesktop();
+            MageDialog detailsDialog = new MageDialog();
+            detailsDialog.setTitle(title);
+            detailsDialog.setModal(false);
+            detailsDialog.setResizable(true);
+            detailsDialog.setClosable(true);
+            detailsDialog.setDefaultCloseOperation(JInternalFrame.DO_NOTHING_ON_CLOSE);
+            detailsDialog.addInternalFrameListener(new InternalFrameAdapter() {
+                @Override
+                public void internalFrameClosing(InternalFrameEvent e) {
+                    closeIssueDetailsDialog();
+                }
+            });
+            JPanel content = createIssueDetailsContentPanel(issue, this::closeIssueDetailsDialog);
+            content.registerKeyboardAction(
+                    e -> closeIssueDetailsDialog(),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                    JComponent.WHEN_IN_FOCUSED_WINDOW
+            );
+            detailsDialog.setContentPane(content);
+            detailsDialog.setSize(size);
+            int x = Math.max(20, (desktop.getWidth() - size.width) / 2);
+            int y = Math.max(20, (desktop.getHeight() - size.height) / 2);
+            detailsDialog.setLocation(x, y);
+            desktop.add(detailsDialog, JLayeredPane.PALETTE_LAYER);
+            this.openMageDetailsDialog = detailsDialog;
+            detailsDialog.setVisible(true);
+            detailsDialog.toFront();
+        } else if (!GraphicsEnvironment.isHeadless()) {
+            Window owner = SwingUtilities.getWindowAncestor(this);
+            JDialog detailsDialog = new JDialog(owner, title, Dialog.ModalityType.MODELESS);
+            detailsDialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+            detailsDialog.setResizable(true);
+            JPanel content = createIssueDetailsContentPanel(issue, this::closeIssueDetailsDialog);
+            content.registerKeyboardAction(
+                    e -> closeIssueDetailsDialog(),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                    JComponent.WHEN_IN_FOCUSED_WINDOW
+            );
+            detailsDialog.setContentPane(content);
+            detailsDialog.setSize(size);
+            detailsDialog.setLocationRelativeTo(this);
+            this.openWindowDetailsDialog = detailsDialog;
+            detailsDialog.setVisible(true);
+        }
+    }
+
+    public void closeIssueDetailsDialog() {
+        MageDialog mageDlg = this.openMageDetailsDialog;
+        this.openMageDetailsDialog = null;
+        if (mageDlg != null) {
+            mageDlg.hideDialog();
+            if (MageFrame.getInstance() != null && MageFrame.getDesktop() != null) {
+                mageDlg.removeDialog();
+            }
+        }
+        JDialog winDlg = this.openWindowDetailsDialog;
+        this.openWindowDetailsDialog = null;
+        if (winDlg != null) {
+            winDlg.dispose();
+        }
+    }
+
+    /**
+     * Build the full-text memo panel displaying complete details and every affected file/item for an issue.
+     */
+    public JPanel createIssueDetailsContentPanel(ImageHealthIssue issue, Runnable onCloseAction) {
+        JPanel root = new JPanel(new BorderLayout(0, theme.scale(8)));
+        root.setOpaque(true);
+        root.setBackground(theme.getPanelBg());
+        root.setBorder(BorderFactory.createEmptyBorder(theme.scale(10), theme.scale(12), theme.scale(10), theme.scale(12)));
+
+        // Top summary card with severity badge + category + summary
+        JPanel headerCard = new JPanel(new BorderLayout(theme.scale(8), 0));
+        headerCard.setOpaque(true);
+        headerCard.setBackground(theme.getCardBg());
+        headerCard.setBorder(theme.createCardBorder(theme.getCardBorder(), 1, 8, 10));
+
+        JLabel sevBadge = new JLabel(
+                issue.getSeverity() == ImageHealthSeverity.WARNING ? "WARN" : issue.getSeverity().name(),
+                SwingConstants.CENTER
+        );
+        sevBadge.setOpaque(true);
+        sevBadge.setFont(theme.smallBoldFont());
+        sevBadge.setBorder(BorderFactory.createEmptyBorder(theme.scale(3), theme.scale(8), theme.scale(3), theme.scale(8)));
+        if (issue.getSeverity() == ImageHealthSeverity.ERROR) {
+            sevBadge.setBackground(theme.getErrorBg());
+            sevBadge.setForeground(theme.getErrorText());
+        } else if (issue.getSeverity() == ImageHealthSeverity.WARNING) {
+            sevBadge.setBackground(theme.getWarnBg());
+            sevBadge.setForeground(theme.getWarnText());
+        } else {
+            sevBadge.setBackground(theme.getInfoBg());
+            sevBadge.setForeground(theme.getInfoText());
+        }
+
+        JPanel titleStack = new JPanel();
+        titleStack.setOpaque(false);
+        titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
+
+        JLabel titleLabel = new JLabel(issue.getCategory());
+        titleLabel.setFont(theme.boldFont());
+        titleLabel.setForeground(theme.getTextPrimary());
+
+        JLabel summaryLabel = new JLabel(issue.getSummary());
+        summaryLabel.setFont(theme.smallFont());
+        summaryLabel.setForeground(theme.getTextMuted());
+
+        titleStack.add(titleLabel);
+        titleStack.add(Box.createVerticalStrut(theme.scale(2)));
+        titleStack.add(summaryLabel);
+
+        headerCard.add(sevBadge, BorderLayout.WEST);
+        headerCard.add(titleStack, BorderLayout.CENTER);
+        root.add(headerCard, BorderLayout.NORTH);
+
+        // Center full-text memo area (details + full affected files list)
+        JTextArea memoArea = new JTextArea(issue.buildFullReportText());
+        memoArea.setEditable(false);
+        memoArea.setLineWrap(true);
+        memoArea.setWrapStyleWord(true);
+        memoArea.setFont(theme.smallFont());
+        memoArea.setBackground(theme.getCardBg());
+        memoArea.setForeground(theme.getTextPrimary());
+        memoArea.setCaretColor(theme.getTextPrimary());
+        memoArea.setBorder(BorderFactory.createEmptyBorder(theme.scale(8), theme.scale(10), theme.scale(8), theme.scale(10)));
+        memoArea.setCaretPosition(0);
+
+        JScrollPane scrollPane = new JScrollPane(memoArea);
+        scrollPane.setBorder(BorderFactory.createLineBorder(theme.getCardBorder(), 1));
+        root.add(scrollPane, BorderLayout.CENTER);
+
+        // Footer bar: status on left, [Copy All] + [Close] on right
+        JPanel footer = new JPanel(new BorderLayout(theme.scale(8), 0));
+        footer.setOpaque(false);
+
+        JLabel copyStatusLabel = new JLabel(" ");
+        copyStatusLabel.setFont(theme.smallFont());
+        copyStatusLabel.setForeground(theme.getOkText());
+        footer.add(copyStatusLabel, BorderLayout.WEST);
+
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, theme.scale(8), 0));
+        buttons.setOpaque(false);
+
+        JButton copyButton = new JButton("Copy All");
+        copyButton.setFont(theme.baseFont());
+        copyButton.addActionListener(e -> {
+            try {
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(memoArea.getText()), null);
+                copyStatusLabel.setText("Copied full details to clipboard.");
+            } catch (Exception ex) {
+                copyStatusLabel.setText("Clipboard unavailable.");
+            }
+        });
+
+        JButton closeBtn = new JButton("Close");
+        closeBtn.setFont(theme.baseFont());
+        closeBtn.addActionListener(e -> {
+            if (onCloseAction != null) {
+                onCloseAction.run();
+            }
+        });
+
+        buttons.add(copyButton);
+        buttons.add(closeBtn);
+        footer.add(buttons, BorderLayout.EAST);
+        root.add(footer, BorderLayout.SOUTH);
+
+        return root;
     }
 
     private void updateActionButtons() {
@@ -502,22 +739,35 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
 
     private void configureTableColumns() {
         TableColumnModel cm = issuesTable.getColumnModel();
-        cm.getColumn(0).setPreferredWidth(theme.scale(42));
-        cm.getColumn(0).setMaxWidth(theme.scale(54));
-        cm.getColumn(1).setPreferredWidth(theme.scale(72));
-        cm.getColumn(1).setMinWidth(theme.scale(68));
-        cm.getColumn(1).setMaxWidth(theme.scale(88));
-        cm.getColumn(2).setPreferredWidth(theme.scale(150));
-        cm.getColumn(3).setPreferredWidth(theme.scale(250));
-        cm.getColumn(4).setPreferredWidth(theme.scale(105));
-        cm.getColumn(5).setPreferredWidth(theme.scale(175));
+        cm.getColumn(COL_FIX).setPreferredWidth(theme.scale(42));
+        cm.getColumn(COL_FIX).setMaxWidth(theme.scale(54));
+        cm.getColumn(COL_SEVERITY).setPreferredWidth(theme.scale(72));
+        cm.getColumn(COL_SEVERITY).setMinWidth(theme.scale(68));
+        cm.getColumn(COL_SEVERITY).setMaxWidth(theme.scale(88));
+        cm.getColumn(COL_CATEGORY).setPreferredWidth(theme.scale(145));
+        cm.getColumn(COL_DETAILS).setPreferredWidth(theme.scale(225));
+        cm.getColumn(COL_VIEW_FULL).setPreferredWidth(theme.scale(38));
+        cm.getColumn(COL_VIEW_FULL).setMinWidth(theme.scale(34));
+        cm.getColumn(COL_VIEW_FULL).setMaxWidth(theme.scale(46));
+        cm.getColumn(COL_IMPACT).setPreferredWidth(theme.scale(105));
+        cm.getColumn(COL_PLANNED_TASK).setPreferredWidth(theme.scale(170));
 
-        cm.getColumn(0).setCellRenderer(new FixCheckRenderer());
-        cm.getColumn(1).setCellRenderer(new SeverityCellRenderer(theme));
+        cm.getColumn(COL_FIX).setCellRenderer(new FixCheckRenderer());
+        cm.getColumn(COL_SEVERITY).setCellRenderer(new SeverityCellRenderer(theme));
+
+        ViewDetailsButtonColumn viewButtonCol = new ViewDetailsButtonColumn(
+                issuesTable, theme, this::openIssueDetailsForModelRow
+        );
+        cm.getColumn(COL_VIEW_FULL).setCellRenderer(viewButtonCol);
+        cm.getColumn(COL_VIEW_FULL).setCellEditor(viewButtonCol);
+
+        if (issuesTable.getRowSorter() instanceof TableRowSorter) {
+            ((TableRowSorter<?>) issuesTable.getRowSorter()).setSortable(COL_VIEW_FULL, false);
+        }
     }
 
     private static final class IssuesTableModel extends AbstractTableModel implements TableModelWithTooltip {
-        private static final String[] COLUMNS = {"Fix", "Sev", "Category", "Details", "Impact", "Planned Local Task"};
+        private static final String[] COLUMNS = {"Fix", "Sev", "Category", "Details", "", "Impact", "Planned Local Task"};
         private final ImageWizardTheme theme;
         private final Runnable onSelectionChanged;
         private final List<ImageHealthIssue> issues = new ArrayList<>();
@@ -600,29 +850,37 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
 
         @Override
         public Class<?> getColumnClass(int columnIndex) {
-            return columnIndex == 0 ? Boolean.class : String.class;
+            return columnIndex == COL_FIX ? Boolean.class : String.class;
         }
 
         @Override
         public boolean isCellEditable(int rowIndex, int columnIndex) {
-            return columnIndex == 0 && rowIndex >= 0 && rowIndex < issues.size() && issues.get(rowIndex).hasFix();
+            if (rowIndex < 0 || rowIndex >= issues.size()) {
+                return false;
+            }
+            if (columnIndex == COL_VIEW_FULL) {
+                return true;
+            }
+            return columnIndex == COL_FIX && issues.get(rowIndex).hasFix();
         }
 
         @Override
         public Object getValueAt(int rowIndex, int columnIndex) {
             ImageHealthIssue issue = issues.get(rowIndex);
             switch (columnIndex) {
-                case 0:
+                case COL_FIX:
                     return issue.hasFix() ? selected.get(rowIndex) : null;
-                case 1:
+                case COL_SEVERITY:
                     return issue.getSeverity().name();
-                case 2:
+                case COL_CATEGORY:
                     return issue.getCategory();
-                case 3:
+                case COL_DETAILS:
                     return issue.getSummary();
-                case 4:
+                case COL_VIEW_FULL:
+                    return "...";
+                case COL_IMPACT:
                     return issue.getImpactText();
-                case 5:
+                case COL_PLANNED_TASK:
                     return issue.getPlannedActionText();
                 default:
                     return "";
@@ -631,7 +889,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
 
         @Override
         public void setValueAt(Object aValue, int rowIndex, int columnIndex) {
-            if (columnIndex == 0 && isCellEditable(rowIndex, columnIndex)) {
+            if (columnIndex == COL_FIX && isCellEditable(rowIndex, columnIndex)) {
                 selected.set(rowIndex, Boolean.TRUE.equals(aValue));
                 fireTableCellUpdated(rowIndex, columnIndex);
                 onSelectionChanged.run();
@@ -643,6 +901,12 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
             ImageHealthIssue issue = getIssueAt(rowIndex);
             if (issue == null) {
                 return null;
+            }
+            if (columnIndex == COL_VIEW_FULL) {
+                int itemCount = Math.max(issue.getAffectedCount(), issue.getAffectedItems().size());
+                return issue.getAffectedItems().isEmpty()
+                        ? "Open full details window"
+                        : "Open full details and file list (" + itemCount + " item(s))";
             }
             String sevLabel = issue.getSeverity() == ImageHealthSeverity.WARNING
                     ? "WARN"
@@ -723,6 +987,64 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
                 label.setForeground(Color.GRAY);
             }
             return label;
+        }
+    }
+
+    private static final class ViewDetailsButtonColumn extends AbstractCellEditor
+            implements TableCellRenderer, TableCellEditor, ActionListener {
+        private final JTable table;
+        private final Consumer<Integer> onModelRowClicked;
+        private final JButton renderButton;
+        private final JButton editButton;
+        private int editingModelRow = -1;
+
+        ViewDetailsButtonColumn(JTable table, ImageWizardTheme theme, Consumer<Integer> onModelRowClicked) {
+            this.table = table;
+            this.onModelRowClicked = onModelRowClicked;
+            this.renderButton = createCompactButton(theme);
+            this.editButton = createCompactButton(theme);
+            this.editButton.addActionListener(this);
+        }
+
+        private static JButton createCompactButton(ImageWizardTheme theme) {
+            JButton btn = new JButton("...");
+            btn.setFont(theme.smallBoldFont());
+            btn.setMargin(new Insets(0, 4, 0, 4));
+            btn.setFocusPainted(false);
+            return btn;
+        }
+
+        @Override
+        public Object getCellEditorValue() {
+            return "...";
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            renderButton.setText(value == null ? "..." : value.toString());
+            renderButton.setEnabled(table.isEnabled());
+            return renderButton;
+        }
+
+        @Override
+        public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected,
+                                                     int row, int column) {
+            editingModelRow = row >= 0 && row < table.getRowCount()
+                    ? table.convertRowIndexToModel(row)
+                    : -1;
+            editButton.setText(value == null ? "..." : value.toString());
+            editButton.setEnabled(table.isEnabled());
+            return editButton;
+        }
+
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            int rowToOpen = editingModelRow;
+            fireEditingStopped();
+            if (rowToOpen >= 0 && onModelRowClicked != null) {
+                onModelRowClicked.accept(rowToOpen);
+            }
         }
     }
 }

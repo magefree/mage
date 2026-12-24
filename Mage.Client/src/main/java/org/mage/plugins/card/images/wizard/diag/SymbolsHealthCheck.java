@@ -48,6 +48,7 @@ public final class SymbolsHealthCheck implements ImageHealthCheck {
         int missingSvg = 0;
         int missingPng = 0;
         String sampleMissing = null;
+        List<String> missingItems = new ArrayList<>();
 
         for (String symbol : expectedSymbols) {
             if (cancelCheck.getAsBoolean()) {
@@ -59,6 +60,7 @@ public final class SymbolsHealthCheck implements ImageHealthCheck {
                 if (sampleMissing == null) {
                     sampleMissing = svgFile.toString();
                 }
+                missingItems.add(svgFile.toString());
             }
             Path pngFile = pngDir.resolve(symbol + ".png");
             if (!isNonEmptyRegularFile(pngFile)) {
@@ -66,13 +68,17 @@ public final class SymbolsHealthCheck implements ImageHealthCheck {
                 if (sampleMissing == null) {
                     sampleMissing = pngFile.toString();
                 }
+                missingItems.add(pngFile.toString());
             }
         }
 
         Path cardbackFile = Paths.get(CardImageUtils.buildImagePathToDefault(root, DirectLinksForDownload.cardbackFilename));
         boolean missingCardback = !isNonEmptyRegularFile(cardbackFile);
-        if (missingCardback && sampleMissing == null) {
-            sampleMissing = cardbackFile.toString();
+        if (missingCardback) {
+            if (sampleMissing == null) {
+                sampleMissing = cardbackFile.toString();
+            }
+            missingItems.add(cardbackFile.toString());
         }
 
         if (missingSvg == 0 && missingPng == 0 && !missingCardback) {
@@ -105,6 +111,7 @@ public final class SymbolsHealthCheck implements ImageHealthCheck {
                 .impactText(affected + " missing icon(s)")
                 .affectedCount(affected)
                 .samplePath(sampleMissing)
+                .affectedItems(missingItems)
                 .plannedActionText("Run Download Images -> Download mana symbols")
                 .suggestsDownloadSymbols(true)
                 .build());

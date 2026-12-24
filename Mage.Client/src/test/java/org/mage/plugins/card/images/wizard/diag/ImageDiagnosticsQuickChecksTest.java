@@ -10,6 +10,7 @@ import org.mage.plugins.card.dl.sources.DirectLinksForDownload;
 import org.mage.plugins.card.dl.sources.ScryfallImageSource;
 import org.mage.plugins.card.images.DownloadLog;
 import org.mage.plugins.card.images.ImageFormatPolicy;
+import org.mage.plugins.card.images.ImageStorageConfig;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.images.wizard.plans.ConvertStoragePlanTask;
 import org.mage.plugins.card.images.wizard.plans.ImagePlan;
@@ -29,16 +30,21 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Images: unit tests for ImageDiagnosticsRunner and the 8 quick collection health checks (IW3b-1)
+ * Images: unit tests for ImageDiagnosticsRunner and the quick collection health checks
  * <p>
  * Covers user-facing scenarios:
  * - non-standard Windows paths (umlauts/non-ASCII, special chars, Downloads/OneDrive/Program Files, long paths)
@@ -46,6 +52,7 @@ import java.util.zip.ZipOutputStream;
  * - legacy plugins/images location advisory (skipped when default user dir has non-ASCII characters)
  * - storage mode mismatch (ZIP on disk while Folders configured -> default fix) and MIXED warning
  * - stray temp/outdated files vs preserved Scryfall bulk cache & download log
+ * - foreign files/archives (such as symbols.zip) and obsolete set/card names advisory warning without auto-delete
  * - 0-byte files, corrupt ZIP archives, 0-byte ZIP entries, and non-destructive warning for locked ZIP archives
  * - duplicate-format card images detection and mana symbols / default cardback check
  *
@@ -307,6 +314,29 @@ public class ImageDiagnosticsQuickChecksTest {
             Assert.assertTrue("Must find duplicate formats issue", hasCheckId(report, DuplicateFormatImagesHealthCheck.CHECK_ID));
             Assert.assertTrue("Must find missing symbols issue", hasCheckId(report, SymbolsHealthCheck.CHECK_ID));
 
+            // Every file-based health check must expose its full affected item list for the memo dialog
+            ImageHealthIssue brokenIssue = findByCheckId(report, ZeroByteAndBrokenArchivesHealthCheck.CHECK_ID);
+            Assert.assertEquals(2, brokenIssue.getAffectedItems().size());
+            Assert.assertTrue(brokenIssue.buildFullReportText().contains("BAD.zip"));
+            Assert.assertTrue(brokenIssue.buildFullReportText().contains("Zero.full.webp"));
+
+            ImageHealthIssue lockedIssue = findByCheckId(report, ZeroByteAndBrokenArchivesHealthCheck.CHECK_ID + "-locked");
+            Assert.assertEquals(1, lockedIssue.getAffectedItems().size());
+            Assert.assertTrue(lockedIssue.buildFullReportText().contains("LOCKED.zip"));
+
+            ImageHealthIssue tempIssue = findByCheckId(report, TempAndOutdatedFilesHealthCheck.CHECK_ID);
+            Assert.assertEquals(2, tempIssue.getAffectedItems().size());
+            Assert.assertTrue(tempIssue.buildFullReportText().contains("stray.tmp"));
+            Assert.assertTrue(tempIssue.buildFullReportText().contains("OLD.thumb.zip"));
+
+            ImageHealthIssue dupIssue = findByCheckId(report, DuplicateFormatImagesHealthCheck.CHECK_ID);
+            Assert.assertEquals(1, dupIssue.getAffectedItems().size());
+            Assert.assertTrue(dupIssue.buildFullReportText().contains("Card A.full"));
+
+            ImageHealthIssue symbolsIssue = findByCheckId(report, SymbolsHealthCheck.CHECK_ID);
+            Assert.assertFalse(symbolsIssue.getAffectedItems().isEmpty());
+            Assert.assertTrue(symbolsIssue.buildFullReportText().contains(DirectLinksForDownload.cardbackFilename));
+
             // Execute the default-selected offline fixes from the Diagnostics report
             ImagePlan fixPlan = report.buildFixPlan(report.getDefaultSelectedFixIssues());
             Assert.assertFalse(fixPlan.isEmpty());
@@ -358,13 +388,150 @@ public class ImageDiagnosticsQuickChecksTest {
                 new TempAndOutdatedFilesHealthCheck().check(cleanSnap, ImageDiagnosticsMode.QUICK, () -> false).isEmpty());
     }
 
+    @Test
+    public void test_SymbolsZipInFolderCollection_NotTreatedAsMixedStorageOrBrokenCardZip_ReportedAsForeignWarning() throws Exception {
+        // User scenario: a user has 28 set folders plus symbols/, default/, downloading/, temp/, TOK/ and a stray
+        // symbols.zip in ~/xmage/images/. Diagnostics must NOT count symbols.zip as a card set ZIP (no false Mixed
+        // storage warning loop and never deleted as a broken card archive); instead ForeignAndObsoleteFilesHealthCheck
+        // emits an advisory WARNING with no auto-fix.
+        byte[] jpg = createValidJpgBytes(Color.GREEN);
+        Path colDir = Files.createDirectories(tempDir.resolve("symbols-zip-collection"));
+        for (int i = 1; i <= 27; i++) {
+            Path setDir = Files.createDirectories(colDir.resolve(String.format("S%02d", i)));
+            Files.write(setDir.resolve("Card.full.jpg"), jpg);
+        }
+        Files.write(Files.createDirectories(colDir.resolve("TOK").resolve("S01")).resolve("Soldier.full.jpg"), jpg);
+        Files.createDirectories(colDir.resolve("symbols"));
+        Files.createDirectories(colDir.resolve("default"));
+        Files.createDirectories(colDir.resolve("downloading"));
+        Files.createDirectories(colDir.resolve("temp"));
+        // Even a non-ZIP/corrupt symbols.zip must NOT be treated as a broken card archive
+        Path symbolsZip = colDir.resolve("symbols.zip");
+        Files.write(symbolsZip, "non-card-symbols-archive-bytes".getBytes(StandardCharsets.UTF_8));
+
+        ImageStorageConfig.DiskProbeResult probe = ImageStorageConfig.probeImagesDir(colDir);
+        Assert.assertEquals("symbols.zip must not count as a set ZIP archive", 0, probe.getSetZipArchivesCount());
+        Assert.assertEquals("27 set folders + TOK = 28 card containers", 28, probe.getSetFoldersCount());
+        Assert.assertEquals(ImageStorageConfig.DiskContainerState.FOLDER_ONLY, probe.getState());
+
+        ImageCollectionSnapshot snap = ImageCollectionSnapshot.capture(
+                colDir, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO
+        );
+        Assert.assertTrue("StorageModeMismatchHealthCheck must NOT emit Mixed storage for symbols.zip",
+                new StorageModeMismatchHealthCheck().check(snap, ImageDiagnosticsMode.QUICK, () -> false).isEmpty());
+        Assert.assertTrue("ZeroByteAndBrokenArchivesHealthCheck must ignore non-card symbols.zip",
+                new ZeroByteAndBrokenArchivesHealthCheck().check(snap, ImageDiagnosticsMode.QUICK, () -> false).isEmpty());
+
+        List<ImageHealthIssue> foreignIssues = new ForeignAndObsoleteFilesHealthCheck()
+                .check(snap, ImageDiagnosticsMode.QUICK, () -> false);
+        Assert.assertEquals(1, foreignIssues.size());
+        ImageHealthIssue issue = foreignIssues.get(0);
+        Assert.assertEquals(ImageHealthSeverity.WARNING, issue.getSeverity());
+        Assert.assertEquals(1, issue.getAffectedCount());
+        Assert.assertFalse("Foreign/obsolete warning must NOT offer automatic delete fix", issue.hasFix());
+        Assert.assertFalse(issue.isFixSelectedByDefault());
+        Assert.assertTrue("Sample path must point to symbols.zip: " + issue.getSamplePath(),
+                issue.getSamplePath().endsWith("symbols.zip"));
+        Assert.assertTrue("Details must advise copying to a new empty folder: " + issue.getDetails(),
+                issue.getDetails().contains("Copy existing collection here"));
+    }
+
+    @Test
+    public void test_ForeignAndObsoleteFiles_AllowsMixedContainersAndFormats_FlagsObsoleteSetsAndCardNames() throws Exception {
+        // User scenario: a collection mixes valid set folders/ZIPs and .webp/.jpg/.png formats alongside utility
+        // folders and OS metadata (all legal for this check), then receives foreign root items, obsolete/removed
+        // set containers, and obsolete/renamed card and token filenames inside valid sets.
+        byte[] jpg = createValidJpgBytes(Color.BLUE);
+        Path colDir = Files.createDirectories(tempDir.resolve("obsolete-catalog-check"));
+
+        Set<String> knownSets = new HashSet<>(Arrays.asList("SLD", "M21", "COX"));
+        Map<String, Set<String>> expectedCards = new HashMap<>();
+        expectedCards.put("SLD", new HashSet<>(Collections.singletonList("Lightning Bolt.full")));
+        expectedCards.put("M21", new HashSet<>(Collections.singletonList("Opt.full")));
+        expectedCards.put("COX", new HashSet<>(Collections.singletonList("Plains.145star.full")));
+
+        Map<String, Set<String>> expectedTokens = new HashMap<>();
+        expectedTokens.put("SLD", new HashSet<>(Collections.singletonList("Soldier.full")));
+        expectedTokens.put("XMAGE", new HashSet<>(Collections.singletonList("Face Down.full")));
+
+        ForeignAndObsoleteFilesHealthCheck check = new ForeignAndObsoleteFilesHealthCheck(
+                knownSets, expectedCards, expectedTokens
+        );
+
+        // 1. Clean baseline: mixed Folders + ZIPs + .webp/.jpg/.png + utility folders + temp/thumb + OS junk -> 0 issues
+        Path sldDir = Files.createDirectories(colDir.resolve("SLD"));
+        Files.write(sldDir.resolve("Lightning Bolt.full.webp"), VALID_WEBP);
+        Files.write(sldDir.resolve("Lightning Bolt.full.jpg"), jpg);
+        Files.write(sldDir.resolve(".DS_Store"), new byte[]{1});
+        writeStoredZip(colDir.resolve("M21.zip"),
+                new String[]{"M21/Opt.full.jpg", "M21/Opt.full.png"},
+                new byte[][]{jpg, jpg});
+        writeStoredZip(colDir.resolve("COX.zip"),
+                new String[]{"COX/Plains.145star.full.webp"},
+                new byte[][]{VALID_WEBP});
+        Files.write(Files.createDirectories(colDir.resolve("TOK").resolve("XMAGE")).resolve("Face Down.full.jpg"), jpg);
+        writeStoredZip(colDir.resolve("TOK.zip"),
+                new String[]{"SLD/Soldier.full.webp"},
+                new byte[][]{VALID_WEBP});
+        Files.createDirectories(colDir.resolve("symbols"));
+        Files.createDirectories(colDir.resolve("default"));
+        Files.createDirectories(colDir.resolve("downloading"));
+        Files.write(colDir.resolve("SLD.thumb.zip"), new byte[]{1, 2});
+        Files.write(colDir.resolve("partial.tmp"), new byte[]{1, 2});
+        Files.write(colDir.resolve("Thumbs.db"), new byte[]{1, 2});
+
+        ImageCollectionSnapshot cleanSnap = ImageCollectionSnapshot.capture(
+                colDir, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO
+        );
+        Assert.assertTrue("Valid mixed containers, formats, utility dirs, and OS junk must produce 0 warnings",
+                check.check(cleanSnap, ImageDiagnosticsMode.QUICK, () -> false).isEmpty());
+
+        // 2. Add 8 foreign / obsolete items across root, removed sets, and renamed card/token entries
+        Files.write(colDir.resolve("symbols.zip"), new byte[]{1, 2, 3, 4});
+        Files.write(colDir.resolve("readme.txt"), "notes".getBytes(StandardCharsets.UTF_8));
+        Files.write(Files.createDirectories(colDir.resolve("OLDSET")).resolve("Legacy.full.jpg"), jpg);
+        writeStoredZip(colDir.resolve("OLDSET.zip"), new String[]{"OLDSET/Legacy.full.jpg"}, new byte[][]{jpg});
+        Files.write(sldDir.resolve("Old Renamed Card.full.jpg"), jpg);
+        writeStoredZip(colDir.resolve("M21.zip"),
+                new String[]{"M21/Opt.full.jpg", "M21/Removed Card.full.webp"},
+                new byte[][]{jpg, VALID_WEBP});
+        Files.write(Files.createDirectories(colDir.resolve("TOK").resolve("OLDSET")).resolve("Goblin.full.jpg"), jpg);
+        writeStoredZip(colDir.resolve("TOK.zip"),
+                new String[]{"SLD/Soldier.full.webp", "SLD/Old Token.full.jpg"},
+                new byte[][]{VALID_WEBP, jpg});
+
+        ImageCollectionSnapshot dirtySnap = ImageCollectionSnapshot.capture(
+                colDir, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO
+        );
+        List<ImageHealthIssue> issues = check.check(dirtySnap, ImageDiagnosticsMode.QUICK, () -> false);
+        Assert.assertEquals(1, issues.size());
+        ImageHealthIssue issue = issues.get(0);
+        Assert.assertEquals(ImageHealthSeverity.WARNING, issue.getSeverity());
+        Assert.assertEquals("All 8 foreign/obsolete root and inner items must be counted", 8, issue.getAffectedCount());
+        Assert.assertEquals("Every foreign/obsolete item must be listed in affectedItems", 8, issue.getAffectedItems().size());
+        String fullReport = issue.buildFullReportText();
+        Assert.assertTrue("Full report must include symbols.zip", fullReport.contains("symbols.zip"));
+        Assert.assertTrue("Full report must include readme.txt", fullReport.contains("readme.txt"));
+        Assert.assertTrue("Full report must include OLDSET.zip", fullReport.contains("OLDSET.zip"));
+        Assert.assertTrue("Full report must include Old Renamed Card.full.jpg", fullReport.contains("Old Renamed Card.full.jpg"));
+        Assert.assertTrue("Full report must include Removed Card.full.webp", fullReport.contains("Removed Card.full.webp"));
+        Assert.assertTrue("Full report must include Old Token.full.jpg", fullReport.contains("Old Token.full.jpg"));
+        Assert.assertFalse("Advisory warning must have no automatic fix", issue.hasFix());
+        Assert.assertFalse(issue.isFixSelectedByDefault());
+        Assert.assertNotNull(issue.getSamplePath());
+    }
+
     private static boolean hasCheckId(ImageDiagnosticsReport report, String checkId) {
+        return findByCheckId(report, checkId) != null;
+    }
+
+    private static ImageHealthIssue findByCheckId(ImageDiagnosticsReport report, String checkId) {
         for (ImageHealthIssue issue : report.getIssues()) {
             if (checkId.equals(issue.getCheckId())) {
-                return true;
+                return issue;
             }
         }
-        return false;
+        return null;
     }
 
     private static byte[] createValidJpgBytes(Color color) throws IOException {

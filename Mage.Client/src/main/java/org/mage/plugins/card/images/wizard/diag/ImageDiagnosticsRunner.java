@@ -57,6 +57,7 @@ public final class ImageDiagnosticsRunner {
                 new LegacyLocationHealthCheck(),
                 new StorageModeMismatchHealthCheck(),
                 new TempAndOutdatedFilesHealthCheck(),
+                new ForeignAndObsoleteFilesHealthCheck(),
                 new ZeroByteAndBrokenArchivesHealthCheck(),
                 new DuplicateFormatImagesHealthCheck(),
                 new SymbolsHealthCheck(),

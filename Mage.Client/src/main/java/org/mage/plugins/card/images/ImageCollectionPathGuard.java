@@ -351,6 +351,13 @@ public final class ImageCollectionPathGuard {
     }
 
     /**
+     * Check whether a file name is harmless OS metadata (such as .DS_Store, Thumbs.db, or desktop.ini).
+     */
+    public static boolean isOsJunkFileName(String fileName) {
+        return fileName != null && OS_JUNK_FILES.contains(fileName.toLowerCase(Locale.ENGLISH));
+    }
+
+    /**
      * Check whether a top-level ZIP file name looks like an XMage set or token archive (e.g. SLD.zip, TOK.zip, M21.thumb.zip).
      */
     public static boolean isLikelySetZipFileName(String fileName) {
@@ -358,15 +365,11 @@ public final class ImageCollectionPathGuard {
             return false;
         }
         String lower = fileName.toLowerCase(Locale.ENGLISH);
-        String stem;
         if (lower.endsWith(".thumb.zip")) {
-            stem = fileName.substring(0, fileName.length() - ".thumb.zip".length());
-        } else if (lower.endsWith(".zip")) {
-            stem = fileName.substring(0, fileName.length() - ".zip".length());
-        } else {
-            return false;
+            String stem = fileName.substring(0, fileName.length() - ".thumb.zip".length());
+            return !ImageStorage.isUtilityFolderName(stem) && SET_CODE_ZIP_PATTERN.matcher(stem).matches();
         }
-        return SET_CODE_ZIP_PATTERN.matcher(stem).matches();
+        return ImageStorage.isCardContainerZipFileName(fileName);
     }
 
     /**
@@ -383,7 +386,7 @@ public final class ImageCollectionPathGuard {
         }
         String name = fileNamePath.toString();
         String lower = name.toLowerCase(Locale.ENGLISH);
-        if (ImageStorage.isUtilityFolderName(name) || FOREIGN_DIRECTORY_NAMES.contains(lower)) {
+        if (!ImageStorage.isCardContainerName(name) || FOREIGN_DIRECTORY_NAMES.contains(lower)) {
             return false;
         }
         if (ImageStorage.TOKENS_CONTAINER_KEY.equalsIgnoreCase(name)) {

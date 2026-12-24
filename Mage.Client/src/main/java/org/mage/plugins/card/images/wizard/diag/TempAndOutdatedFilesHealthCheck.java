@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -56,6 +57,7 @@ public final class TempAndOutdatedFilesHealthCheck implements ImageHealthCheck {
         final int[] count = {0};
         final long[] bytes = {0L};
         final String[] samplePath = {null};
+        List<String> items = new ArrayList<>();
 
         try {
             Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
@@ -74,6 +76,9 @@ public final class TempAndOutdatedFilesHealthCheck implements ImageHealthCheck {
                         if (samplePath[0] == null) {
                             samplePath[0] = file.toString();
                         }
+                        if (items.size() < ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                            items.add(file.toString());
+                        }
                     }
                     return FileVisitResult.CONTINUE;
                 }
@@ -90,6 +95,7 @@ public final class TempAndOutdatedFilesHealthCheck implements ImageHealthCheck {
         if (count[0] == 0) {
             return Collections.emptyList();
         }
+        Collections.sort(items, String.CASE_INSENSITIVE_ORDER);
 
         return Collections.singletonList(ImageHealthIssue.builder(
                         CHECK_ID,
@@ -102,7 +108,8 @@ public final class TempAndOutdatedFilesHealthCheck implements ImageHealthCheck {
                 .impactText("Frees " + ImageCollectionUtilityFiles.formatBytes(bytes[0]))
                 .affectedCount(count[0])
                 .diskImpactBytes(-bytes[0])
-                .samplePath(samplePath[0])
+                .samplePath(items.isEmpty() ? samplePath[0] : items.get(0))
+                .affectedItems(items)
                 .fixTask(new CleanTempFilesPlanTask(root, count[0], bytes[0]))
                 .fixSelectedByDefault(true)
                 .plannedActionText("Delete temp/outdated files")

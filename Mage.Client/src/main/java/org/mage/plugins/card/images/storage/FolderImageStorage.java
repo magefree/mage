@@ -400,6 +400,7 @@ public class FolderImageStorage implements ImageStorage {
         if (!Files.isDirectory(rootPath)) {
             return Collections.emptySet();
         }
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
         List<String> keys = new ArrayList<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(rootPath)) {
             for (Path child : stream) {
@@ -407,7 +408,7 @@ public class FolderImageStorage implements ImageStorage {
                     continue;
                 }
                 String name = child.getFileName().toString();
-                if (ImageStorage.isUtilityFolderName(name)) {
+                if (!ImageStorage.isCardContainerName(name, knownKeys)) {
                     continue;
                 }
                 keys.add(name);
@@ -425,6 +426,7 @@ public class FolderImageStorage implements ImageStorage {
         }
         builder.rootExists(true);
 
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
         int setFolders = 0;
         int setZips = 0;
         List<Path> foldersToScan = new ArrayList<>();
@@ -433,13 +435,12 @@ public class FolderImageStorage implements ImageStorage {
             for (Path child : stream) {
                 String name = child.getFileName().toString();
                 if (Files.isDirectory(child)) {
-                    if (!ImageStorage.isUtilityFolderName(name)) {
+                    if (ImageStorage.isCardContainerName(name, knownKeys)) {
                         setFolders++;
                         foldersToScan.add(child);
                     }
                 } else if (Files.isRegularFile(child)) {
-                    String lower = name.toLowerCase(Locale.ENGLISH);
-                    if (lower.endsWith(".zip") && !lower.endsWith(".thumb.zip")) {
+                    if (ImageStorage.isCardContainerZipFileName(name, knownKeys)) {
                         setZips++;
                     }
                 }

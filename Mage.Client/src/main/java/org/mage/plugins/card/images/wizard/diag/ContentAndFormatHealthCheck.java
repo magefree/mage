@@ -454,6 +454,7 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
         private String sampleMismatch;
         private String sampleCorrupt;
         private String sampleUnreadable;
+        private final List<String> unreadableItems = new ArrayList<>();
 
         synchronized void recordFolderOutcome(Path file, InspectionOutcome outcome) {
             if (outcome == InspectionOutcome.OK) {
@@ -480,6 +481,9 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
                 if (sampleUnreadable == null) {
                     sampleUnreadable = file.toString();
                 }
+                if (unreadableItems.size() < ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                    unreadableItems.add(file.toString());
+                }
             }
         }
 
@@ -505,8 +509,12 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
             } else if (outcome == InspectionOutcome.UNREADABLE) {
                 unreadableCount++;
                 totalProblemCount.incrementAndGet();
+                String entryPath = archive + "!" + entryName;
                 if (sampleUnreadable == null) {
-                    sampleUnreadable = archive + "!" + entryName;
+                    sampleUnreadable = entryPath;
+                }
+                if (unreadableItems.size() < ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                    unreadableItems.add(entryPath);
                 }
             }
         }
@@ -516,6 +524,9 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
             totalProblemCount.incrementAndGet();
             if (sampleUnreadable == null) {
                 sampleUnreadable = sample;
+            }
+            if (sample != null && !sample.isEmpty() && unreadableItems.size() < ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                unreadableItems.add(sample);
             }
         }
 
@@ -535,6 +546,7 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
 
             List<ImageHealthIssue> issues = new ArrayList<>();
             if (corruptCount > 0) {
+                List<String> corruptItems = collectDisplayItems(corruptFiles, corruptZipEntries);
                 issues.add(ImageHealthIssue.builder(
                                 CHECK_ID_CORRUPT_CONTENT,
                                 category,
@@ -546,6 +558,7 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
                         .impactText(corruptCount + " corrupt image(s)")
                         .affectedCount(corruptCount)
                         .samplePath(sampleCorrupt)
+                        .affectedItems(corruptItems)
                         .fixTask(new DeleteBrokenFilesPlanTask(root, false, corruptFiles, corruptZipEntries, corruptCount))
                         .fixSelectedByDefault(true)
                         .plannedActionText("Remove corrupt image(s)")
@@ -553,6 +566,7 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
             }
 
             if (mismatchedCount > 0) {
+                List<String> mismatchedItems = collectDisplayItems(mismatchedFiles, mismatchedZipEntries);
                 issues.add(ImageHealthIssue.builder(
                                 CHECK_ID_WRONG_EXTENSION,
                                 category,
@@ -564,6 +578,7 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
                         .impactText(mismatchedCount + " mismatched file(s)")
                         .affectedCount(mismatchedCount)
                         .samplePath(sampleMismatch)
+                        .affectedItems(mismatchedItems)
                         .fixTask(new FixWrongExtensionPlanTask(root, storageType, mismatchedFiles, mismatchedZipEntries, mismatchedCount))
                         .fixSelectedByDefault(true)
                         .plannedActionText("Rename to real format (offline)")
@@ -571,6 +586,7 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
             }
 
             if (unreadableCount > 0) {
+                Collections.sort(unreadableItems, String.CASE_INSENSITIVE_ORDER);
                 issues.add(ImageHealthIssue.builder(
                                 CHECK_ID_UNREADABLE,
                                 category,
@@ -582,11 +598,32 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
                         .impactText(unreadableCount + " locked item(s)")
                         .affectedCount(unreadableCount)
                         .samplePath(sampleUnreadable)
+                        .affectedItems(unreadableItems)
                         .plannedActionText("Close external programs and re-scan")
                         .build());
             }
 
             return issues;
+        }
+
+        private static List<String> collectDisplayItems(List<Path> files, Map<Path, Set<String>> zipEntries) {
+            List<String> items = new ArrayList<>();
+            for (Path file : files) {
+                if (items.size() >= ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                    break;
+                }
+                items.add(file.toString());
+            }
+            for (Map.Entry<Path, Set<String>> entry : zipEntries.entrySet()) {
+                for (String entryName : entry.getValue()) {
+                    if (items.size() >= ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                        break;
+                    }
+                    items.add(entry.getKey() + "!" + entryName);
+                }
+            }
+            Collections.sort(items, String.CASE_INSENSITIVE_ORDER);
+            return items;
         }
     }
 

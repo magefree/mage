@@ -3,6 +3,7 @@ package org.mage.plugins.card.images.wizard.diag;
 import org.mage.plugins.card.images.storage.ImageStorageScanResult;
 import org.mage.plugins.card.images.wizard.plans.CleanDuplicatesPlanTask;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -40,6 +41,9 @@ public final class DuplicateFormatImagesHealthCheck implements ImageHealthCheck 
             return Collections.emptyList();
         }
 
+        List<String> duplicateItems = new ArrayList<>(scan.getDuplicateFormatPaths());
+        Collections.sort(duplicateItems, String.CASE_INSENSITIVE_ORDER);
+
         return Collections.singletonList(ImageHealthIssue.builder(
                         CHECK_ID,
                         getCategory(),
@@ -50,7 +54,8 @@ public final class DuplicateFormatImagesHealthCheck implements ImageHealthCheck 
                         + "Each kept image is decoded before removing its duplicate.")
                 .impactText(dupCount + " duplicate card(s)")
                 .affectedCount(dupCount)
-                .samplePath(scan.getSampleDuplicatePath())
+                .samplePath(duplicateItems.isEmpty() ? scan.getSampleDuplicatePath() : duplicateItems.get(0))
+                .affectedItems(duplicateItems)
                 .fixTask(new CleanDuplicatesPlanTask(
                         snapshot.getRootPath(),
                         snapshot.getConfiguredStorageType(),

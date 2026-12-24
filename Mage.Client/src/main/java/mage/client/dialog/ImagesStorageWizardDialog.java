@@ -484,6 +484,9 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void showStep(String stepName) {
+        if (!STEP_DIAGNOSTICS.equals(stepName)) {
+            diagnosticsPanel.closeIssueDetailsDialog();
+        }
         this.currentStep = stepName;
         this.stepCardsLayout.show(stepCardsContainer, stepName);
         boolean canSwitchFolder = !isAnyWorkerRunning() && currentSnapshot != null;
@@ -963,6 +966,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
             return;
         }
         closing = true;
+        diagnosticsPanel.closeIssueDetailsDialog();
         hideDialog();
         releaseLockHandle();
         if (MageFrame.getInstance() != null && MageFrame.getDesktop() != null) {

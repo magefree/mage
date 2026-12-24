@@ -17,6 +17,7 @@ import org.mage.plugins.card.images.wizard.actions.MergeCollectionsWizardAction;
 import org.mage.plugins.card.images.wizard.actions.MoveOrCopyWizardAction;
 import org.mage.plugins.card.images.wizard.actions.MoveToDefaultWizardAction;
 import org.mage.plugins.card.images.wizard.actions.SwitchStorageWizardAction;
+import org.mage.plugins.card.images.wizard.diag.ForeignAndObsoleteFilesHealthCheck;
 import org.mage.plugins.card.images.wizard.diag.ImageCollectionSnapshot;
 import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsMode;
 import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsReport;
@@ -26,13 +27,19 @@ import org.mage.plugins.card.images.wizard.diag.ImageHealthIssue;
 import org.mage.plugins.card.images.wizard.diag.ImageHealthSeverity;
 import org.mage.plugins.card.images.wizard.plans.ConvertStoragePlanTask;
 import org.mage.plugins.card.images.wizard.plans.SwitchStorageConfigPlanTask;
+import org.mage.plugins.card.images.wizard.ui.ImageWizardDiagnosticsPanel;
 
 import javax.imageio.ImageIO;
 import javax.swing.JDesktopPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -895,6 +902,97 @@ public class ImagesStorageWizardDialogTest {
                 "Dialog must close automatically once the cancelled scan finishes",
                 dialog.isVisible()
         ));
+    }
+
+    @Test
+    public void test_DiagnosticsDetailsButtonColumn_OpensFullMemoPanelWithAllAffectedFiles() throws Exception {
+        // User scenario: Diagnostics reports multiple foreign/obsolete files (symbols.zip, readme.txt) and
+        // multiple broken items. A compact '...' button column sits directly next to Details; invoking it
+        // opens a full-text memo panel displaying complete details plus every affected file path.
+        byte[] jpg = createValidJpgBytes(Color.BLUE);
+        Path collection = Files.createDirectories(tempDir.resolve("diag-details-memo"));
+        Path sldDir = Files.createDirectories(collection.resolve("SLD"));
+        Files.write(sldDir.resolve("Bolt.full.jpg"), jpg);
+        Files.write(sldDir.resolve("Zero.full.jpg"), new byte[0]);
+        Files.write(collection.resolve("symbols.zip"), "non-card-archive".getBytes(StandardCharsets.UTF_8));
+        Files.write(collection.resolve("readme.txt"), "user notes".getBytes(StandardCharsets.UTF_8));
+        Files.write(collection.resolve("BAD.zip"), "corrupt-zip".getBytes(StandardCharsets.UTF_8));
+
+        ImagesStorageWizardDialog.WizardEnvironment env = ImagesStorageWizardDialog.WizardEnvironment.builder()
+                .snapshotSupplier(() -> ImageCollectionSnapshot.capture(
+                        collection, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, tempDir.resolve("def"), false))
+                .refreshClientCaches(false)
+                .build();
+
+        AtomicReference<ImagesStorageWizardDialog> ref = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            ImagesStorageWizardDialog dlg = new ImagesStorageWizardDialog(env);
+            dlg.beginInitialLoad(ImagesStorageWizardDialog.StartStep.DIAGNOSTICS);
+            ref.set(dlg);
+        });
+        ImagesStorageWizardDialog dialog = ref.get();
+        Assert.assertTrue(dialog.awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            ImageWizardDiagnosticsPanel diag = dialog.getDiagnosticsPanel();
+            JTable table = diag.getIssuesTable();
+            Assert.assertEquals("Table must include compact '...' button column next to Details",
+                    7, table.getColumnCount());
+            Assert.assertEquals("Details", table.getColumnName(ImageWizardDiagnosticsPanel.COL_DETAILS));
+            Assert.assertEquals("", table.getColumnName(ImageWizardDiagnosticsPanel.COL_VIEW_FULL));
+
+            int foreignModelRow = -1;
+            for (int r = 0; r < table.getModel().getRowCount(); r++) {
+                Assert.assertEquals("...", table.getModel().getValueAt(r, ImageWizardDiagnosticsPanel.COL_VIEW_FULL));
+                Assert.assertTrue("Button column must be clickable on every row",
+                        table.getModel().isCellEditable(r, ImageWizardDiagnosticsPanel.COL_VIEW_FULL));
+                if ("Foreign & Obsolete Files".equals(table.getModel().getValueAt(r, ImageWizardDiagnosticsPanel.COL_CATEGORY))) {
+                    foreignModelRow = r;
+                }
+            }
+            Assert.assertTrue("Foreign & Obsolete Files row must be present", foreignModelRow >= 0);
+
+            // Trigger opening details for the Foreign & Obsolete Files row
+            diag.openIssueDetailsForModelRow(foreignModelRow);
+            ImageHealthIssue opened = diag.getLastOpenedDetailsIssue();
+            Assert.assertNotNull(opened);
+            Assert.assertEquals(ForeignAndObsoleteFilesHealthCheck.CHECK_ID, opened.getCheckId());
+
+            // Verify memo panel renders complete text including BOTH symbols.zip and readme.txt
+            JPanel memoPanel = diag.createIssueDetailsContentPanel(opened, () -> {
+            });
+            JTextArea memoArea = findFirstTextArea(memoPanel);
+            Assert.assertNotNull("Memo panel must contain a read-only JTextArea", memoArea);
+            Assert.assertFalse(memoArea.isEditable());
+            String memoText = memoArea.getText();
+            Assert.assertTrue("Memo must contain full explanation", memoText.contains("Copy existing collection here"));
+            Assert.assertTrue("Memo must list symbols.zip", memoText.contains("symbols.zip"));
+            Assert.assertTrue("Memo must list readme.txt", memoText.contains("readme.txt"));
+
+            diag.closeIssueDetailsDialog();
+        });
+    }
+
+    private static JTextArea findFirstTextArea(Container root) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof JTextArea) {
+                return (JTextArea) c;
+            }
+            if (c instanceof JScrollPane) {
+                Component view = ((JScrollPane) c).getViewport().getView();
+                if (view instanceof JTextArea) {
+                    return (JTextArea) view;
+                }
+            }
+            if (c instanceof Container) {
+                JTextArea nested = findFirstTextArea((Container) c);
+                if (nested != null) {
+                    return nested;
+                }
+            }
+        }
+        return null;
     }
 
     private static void flushEdt() throws Exception {

@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
@@ -58,9 +59,11 @@ public final class ZeroByteAndBrokenArchivesHealthCheck implements ImageHealthCh
         Path downloadLogPath = root.resolve(CardImageUtils.DOWNLOADING_FOLDER).resolve(DownloadLog.LOG_FILE_NAME);
         Path bulkFilePath = ImageCollectionUtilityFiles.getScryfallBulkStaticFile(root);
         ImageStorage activeStorage = ImageStorageManager.getActiveStorage();
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
 
         final int[] zeroFilesCount = {0};
         final String[] sampleBroken = {null};
+        List<String> brokenItems = new ArrayList<>();
         List<Path> rootZips = new ArrayList<>();
 
         try {
@@ -82,9 +85,13 @@ public final class ZeroByteAndBrokenArchivesHealthCheck implements ImageHealthCh
                         if (sampleBroken[0] == null) {
                             sampleBroken[0] = file.toString();
                         }
+                        if (brokenItems.size() < ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                            brokenItems.add(file + " [0-byte file]");
+                        }
                         return FileVisitResult.CONTINUE;
                     }
-                    if (lowerName.endsWith(".zip") && root.equals(file.getParent())) {
+                    if (root.equals(file.getParent())
+                            && ImageStorage.isCardContainerZipFileName(file.getFileName().toString(), knownKeys)) {
                         rootZips.add(file);
                     }
                     return FileVisitResult.CONTINUE;
@@ -103,6 +110,7 @@ public final class ZeroByteAndBrokenArchivesHealthCheck implements ImageHealthCh
         int zeroZipEntriesCount = 0;
         int lockedArchivesCount = 0;
         String sampleLocked = null;
+        List<String> lockedItems = new ArrayList<>();
 
         for (Path archive : rootZips) {
             if (cancelCheck.getAsBoolean()) {
@@ -114,8 +122,12 @@ public final class ZeroByteAndBrokenArchivesHealthCheck implements ImageHealthCh
                     ZipEntry entry = en.nextElement();
                     if (!entry.isDirectory() && entry.getSize() == 0L) {
                         zeroZipEntriesCount++;
+                        String entryPath = archive + "!" + entry.getName();
                         if (sampleBroken[0] == null) {
-                            sampleBroken[0] = archive + "!" + entry.getName();
+                            sampleBroken[0] = entryPath;
+                        }
+                        if (brokenItems.size() < ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                            brokenItems.add(entryPath + " [0-byte ZIP entry]");
                         }
                     }
                 }
@@ -124,10 +136,16 @@ public final class ZeroByteAndBrokenArchivesHealthCheck implements ImageHealthCh
                 if (sampleBroken[0] == null) {
                     sampleBroken[0] = archive.toString();
                 }
+                if (brokenItems.size() < ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                    brokenItems.add(archive + " [corrupt ZIP archive]");
+                }
             } catch (IOException e) {
                 lockedArchivesCount++;
                 if (sampleLocked == null) {
                     sampleLocked = archive.toString();
+                }
+                if (lockedItems.size() < ImageHealthIssue.MAX_RECORDED_ITEMS) {
+                    lockedItems.add(archive.toString());
                 }
             }
         }
@@ -135,6 +153,7 @@ public final class ZeroByteAndBrokenArchivesHealthCheck implements ImageHealthCh
         List<ImageHealthIssue> issues = new ArrayList<>();
         int totalBroken = zeroFilesCount[0] + brokenArchivesCount + zeroZipEntriesCount;
         if (totalBroken > 0) {
+            Collections.sort(brokenItems, String.CASE_INSENSITIVE_ORDER);
             List<String> parts = new ArrayList<>();
             if (zeroFilesCount[0] > 0) {
                 parts.add(zeroFilesCount[0] + " empty 0-byte file(s)");
@@ -155,6 +174,7 @@ public final class ZeroByteAndBrokenArchivesHealthCheck implements ImageHealthCh
                     .impactText(totalBroken + " broken item(s)")
                     .affectedCount(totalBroken)
                     .samplePath(sampleBroken[0])
+                    .affectedItems(brokenItems)
                     .fixTask(new DeleteBrokenFilesPlanTask(root, true, Collections.emptyList(), Collections.emptyMap(), totalBroken))
                     .fixSelectedByDefault(true)
                     .plannedActionText("Remove broken files/archives")
@@ -162,6 +182,7 @@ public final class ZeroByteAndBrokenArchivesHealthCheck implements ImageHealthCh
         }
 
         if (lockedArchivesCount > 0) {
+            Collections.sort(lockedItems, String.CASE_INSENSITIVE_ORDER);
             issues.add(ImageHealthIssue.builder(
                             CHECK_ID + "-locked",
                             getCategory(),
@@ -173,6 +194,7 @@ public final class ZeroByteAndBrokenArchivesHealthCheck implements ImageHealthCh
                     .impactText(lockedArchivesCount + " locked archive(s)")
                     .affectedCount(lockedArchivesCount)
                     .samplePath(sampleLocked)
+                    .affectedItems(lockedItems)
                     .plannedActionText("Close external programs and re-scan")
                     .build());
         }

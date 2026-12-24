@@ -395,13 +395,14 @@ public final class CleanDuplicatesPlanTask implements ImagePlanTask {
 
     public static List<Path> collectFolderImageDirs(Path root) {
         List<Path> dirs = new ArrayList<>();
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
             for (Path child : stream) {
                 if (!Files.isDirectory(child)) {
                     continue;
                 }
                 String name = child.getFileName().toString();
-                if (ImageStorage.isUtilityFolderName(name)) {
+                if (!ImageStorage.isCardContainerName(name, knownKeys)) {
                     continue;
                 }
                 if (ImageStorage.TOKENS_CONTAINER_KEY.equalsIgnoreCase(name)) {
@@ -428,13 +429,13 @@ public final class CleanDuplicatesPlanTask implements ImagePlanTask {
 
     public static List<Path> collectRootZipArchives(Path root) {
         List<Path> archives = new ArrayList<>();
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
             for (Path child : stream) {
                 if (!Files.isRegularFile(child)) {
                     continue;
                 }
-                String lower = child.getFileName().toString().toLowerCase(Locale.ENGLISH);
-                if (lower.endsWith(".zip") && !lower.endsWith(".thumb.zip")) {
+                if (ImageStorage.isCardContainerZipFileName(child.getFileName().toString(), knownKeys)) {
                     archives.add(child);
                 }
             }

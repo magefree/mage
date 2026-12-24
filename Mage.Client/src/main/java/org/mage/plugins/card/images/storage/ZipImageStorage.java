@@ -504,6 +504,7 @@ public class ZipImageStorage implements ImageStorage {
         if (!Files.isDirectory(rootPath)) {
             return Collections.emptySet();
         }
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
         List<String> keys = new ArrayList<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(rootPath)) {
             for (Path child : stream) {
@@ -511,8 +512,7 @@ public class ZipImageStorage implements ImageStorage {
                     continue;
                 }
                 String name = child.getFileName().toString();
-                String lower = name.toLowerCase(Locale.ENGLISH);
-                if (lower.endsWith(".zip") && !lower.endsWith(".thumb.zip")) {
+                if (ImageStorage.isCardContainerZipFileName(name, knownKeys)) {
                     keys.add(name.substring(0, name.length() - 4));
                 }
             }
@@ -529,6 +529,7 @@ public class ZipImageStorage implements ImageStorage {
         }
         builder.rootExists(true);
 
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
         int setFolders = 0;
         int setZips = 0;
         List<Path> zipArchives = new ArrayList<>();
@@ -537,12 +538,11 @@ public class ZipImageStorage implements ImageStorage {
             for (Path child : stream) {
                 String name = child.getFileName().toString();
                 if (Files.isDirectory(child)) {
-                    if (!ImageStorage.isUtilityFolderName(name)) {
+                    if (ImageStorage.isCardContainerName(name, knownKeys)) {
                         setFolders++;
                     }
                 } else if (Files.isRegularFile(child)) {
-                    String lower = name.toLowerCase(Locale.ENGLISH);
-                    if (lower.endsWith(".zip") && !lower.endsWith(".thumb.zip")) {
+                    if (ImageStorage.isCardContainerZipFileName(name, knownKeys)) {
                         setZips++;
                         zipArchives.add(child);
                     }
@@ -983,15 +983,16 @@ public class ZipImageStorage implements ImageStorage {
         FileTime rootMtime = getLastModifiedQuietly(rootPath);
         RootZipMap cached = rootZipMapCache;
         if (cached == null || !Objects.equals(cached.rootMtime, rootMtime)) {
+            Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
             Map<String, Path> zips = new HashMap<>();
             try (DirectoryStream<Path> stream = Files.newDirectoryStream(rootPath)) {
                 for (Path child : stream) {
                     if (!Files.isRegularFile(child)) {
                         continue;
                     }
-                    String lower = child.getFileName().toString().toLowerCase(Locale.ENGLISH);
-                    if (lower.endsWith(".zip") && !lower.endsWith(".thumb.zip")) {
-                        zips.put(lower, child);
+                    String name = child.getFileName().toString();
+                    if (ImageStorage.isCardContainerZipFileName(name, knownKeys)) {
+                        zips.put(name.toLowerCase(Locale.ENGLISH), child);
                     }
                 }
             } catch (IOException e) {
