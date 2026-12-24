@@ -22,6 +22,7 @@ import mage.constants.SuperType;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
+import mage.game.events.ZoneChangeEvent;
 import mage.players.Player;
 import mage.target.common.TargetOpponent;
 import mage.target.targetpointer.FixedTarget;
@@ -65,6 +66,7 @@ class KharnTheBetrayerTriggeredAbility extends TriggeredAbilityImpl {
 
     KharnTheBetrayerTriggeredAbility () {
         super(Zone.BATTLEFIELD, new DrawCardTargetEffect(2));
+        setLeavesTheBattlefieldTrigger(true);
         this.setTriggerPhrase("When you lose control of {this}, ");
     }
 
@@ -74,16 +76,27 @@ class KharnTheBetrayerTriggeredAbility extends TriggeredAbilityImpl {
     
     @Override
     public boolean checkEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.LOST_CONTROL;
+        return event.getType() == GameEvent.EventType.LOST_CONTROL
+                || event.getType() == GameEvent.EventType.ZONE_CHANGE;
     }
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (event.getTargetId().equals(sourceId)) {
-            this.getEffects().setTargetPointer(new FixedTarget(event.getPlayerId()));
-            return true;
+        if (!event.getTargetId().equals(sourceId)) {
+            return false;
         }
-        return false;
+        UUID playerId;
+        if (event.getType() == GameEvent.EventType.ZONE_CHANGE) {
+            // you lose control of a permanent when it leaves the battlefield
+            if (((ZoneChangeEvent) event).getFromZone() != Zone.BATTLEFIELD) {
+                return false;
+            }
+            playerId = getControllerId();
+        } else {
+            playerId = event.getPlayerId();
+        }
+        this.getEffects().setTargetPointer(new FixedTarget(playerId));
+        return true;
     }
     
     @Override
