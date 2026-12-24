@@ -5,6 +5,7 @@ import mage.client.util.GUISizeHelper;
 import mage.util.ThreadUtils;
 import mage.util.XmageThreadFactory;
 import org.apache.log4j.Logger;
+import org.mage.card.arcane.ManaSymbols;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.DownloadPicturesService;
 import org.mage.plugins.card.images.ImageFormatPolicy;
@@ -53,6 +54,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -675,6 +677,11 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 result = plan.execute(ctx);
                 refreshedSnapshot = env.snapshotSupplier.get();
                 refreshedQuick = env.diagnosticsRunner.run(refreshedSnapshot, ImageDiagnosticsMode.QUICK);
+                if (env.refreshClientCaches
+                        && refreshedSnapshot != null
+                        && !Objects.equals(startSnapshot.getRootPath(), refreshedSnapshot.getRootPath())) {
+                    ManaSymbols.loadImages();
+                }
             } catch (Throwable t) {
                 LOGGER.error("Images wizard: plan execution failed - " + t.getMessage(), t);
             } finally {
@@ -691,7 +698,11 @@ public class ImagesStorageWizardDialog extends MageDialog {
                     headerPanel.setChangeFolderEnabled(true);
                     if (finalResult != null) {
                         finalPanel.markExecutionFinished(finalResult);
-                        if (env.refreshClientCaches && finalResult.getTotalChangedCount() > 0 && MageFrame.getInstance() != null) {
+                        boolean rootChanged = finalSnapshot != null
+                                && !Objects.equals(startSnapshot.getRootPath(), finalSnapshot.getRootPath());
+                        if (env.refreshClientCaches
+                                && (finalResult.getTotalChangedCount() > 0 || rootChanged)
+                                && MageFrame.getInstance() != null) {
                             GUISizeHelper.refreshGUIAndCards(false);
                         }
                         if (env.onCompleted != null) {
