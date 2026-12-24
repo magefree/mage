@@ -62,6 +62,14 @@ public final class ImageWizardPlanFactory {
         }
 
         boolean isDefault = normChosen.equals(currentSnapshot.getDefaultImagesDir());
+        boolean samePathAndMode = normChosen.equals(currentSnapshot.getRootPath())
+                && detectedType == currentSnapshot.getConfiguredStorageType();
+        if (samePathAndMode) {
+            return ImagePlan.builder("Switch active image collection folder")
+                    .description("Selected folder is already your active image collection (" + diskSummary + ").")
+                    .targetPreview(normChosen, detectedType, currentSnapshot.getConfiguredFormatPolicy())
+                    .build();
+        }
         SwitchStorageConfigPlanTask switchTask = new SwitchStorageConfigPlanTask(
                 isDefault,
                 normChosen,

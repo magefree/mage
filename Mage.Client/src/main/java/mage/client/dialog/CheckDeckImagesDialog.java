@@ -201,6 +201,7 @@ public class CheckDeckImagesDialog extends MageDialog {
 
     private DeckImageCheckReport currentReport;
     private boolean scanning;
+    private boolean closing;
 
     public CheckDeckImagesDialog() {
         this(Environment.createProduction());
@@ -665,6 +666,10 @@ public class CheckDeckImagesDialog extends MageDialog {
         return downloadButton;
     }
 
+    public JButton getCloseButton() {
+        return closeButton;
+    }
+
     public DeckImageCheckReport getCurrentReport() {
         return currentReport;
     }
@@ -1048,9 +1053,17 @@ public class CheckDeckImagesDialog extends MageDialog {
     }
 
     private void closeDialogCleanly() {
+        if (closing) {
+            return;
+        }
+        closing = true;
         cancelActiveScan();
         hideDialog();
         releaseLockHandle();
+        removeFromDesktop();
+    }
+
+    void removeFromDesktop() {
         if (MageFrame.getInstance() != null && MageFrame.getDesktop() != null) {
             removeDialog();
         }

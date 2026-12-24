@@ -307,6 +307,10 @@ public final class ImageWizardFolderStepPanel extends JPanel {
         return pathField;
     }
 
+    public JButton getBrowseButton() {
+        return browseButton;
+    }
+
     public JButton getContinueButton() {
         return continueButton;
     }
@@ -378,7 +382,10 @@ public final class ImageWizardFolderStepPanel extends JPanel {
         }
         Path chosen = directoryChooser.apply(seed);
         if (chosen != null) {
-            pathField.setText(chosen.toAbsolutePath().normalize().toString());
+            Path resolved = currentInputType == ImageWizardInputType.PICK_SOURCE_FOLDER
+                    ? ImageCollectionPathGuard.resolveExistingCollectionSourcePath(chosen)
+                    : chosen.toAbsolutePath().normalize();
+            pathField.setText(resolved.toString());
         }
     }
 

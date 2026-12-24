@@ -1,6 +1,7 @@
 package org.mage.plugins.card.images.wizard.ui;
 
 import mage.client.util.CardLanguage;
+import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.ImageStorageConfig;
 import org.mage.plugins.card.images.ImagesToolsLock;
@@ -407,7 +408,8 @@ public class ImagePreferencesPanel extends JPanel {
             chosen = showDefaultDirectoryChooser();
         }
         if (chosen != null) {
-            storedCustomPath = chosen.toAbsolutePath().normalize().toString();
+            Path resolved = ImageCollectionPathGuard.resolveExistingCollectionTargetPath(chosen);
+            storedCustomPath = resolved.toString();
             txtImageFolderPath.setText(storedCustomPath);
         }
     }

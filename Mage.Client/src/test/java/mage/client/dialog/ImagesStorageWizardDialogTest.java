@@ -13,6 +13,7 @@ import org.mage.plugins.card.images.wizard.actions.ConvertFormatWizardAction;
 import org.mage.plugins.card.images.wizard.actions.DiagnosticsWizardAction;
 import org.mage.plugins.card.images.wizard.actions.ImageWizardActionEvaluation;
 import org.mage.plugins.card.images.wizard.actions.ImageWizardPlanFactory;
+import org.mage.plugins.card.images.wizard.actions.MergeCollectionsWizardAction;
 import org.mage.plugins.card.images.wizard.actions.MoveOrCopyWizardAction;
 import org.mage.plugins.card.images.wizard.actions.MoveToDefaultWizardAction;
 import org.mage.plugins.card.images.wizard.actions.SwitchStorageWizardAction;
@@ -38,6 +39,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
@@ -45,6 +47,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -136,27 +139,52 @@ public class ImagesStorageWizardDialogTest {
     }
 
     @Test
-    public void test_TopBarChangeFolder_JumpsToFinalScreen_BackReturnsUnchanged_ApplySwitchesSettings() throws Exception {
-        // User scenario: user clicks [Change folder...] in the top bar and selects another folder holding ZIP archives.
-        // Wizard jumps directly to Final Screen with [Apply] and auto-selected ZIP storage; clicking < Back returns
-        // to Step 1 unchanged; picking again and clicking [Apply] persists the switched folder and storage mode.
+    public void test_TopBarChangeFolder_RemembersLastDirShowsTargetStatsWarnsOnSmallerAndConfirmsUnappliedLeave() throws Exception {
+        // User scenario: a player opens [Change folder...] in the wizard top bar:
+        // 1. First pick starts at the active main folder; picking a smaller folder shows live image stats in Target
+        //    configuration, turns Target yellow with a degradation warning, hides < Back, shows the prominent yellow
+        //    [Apply New Folder] banner and the gray [Open Full Wizard...] card.
+        // 2. Trying to Close or open the full wizard while unapplied prompts confirmation (declining stays open).
+        // 3. Clicking [Change folder...] a second time starts the chooser at the 1st picked folder (not the original);
+        //    picking a larger ZIP collection clears the degradation warning; clicking [Apply New Folder] switches
+        //    settings cleanly and allows leaving/opening full wizard without any discard warning.
         byte[] jpg = createValidJpgBytes(Color.GREEN);
         Path currentDir = Files.createDirectories(tempDir.resolve("current-folders"));
-        Files.write(Files.createDirectories(currentDir.resolve("M21")).resolve("Card.full.jpg"), jpg);
+        Path currentM21 = Files.createDirectories(currentDir.resolve("M21"));
+        Files.write(currentM21.resolve("Card1.full.jpg"), jpg);
+        Files.write(currentM21.resolve("Card2.full.jpg"), jpg);
 
-        Path otherZipDir = Files.createDirectories(tempDir.resolve("other-zips"));
-        try (ZipImageStorage zip = new ZipImageStorage(otherZipDir)) {
-            zip.write(new CardDownloadData("Bolt", "SLD", "1", false, 0), jpg, ImageFormat.JPG);
+        Path smallerFolder = Files.createDirectories(tempDir.resolve("smaller-folder"));
+        Files.write(Files.createDirectories(smallerFolder.resolve("SLD")).resolve("OneCard.full.jpg"), jpg);
+
+        Path largerZipDir = Files.createDirectories(tempDir.resolve("larger-zips"));
+        try (ZipImageStorage zip = new ZipImageStorage(largerZipDir)) {
+            zip.write(new CardDownloadData("Bolt 1", "SLD", "1", false, 0), jpg, ImageFormat.JPG);
+            zip.write(new CardDownloadData("Bolt 2", "SLD", "2", false, 0), jpg, ImageFormat.JPG);
+            zip.write(new CardDownloadData("Bolt 3", "SLD", "3", false, 0), jpg, ImageFormat.JPG);
             zip.flush();
         }
 
         AtomicReference<Path> activePath = new AtomicReference<>(currentDir);
         AtomicReference<ImageStorageType> activeType = new AtomicReference<>(ImageStorageType.FOLDER);
+        List<Path> seenChooserSeeds = Collections.synchronizedList(new ArrayList<>());
+        AtomicReference<Path> nextPick = new AtomicReference<>(smallerFolder);
+        AtomicBoolean confirmAnswer = new AtomicBoolean(false);
+        AtomicInteger confirmPrompts = new AtomicInteger();
+        AtomicInteger fullWizardClicks = new AtomicInteger();
 
         ImagesStorageWizardDialog.WizardEnvironment env = ImagesStorageWizardDialog.WizardEnvironment.builder()
                 .snapshotSupplier(() -> ImageCollectionSnapshot.capture(
                         activePath.get(), false, activeType.get(), ImageFormatPolicy.AUTO, tempDir.resolve("def"), false))
-                .directoryChooser(seed -> otherZipDir)
+                .directoryChooser(seed -> {
+                    seenChooserSeeds.add(seed);
+                    return nextPick.get();
+                })
+                .confirmDiscardHandler(msg -> {
+                    confirmPrompts.incrementAndGet();
+                    return confirmAnswer.get();
+                })
+                .onOpenFullWizard(fullWizardClicks::incrementAndGet)
                 .catalogSupplier(Collections::emptyList)
                 .settingsApplier((u, targetRoot, type, policy) -> {
                     activePath.set(targetRoot);
@@ -168,6 +196,7 @@ public class ImagesStorageWizardDialogTest {
         AtomicReference<ImagesStorageWizardDialog> ref = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
             ImagesStorageWizardDialog dlg = new ImagesStorageWizardDialog(env);
+            dlg.setVisible(true);
             dlg.beginInitialLoad(ImagesStorageWizardDialog.StartStep.ACTIONS);
             ref.set(dlg);
         });
@@ -175,34 +204,142 @@ public class ImagesStorageWizardDialogTest {
         Assert.assertTrue(dialog.awaitActiveWorker(5000));
         flushEdt();
 
-        // 1. Click [Change folder...] -> jumps directly to STEP_FINAL with Apply button
+        // 1. First [Change folder...] pick: starts at currentDir, selects smallerFolder (1 image vs 2 current)
+        SwingUtilities.invokeAndWait(() -> dialog.getHeaderPanel().getChangeFolderButton().doClick());
+        Assert.assertTrue("Target folder background scan must finish", dialog.awaitActiveWorker(5000));
+        flushEdt();
+
         SwingUtilities.invokeAndWait(() -> {
-            dialog.getHeaderPanel().getChangeFolderButton().doClick();
+            Assert.assertEquals(1, seenChooserSeeds.size());
+            Assert.assertEquals("First pick must start at current active collection folder",
+                    currentDir.toAbsolutePath().normalize(), seenChooserSeeds.get(0));
             Assert.assertEquals(ImagesStorageWizardDialog.STEP_FINAL, dialog.getCurrentStep());
-            Assert.assertEquals("Apply", dialog.getFinalPanel().getStartButton().getText());
+            Assert.assertTrue(dialog.getFinalPanel().isFolderSwitchMode());
+            Assert.assertFalse("< Back button must be hidden in folder-switch mode",
+                    dialog.getFinalPanel().getBackButton().isVisible());
+            Assert.assertFalse("Simplified folder-switch mode must hide redundant Execution plan card",
+                    dialog.getFinalPanel().isPlanCardVisible());
+            Assert.assertTrue("Yellow confirmation banner must be visible before apply",
+                    dialog.getFinalPanel().isFolderSwitchConfirmVisible());
+            Assert.assertTrue("Gray full-wizard card must be visible in folder-switch mode",
+                    dialog.getFinalPanel().isFullWizardHandoffVisible());
+            Assert.assertTrue("Target card must display scanned image statistics: " + dialog.getFinalPanel().getTargetDetailsText(),
+                    dialog.getFinalPanel().getTargetDetailsText().contains("1 images"));
+            Assert.assertTrue("Target card must show degradation warning when target has fewer images",
+                    dialog.getFinalPanel().isTargetWarningVisible());
+            Assert.assertTrue("Warning must explain fewer images: " + dialog.getFinalPanel().getTargetWarningText(),
+                    dialog.getFinalPanel().getTargetWarningText().contains("fewer images"));
+
+            // Trying to Close or Open Full Wizard with unapplied change asks confirmation; declining keeps dialog open
+            confirmAnswer.set(false);
+            dialog.getFinalPanel().getCloseButton().doClick();
+            Assert.assertEquals(1, confirmPrompts.get());
+            Assert.assertTrue("Declining close confirmation must keep dialog open", dialog.isVisible());
+
+            dialog.getFinalPanel().getOpenFullWizardButton().doClick();
+            Assert.assertEquals(2, confirmPrompts.get());
+            Assert.assertEquals("Declining full-wizard confirmation must not open full wizard", 0, fullWizardClicks.get());
+            Assert.assertTrue(dialog.isVisible());
+        });
+
+        // 2. Second [Change folder...] pick: MUST start at smallerFolder (last picked), now picks largerZipDir (3 images)
+        nextPick.set(largerZipDir);
+        SwingUtilities.invokeAndWait(() -> dialog.getHeaderPanel().getChangeFolderButton().doClick());
+        Assert.assertTrue("Second target scan must finish", dialog.awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertEquals(2, seenChooserSeeds.size());
+            Assert.assertEquals("Second pick must start from last chosen folder instead of original root",
+                    smallerFolder.toAbsolutePath().normalize(), seenChooserSeeds.get(1));
             Assert.assertEquals(ImageStorageType.ZIP, dialog.getFinalPanel().getActivePlan().getTargetStorageType());
-            Assert.assertFalse("Normal mode must hide [Edit settings] on Final Screen",
-                    dialog.getFinalPanel().getEditSettingsCheckBox().isVisible());
+            Assert.assertTrue("Target card must show scanned ZIP image count: " + dialog.getFinalPanel().getTargetDetailsText(),
+                    dialog.getFinalPanel().getTargetDetailsText().contains("3 images"));
+            Assert.assertFalse("Target degradation warning must clear when target has more images than current",
+                    dialog.getFinalPanel().isTargetWarningVisible());
+            Assert.assertTrue(dialog.getFinalPanel().getConfirmFolderSwitchButton().isEnabled());
 
-            // 2. Click < Back -> returns cleanly to Step 1 with original path unchanged
-            dialog.getFinalPanel().getBackButton().doClick();
-            Assert.assertEquals(ImagesStorageWizardDialog.STEP_ACTIONS, dialog.getCurrentStep());
-            Assert.assertEquals(currentDir, activePath.get());
-
-            // 3. Pick again and Apply
-            dialog.getHeaderPanel().getChangeFolderButton().doClick();
-            Assert.assertTrue(dialog.getFinalPanel().getStartButton().isEnabled());
-            dialog.getFinalPanel().getStartButton().doClick();
+            // 3. Apply via the prominent yellow banner button
+            dialog.getFinalPanel().getConfirmFolderSwitchButton().doClick();
         });
 
         Assert.assertTrue("Apply plan must finish cleanly", dialog.awaitActiveWorker(5000));
         flushEdt();
 
-        Assert.assertEquals(otherZipDir.toAbsolutePath().normalize(), activePath.get());
+        Assert.assertEquals(largerZipDir.toAbsolutePath().normalize(), activePath.get());
         Assert.assertEquals(ImageStorageType.ZIP, activeType.get());
         SwingUtilities.invokeAndWait(() -> {
             Assert.assertTrue(dialog.getFinalPanel().isFinished());
-            Assert.assertTrue(dialog.getHeaderPanel().getPathSummaryText().contains(otherZipDir.toString()));
+            Assert.assertFalse("Pending confirmation banner must hide after applying",
+                    dialog.getFinalPanel().isFolderSwitchConfirmVisible());
+            Assert.assertFalse(dialog.getFinalPanel().hasPendingUnappliedFolderSwitch());
+            Assert.assertTrue(dialog.getHeaderPanel().getPathSummaryText().contains(largerZipDir.toString()));
+
+            // After applying, clicking [Open Full Wizard...] leaves immediately with zero extra discard prompt
+            int promptsBefore = confirmPrompts.get();
+            dialog.getFinalPanel().getOpenFullWizardButton().doClick();
+            Assert.assertEquals("Applied switch must not trigger unapplied-changes prompt", promptsBefore, confirmPrompts.get());
+            Assert.assertEquals("Full wizard handoff callback must fire", 1, fullWizardClicks.get());
+            Assert.assertFalse(dialog.isVisible());
+        });
+    }
+
+    @Test
+    public void test_TopBarChangeFolder_EmptyTargetWarnsAndConfirmingDiscardLeavesCleanly() throws Exception {
+        // User scenario: a player chooses an empty folder while their current collection has images.
+        // Target card shows Empty (0 images) with amber warning; confirming the discard warning when clicking
+        // [Open Full Wizard...] closes the switch view without modifying settings and opens the full wizard.
+        byte[] jpg = createValidJpgBytes(Color.ORANGE);
+        Path currentDir = Files.createDirectories(tempDir.resolve("non-empty-current"));
+        Files.write(Files.createDirectories(currentDir.resolve("M21")).resolve("Card1.full.jpg"), jpg);
+        Path emptyTarget = Files.createDirectories(tempDir.resolve("empty-target"));
+
+        AtomicReference<Path> activePath = new AtomicReference<>(currentDir);
+        AtomicInteger confirmPrompts = new AtomicInteger();
+        AtomicInteger fullWizardOpens = new AtomicInteger();
+
+        ImagesStorageWizardDialog.WizardEnvironment env = ImagesStorageWizardDialog.WizardEnvironment.builder()
+                .snapshotSupplier(() -> ImageCollectionSnapshot.capture(
+                        activePath.get(), false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, tempDir.resolve("def"), false))
+                .directoryChooser(seed -> emptyTarget)
+                .confirmDiscardHandler(msg -> {
+                    confirmPrompts.incrementAndGet();
+                    return true;
+                })
+                .onOpenFullWizard(fullWizardOpens::incrementAndGet)
+                .catalogSupplier(Collections::emptyList)
+                .refreshClientCaches(false)
+                .build();
+
+        AtomicReference<ImagesStorageWizardDialog> ref = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            ImagesStorageWizardDialog dlg = new ImagesStorageWizardDialog(env);
+            dlg.setVisible(true);
+            dlg.beginInitialLoad(ImagesStorageWizardDialog.StartStep.ACTIONS);
+            ref.set(dlg);
+        });
+        ImagesStorageWizardDialog dialog = ref.get();
+        Assert.assertTrue(dialog.awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> dialog.getHeaderPanel().getChangeFolderButton().doClick());
+        Assert.assertTrue(dialog.awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertTrue("Empty target must show Empty (0 images) stats",
+                    dialog.getFinalPanel().getTargetDetailsText().contains("Empty (0 images)"));
+            Assert.assertTrue("Empty target must display degradation warning",
+                    dialog.getFinalPanel().isTargetWarningVisible());
+            Assert.assertTrue("Warning must mention 0 images",
+                    dialog.getFinalPanel().getTargetWarningText().contains("0 images"));
+
+            // Confirming discard opens full wizard and leaves activePath unchanged
+            dialog.getFinalPanel().getOpenFullWizardButton().doClick();
+            Assert.assertEquals(1, confirmPrompts.get());
+            Assert.assertEquals(1, fullWizardOpens.get());
+            Assert.assertFalse(dialog.isVisible());
+            Assert.assertEquals(currentDir, activePath.get());
         });
     }
 
@@ -262,6 +399,8 @@ public class ImagesStorageWizardDialogTest {
 
             dialog.getDiagnosticsPanel().getContinueButton().doClick();
             Assert.assertEquals(ImagesStorageWizardDialog.STEP_FINAL, dialog.getCurrentStep());
+            Assert.assertTrue("Normal wizard flows must still show Execution plan card",
+                    dialog.getFinalPanel().isPlanCardVisible());
             Assert.assertFalse("Normal mode must hide Edit settings",
                     dialog.getFinalPanel().getEditSettingsCheckBox().isVisible());
             dialog.getFinalPanel().getStartButton().doClick();
@@ -533,6 +672,101 @@ public class ImagesStorageWizardDialogTest {
             Assert.assertNotNull(sortedTip0);
             Assert.assertTrue("Sorted view row 0 must show Legacy Location tooltip: " + sortedTip0,
                     sortedTip0.contains("Legacy Location"));
+        });
+    }
+
+    @Test
+    public void test_FolderPickers_AutoResolveXmageInstallRootForSwitchAndMergeButNotMoveDestination() throws Exception {
+        // User scenario: a player who downloaded XMage via the launcher selects the top-level XMage folder
+        // (containing XMageLauncher.jar and xmage/mage-client/plugins/images/ with 2 card images):
+        // 1. In top-bar [Change folder...], the dialog auto-resolves to xmage/mage-client/plugins/images,
+        //    scans and shows 2 images cleanly, and enables [Apply New Folder].
+        // 2. Picking a foreign git folder with no nested XMage images is NOT auto-resolved and disables Apply.
+        // 3. In "Merge / Copy existing collection here", Browse auto-resolves the launcher root to its nested images;
+        //    in "Move / Copy to another folder", Browse keeps the raw selected folder without redirecting.
+        byte[] jpg = createValidJpgBytes(Color.MAGENTA);
+        Path currentDir = Files.createDirectories(tempDir.resolve("auto-current"));
+        Files.write(Files.createDirectories(currentDir.resolve("M21")).resolve("Card1.full.jpg"), jpg);
+
+        Path launcherRoot = Files.createDirectories(tempDir.resolve("OldXMageLauncher"));
+        Files.write(launcherRoot.resolve("XMageLauncher.jar"), new byte[]{1, 2});
+        Path nestedImages = Files.createDirectories(
+                launcherRoot.resolve("xmage").resolve("mage-client").resolve("plugins").resolve("images")
+        );
+        try (ZipImageStorage zip = new ZipImageStorage(nestedImages)) {
+            zip.write(new CardDownloadData("Bolt 1", "SLD", "1", false, 0), jpg, ImageFormat.JPG);
+            zip.write(new CardDownloadData("Bolt 2", "SLD", "2", false, 0), jpg, ImageFormat.JPG);
+            zip.flush();
+        }
+
+        Path foreignDir = Files.createDirectories(tempDir.resolve("foreign-repo-no-xmage"));
+        Files.createDirectories(foreignDir.resolve(".git"));
+
+        AtomicReference<Path> nextPick = new AtomicReference<>(launcherRoot);
+        ImagesStorageWizardDialog.WizardEnvironment env = ImagesStorageWizardDialog.WizardEnvironment.builder()
+                .snapshotSupplier(() -> ImageCollectionSnapshot.capture(
+                        currentDir, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, tempDir.resolve("def"), false))
+                .directoryChooser(seed -> nextPick.get())
+                .catalogSupplier(Collections::emptyList)
+                .refreshClientCaches(false)
+                .build();
+
+        AtomicReference<ImagesStorageWizardDialog> ref = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            ImagesStorageWizardDialog dlg = new ImagesStorageWizardDialog(env);
+            dlg.beginInitialLoad(ImagesStorageWizardDialog.StartStep.ACTIONS);
+            ref.set(dlg);
+        });
+        ImagesStorageWizardDialog dialog = ref.get();
+        Assert.assertTrue(dialog.awaitActiveWorker(5000));
+        flushEdt();
+
+        // 1. Top-bar [Change folder...] auto-resolves launcherRoot -> nestedImages
+        SwingUtilities.invokeAndWait(() -> dialog.getHeaderPanel().getChangeFolderButton().doClick());
+        Assert.assertTrue(dialog.awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertEquals(nestedImages.toAbsolutePath().normalize(),
+                    dialog.getFinalPanel().getActivePlan().getTargetRootPath());
+            Assert.assertTrue("Auto-resolved target must scan nested ZIP images: " + dialog.getFinalPanel().getTargetDetailsText(),
+                    dialog.getFinalPanel().getTargetDetailsText().contains("2 images"));
+            Assert.assertTrue("Auto-resolved target must enable [Apply New Folder]",
+                    dialog.getFinalPanel().getConfirmFolderSwitchButton().isEnabled());
+        });
+
+        // 2. Paired negative: picking foreign git folder is NOT redirected and blocks Apply
+        nextPick.set(foreignDir);
+        SwingUtilities.invokeAndWait(() -> dialog.getHeaderPanel().getChangeFolderButton().doClick());
+        Assert.assertTrue(dialog.awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertEquals(foreignDir.toAbsolutePath().normalize(),
+                    dialog.getFinalPanel().getActivePlan().getTargetRootPath());
+            Assert.assertFalse("Foreign folder must disable [Apply New Folder]",
+                    dialog.getFinalPanel().getConfirmFolderSwitchButton().isEnabled());
+        });
+
+        // 3. Merge source Browse auto-resolves launcherRoot -> nestedImages; Move target Browse does NOT redirect
+        nextPick.set(launcherRoot);
+        SwingUtilities.invokeAndWait(() -> {
+            dialog.triggerActionById(MergeCollectionsWizardAction.ACTION_ID);
+            Assert.assertEquals(ImagesStorageWizardDialog.STEP_FOLDER, dialog.getCurrentStep());
+            dialog.getFolderStepPanel().getBrowseButton().doClick();
+            Assert.assertEquals(nestedImages.toAbsolutePath().normalize().toString(),
+                    dialog.getFolderStepPanel().getPathField().getText());
+            Assert.assertTrue("Auto-resolved Merge source must enable Continue",
+                    dialog.getFolderStepPanel().getContinueButton().isEnabled());
+
+            dialog.triggerActionById(MoveOrCopyWizardAction.ACTION_ID);
+            Assert.assertEquals(ImagesStorageWizardDialog.STEP_FOLDER, dialog.getCurrentStep());
+            dialog.getFolderStepPanel().getBrowseButton().doClick();
+            Assert.assertEquals("Move destination must NOT auto-redirect into nested plugins/images",
+                    launcherRoot.toAbsolutePath().normalize().toString(),
+                    dialog.getFolderStepPanel().getPathField().getText());
+            Assert.assertFalse("Move destination pointing at XMage launcher root must stay blocked",
+                    dialog.getFolderStepPanel().getContinueButton().isEnabled());
         });
     }
 

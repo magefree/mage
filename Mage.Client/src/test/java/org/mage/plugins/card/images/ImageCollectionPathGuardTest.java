@@ -285,6 +285,131 @@ public class ImageCollectionPathGuardTest {
         Assert.assertFalse("Unrelated non-set ZIP must NOT be moved to target", Files.exists(zipDst.resolve("my-vacation-backup-2026.zip")));
     }
 
+    @Test
+    public void test_AutoResolveXmageImagesPath_ResolvesAllStandardNestedLayouts() throws Exception {
+        // User scenario: a player clicks an XMage installation root instead of drilling down into images:
+        // 1. Launcher folder (contains XMageLauncher.jar + xmage/mage-client/plugins/images)
+        // 2. Extracted xmage folder (contains mage-server/ + mage-client/plugins/images)
+        // 3. Client mage-client folder (contains lib/ + plugins/images)
+        // 4. plugins folder (contains mage.theme.jar + images)
+        // 5. User data ~/xmage folder (contains config/images.properties + empty images)
+        // Every layout must auto-resolve cleanly to the inner XMage images folder.
+        Path fakeHome = Files.createDirectories(tempDir.resolve("auto-resolve-home"));
+        byte[] validJpg = createValidJpgBytes(Color.CYAN);
+
+        // 1. Launcher root -> xmage/mage-client/plugins/images
+        Path launcherRoot = Files.createDirectories(tempDir.resolve("XMageLauncherInstall"));
+        Files.write(launcherRoot.resolve("XMageLauncher-0.3.8.jar"), new byte[]{1, 2});
+        Path launcherImages = Files.createDirectories(
+                launcherRoot.resolve("xmage").resolve("mage-client").resolve("plugins").resolve("images")
+        );
+        Files.write(Files.createDirectories(launcherImages.resolve("M21")).resolve("Bolt.full.jpg"), validJpg);
+
+        Assert.assertEquals(launcherImages.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionTargetPath(launcherRoot, fakeHome));
+        Assert.assertEquals(launcherImages.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionSourcePath(launcherRoot, fakeHome));
+
+        // 2. Extracted xmage/ root -> mage-client/plugins/images
+        Path extractedXmage = launcherRoot.resolve("xmage");
+        Files.createDirectories(extractedXmage.resolve("mage-server"));
+        Assert.assertEquals(launcherImages.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionTargetPath(extractedXmage, fakeHome));
+
+        // 3. mage-client/ root -> plugins/images
+        Path mageClientDir = extractedXmage.resolve("mage-client");
+        Files.createDirectories(mageClientDir.resolve("lib"));
+        Assert.assertEquals(launcherImages.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionTargetPath(mageClientDir, fakeHome));
+
+        // 4. plugins/ root -> images
+        Path pluginsDir = mageClientDir.resolve("plugins");
+        Files.write(pluginsDir.resolve("mage.theme.jar"), new byte[]{1});
+        Assert.assertEquals(launcherImages.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionTargetPath(pluginsDir, fakeHome));
+
+        // 5. User data ~/xmage root with config/ and empty images/ -> ~/xmage/images
+        Path userDataXmage = Files.createDirectories(fakeHome.resolve("xmage"));
+        Files.write(Files.createDirectories(userDataXmage.resolve("config")).resolve("images.properties"),
+                "configVersion=1\n".getBytes(StandardCharsets.UTF_8));
+        Path userDataImages = Files.createDirectories(userDataXmage.resolve("images"));
+        Assert.assertEquals(userDataImages.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionTargetPath(userDataXmage, fakeHome));
+    }
+
+    @Test
+    public void test_AutoResolveXmageImagesPath_PrefersNestedFolderWithCardImagesOverEmptyImages() throws Exception {
+        // User scenario: a launcher directory happens to contain an empty top-level images/ folder alongside
+        // the real xmage/mage-client/plugins/images/ collection holding card ZIPs. Auto-resolve must prefer
+        // the nested folder that actually contains card images.
+        Path fakeHome = Files.createDirectories(tempDir.resolve("prefer-cards-home"));
+        Path launcherRoot = Files.createDirectories(tempDir.resolve("XMageWithBoth"));
+        Files.write(launcherRoot.resolve("XMageLauncher.jar"), new byte[]{1});
+        Files.createDirectories(launcherRoot.resolve("images"));
+        Path realImages = Files.createDirectories(
+                launcherRoot.resolve("xmage").resolve("mage-client").resolve("plugins").resolve("images")
+        );
+        Files.write(realImages.resolve("SLD.zip"), new byte[]{1, 2, 3});
+
+        Assert.assertEquals(realImages.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionTargetPath(launcherRoot, fakeHome));
+        Assert.assertEquals(realImages.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionSourcePath(launcherRoot, fakeHome));
+    }
+
+    @Test
+    public void test_AutoResolveXmageImagesPath_PreservesValidFolderAndRejectsForeignAndProgramFilesTarget() throws Exception {
+        // User scenario:
+        // 1. An already-valid collection folder is never redirected.
+        // 2. An ordinary foreign project folder (even if it contains an empty images/ subfolder) is NOT hijacked
+        //    and remains rejected by ImageCollectionPathGuard.
+        // 3. The OS user home directory is never redirected even if ~/images exists.
+        // 4. A legacy Program Files\XMage install refuses target auto-resolve (cannot switch active storage into
+        //    Program Files), but allows source auto-resolve so Merge / Copy OUT of Program Files works cleanly.
+        Path fakeHome = Files.createDirectories(tempDir.resolve("guard-home"));
+        Files.createDirectories(fakeHome.resolve("images"));
+
+        // 1. Already-valid collection folder -> returned untouched
+        Path validCollection = Files.createDirectories(tempDir.resolve("already-valid"));
+        Files.write(validCollection.resolve("SLD.zip"), new byte[]{1, 2, 3});
+        Assert.assertEquals(validCollection.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionTargetPath(validCollection, fakeHome));
+
+        // 2. Foreign web project with empty images/ -> NOT redirected, stays rejected
+        Path foreignWebApp = Files.createDirectories(tempDir.resolve("my-web-app"));
+        Files.createDirectories(foreignWebApp.resolve(".git"));
+        Files.createDirectories(foreignWebApp.resolve("src"));
+        Files.createDirectories(foreignWebApp.resolve("images"));
+        Assert.assertEquals(foreignWebApp.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionTargetPath(foreignWebApp, fakeHome));
+        Assert.assertNotNull("Foreign project must still be rejected after resolve attempt",
+                ImageCollectionPathGuard.validateTargetCollectionPath(foreignWebApp, fakeHome));
+
+        // 3. User home directory -> NOT redirected
+        Assert.assertEquals(fakeHome.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionTargetPath(fakeHome, fakeHome));
+
+        // 4. Program Files\XMage launcher install -> blocked for target, allowed for source
+        Path pfXmage = Files.createDirectories(tempDir.resolve("Program Files").resolve("XMage"));
+        Files.write(pfXmage.resolve("XMageLauncher.jar"), new byte[]{1});
+        Path pfImages = Files.createDirectories(
+                pfXmage.resolve("xmage").resolve("mage-client").resolve("plugins").resolve("images")
+        );
+        Files.write(pfImages.resolve("M21.zip"), new byte[]{1, 2, 3});
+
+        Assert.assertEquals("Target resolve must never redirect into Program Files",
+                pfXmage.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionTargetPath(pfXmage, fakeHome));
+        Assert.assertNotNull("Program Files target must stay rejected",
+                ImageCollectionPathGuard.validateTargetCollectionPath(pfXmage, fakeHome));
+
+        Assert.assertEquals("Source resolve must locate nested images inside Program Files for Merge/Copy out",
+                pfImages.toAbsolutePath().normalize(),
+                ImageCollectionPathGuard.resolveExistingCollectionSourcePath(pfXmage, fakeHome));
+        Assert.assertNull("Resolved Program Files source must pass source validation",
+                ImageCollectionPathGuard.validateSourceCollectionPath(pfImages, fakeHome));
+    }
+
     private static byte[] createValidJpgBytes(Color color) throws IOException {
         BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();

@@ -8,6 +8,7 @@ import org.apache.log4j.Logger;
 import org.mage.card.arcane.ManaSymbols;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.DownloadPicturesService;
+import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.ImageStorageConfig;
 import org.mage.plugins.card.images.ImagesToolsLock;
@@ -43,6 +44,7 @@ import javax.swing.JDesktopPane;
 import javax.swing.JFileChooser;
 import javax.swing.JInternalFrame;
 import javax.swing.JLayeredPane;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -60,6 +62,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -100,6 +103,8 @@ public class ImagesStorageWizardDialog extends MageDialog {
         private final Supplier<List<CardDownloadData>> catalogSupplier;
         private final ImagePlanContext.StorageSettingsApplier settingsApplier;
         private final Runnable onOpenDownloadImages;
+        private final Runnable onOpenFullWizard;
+        private final Predicate<String> confirmDiscardHandler;
         private final Runnable onCompleted;
         private final boolean refreshClientCaches;
         private final ImageWizardActionRegistry actionRegistry;
@@ -111,6 +116,8 @@ public class ImagesStorageWizardDialog extends MageDialog {
             this.catalogSupplier = builder.catalogSupplier;
             this.settingsApplier = builder.settingsApplier;
             this.onOpenDownloadImages = builder.onOpenDownloadImages;
+            this.onOpenFullWizard = builder.onOpenFullWizard;
+            this.confirmDiscardHandler = builder.confirmDiscardHandler;
             this.onCompleted = builder.onCompleted;
             this.refreshClientCaches = builder.refreshClientCaches;
             this.actionRegistry = builder.actionRegistry;
@@ -137,6 +144,8 @@ public class ImagesStorageWizardDialog extends MageDialog {
                             policy
                     );
             private Runnable onOpenDownloadImages = DownloadPicturesService::startDownload;
+            private Runnable onOpenFullWizard = ImagesStorageWizardDialog::showWizardDialog;
+            private Predicate<String> confirmDiscardHandler;
             private Runnable onCompleted;
             private boolean refreshClientCaches = true;
             private ImageWizardActionRegistry actionRegistry = new ImageWizardActionRegistry();
@@ -172,6 +181,18 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 if (onOpenDownloadImages != null) {
                     this.onOpenDownloadImages = onOpenDownloadImages;
                 }
+                return this;
+            }
+
+            public Builder onOpenFullWizard(Runnable onOpenFullWizard) {
+                if (onOpenFullWizard != null) {
+                    this.onOpenFullWizard = onOpenFullWizard;
+                }
+                return this;
+            }
+
+            public Builder confirmDiscardHandler(Predicate<String> confirmDiscardHandler) {
+                this.confirmDiscardHandler = confirmDiscardHandler;
                 return this;
             }
 
@@ -225,9 +246,11 @@ public class ImagesStorageWizardDialog extends MageDialog {
     private ImageWizardAction selectedFolderAction;
 
     private final AtomicInteger scanGeneration = new AtomicInteger();
+    private final AtomicInteger targetScanGeneration = new AtomicInteger();
     private volatile AtomicBoolean activeScanCancel = new AtomicBoolean(false);
     private volatile AtomicBoolean activePlanCancel = new AtomicBoolean(false);
     private volatile CountDownLatch activeWorkerLatch = new CountDownLatch(0);
+    private Path lastChosenSwitchFolder;
     private ImagesToolsLock.LockHandle lockHandle;
 
     public ImagesStorageWizardDialog() {
@@ -283,6 +306,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 this::startPlanExecution,
                 this::cancelActivePlan,
                 this::onOpenDownloadImagesClicked,
+                this::onOpenFullWizardClicked,
                 this::onFinalBack,
                 this::onSafeClose
         );
@@ -448,14 +472,61 @@ public class ImagesStorageWizardDialog extends MageDialog {
             return;
         }
         Function<Path, Path> chooser = env.directoryChooser != null ? env.directoryChooser : this::showDefaultDirectoryChooser;
-        Path chosen = chooser.apply(currentSnapshot.getRootPath());
+        Path seed = lastChosenSwitchFolder != null ? lastChosenSwitchFolder : currentSnapshot.getRootPath();
+        Path chosen = chooser.apply(seed);
         if (chosen == null) {
             return;
         }
-        ImagePlan switchPlan = ImageWizardPlanFactory.buildSwitchFolderPlan(currentSnapshot, chosen);
-        this.previousStepBeforeFinal = currentStep;
-        finalPanel.showPlan(currentSnapshot, switchPlan, actionsPanel.isExpertMode(), false, "Apply");
+        Path normChosen = ImageCollectionPathGuard.resolveExistingCollectionTargetPath(chosen);
+        this.lastChosenSwitchFolder = normChosen;
+
+        ImagePlan switchPlan = ImageWizardPlanFactory.buildSwitchFolderPlan(currentSnapshot, normChosen);
+        if (!STEP_FINAL.equals(currentStep)) {
+            this.previousStepBeforeFinal = currentStep;
+        }
+        finalPanel.showFolderSwitchPlan(currentSnapshot, switchPlan, actionsPanel.isExpertMode());
         showStep(STEP_FINAL);
+        scanTargetFolderForPreviewAsync(normChosen, switchPlan);
+    }
+
+    private void scanTargetFolderForPreviewAsync(Path targetDir, ImagePlan switchPlan) {
+        final int gen = targetScanGeneration.incrementAndGet();
+        final ImageCollectionSnapshot baseSnapshot = currentSnapshot;
+        final ImageStorageType targetType = switchPlan.getTargetStorageType() != null
+                ? switchPlan.getTargetStorageType()
+                : baseSnapshot.getConfiguredStorageType();
+        final ImageFormatPolicy targetPolicy = switchPlan.getTargetFormatPolicy() != null
+                ? switchPlan.getTargetFormatPolicy()
+                : baseSnapshot.getConfiguredFormatPolicy();
+        final boolean isDefault = targetDir.equals(baseSnapshot.getDefaultImagesDir());
+
+        final CountDownLatch latch = new CountDownLatch(1);
+        this.activeWorkerLatch = latch;
+
+        Thread worker = scanThreadFactory.newThread(() -> {
+            ImageCollectionSnapshot targetSnapshot = null;
+            try {
+                targetSnapshot = ImageCollectionSnapshot.capture(
+                        targetDir,
+                        isDefault,
+                        targetType,
+                        targetPolicy,
+                        baseSnapshot.getDefaultImagesDir(),
+                        false
+                );
+            } catch (Throwable t) {
+                LOGGER.warn("Images wizard: failed to scan target folder " + targetDir + " - " + t.getMessage(), t);
+            } finally {
+                final ImageCollectionSnapshot captured = targetSnapshot;
+                SwingUtilities.invokeLater(() -> {
+                    if (targetScanGeneration.get() == gen && STEP_FINAL.equals(currentStep)) {
+                        finalPanel.updateTargetFolderSnapshot(captured);
+                    }
+                });
+                latch.countDown();
+            }
+        });
+        worker.start();
     }
 
     private void onActionCardSelected(ImageWizardAction action) {
@@ -780,13 +851,54 @@ public class ImagesStorageWizardDialog extends MageDialog {
         }
     }
 
+    private void onOpenFullWizardClicked() {
+        if (finalPanel.isRunning()) {
+            return;
+        }
+        if (STEP_FINAL.equals(currentStep) && finalPanel.hasPendingUnappliedFolderSwitch()) {
+            if (!confirmDiscardPendingFolderSwitch(
+                    "You selected a new image collection folder, but have not applied the change yet.\n"
+                            + "Are you sure you want to leave and open the full wizard without applying it?")) {
+                return;
+            }
+        }
+        cancelActiveScan();
+        targetScanGeneration.incrementAndGet();
+        closeDialogCleanly();
+        if (env.onOpenFullWizard != null) {
+            env.onOpenFullWizard.run();
+        }
+    }
+
     private void onSafeClose() {
         if (finalPanel.isRunning()) {
             // Protect in-flight archive writes: require clicking Stop first
             return;
         }
+        if (STEP_FINAL.equals(currentStep) && finalPanel.hasPendingUnappliedFolderSwitch()) {
+            if (!confirmDiscardPendingFolderSwitch(
+                    "You selected a new image collection folder, but have not applied the change yet.\n"
+                            + "Are you sure you want to close without applying it?")) {
+                return;
+            }
+        }
         cancelActiveScan();
+        targetScanGeneration.incrementAndGet();
         closeDialogCleanly();
+    }
+
+    private boolean confirmDiscardPendingFolderSwitch(String message) {
+        if (env.confirmDiscardHandler != null) {
+            return env.confirmDiscardHandler.test(message);
+        }
+        int answer = JOptionPane.showConfirmDialog(
+                this,
+                message,
+                "Unapplied Folder Change",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+        return answer == JOptionPane.YES_OPTION;
     }
 
     private void closeDialogCleanly() {

@@ -400,6 +400,57 @@ public class CheckDeckImagesDialogTest {
     }
 
     @Test
+    public void test_CloseByTitleBarAndCloseButton_DoesNotRecurseWhenRemoveDialogCallsSetClosed() throws Exception {
+        // User scenario: a player opens CheckDeckImagesDialog from Deck Editor and closes it via the title-bar [X]
+        // or the Close button. MageDialog.removeDialog() calls setClosed(true), which fires internalFrameClosing;
+        // both paths must complete cleanly without StackOverflowError recursion.
+        CheckDeckImagesDialog.Environment env = CheckDeckImagesDialog.Environment.builder()
+                .storageSupplier(() -> new FolderImageStorage(tempDir))
+                .checkerSupplier(() -> new DeckImagesChecker(new DeckImagesChecker.CardInfoResolver() {
+                    @Override
+                    public CardInfo findCard(String setCode, String cardNumber, String cardName) {
+                        return null;
+                    }
+
+                    @Override
+                    public CardInfo findMeldResult(String meldCardName, String preferredSetCode) {
+                        return null;
+                    }
+                }))
+                .build();
+
+        SwingUtilities.invokeAndWait(() -> {
+            JDesktopPane desktop = new JDesktopPane();
+
+            // 1. Close via title-bar [X] with real MageDialog.removeDialog() -> setClosed(true)
+            CheckDeckImagesDialog dialogByX = new CheckDeckImagesDialog(env) {
+                @Override
+                void removeFromDesktop() {
+                    removeDialog();
+                }
+            };
+            desktop.add(dialogByX);
+            dialogByX.setVisible(true);
+            dialogByX.doDefaultCloseAction();
+            Assert.assertFalse("Closing via [X] must hide dialog", dialogByX.isVisible());
+            Assert.assertTrue("Closing via [X] must mark internal frame closed", dialogByX.isClosed());
+
+            // 2. Close via Close button with real MageDialog.removeDialog() -> setClosed(true)
+            CheckDeckImagesDialog dialogByButton = new CheckDeckImagesDialog(env) {
+                @Override
+                void removeFromDesktop() {
+                    removeDialog();
+                }
+            };
+            desktop.add(dialogByButton);
+            dialogByButton.setVisible(true);
+            dialogByButton.getCloseButton().doClick();
+            Assert.assertFalse("Closing via Close button must hide dialog", dialogByButton.isVisible());
+            Assert.assertTrue("Closing via Close button must mark internal frame closed", dialogByButton.isClosed());
+        });
+    }
+
+    @Test
     public void test_DeckCheckDialog_ShowsLiveProgressAndCancelButtonDuringLongCheck() throws Exception {
         // User scenario: a player checks a large batch of cube decks; while checking runs in the background,
         // the progress bar and Cancel button are visible, and clicking Cancel aborts the scan cleanly without closing the dialog.

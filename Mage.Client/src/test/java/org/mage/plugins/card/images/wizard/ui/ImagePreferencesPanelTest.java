@@ -208,4 +208,33 @@ public class ImagePreferencesPanelTest {
         Assert.assertFalse(ThemePluginImpl.isSupportedBackgroundImageName(""));
         Assert.assertFalse(ThemePluginImpl.isSupportedBackgroundImageName(null));
     }
+
+    @Test
+    public void test_EmptyFolder_BrowseAutoResolvesXmageInstallFolderToNestedImages() throws Exception {
+        // User scenario: a new user with an empty default folder disables 'Use default' in Preferences -> GUI Images
+        // and browses to their old XMage client folder (containing lib/ + plugins/images/SLD.zip).
+        // Browse must auto-resolve directly to plugins/images.
+        Path emptyDefault = Files.createDirectories(tempDir.resolve("prefs-empty-default"));
+        Path clientRoot = Files.createDirectories(tempDir.resolve("old-mage-client"));
+        Files.createDirectories(clientRoot.resolve("lib"));
+        Path nestedImages = Files.createDirectories(clientRoot.resolve("plugins").resolve("images"));
+        Files.write(nestedImages.resolve("SLD.zip"), new byte[]{1, 2, 3});
+
+        SwingUtilities.invokeAndWait(() -> {
+            ImagePreferencesPanel panel = new ImagePreferencesPanel(
+                    ImageStorageConfig::probeImagesDir,
+                    () -> emptyDefault,
+                    () -> null,
+                    () -> clientRoot,
+                    null,
+                    null
+            );
+            panel.loadFromValues(true, "", false, ImageFormatPolicy.AUTO, "en");
+            panel.getUseDefaultCheckBox().doClick();
+            panel.getBrowseButton().doClick();
+
+            Assert.assertEquals(nestedImages.toAbsolutePath().normalize().toString(),
+                    panel.getImageFolderPathField().getText());
+        });
+    }
 }

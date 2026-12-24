@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images.wizard.ui;
 
+import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.images.wizard.actions.ImageWizardPlanFactory;
@@ -38,6 +39,7 @@ import java.awt.Insets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -61,16 +63,30 @@ public final class ImageWizardFinalPanel extends JPanel {
     private final Consumer<ImagePlan> onStartPlan;
     private final Runnable onStopExecution;
     private final Runnable onOpenDownloadImages;
+    private final Runnable onOpenFullWizard;
     private final Runnable onBack;
     private final Runnable onClose;
 
     // Current vs Target summary cards
     private final JTextArea currentPathArea;
     private final JTextArea currentDetailsArea;
+    private final JPanel targetCard;
+    private final JLabel targetHeaderLabel;
     private final JCheckBox editSettingsCheckBox;
     private final JPanel targetReadOnlyPanel;
     private final JTextArea targetPathArea;
     private final JTextArea targetDetailsArea;
+    private final JTextArea targetWarningArea;
+
+    // Folder-switch mode banners (prominent apply confirmation + same-folder note + full wizard link)
+    private final JPanel folderSwitchConfirmCard;
+    private final Component folderSwitchConfirmGap;
+    private final JTextArea folderSwitchConfirmArea;
+    private final JButton confirmFolderSwitchButton;
+    private final JTextArea sameFolderInfoArea;
+    private final Component sameFolderInfoGap;
+    private final JPanel fullWizardHandoffCard;
+    private final JButton openFullWizardButton;
 
     // Expert inline editor panel (visible ONLY when expertMode && editSettingsCheckBox.isSelected())
     private final JPanel targetEditPanel;
@@ -82,10 +98,13 @@ public final class ImageWizardFinalPanel extends JPanel {
     private final JCheckBox editConvertExistingCheckBox;
 
     // Plan summary & validation
+    private final JPanel planCard;
+    private final Component planCardGap;
     private final JLabel planTitleLabel;
     private final JTextArea planStepsArea;
     private final JLabel diskEstimateLabel;
     private final JTextArea validationBannerArea;
+    private final Component validationBannerGap;
 
     // Execution progress & completion
     private final JPanel progressCard;
@@ -104,7 +123,10 @@ public final class ImageWizardFinalPanel extends JPanel {
     private final JButton closeButton;
 
     private ImageCollectionSnapshot currentSnapshot;
+    private ImageCollectionSnapshot targetFolderSnapshot;
     private ImagePlan activePlan;
+    private boolean folderSwitchMode;
+    private boolean targetFolderScanning;
     private boolean expertModeAllowed;
     private boolean updatingEditorFields;
     private boolean running;
@@ -116,6 +138,7 @@ public final class ImageWizardFinalPanel extends JPanel {
                                  Consumer<ImagePlan> onStartPlan,
                                  Runnable onStopExecution,
                                  Runnable onOpenDownloadImages,
+                                 Runnable onOpenFullWizard,
                                  Runnable onBack,
                                  Runnable onClose) {
         super(new BorderLayout(0, theme.scale(8)));
@@ -125,6 +148,7 @@ public final class ImageWizardFinalPanel extends JPanel {
         this.onStartPlan = onStartPlan;
         this.onStopExecution = onStopExecution;
         this.onOpenDownloadImages = onOpenDownloadImages;
+        this.onOpenFullWizard = onOpenFullWizard;
         this.onBack = onBack;
         this.onClose = onClose;
 
@@ -153,9 +177,14 @@ public final class ImageWizardFinalPanel extends JPanel {
         curHeader.setAlignmentX(LEFT_ALIGNMENT);
 
         this.currentPathArea = theme.createWrappingTextArea(" ", theme.smallFont(), theme.getTextPrimary(), null);
+        this.currentPathArea.setColumns(28);
+        this.currentPathArea.setRows(1);
+        this.currentPathArea.setWrapStyleWord(false);
         this.currentPathArea.setAlignmentX(LEFT_ALIGNMENT);
 
         this.currentDetailsArea = theme.createWrappingTextArea(" ", theme.smallFont(), theme.getTextMuted(), null);
+        this.currentDetailsArea.setColumns(28);
+        this.currentDetailsArea.setRows(2);
         this.currentDetailsArea.setAlignmentX(LEFT_ALIGNMENT);
 
         currentCard.add(curHeader);
@@ -165,18 +194,18 @@ public final class ImageWizardFinalPanel extends JPanel {
         currentCard.add(currentDetailsArea);
 
         // Target card
-        JPanel targetCard = new JPanel(new BorderLayout(0, theme.scale(6)));
-        targetCard.setOpaque(true);
-        targetCard.setBackground(theme.getCardBg());
-        targetCard.setBorder(theme.createCardBorder(theme.getInfoBorder(), 1, 10, 12));
+        this.targetCard = new JPanel(new BorderLayout(0, theme.scale(6)));
+        this.targetCard.setOpaque(true);
+        this.targetCard.setBackground(theme.getCardBg());
+        this.targetCard.setBorder(theme.createCardBorder(theme.getInfoBorder(), 1, 10, 12));
 
         JPanel targetHeaderRow = new JPanel(new BorderLayout(theme.scale(6), 0));
         targetHeaderRow.setOpaque(false);
 
-        JLabel tgtHeader = new JLabel("Target configuration");
-        tgtHeader.setFont(theme.boldFont());
-        tgtHeader.setForeground(theme.getTextPrimary());
-        targetHeaderRow.add(tgtHeader, BorderLayout.WEST);
+        this.targetHeaderLabel = new JLabel("Target configuration");
+        this.targetHeaderLabel.setFont(theme.boldFont());
+        this.targetHeaderLabel.setForeground(theme.getTextPrimary());
+        targetHeaderRow.add(targetHeaderLabel, BorderLayout.WEST);
 
         this.editSettingsCheckBox = new JCheckBox("Edit settings");
         this.editSettingsCheckBox.setOpaque(false);
@@ -191,14 +220,27 @@ public final class ImageWizardFinalPanel extends JPanel {
         this.targetReadOnlyPanel.setLayout(new BoxLayout(targetReadOnlyPanel, BoxLayout.Y_AXIS));
 
         this.targetPathArea = theme.createWrappingTextArea(" ", theme.smallFont(), theme.getTextPrimary(), null);
+        this.targetPathArea.setColumns(28);
+        this.targetPathArea.setRows(1);
+        this.targetPathArea.setWrapStyleWord(false);
         this.targetPathArea.setAlignmentX(LEFT_ALIGNMENT);
 
         this.targetDetailsArea = theme.createWrappingTextArea(" ", theme.smallFont(), theme.getTextMuted(), null);
+        this.targetDetailsArea.setColumns(28);
+        this.targetDetailsArea.setRows(2);
         this.targetDetailsArea.setAlignmentX(LEFT_ALIGNMENT);
+
+        this.targetWarningArea = theme.createWrappingTextArea(" ", theme.smallBoldFont(), theme.getWarnText(), null);
+        this.targetWarningArea.setColumns(28);
+        this.targetWarningArea.setRows(3);
+        this.targetWarningArea.setAlignmentX(LEFT_ALIGNMENT);
+        this.targetWarningArea.setVisible(false);
 
         targetReadOnlyPanel.add(targetPathArea);
         targetReadOnlyPanel.add(Box.createVerticalStrut(theme.scale(4)));
         targetReadOnlyPanel.add(targetDetailsArea);
+        targetReadOnlyPanel.add(Box.createVerticalStrut(theme.scale(5)));
+        targetReadOnlyPanel.add(targetWarningArea);
 
         // Expert inline editor
         this.targetEditPanel = new JPanel(new GridBagLayout());
@@ -300,12 +342,60 @@ public final class ImageWizardFinalPanel extends JPanel {
         compareRow.add(currentCard);
         compareRow.add(targetCard);
 
-        // 2. Execution Plan card
-        JPanel planCard = new JPanel(new BorderLayout(0, theme.scale(6)));
-        planCard.setOpaque(true);
-        planCard.setBackground(theme.getCardBg());
-        planCard.setBorder(theme.createCardBorder(theme.getCardBorder(), 1, 10, 12));
-        planCard.setAlignmentX(LEFT_ALIGNMENT);
+        // 1b. Prominent yellow confirmation bar for folder-switch mode
+        this.folderSwitchConfirmCard = new JPanel(new BorderLayout(theme.scale(12), 0));
+        this.folderSwitchConfirmCard.setOpaque(true);
+        this.folderSwitchConfirmCard.setBackground(theme.getWarnBg());
+        this.folderSwitchConfirmCard.setBorder(theme.createCardBorder(theme.getWarnBorder(), 1, 10, 12));
+        this.folderSwitchConfirmCard.setAlignmentX(LEFT_ALIGNMENT);
+        this.folderSwitchConfirmCard.setVisible(false);
+
+        this.folderSwitchConfirmArea = theme.createWrappingTextArea(
+                "Folder change is not applied yet. Confirm switching your active image collection to this new folder.",
+                theme.boldFont(), theme.getWarnText(), null
+        );
+        this.folderSwitchConfirmArea.setColumns(44);
+        this.folderSwitchConfirmArea.setRows(2);
+        this.confirmFolderSwitchButton = new JButton("Apply New Folder");
+        this.confirmFolderSwitchButton.setFont(theme.boldFont());
+        this.confirmFolderSwitchButton.addActionListener(e -> {
+            if (activePlan != null && !activePlan.isEmpty() && this.onStartPlan != null) {
+                this.onStartPlan.accept(activePlan);
+            }
+        });
+        JPanel confirmBtnWrap = new JPanel(new GridBagLayout());
+        confirmBtnWrap.setOpaque(false);
+        confirmBtnWrap.add(confirmFolderSwitchButton);
+
+        this.folderSwitchConfirmCard.add(folderSwitchConfirmArea, BorderLayout.CENTER);
+        this.folderSwitchConfirmCard.add(confirmBtnWrap, BorderLayout.EAST);
+        this.folderSwitchConfirmGap = Box.createVerticalStrut(theme.scale(8));
+        this.folderSwitchConfirmGap.setVisible(false);
+
+        this.sameFolderInfoArea = theme.createBannerArea(
+                "Selected folder is already your current active image collection. No changes are needed.",
+                theme.getInfoBg(), theme.getInfoBorder(), theme.getInfoText(), theme.smallFont()
+        );
+        this.sameFolderInfoArea.setAlignmentX(LEFT_ALIGNMENT);
+        this.sameFolderInfoArea.setVisible(false);
+        this.sameFolderInfoGap = Box.createVerticalStrut(theme.scale(8));
+        this.sameFolderInfoGap.setVisible(false);
+
+        this.validationBannerArea = theme.createBannerArea(
+                " ", theme.getErrorBg(), theme.getErrorBorder(), theme.getErrorText(), theme.smallBoldFont()
+        );
+        this.validationBannerArea.setAlignmentX(LEFT_ALIGNMENT);
+        this.validationBannerArea.setVisible(false);
+        this.validationBannerGap = Box.createVerticalStrut(theme.scale(8));
+        this.validationBannerGap.setVisible(false);
+
+        // 2. Execution Plan card (hidden in simplified folder-switch mode)
+        this.planCard = new JPanel(new BorderLayout(0, theme.scale(6)));
+        this.planCard.setOpaque(true);
+        this.planCard.setBackground(theme.getCardBg());
+        this.planCard.setBorder(theme.createCardBorder(theme.getCardBorder(), 1, 10, 12));
+        this.planCard.setAlignmentX(LEFT_ALIGNMENT);
+        this.planCardGap = Box.createVerticalStrut(theme.scale(8));
 
         this.planTitleLabel = new JLabel("Execution plan (100% offline)");
         this.planTitleLabel.setFont(theme.boldFont());
@@ -326,28 +416,14 @@ public final class ImageWizardFinalPanel extends JPanel {
         );
         planStepsScroll.setBorder(BorderFactory.createLineBorder(theme.getCardBorder(), 1));
 
-        JPanel planBottom = new JPanel();
-        planBottom.setOpaque(false);
-        planBottom.setLayout(new BoxLayout(planBottom, BoxLayout.Y_AXIS));
-
         this.diskEstimateLabel = new JLabel(" ");
         this.diskEstimateLabel.setFont(theme.smallFont());
         this.diskEstimateLabel.setForeground(theme.getTextMuted());
         this.diskEstimateLabel.setAlignmentX(LEFT_ALIGNMENT);
 
-        this.validationBannerArea = theme.createBannerArea(
-                " ", theme.getErrorBg(), theme.getErrorBorder(), theme.getErrorText(), theme.smallBoldFont()
-        );
-        this.validationBannerArea.setAlignmentX(LEFT_ALIGNMENT);
-        this.validationBannerArea.setVisible(false);
-
-        planBottom.add(diskEstimateLabel);
-        planBottom.add(Box.createVerticalStrut(theme.scale(4)));
-        planBottom.add(validationBannerArea);
-
-        planCard.add(planTitleLabel, BorderLayout.NORTH);
-        planCard.add(planStepsScroll, BorderLayout.CENTER);
-        planCard.add(planBottom, BorderLayout.SOUTH);
+        this.planCard.add(planTitleLabel, BorderLayout.NORTH);
+        this.planCard.add(planStepsScroll, BorderLayout.CENTER);
+        this.planCard.add(diskEstimateLabel, BorderLayout.SOUTH);
 
         // 3. Progress & Completion card (shown once started)
         this.progressCard = new JPanel();
@@ -418,9 +494,46 @@ public final class ImageWizardFinalPanel extends JPanel {
         progressCard.add(Box.createVerticalStrut(theme.scale(4)));
         progressCard.add(symbolsReminderArea);
 
+        // 4. Gray full-wizard handoff card (shown in folder-switch mode)
+        this.fullWizardHandoffCard = new JPanel(new BorderLayout(theme.scale(12), 0));
+        this.fullWizardHandoffCard.setOpaque(true);
+        this.fullWizardHandoffCard.setBackground(theme.getCardBg());
+        this.fullWizardHandoffCard.setBorder(theme.createCardBorder(theme.getCardBorder(), 1, 10, 12));
+        this.fullWizardHandoffCard.setAlignmentX(LEFT_ALIGNMENT);
+        this.fullWizardHandoffCard.setVisible(false);
+
+        JTextArea fullWizardText = theme.createWrappingTextArea(
+                "Want to merge multiple collections, convert between ZIP and Folders, change image format, or check for broken images? "
+                        + "Open the full Storage & Diagnostics Wizard (also available via 'Download Images -> Verify and download cards collection').",
+                theme.smallFont(), theme.getTextMuted(), null
+        );
+        fullWizardText.setColumns(48);
+        fullWizardText.setRows(3);
+        this.openFullWizardButton = new JButton("Open Full Wizard...");
+        this.openFullWizardButton.setFont(theme.baseFont());
+        this.openFullWizardButton.addActionListener(e -> {
+            if (this.onOpenFullWizard != null) {
+                this.onOpenFullWizard.run();
+            }
+        });
+        JPanel fullWizardBtnWrap = new JPanel(new GridBagLayout());
+        fullWizardBtnWrap.setOpaque(false);
+        fullWizardBtnWrap.add(openFullWizardButton);
+
+        this.fullWizardHandoffCard.add(fullWizardText, BorderLayout.CENTER);
+        this.fullWizardHandoffCard.add(fullWizardBtnWrap, BorderLayout.EAST);
+
         content.add(compareRow);
         content.add(Box.createVerticalStrut(theme.scale(8)));
+        content.add(folderSwitchConfirmCard);
+        content.add(folderSwitchConfirmGap);
+        content.add(sameFolderInfoArea);
+        content.add(sameFolderInfoGap);
+        content.add(validationBannerArea);
+        content.add(validationBannerGap);
         content.add(planCard);
+        content.add(planCardGap);
+        content.add(fullWizardHandoffCard);
         content.add(Box.createVerticalStrut(theme.scale(8)));
         content.add(progressCard);
 
@@ -506,8 +619,55 @@ public final class ImageWizardFinalPanel extends JPanel {
         return backButton;
     }
 
+    public JButton getCloseButton() {
+        return closeButton;
+    }
+
     public JButton getOpenDownloadImagesButton() {
         return openDownloadImagesButton;
+    }
+
+    public JButton getConfirmFolderSwitchButton() {
+        return confirmFolderSwitchButton;
+    }
+
+    public boolean isFolderSwitchConfirmVisible() {
+        return folderSwitchConfirmCard.isVisible();
+    }
+
+    public JButton getOpenFullWizardButton() {
+        return openFullWizardButton;
+    }
+
+    public boolean isFullWizardHandoffVisible() {
+        return fullWizardHandoffCard.isVisible();
+    }
+
+    public String getTargetDetailsText() {
+        return targetDetailsArea.getText();
+    }
+
+    public boolean isTargetWarningVisible() {
+        return targetWarningArea.isVisible();
+    }
+
+    public String getTargetWarningText() {
+        return targetWarningArea.getText();
+    }
+
+    public boolean isFolderSwitchMode() {
+        return folderSwitchMode;
+    }
+
+    public boolean isPlanCardVisible() {
+        return planCard.isVisible();
+    }
+
+    /**
+     * Return true when a new collection folder has been selected in folder-switch mode and not yet applied.
+     */
+    public boolean hasPendingUnappliedFolderSwitch() {
+        return folderSwitchMode && !running && !finished && activePlan != null && !activePlan.isEmpty();
     }
 
     public boolean isSymbolsReminderVisible() {
@@ -539,25 +699,47 @@ public final class ImageWizardFinalPanel extends JPanel {
                          boolean expertModeAllowed,
                          boolean openEditorImmediately,
                          String primaryButtonText) {
+        showPlanInternal(snapshot, plan, expertModeAllowed, openEditorImmediately, primaryButtonText, false);
+    }
+
+    public void showFolderSwitchPlan(ImageCollectionSnapshot snapshot,
+                                     ImagePlan plan,
+                                     boolean expertModeAllowed) {
+        showPlanInternal(snapshot, plan, expertModeAllowed, false, "Apply", true);
+    }
+
+    private void showPlanInternal(ImageCollectionSnapshot snapshot,
+                                  ImagePlan plan,
+                                  boolean expertModeAllowed,
+                                  boolean openEditorImmediately,
+                                  String primaryButtonText,
+                                  boolean folderSwitchMode) {
         this.currentSnapshot = snapshot;
+        this.targetFolderSnapshot = null;
+        this.targetFolderScanning = folderSwitchMode;
         this.activePlan = plan;
-        this.expertModeAllowed = expertModeAllowed;
+        this.folderSwitchMode = folderSwitchMode;
+        this.expertModeAllowed = expertModeAllowed && !folderSwitchMode;
         this.running = false;
         this.finished = false;
 
         // Current snapshot card
         if (snapshot != null) {
-            currentPathArea.setText(snapshot.getRootPath().toString());
-            currentDetailsArea.setText("Storage: " + snapshot.getConfiguredStorageType().getDisplayName()
-                    + "  |  Format: " + snapshot.getConfiguredFormatPolicy().getCode().toUpperCase(java.util.Locale.ENGLISH)
-                    + "  |  " + snapshot.getScanResult().getTotalImageFiles() + " images ("
-                    + ImageCollectionUtilityFiles.formatBytes(snapshot.getTotalCollectionBytes()) + ")");
+            String curPath = snapshot.getRootPath().toString();
+            currentPathArea.setText(curPath);
+            currentPathArea.setRows(estimateWrappedRows(curPath, 46, 3));
+            currentDetailsArea.setText(formatSnapshotDetails(
+                    snapshot.getConfiguredStorageType(),
+                    snapshot.getConfiguredFormatPolicy(),
+                    snapshot.getScanResult().getTotalImageFiles(),
+                    snapshot.getTotalCollectionBytes()
+            ));
         }
 
-        // Expert-only Edit settings toggle
-        editSettingsCheckBox.setVisible(expertModeAllowed);
-        editSettingsCheckBox.setEnabled(expertModeAllowed);
-        editSettingsCheckBox.setSelected(expertModeAllowed && openEditorImmediately);
+        // Expert-only Edit settings toggle (hidden in focused folder-switch mode)
+        editSettingsCheckBox.setVisible(this.expertModeAllowed);
+        editSettingsCheckBox.setEnabled(this.expertModeAllowed);
+        editSettingsCheckBox.setSelected(this.expertModeAllowed && openEditorImmediately);
 
         populateEditorFromPlan(snapshot, plan);
         applyEditorVisibility();
@@ -572,14 +754,29 @@ public final class ImageWizardFinalPanel extends JPanel {
         progressBar.setIndeterminate(false);
 
         startButton.setText(primaryButtonText != null && !primaryButtonText.isEmpty() ? primaryButtonText : "Start");
-        startButton.setVisible(true);
+        startButton.setVisible(!folderSwitchMode);
         stopButton.setVisible(false);
         stopButton.setEnabled(true);
-        backButton.setEnabled(true);
+        backButton.setVisible(!folderSwitchMode);
+        backButton.setEnabled(!folderSwitchMode);
         closeButton.setText("Close");
         closeButton.setEnabled(true);
+        planCard.setVisible(!folderSwitchMode);
+        planCardGap.setVisible(!folderSwitchMode);
+        fullWizardHandoffCard.setVisible(folderSwitchMode);
 
         refreshPlanPreview();
+        revalidate();
+        repaint();
+    }
+
+    public void updateTargetFolderSnapshot(ImageCollectionSnapshot targetSnapshot) {
+        if (!folderSwitchMode) {
+            return;
+        }
+        this.targetFolderSnapshot = targetSnapshot;
+        this.targetFolderScanning = false;
+        refreshTargetCardPresentation();
         revalidate();
         repaint();
     }
@@ -591,6 +788,11 @@ public final class ImageWizardFinalPanel extends JPanel {
         setEditorControlsEnabled(false);
         backButton.setEnabled(false);
         startButton.setEnabled(false);
+        folderSwitchConfirmCard.setVisible(false);
+        folderSwitchConfirmGap.setVisible(false);
+        sameFolderInfoArea.setVisible(false);
+        sameFolderInfoGap.setVisible(false);
+        fullWizardHandoffCard.setVisible(false);
         closeButton.setEnabled(false);
         stopButton.setVisible(true);
         stopButton.setEnabled(true);
@@ -648,7 +850,13 @@ public final class ImageWizardFinalPanel extends JPanel {
 
         stopButton.setVisible(false);
         startButton.setVisible(false);
-        backButton.setEnabled(true);
+        folderSwitchConfirmCard.setVisible(false);
+        folderSwitchConfirmGap.setVisible(false);
+        sameFolderInfoArea.setVisible(false);
+        sameFolderInfoGap.setVisible(false);
+        fullWizardHandoffCard.setVisible(folderSwitchMode);
+        backButton.setVisible(!folderSwitchMode);
+        backButton.setEnabled(!folderSwitchMode);
         closeButton.setText("Done");
         closeButton.setEnabled(true);
 
@@ -816,7 +1024,10 @@ public final class ImageWizardFinalPanel extends JPanel {
         }
         Path chosen = directoryChooser.apply(seed);
         if (chosen != null) {
-            editPathField.setText(chosen.toAbsolutePath().normalize().toString());
+            Path resolved = editPathModeCombo.getSelectedItem() == ImageWizardPlanFactory.PathChangeMode.USE_EXISTING_AT_TARGET
+                    ? ImageCollectionPathGuard.resolveExistingCollectionTargetPath(chosen)
+                    : chosen.toAbsolutePath().normalize();
+            editPathField.setText(resolved.toString());
         }
     }
 
@@ -861,23 +1072,16 @@ public final class ImageWizardFinalPanel extends JPanel {
             planStepsArea.setText("No tasks planned.");
             diskEstimateLabel.setText(" ");
             validationBannerArea.setVisible(false);
+            validationBannerGap.setVisible(false);
+            folderSwitchConfirmCard.setVisible(false);
+            folderSwitchConfirmGap.setVisible(false);
+            sameFolderInfoArea.setVisible(false);
+            sameFolderInfoGap.setVisible(false);
             startButton.setEnabled(false);
             return;
         }
 
-        Path tgtPath = activePlan.getTargetRootPath() != null
-                ? activePlan.getTargetRootPath()
-                : (currentSnapshot != null ? currentSnapshot.getRootPath() : null);
-        ImageStorageType tgtType = activePlan.getTargetStorageType() != null
-                ? activePlan.getTargetStorageType()
-                : (currentSnapshot != null ? currentSnapshot.getConfiguredStorageType() : ImageStorageType.ZIP);
-        ImageFormatPolicy tgtPolicy = activePlan.getTargetFormatPolicy() != null
-                ? activePlan.getTargetFormatPolicy()
-                : (currentSnapshot != null ? currentSnapshot.getConfiguredFormatPolicy() : ImageFormatPolicy.AUTO);
-
-        targetPathArea.setText(tgtPath != null ? tgtPath.toString() : "Unchanged");
-        targetDetailsArea.setText("Storage: " + tgtType.getDisplayName()
-                + "  |  Format: " + tgtPolicy.getCode().toUpperCase(java.util.Locale.ENGLISH));
+        refreshTargetCardPresentation();
 
         planTitleLabel.setText("Execution plan (100% offline) - " + activePlan.getTitle());
         List<ImagePlanTask> tasks = activePlan.getTasks();
@@ -911,14 +1115,131 @@ public final class ImageWizardFinalPanel extends JPanel {
         diskEstimateLabel.setText(est.toString());
 
         List<String> errors = planValidator != null ? planValidator.apply(activePlan) : null;
-        if (errors != null && !errors.isEmpty()) {
+        boolean hasErrors = errors != null && !errors.isEmpty();
+        if (hasErrors) {
             validationBannerArea.setText(String.join("; ", errors));
             validationBannerArea.setVisible(true);
+            validationBannerGap.setVisible(true);
             startButton.setEnabled(false);
+            confirmFolderSwitchButton.setEnabled(false);
+            folderSwitchConfirmCard.setVisible(false);
+            folderSwitchConfirmGap.setVisible(false);
+            sameFolderInfoArea.setVisible(false);
+            sameFolderInfoGap.setVisible(false);
         } else {
             validationBannerArea.setVisible(false);
-            startButton.setEnabled(!running && !finished && !tasks.isEmpty());
+            validationBannerGap.setVisible(false);
+            boolean canRun = !running && !finished && !tasks.isEmpty();
+            startButton.setEnabled(canRun);
+            confirmFolderSwitchButton.setEnabled(canRun);
+            boolean showConfirm = folderSwitchMode && canRun;
+            folderSwitchConfirmCard.setVisible(showConfirm);
+            folderSwitchConfirmGap.setVisible(showConfirm);
+            boolean showSameFolder = folderSwitchMode && !running && !finished && tasks.isEmpty();
+            sameFolderInfoArea.setVisible(showSameFolder);
+            sameFolderInfoGap.setVisible(showSameFolder);
         }
+    }
+
+    private void refreshTargetCardPresentation() {
+        Path tgtPath = activePlan != null && activePlan.getTargetRootPath() != null
+                ? activePlan.getTargetRootPath()
+                : (currentSnapshot != null ? currentSnapshot.getRootPath() : null);
+        ImageStorageType tgtType = activePlan != null && activePlan.getTargetStorageType() != null
+                ? activePlan.getTargetStorageType()
+                : (currentSnapshot != null ? currentSnapshot.getConfiguredStorageType() : ImageStorageType.ZIP);
+        ImageFormatPolicy tgtPolicy = activePlan != null && activePlan.getTargetFormatPolicy() != null
+                ? activePlan.getTargetFormatPolicy()
+                : (currentSnapshot != null ? currentSnapshot.getConfiguredFormatPolicy() : ImageFormatPolicy.AUTO);
+
+        String tgtPathText = tgtPath != null ? tgtPath.toString() : "Unchanged";
+        targetPathArea.setText(tgtPathText);
+        targetPathArea.setRows(estimateWrappedRows(tgtPathText, 46, 3));
+
+        if (folderSwitchMode) {
+            if (targetFolderSnapshot != null) {
+                int targetImages = targetFolderSnapshot.getScanResult().getTotalImageFiles();
+                targetDetailsArea.setText(formatSnapshotDetails(
+                        tgtType, tgtPolicy, targetImages, targetFolderSnapshot.getTotalCollectionBytes()
+                ));
+                int currentImages = currentSnapshot != null ? currentSnapshot.getScanResult().getTotalImageFiles() : 0;
+                if (targetImages < currentImages) {
+                    applyTargetCardWarningStyle(true);
+                    String warnMsg;
+                    if (targetImages == 0) {
+                        warnMsg = "Warning: This folder has 0 images (current collection has "
+                                + formatCount(currentImages) + " images). The new collection may be worse than your current one.";
+                    } else {
+                        warnMsg = "Warning: This folder has fewer images ("
+                                + formatCount(targetImages) + " vs " + formatCount(currentImages)
+                                + " in current collection). The new collection may be worse than your current one.";
+                    }
+                    targetWarningArea.setText(warnMsg);
+                    targetWarningArea.setRows(estimateWrappedRows(warnMsg, 44, 4));
+                    targetWarningArea.setVisible(true);
+                } else {
+                    applyTargetCardWarningStyle(false);
+                    targetWarningArea.setVisible(false);
+                }
+            } else if (targetFolderScanning) {
+                applyTargetCardWarningStyle(false);
+                targetDetailsArea.setText("Storage: " + tgtType.getDisplayName()
+                        + "  |  Format: " + tgtPolicy.getCode().toUpperCase(Locale.ENGLISH)
+                        + "\nScanning target folder...");
+                targetWarningArea.setVisible(false);
+            } else {
+                applyTargetCardWarningStyle(false);
+                targetDetailsArea.setText("Storage: " + tgtType.getDisplayName()
+                        + "  |  Format: " + tgtPolicy.getCode().toUpperCase(Locale.ENGLISH));
+                targetWarningArea.setVisible(false);
+            }
+        } else {
+            applyTargetCardWarningStyle(false);
+            targetDetailsArea.setText("Storage: " + tgtType.getDisplayName()
+                    + "  |  Format: " + tgtPolicy.getCode().toUpperCase(Locale.ENGLISH));
+            targetWarningArea.setVisible(false);
+        }
+    }
+
+    private static int estimateWrappedRows(String text, int charsPerLine, int maxRows) {
+        if (text == null || text.isEmpty()) {
+            return 1;
+        }
+        int rows = (text.length() + charsPerLine - 1) / charsPerLine;
+        return Math.max(1, Math.min(maxRows, rows));
+    }
+
+    private void applyTargetCardWarningStyle(boolean warn) {
+        if (warn) {
+            targetCard.setBackground(theme.getWarnBg());
+            targetCard.setBorder(theme.createCardBorder(theme.getWarnBorder(), 1, 10, 12));
+            targetHeaderLabel.setForeground(theme.getWarnText());
+            targetPathArea.setForeground(theme.getWarnText());
+            targetDetailsArea.setForeground(theme.getWarnText());
+            targetWarningArea.setForeground(theme.getWarnText());
+        } else {
+            targetCard.setBackground(theme.getCardBg());
+            targetCard.setBorder(theme.createCardBorder(theme.getInfoBorder(), 1, 10, 12));
+            targetHeaderLabel.setForeground(theme.getTextPrimary());
+            targetPathArea.setForeground(theme.getTextPrimary());
+            targetDetailsArea.setForeground(theme.getTextMuted());
+        }
+    }
+
+    private static String formatSnapshotDetails(ImageStorageType storageType,
+                                                ImageFormatPolicy formatPolicy,
+                                                int totalImages,
+                                                long totalBytes) {
+        String countLine = totalImages <= 0
+                ? "Empty (0 images)"
+                : formatCount(totalImages) + " images (" + ImageCollectionUtilityFiles.formatBytes(totalBytes) + ")";
+        return "Storage: " + storageType.getDisplayName()
+                + "  |  Format: " + formatPolicy.getCode().toUpperCase(Locale.ENGLISH)
+                + "\n" + countLine;
+    }
+
+    private static String formatCount(int count) {
+        return String.format(Locale.ENGLISH, "%,d", count);
     }
 
     private void applyBannerStyle(JTextArea area, java.awt.Color bg, java.awt.Color border, java.awt.Color fg) {

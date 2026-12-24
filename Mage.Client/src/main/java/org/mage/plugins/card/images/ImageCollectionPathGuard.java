@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images;
 
+import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.storage.ImageStorage;
 
 import java.io.File;
@@ -28,14 +29,28 @@ import java.util.regex.Pattern;
  * - target validation strictly blocks Program Files and OS system trees
  * - source / cleanup validation still allows moving OUT of legacy Program Files\XMage\plugins\images while
  *   blocking system roots and foreign directories
+ * <p>
+ * XMage installation auto-resolution:
+ * - when a user picks an XMage root directory instead of its inner images directory (launcher root, extracted
+ *   xmage/, mage-client/, plugins/, or ~/xmage/), standard nested XMage subpaths are checked automatically
+ *   and the first valid nested images directory is selected
  *
  * @author JayDi85
  */
 public final class ImageCollectionPathGuard {
 
+    private static final Logger LOGGER = Logger.getLogger(ImageCollectionPathGuard.class);
+
     private static final int MAX_ROOT_ENTRIES_TO_INSPECT = 64;
     private static final int MAX_SUBDIR_ENTRIES_TO_INSPECT = 24;
     private static final Pattern SET_CODE_ZIP_PATTERN = Pattern.compile("^[A-Za-z0-9_]{2,8}$");
+
+    private static final String[][] NESTED_XMAGE_IMAGE_SUBPATHS = {
+            {ImageStorageConfig.IMAGES_DIR_NAME},
+            {"plugins", ImageStorageConfig.IMAGES_DIR_NAME},
+            {"mage-client", "plugins", ImageStorageConfig.IMAGES_DIR_NAME},
+            {ImageStorageConfig.USER_DATA_DIR_NAME, "mage-client", "plugins", ImageStorageConfig.IMAGES_DIR_NAME}
+    };
 
     private static final Set<String> OS_JUNK_FILES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             ".ds_store",
@@ -211,6 +226,128 @@ public final class ImageCollectionPathGuard {
 
     public static String validateSafeForCleanup(Path rootDir, Path userHome) {
         return validateSourceCollectionPath(rootDir, userHome);
+    }
+
+    /**
+     * Resolve a user-picked folder to an existing nested XMage images folder when the picked folder itself
+     * fails target validation (for example, when the user selects an XMage launcher directory, extracted
+     * xmage/, mage-client/, plugins/, or ~/xmage/ instead of the inner images folder).
+     * <p>
+     * Already-valid target folders, drive roots, user home, and folders with no valid nested XMage images
+     * directory are returned untouched.
+     */
+    public static Path resolveExistingCollectionTargetPath(Path chosenDir) {
+        return resolveExistingCollectionTargetPath(chosenDir, resolveSystemUserHome());
+    }
+
+    public static Path resolveExistingCollectionTargetPath(Path chosenDir, Path userHome) {
+        return resolveNestedCollectionPath(chosenDir, userHome, false);
+    }
+
+    /**
+     * Resolve a user-picked existing source folder (for example, in Merge / Copy existing collection) to a
+     * nested XMage images folder when the picked folder is an XMage installation root (including legacy
+     * Program Files installations so users can copy/merge collections out of them).
+     */
+    public static Path resolveExistingCollectionSourcePath(Path chosenDir) {
+        return resolveExistingCollectionSourcePath(chosenDir, resolveSystemUserHome());
+    }
+
+    public static Path resolveExistingCollectionSourcePath(Path chosenDir, Path userHome) {
+        return resolveNestedCollectionPath(chosenDir, userHome, true);
+    }
+
+    private static Path resolveNestedCollectionPath(Path chosenDir, Path userHome, boolean allowSourceSystemSubtree) {
+        if (chosenDir == null) {
+            return null;
+        }
+        Path norm = chosenDir.toAbsolutePath().normalize();
+        if (!Files.isDirectory(norm)) {
+            return norm;
+        }
+        String directErr = allowSourceSystemSubtree
+                ? validateSourceCollectionPath(norm, userHome)
+                : validateTargetCollectionPath(norm, userHome);
+        if (directErr == null) {
+            if (!allowSourceSystemSubtree || ImageStorageConfig.probeImagesDir(norm).hasCardCollection()) {
+                return norm;
+            }
+            Path nestedWithCards = findValidNestedImagesPath(norm, userHome, true, true);
+            if (nestedWithCards != null) {
+                LOGGER.info("Images: auto-resolved XMage images folder " + norm + " -> " + nestedWithCards);
+                return nestedWithCards;
+            }
+            return norm;
+        }
+        if (isForbiddenAutoResolveOrigin(norm, userHome)) {
+            return norm;
+        }
+        Path resolved = findValidNestedImagesPath(norm, userHome, allowSourceSystemSubtree, true);
+        if (resolved == null) {
+            resolved = findValidNestedImagesPath(norm, userHome, allowSourceSystemSubtree, false);
+        }
+        if (resolved != null) {
+            LOGGER.info("Images: auto-resolved XMage images folder " + norm + " -> " + resolved);
+            return resolved;
+        }
+        return norm;
+    }
+
+    private static boolean isForbiddenAutoResolveOrigin(Path norm, Path userHome) {
+        if (norm.getParent() == null) {
+            return true;
+        }
+        if (userHome != null && norm.equals(userHome.toAbsolutePath().normalize())) {
+            return true;
+        }
+        return false;
+    }
+
+    private static Path findValidNestedImagesPath(Path baseDir, Path userHome,
+                                                  boolean allowSourceSystemSubtree,
+                                                  boolean requireCardCollection) {
+        for (String[] segments : NESTED_XMAGE_IMAGE_SUBPATHS) {
+            Path candidate = baseDir;
+            for (String segment : segments) {
+                candidate = candidate.resolve(segment);
+            }
+            if (!Files.isDirectory(candidate)) {
+                continue;
+            }
+            String err = allowSourceSystemSubtree
+                    ? validateSourceCollectionPath(candidate, userHome)
+                    : validateTargetCollectionPath(candidate, userHome);
+            if (err != null) {
+                continue;
+            }
+            boolean hasCards = ImageStorageConfig.probeImagesDir(candidate).hasCardCollection();
+            if (requireCardCollection) {
+                if (hasCards) {
+                    return candidate.toAbsolutePath().normalize();
+                }
+            } else if (segments.length > 1 || hasCards || isEmptyBareImagesCandidateAllowed(baseDir, candidate)) {
+                return candidate.toAbsolutePath().normalize();
+            }
+        }
+        return null;
+    }
+
+    private static boolean isEmptyBareImagesCandidateAllowed(Path baseDir, Path imagesCandidate) {
+        Path baseNamePath = baseDir.getFileName();
+        String baseLower = baseNamePath != null ? baseNamePath.toString().toLowerCase(Locale.ENGLISH) : "";
+        if (ImageStorageConfig.USER_DATA_DIR_NAME.equals(baseLower) || "plugins".equals(baseLower)) {
+            return true;
+        }
+        if (Files.isRegularFile(baseDir.resolve(ImageStorageConfig.CONFIG_DIR_NAME)
+                .resolve(ImageStorageConfig.IMAGES_CONFIG_FILE_NAME))) {
+            return true;
+        }
+        for (String utilityFolder : ImageStorage.UTILITY_FOLDER_NAMES) {
+            if (Files.isDirectory(imagesCandidate.resolve(utilityFolder))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
