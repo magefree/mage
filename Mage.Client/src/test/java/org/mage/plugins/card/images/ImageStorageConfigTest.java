@@ -151,7 +151,6 @@ public class ImageStorageConfigTest {
         oldPrefs.put(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "true");
         oldPrefs.put(PreferencesDialog.KEY_CARD_IMAGES_FORMAT_POLICY, "jpg");
         oldPrefs.put(PreferencesDialog.KEY_CARD_IMAGES_PREF_LANGUAGE, "de");
-        oldPrefs.put(PreferencesDialog.KEY_SHOW_FULL_IMAGE_PATH, "true");
         oldPrefs.put(PreferencesDialog.KEY_CARD_RENDERING_IMAGE_MODE, "IMAGE");
         oldPrefs.put(PreferencesDialog.KEY_CARD_RENDERING_REMINDER_TEXT, "false");
         oldPrefs.put(PreferencesDialog.KEY_BACKGROUND_IMAGE_DEFAULT, "false");
@@ -165,7 +164,7 @@ public class ImageStorageConfigTest {
         );
 
         Assert.assertTrue("Must restore from images.properties", res.isRestoredFromMirror());
-        Assert.assertEquals(10, res.getRestoredKeysCount());
+        Assert.assertEquals(9, res.getRestoredKeysCount());
         Assert.assertFalse(res.isPinnedLegacyPath());
         Assert.assertEquals(customDir.toAbsolutePath().normalize(), res.getEffectiveImagesDir());
         Assert.assertEquals(ImageStorageType.ZIP, res.getEffectiveStorageType());
@@ -173,7 +172,6 @@ public class ImageStorageConfigTest {
 
         // Verify all rendering & background settings were restored into Preferences too
         Assert.assertEquals("de", wipedPrefs.get(PreferencesDialog.KEY_CARD_IMAGES_PREF_LANGUAGE));
-        Assert.assertEquals("true", wipedPrefs.get(PreferencesDialog.KEY_SHOW_FULL_IMAGE_PATH));
         Assert.assertEquals("IMAGE", wipedPrefs.get(PreferencesDialog.KEY_CARD_RENDERING_IMAGE_MODE));
         Assert.assertEquals("false", wipedPrefs.get(PreferencesDialog.KEY_CARD_RENDERING_REMINDER_TEXT));
         Assert.assertEquals("false", wipedPrefs.get(PreferencesDialog.KEY_BACKGROUND_IMAGE_DEFAULT));

@@ -415,8 +415,7 @@ public final class GuiDisplayUtil {
         }
 
         // missing image info in card popup
-        boolean displayFullImagePath = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SHOW_FULL_IMAGE_PATH, "false").equals("true");
-        if (displayFullImagePath) {
+        if (PreferencesDialog.CARD_SHOW_FULL_IMAGE_PATH) {
             String missingImage = CardImageUtils.findMissingImagePathForCardView(card);
             if (missingImage != null) {
                 buffer.append("<p style='margin: 2px'><b>Missing image:</b> ").append(missingImage).append("</p>");

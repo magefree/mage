@@ -97,8 +97,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private static final String TITLE_NAME = "XMage";
 
     private static final Logger LOGGER = Logger.getLogger(MageFrame.class);
-    private static final String LITE_MODE_ARG = "-lite";
-    private static final String GRAY_MODE_ARG = "-gray";
     private static final String FULL_SCREEN_PROP = "xmage.fullScreen"; // -Dxmage.fullScreen=false
     private static final String GUI_MODAL_MODE_PROP = "xmage.guiModalMode"; // -Dxmage.guiModalMode=false
     private static final String SKIP_DONE_SYMBOLS = "-skipDoneSymbols";
@@ -119,9 +117,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private static final MageVersion VERSION = new MageVersion(MageFrame.class);
     private Connection currentConnection;
     private static MagePane activeFrame;
-    private static boolean liteMode = false;
-    //TODO: make gray theme, implement theme selector in preferences dialog
-    private static boolean grayMode = false;
     private static boolean macOsFullScreenEnabled = true;
     private static boolean skipSmallSymbolGenerationForExisting = false;
     private static boolean debugMode = false;
@@ -153,14 +148,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             PREFS = Preferences.userNodeForPackage(MageFrame.class);
         }
         return PREFS;
-    }
-
-    public static boolean isLite() {
-        return liteMode;
-    }
-
-    public static boolean isGray() {
-        return grayMode;
     }
 
     public static boolean isSkipSmallSymbolGenerationForExisting() {
@@ -341,7 +328,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
                 int width = ((JComponent) e.getSource()).getWidth();
                 int height = ((JComponent) e.getSource()).getHeight();
                 SettingsManager.instance.setScreenWidthAndHeight(width, height);
-                if (!liteMode && !grayMode) {
+                if (backgroundPane != null) {
                     backgroundPane.setSize(width, height);
                 }
 
@@ -536,10 +523,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
     // Sets background for login screen
     private void setBackground() {
-        if (liteMode || grayMode) {
-            return;
-        }
-
         try {
             // If user has custom background, use that, otherwise, use theme background
             if (Plugins.instance.isThemePluginLoaded() &&
@@ -575,10 +558,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     }
 
     private void addMageLabel() {
-        if (liteMode || grayMode) {
-            return;
-        }
-
         String filename;
         float ratio;
         if (isChristmasTime(Calendar.getInstance().getTime())) {
@@ -1560,12 +1539,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         SwingUtilities.invokeLater(() -> {
             for (int i = 0; i < args.length; i++) {
                 String arg = args[i];
-                if (arg.startsWith(LITE_MODE_ARG)) {
-                    liteMode = true;
-                }
-                if (arg.startsWith(GRAY_MODE_ARG)) {
-                    grayMode = true;
-                }
                 if (arg.startsWith(SKIP_DONE_SYMBOLS)) {
                     skipSmallSymbolGenerationForExisting = true;
                 }
@@ -1584,17 +1557,15 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             // enable debug menu by default for developer build (if you run it from source code)
             debugMode |= VERSION.isDeveloperBuild();
 
-            if (!liteMode) {
-                final SplashScreen splash = SplashScreen.getSplashScreen();
-                if (splash != null) {
-                    Graphics2D g2 = splash.createGraphics();
-                    try {
-                        renderSplashFrame(g2);
-                    } finally {
-                        g2.dispose();
-                    }
-                    splash.update();
+            final SplashScreen splash = SplashScreen.getSplashScreen();
+            if (splash != null) {
+                Graphics2D g2 = splash.createGraphics();
+                try {
+                    renderSplashFrame(g2);
+                } finally {
+                    g2.dispose();
                 }
+                splash.update();
             }
 
             // auto-update user settings here

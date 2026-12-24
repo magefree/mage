@@ -77,9 +77,6 @@ public class CardPanelRenderModeImage extends CardPanel {
 
     private boolean hasImage = false;
 
-    private boolean displayTitleAnyway;
-    private final boolean displayFullImagePath;
-
     private int updateArtImageStamp;
 
     private static class Key {
@@ -298,9 +295,6 @@ public class CardPanelRenderModeImage extends CardPanel {
         if (this.getGameCard().isToken()) {
             setTypeIcon(ImageManagerImpl.instance.getTokenIconImage(), "Token Permanent");
         }
-
-        displayTitleAnyway = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SHOW_CARD_NAMES, "true").equals("true");
-        displayFullImagePath = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SHOW_FULL_IMAGE_PATH, "false").equals("true");
 
         // Title Text
         titleText = new GlowText();
@@ -592,7 +586,6 @@ public class CardPanelRenderModeImage extends CardPanel {
 
     @Override
     public void showCardTitle() {
-        displayTitleAnyway = true;
         setTitle(getGameCard());
     }
 
@@ -685,11 +678,16 @@ public class CardPanelRenderModeImage extends CardPanel {
     }
 
     private void setFullPath(String fullImagePath) {
+        if (!PreferencesDialog.CARD_SHOW_FULL_IMAGE_PATH || fullImagePath == null) {
+            this.fullImagePath = null;
+            fullImageText.setText("");
+            return;
+        }
         this.fullImagePath = fullImagePath;
         this.fullImagePath = this.fullImagePath.replaceAll("\\\\", "\\\\<br>");
         this.fullImagePath = this.fullImagePath.replaceAll("/", "/<br>");
         this.fullImagePath = "<html>" + this.fullImagePath + "</html>";
-        fullImageText.setText(!displayFullImagePath ? "" : this.fullImagePath);
+        fullImageText.setText(this.fullImagePath);
         doLayout();
     }
 
@@ -706,7 +704,7 @@ public class CardPanelRenderModeImage extends CardPanel {
     }
 
     private void setTitle(CardView card) {
-        titleText.setText(!displayTitleAnyway && hasImage ? "" : card.getDisplayName());
+        titleText.setText(!PreferencesDialog.CARD_SHOW_NAMES && hasImage ? "" : card.getDisplayName());
     }
 
     private void setTypeIcon(BufferedImage bufferedImage, String toolTipText) {

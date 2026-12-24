@@ -356,25 +356,23 @@ public class PlayerPanelExt extends javax.swing.JPanel {
         }
         setTextForLabel("exile zone", exileLabel, exileZone, exileCards, false, exileColor);
 
-        if (!MageFrame.isLite()) {
-            int id = player.getUserData().getAvatarId();
-            if (!(id > 1000) && (id != 64) && (id < MIN_AVATAR_ID || id > MAX_AVATAR_ID)) {
-                id = DEFAULT_AVATAR_ID;
+        int id = player.getUserData().getAvatarId();
+        if (!(id > 1000) && (id != 64) && (id < MIN_AVATAR_ID || id > MAX_AVATAR_ID)) {
+            id = DEFAULT_AVATAR_ID;
+        }
+        if (id != avatarId) {
+            avatarId = id;
+            String path = "/avatars/" + avatarId + ".jpg";
+            if (avatarId == 64) {
+                path = "/avatars/i64.jpg";
+            } else if (avatarId >= 1000) {
+                avatarId = avatarId - 1000;
+                path = "/avatars/special/" + avatarId + ".gif";
             }
-            if (id != avatarId) {
-                avatarId = id;
-                String path = "/avatars/" + avatarId + ".jpg";
-                if (avatarId == 64) {
-                    path = "/avatars/i64.jpg";
-                } else if (avatarId >= 1000) {
-                    avatarId = avatarId - 1000;
-                    path = "/avatars/special/" + avatarId + ".gif";
-                }
-                Image image = ImageHelper.getImageFromResources(path);
-                Rectangle buttonRect = new Rectangle(sizeMod(80), sizeMod(80));
-                BufferedImage buttonImage = ImageHelper.getResizedImage(BufferedImageBuilder.bufferImage(image, BufferedImage.TYPE_INT_ARGB), buttonRect);
-                this.avatar.update(this.player.getName(), buttonImage, buttonImage, buttonImage, buttonImage, buttonRect);
-            }
+            Image image = ImageHelper.getImageFromResources(path);
+            Rectangle buttonRect = new Rectangle(sizeMod(80), sizeMod(80));
+            BufferedImage buttonImage = ImageHelper.getResizedImage(BufferedImageBuilder.bufferImage(image, BufferedImage.TYPE_INT_ARGB), buttonRect);
+            this.avatar.update(this.player.getName(), buttonImage, buttonImage, buttonImage, buttonImage, buttonRect);
         }
         if (this.timer != null) {
             if (player.getPriorityTimeLeftSecs() != Integer.MAX_VALUE) {

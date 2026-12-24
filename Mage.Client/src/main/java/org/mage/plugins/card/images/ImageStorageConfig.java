@@ -64,13 +64,12 @@ public final class ImageStorageConfig {
     public static final int MIXED_PREFER_ZIP_MIN_RATIO = 5;
 
     public static final List<String> MIRRORED_PREF_KEYS = Collections.unmodifiableList(Arrays.asList(
-            // Card images storage, format, language, tooltip
+            // Card images storage, format, language
             PreferencesDialog.KEY_CARD_IMAGES_USE_DEFAULT,
             PreferencesDialog.KEY_CARD_IMAGES_PATH,
             PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP,
             PreferencesDialog.KEY_CARD_IMAGES_FORMAT_POLICY,
             PreferencesDialog.KEY_CARD_IMAGES_PREF_LANGUAGE,
-            PreferencesDialog.KEY_SHOW_FULL_IMAGE_PATH,
             // Card rendering and appearance
             PreferencesDialog.KEY_CARD_RENDERING_IMAGE_MODE,
             PreferencesDialog.KEY_CARD_RENDERING_ICONS_FOR_ABILITIES,
