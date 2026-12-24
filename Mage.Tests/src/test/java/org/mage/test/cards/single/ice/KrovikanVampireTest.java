@@ -2,6 +2,7 @@ package org.mage.test.cards.single.ice;
 
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
@@ -602,5 +603,333 @@ public class KrovikanVampireTest extends CardTestPlayerBase {
         assertGraveyardCount(playerA, "Krovikan Vampire", 1);
         assertPermanentCount(playerA, "Grizzly Bears", 0);
         assertGraveyardCount(playerB, "Grizzly Bears", 1);
+    }
+
+    @Test
+    public void test_MeldedCreatureDamagedAndDied_BothHalvesReturnAndBothSacrificedWhenKrovikanLeaves() {
+        // At the beginning of each end step, if a creature dealt damage by this creature this turn died,
+        // put that card onto the battlefield under your control. Sacrifice it when you lose control of this creature.
+        addCard(Zone.BATTLEFIELD, playerA, "Krovikan Vampire"); // 3/3
+        // Equipped creature has "{T}: This creature deals 1 damage to any target." Equip {3}
+        addCard(Zone.BATTLEFIELD, playerA, "Viridian Longbow");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3); // for Equip {3}
+        // Destroy target creature.
+        addCard(Zone.HAND, playerA, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+        //
+        // {3}{R}{R}, {T}: If you both own and control this land and a creature named Hanweir Garrison,
+        // exile them, then meld them into Hanweir, the Writhing Township.
+        addCard(Zone.BATTLEFIELD, playerB, "Hanweir Battlements");
+        // (Melds with Hanweir Battlements.)
+        addCard(Zone.BATTLEFIELD, playerB, "Hanweir Garrison"); // 2/3
+        addCard(Zone.BATTLEFIELD, playerB, "Mountain", 5);
+        // Destroy target creature.
+        addCard(Zone.HAND, playerB, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerB, "Swamp", 3);
+
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 3);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Equip {3}", "Krovikan Vampire");
+
+        activateAbility(2, PhaseStep.PRECOMBAT_MAIN, playerB, "{3}{R}{R}");
+        setChoice(playerB, "Hanweir Garrison"); // choose permanent to meld with
+
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: This creature deals 1 damage", "Hanweir, the Writhing Township");
+        waitStackResolved(3, PhaseStep.PRECOMBAT_MAIN);
+
+        castSpell(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Murder", "Hanweir, the Writhing Township");
+        setChoice(playerB, "Hanweir Garrison"); // order melded halves put into graveyard
+
+        checkPermanentCount("Hanweir Garrison returned at end step", 4, PhaseStep.UPKEEP, playerA, "Hanweir Garrison", 1);
+        checkPermanentCount("Hanweir Battlements returned at end step", 4, PhaseStep.UPKEEP, playerA, "Hanweir Battlements", 1);
+
+        castSpell(4, PhaseStep.PRECOMBAT_MAIN, playerB, "Murder", "Krovikan Vampire");
+
+        setStrictChooseMode(true);
+        setStopAt(4, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertGraveyardCount(playerA, "Krovikan Vampire", 1);
+        assertPermanentCount(playerA, "Hanweir, the Writhing Township", 0);
+        assertPermanentCount(playerA, "Hanweir Garrison", 0);
+        assertPermanentCount(playerA, "Hanweir Battlements", 0);
+        assertGraveyardCount(playerB, "Hanweir Garrison", 1);
+        assertGraveyardCount(playerB, "Hanweir Battlements", 1);
+    }
+
+    @Test
+    public void test_MeldedCreatureOneHalfExiledBeforeEndStep_OtherHalfReturnsAndSacrificed() {
+        // At the beginning of each end step, if a creature dealt damage by this creature this turn died,
+        // put that card onto the battlefield under your control. Sacrifice it when you lose control of this creature.
+        addCard(Zone.BATTLEFIELD, playerA, "Krovikan Vampire"); // 3/3
+        // Equipped creature has "{T}: This creature deals 1 damage to any target." Equip {3}
+        addCard(Zone.BATTLEFIELD, playerA, "Viridian Longbow");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3); // for Equip {3}
+        // Destroy target creature.
+        addCard(Zone.HAND, playerA, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+        //
+        // {3}{R}{R}, {T}: If you both own and control this land and a creature named Hanweir Garrison,
+        // exile them, then meld them into Hanweir, the Writhing Township.
+        addCard(Zone.BATTLEFIELD, playerB, "Hanweir Battlements");
+        // (Melds with Hanweir Battlements.)
+        addCard(Zone.BATTLEFIELD, playerB, "Hanweir Garrison"); // 2/3
+        addCard(Zone.BATTLEFIELD, playerB, "Mountain", 5);
+        // Exile target card from a graveyard. If it was a creature card, you gain 3 life. Otherwise, you draw a card.
+        addCard(Zone.HAND, playerB, "Cling to Dust"); // {B}
+        // Destroy target creature.
+        addCard(Zone.HAND, playerB, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerB, "Swamp", 3);
+
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 3);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Equip {3}", "Krovikan Vampire");
+
+        activateManaAbility(2, PhaseStep.PRECOMBAT_MAIN, playerB, "{T}: Add {R}", 5);
+        activateAbility(2, PhaseStep.PRECOMBAT_MAIN, playerB, "{3}{R}{R}");
+        setChoice(playerB, "Hanweir Garrison"); // choose permanent to meld with
+
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: This creature deals 1 damage", "Hanweir, the Writhing Township");
+        waitStackResolved(3, PhaseStep.PRECOMBAT_MAIN);
+
+        castSpell(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Murder", "Hanweir, the Writhing Township");
+        setChoice(playerB, "Hanweir Garrison"); // order melded halves put into graveyard
+        waitStackResolved(3, PhaseStep.PRECOMBAT_MAIN);
+
+        castSpell(3, PhaseStep.POSTCOMBAT_MAIN, playerB, "Cling to Dust", "Hanweir Garrison");
+
+        checkPermanentCount("Hanweir Battlements returned at end step", 4, PhaseStep.UPKEEP, playerA, "Hanweir Battlements", 1);
+        checkPermanentCount("exiled Hanweir Garrison not returned", 4, PhaseStep.UPKEEP, playerA, "Hanweir Garrison", 0);
+
+        castSpell(4, PhaseStep.PRECOMBAT_MAIN, playerB, "Murder", "Krovikan Vampire");
+
+        setStrictChooseMode(true);
+        setStopAt(4, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertGraveyardCount(playerA, "Krovikan Vampire", 1);
+        assertExileCount(playerB, "Hanweir Garrison", 1);
+        assertPermanentCount(playerA, "Hanweir Battlements", 0);
+        assertGraveyardCount(playerB, "Hanweir Battlements", 1);
+        assertLife(playerB, 20 + 3);
+    }
+
+    @Test
+    public void test_MutatedCreatureDamagedAndDied_AllCardsReturnAndAllSacrificedWhenKrovikanLeaves() {
+        // At the beginning of each end step, if a creature dealt damage by this creature this turn died,
+        // put that card onto the battlefield under your control. Sacrifice it when you lose control of this creature.
+        addCard(Zone.BATTLEFIELD, playerA, "Krovikan Vampire"); // 3/3
+        // Equipped creature has "{T}: This creature deals 1 damage to any target." Equip {3}
+        addCard(Zone.BATTLEFIELD, playerA, "Viridian Longbow");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3); // for Equip {3}
+        // Destroy target creature.
+        addCard(Zone.HAND, playerA, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+        //
+        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears"); // 2/2
+        // Mutate {1}{U}
+        addCard(Zone.HAND, playerB, "Sea-Dasher Octopus"); // {1}{U} mutate
+        addCard(Zone.BATTLEFIELD, playerB, "Island", 2);
+        // Destroy target creature.
+        addCard(Zone.HAND, playerB, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerB, "Swamp", 3);
+
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 3);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Equip {3}", "Krovikan Vampire");
+
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerB, "Sea-Dasher Octopus using Mutate", "Grizzly Bears");
+        setChoice(playerB, false); // put on top
+
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: This creature deals 1 damage", "Sea-Dasher Octopus");
+        waitStackResolved(3, PhaseStep.PRECOMBAT_MAIN);
+
+        castSpell(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Murder", "Sea-Dasher Octopus");
+
+        checkPermanentCount("Sea-Dasher Octopus returned at end step", 4, PhaseStep.UPKEEP, playerA, "Sea-Dasher Octopus", 1);
+        checkPermanentCount("Grizzly Bears returned at end step", 4, PhaseStep.UPKEEP, playerA, "Grizzly Bears", 1);
+
+        castSpell(4, PhaseStep.PRECOMBAT_MAIN, playerB, "Murder", "Krovikan Vampire");
+
+        setStrictChooseMode(true);
+        setStopAt(4, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertGraveyardCount(playerA, "Krovikan Vampire", 1);
+        assertPermanentCount(playerA, "Sea-Dasher Octopus", 0);
+        assertPermanentCount(playerA, "Grizzly Bears", 0);
+        assertGraveyardCount(playerB, "Sea-Dasher Octopus", 1);
+        assertGraveyardCount(playerB, "Grizzly Bears", 1);
+    }
+
+    @Test
+    public void test_MutatedOverTokenDamagedAndDied_MutatedCardReturnsAndSacrificedWhenKrovikanLeaves() {
+        // At the beginning of each end step, if a creature dealt damage by this creature this turn died,
+        // put that card onto the battlefield under your control. Sacrifice it when you lose control of this creature.
+        addCard(Zone.BATTLEFIELD, playerA, "Krovikan Vampire"); // 3/3
+        // Equipped creature has "{T}: This creature deals 1 damage to any target." Equip {3}
+        addCard(Zone.BATTLEFIELD, playerA, "Viridian Longbow");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3); // for Equip {3}
+        // Destroy target creature.
+        addCard(Zone.HAND, playerA, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+        //
+        // Create a 1/1 green Squirrel creature token.
+        addCard(Zone.HAND, playerB, "Chatter of the Squirrel"); // {G}
+        addCard(Zone.BATTLEFIELD, playerB, "Forest", 1);
+        // Mutate {1}{U}
+        addCard(Zone.HAND, playerB, "Sea-Dasher Octopus"); // {1}{U} mutate
+        addCard(Zone.BATTLEFIELD, playerB, "Island", 2);
+        // Destroy target creature.
+        addCard(Zone.HAND, playerB, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerB, "Swamp", 3);
+
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 3);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Equip {3}", "Krovikan Vampire");
+
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerB, "Chatter of the Squirrel");
+        waitStackResolved(2, PhaseStep.PRECOMBAT_MAIN);
+
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerB, "Sea-Dasher Octopus using Mutate", "Squirrel Token");
+        setChoice(playerB, false); // put on top
+
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: This creature deals 1 damage", "Sea-Dasher Octopus");
+        waitStackResolved(3, PhaseStep.PRECOMBAT_MAIN);
+
+        castSpell(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Murder", "Sea-Dasher Octopus");
+
+        checkPermanentCount("Sea-Dasher Octopus returned at end step", 4, PhaseStep.UPKEEP, playerA, "Sea-Dasher Octopus", 1);
+
+        castSpell(4, PhaseStep.PRECOMBAT_MAIN, playerB, "Murder", "Krovikan Vampire");
+
+        setStrictChooseMode(true);
+        setStopAt(4, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertGraveyardCount(playerA, "Krovikan Vampire", 1);
+        assertPermanentCount(playerA, "Sea-Dasher Octopus", 0);
+        assertPermanentCount(playerA, "Squirrel Token", 0);
+        assertGraveyardCount(playerB, "Sea-Dasher Octopus", 1);
+    }
+
+    @Test
+    public void test_MutatedUnderTokenDamagedAndDied_MutatedCardReturnsAndSacrificedWhenKrovikanLeaves() {
+        // At the beginning of each end step, if a creature dealt damage by this creature this turn died,
+        // put that card onto the battlefield under your control. Sacrifice it when you lose control of this creature.
+        addCard(Zone.BATTLEFIELD, playerA, "Krovikan Vampire"); // 3/3
+        // Equipped creature has "{T}: This creature deals 1 damage to any target." Equip {3}
+        addCard(Zone.BATTLEFIELD, playerA, "Viridian Longbow");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3); // for Equip {3}
+        //
+        // Create a 1/1 green Squirrel creature token.
+        addCard(Zone.HAND, playerB, "Chatter of the Squirrel"); // {G}
+        addCard(Zone.BATTLEFIELD, playerB, "Forest", 1);
+        // Mutate {1}{U}
+        addCard(Zone.HAND, playerB, "Sea-Dasher Octopus"); // {1}{U} mutate
+        addCard(Zone.BATTLEFIELD, playerB, "Island", 2);
+        // Destroy target creature.
+        addCard(Zone.HAND, playerB, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerB, "Swamp", 3);
+
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 3);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Equip {3}", "Krovikan Vampire");
+
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerB, "Chatter of the Squirrel");
+        waitStackResolved(2, PhaseStep.PRECOMBAT_MAIN);
+
+        castSpell(2, PhaseStep.PRECOMBAT_MAIN, playerB, "Sea-Dasher Octopus using Mutate", "Squirrel Token");
+        setChoice(playerB, true); // put on bottom
+
+        activateAbility(3, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: This creature deals 1 damage", "Squirrel Token");
+
+        checkPermanentCount("Sea-Dasher Octopus returned at end step", 4, PhaseStep.UPKEEP, playerA, "Sea-Dasher Octopus", 1);
+
+        castSpell(4, PhaseStep.PRECOMBAT_MAIN, playerB, "Murder", "Krovikan Vampire");
+
+        setStrictChooseMode(true);
+        setStopAt(4, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertGraveyardCount(playerA, "Krovikan Vampire", 1);
+        assertPermanentCount(playerA, "Sea-Dasher Octopus", 0);
+        assertPermanentCount(playerA, "Squirrel Token", 0);
+        assertGraveyardCount(playerB, "Sea-Dasher Octopus", 1);
+    }
+
+    @Test
+    @Ignore("Engine bug in PermanentImpl.doDamage: dealtDamageByThisTurn looks up attackerId without source ZCC (see backlog-zcc.md Z9)")
+    public void test_KrovikanBlinkedWithDamageAbilityOnStack_NewObjectDoesNotTrigger() {
+        // At the beginning of each end step, if a creature dealt damage by this creature this turn died,
+        // put that card onto the battlefield under your control. Sacrifice it when you lose control of this creature.
+        addCard(Zone.BATTLEFIELD, playerA, "Krovikan Vampire"); // 3/3
+        // Equipped creature has "{T}: This creature deals 1 damage to any target." Equip {3}
+        addCard(Zone.BATTLEFIELD, playerA, "Viridian Longbow");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3); // for Equip {3}
+        // Exile target creature you control, then return that card to the battlefield under your control.
+        addCard(Zone.HAND, playerA, "Cloudshift"); // {W}
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 1);
+        // Destroy target creature.
+        addCard(Zone.HAND, playerA, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+        //
+        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears"); // 2/2
+
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 3);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Equip {3}", "Krovikan Vampire");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: This creature deals 1 damage", "Grizzly Bears");
+        // Blink Krovikan Vampire in response while its damage ability is still on the stack.
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cloudshift", "Krovikan Vampire");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Murder", "Grizzly Bears");
+
+        checkStackSize("blinked Krovikan Vampire is a new object and does not trigger", 1, PhaseStep.END_TURN, playerA, 0);
+
+        setStrictChooseMode(true);
+        setStopAt(2, PhaseStep.UPKEEP);
+        execute();
+
+        assertPermanentCount(playerA, "Grizzly Bears", 0);
+        assertGraveyardCount(playerB, "Grizzly Bears", 1);
+    }
+
+    @Test
+    @Ignore("Engine bug in PermanentImpl.doDamage: dealtDamageByThisTurn looks up attackerId without source ZCC (see backlog-zcc.md Z9)")
+    public void test_KrovikanDiedAndReturnedWithLethalDamageAbilityOnStack_NewObjectDoesNotTrigger() {
+        // At the beginning of each end step, if a creature dealt damage by this creature this turn died,
+        // put that card onto the battlefield under your control. Sacrifice it when you lose control of this creature.
+        addCard(Zone.BATTLEFIELD, playerA, "Krovikan Vampire"); // 3/3
+        // Equipped creature has "{T}: This creature deals 1 damage to any target." Equip {3}
+        addCard(Zone.BATTLEFIELD, playerA, "Viridian Longbow");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3); // for Equip {3}
+        // Until end of turn, target creature gets +2/+0 and gains
+        // "When this creature dies, return it to the battlefield tapped under its owner's control."
+        addCard(Zone.HAND, playerA, "Supernatural Stamina"); // {B}
+        // Destroy target creature.
+        addCard(Zone.HAND, playerA, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 4);
+        //
+        addCard(Zone.BATTLEFIELD, playerB, "Eager Cadet"); // 1/1
+
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {W}", 3);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Equip {3}", "Krovikan Vampire");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {B}", 1);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Supernatural Stamina", "Krovikan Vampire");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: This creature deals 1 damage", "Eager Cadet");
+        // Destroy Krovikan Vampire in response so it dies and returns as a new object before its lethal damage resolves.
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Murder", "Krovikan Vampire");
+
+        checkStackSize("returned Krovikan Vampire is a new object and does not trigger", 1, PhaseStep.END_TURN, playerA, 0);
+
+        setStrictChooseMode(true);
+        setStopAt(2, PhaseStep.UPKEEP);
+        execute();
+
+        assertPermanentCount(playerA, "Krovikan Vampire", 1);
+        assertPermanentCount(playerA, "Eager Cadet", 0);
+        assertGraveyardCount(playerB, "Eager Cadet", 1);
     }
 }

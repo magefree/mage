@@ -114,7 +114,7 @@ class KrovikanVampireEffect extends OneShotEffect {
             }
         }
         if (!returnedPermanents.isEmpty()) {
-            SacrificeTargetEffect sacrificeEffect = new SacrificeTargetEffect("sacrifice that creature", controller.getId());
+            SacrificeTargetEffect sacrificeEffect = new SacrificeTargetEffect("sacrifice it", controller.getId());
             sacrificeEffect.setTargetPointer(new FixedTargets(returnedPermanents, game));
             MageObjectReference sourceMor = KrovikanVampireWatcher.getSourceReference(game, source);
             game.addDelayedTriggeredAbility(new KrovikanVampireDelayedTriggeredAbility(sacrificeEffect, sourceMor), source);
@@ -149,17 +149,19 @@ class KrovikanVampireWatcher extends Watcher {
         if (damageSources.isEmpty()) {
             return;
         }
-        Card diedCard = game.getCard(zEvent.getTargetId());
-        MageObjectReference diedCardMor = null;
-        if (diedCard != null && game.getState().getZone(diedCard.getMainCard().getId()) == Zone.GRAVEYARD) {
-            diedCardMor = new MageObjectReference(diedCard.getMainCard(), game);
+        Set<MageObjectReference> diedCardMors = new LinkedHashSet<>();
+        for (Card card : CardUtil.getAllCardsFromPermanentLeftBattlefield(diedPermanent, game)) {
+            Card realCard = game.getCard(card.getId());
+            if (realCard != null && game.getState().getZone(realCard.getMainCard().getId()) == Zone.GRAVEYARD) {
+                diedCardMors.add(new MageObjectReference(realCard.getMainCard(), game));
+            }
         }
         for (MageObjectReference sourceMor : damageSources) {
             sourcesWithDiedCreature.add(sourceMor);
-            if (diedCardMor != null) {
+            if (!diedCardMors.isEmpty()) {
                 creaturesDiedBySource
                         .computeIfAbsent(sourceMor, k -> new LinkedHashSet<>())
-                        .add(diedCardMor);
+                        .addAll(diedCardMors);
             }
         }
     }
