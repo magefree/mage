@@ -16,7 +16,8 @@ import java.util.function.BooleanSupplier;
  * - ERROR when disk unambiguously contains only ZIPs while Folders is configured (or vice versa),
  *   offering a default-selected instant settings switch without re-downloading anything
  * - WARNING when disk contains BOTH set folders and ZIP archives (MIXED), offering an optional offline
- *   conversion task (unchecked by default) to unify them into the configured storage type
+ *   conversion task (unchecked by default) to unify them into the recommended storage type (Folders by default,
+ *   or ZIP only for large legacy ZIP collections with > 50 sets and >= 5x more ZIPs than folders)
  *
  * @author JayDi85
  */
@@ -92,38 +93,66 @@ public final class StorageModeMismatchHealthCheck implements ImageHealthCheck {
         }
 
         if (probe.getState() == ImageStorageConfig.DiskContainerState.MIXED) {
-            ImageStorageType otherType = configured == ImageStorageType.ZIP
+            ImageStorageType targetType = ImageStorageConfig.resolveRecommendedMixedStorageType(probe);
+            ImageStorageType sourceType = targetType == ImageStorageType.ZIP
                     ? ImageStorageType.FOLDER
                     : ImageStorageType.ZIP;
-            int otherCount = otherType == ImageStorageType.ZIP
+            int sourceCount = sourceType == ImageStorageType.ZIP
                     ? probe.getSetZipArchivesCount()
                     : probe.getSetFoldersCount();
+            boolean needsConfigSwitch = targetType != configured;
 
-            return Collections.singletonList(ImageHealthIssue.builder(
+            String targetShortName = targetType == ImageStorageType.ZIP ? "ZIP" : "Folders";
+            String configuredShortName = configured == ImageStorageType.ZIP ? "ZIP" : "Folders";
+
+            String details = needsConfigSwitch
+                    ? "Active mode is " + configured.getDisplayName() + ", but " + targetType.getDisplayName()
+                    + " is recommended for this collection. You can merge the " + sourceCount + " "
+                    + sourceType.getCode() + " container(s) offline into " + targetType.getDisplayName()
+                    + " and switch active storage mode to " + targetShortName + "."
+                    : "Active mode is " + configured.getDisplayName() + ", so the " + sourceCount + " "
+                    + sourceType.getCode() + " container(s) are currently ignored. You can merge them offline into "
+                    + targetType.getDisplayName() + ".";
+
+            String plannedAction = needsConfigSwitch
+                    ? "Merge " + sourceType.getCode() + " into " + targetType.getCode()
+                    + " and switch to " + targetShortName + " (offline)"
+                    : "Merge " + sourceType.getCode() + " into " + targetType.getCode() + " (offline)";
+
+            ImageHealthIssue.Builder builder = ImageHealthIssue.builder(
                             CHECK_ID + "-mixed",
                             getCategory(),
                             ImageHealthSeverity.WARNING,
                             "Mixed storage detected: " + probe.getSetZipArchivesCount() + " ZIP archive(s) and "
                                     + probe.getSetFoldersCount() + " set folder(s)"
                     )
-                    .details("Active mode is " + configured.getDisplayName() + ", so the " + otherCount + " "
-                            + otherType.getCode() + " container(s) are currently ignored. You can merge them offline into "
-                            + configured.getDisplayName() + ".")
+                    .details(details)
                     .impactText(probe.getSetZipArchivesCount() + " ZIP + " + probe.getSetFoldersCount() + " folders")
-                    .affectedCount(otherCount)
+                    .affectedCount(sourceCount)
                     .samplePath(snapshot.getRootPath().toString())
                     .fixTask(new ConvertStoragePlanTask(
                             snapshot.getRootPath(),
-                            otherType,
+                            sourceType,
                             snapshot.getRootPath(),
-                            configured,
+                            targetType,
                             snapshot.getConfiguredFormatPolicy(),
                             true,
                             0L
                     ))
                     .fixSelectedByDefault(false)
-                    .plannedActionText("Merge " + otherType.getCode() + " into " + configured.getCode() + " (offline)")
-                    .build());
+                    .plannedActionText(plannedAction);
+
+            if (needsConfigSwitch) {
+                builder.fixTask(new SwitchStorageConfigPlanTask(
+                        snapshot.isUseDefaultPath(),
+                        snapshot.getRootPath(),
+                        targetType,
+                        snapshot.getConfiguredFormatPolicy(),
+                        "Switch storage mode setting from " + configuredShortName + " to " + targetShortName
+                ));
+            }
+
+            return Collections.singletonList(builder.build());
         }
 
         return Collections.emptyList();

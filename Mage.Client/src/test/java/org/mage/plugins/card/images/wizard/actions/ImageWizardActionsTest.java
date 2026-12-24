@@ -277,6 +277,44 @@ public class ImageWizardActionsTest {
         }
     }
 
+    @Test
+    public void test_SwitchFolderAndMergeResolveMixedStorageType_PrefersFoldersExceptLargeZipMajority() throws Exception {
+        // User scenario: clicking [Change folder...] or merging from a mixed directory picks Folders by default
+        // (for example, 27 set folders + 1 ZIP even when current mode is ZIP) and picks ZIP only for large
+        // legacy ZIP collections (> 50 sets and >= 5x more ZIPs than folders).
+        Path currentDir = Files.createDirectories(tempDir.resolve("mixed-plan-current"));
+        Files.write(currentDir.resolve("SLD.zip"), new byte[]{1, 2, 3});
+
+        Path mixedFoldersDir = Files.createDirectories(tempDir.resolve("mixed-plan-27f-1z"));
+        Files.write(mixedFoldersDir.resolve("Z01.zip"), new byte[]{1, 2, 3});
+        for (int i = 1; i <= 27; i++) {
+            Path setDir = Files.createDirectories(mixedFoldersDir.resolve("S" + String.format("%02d", i)));
+            Files.write(setDir.resolve("Card.full.jpg"), new byte[]{1, 2, 3});
+        }
+
+        Path mixedLargeZipDir = Files.createDirectories(tempDir.resolve("mixed-plan-50z-1f"));
+        Files.write(Files.createDirectories(mixedLargeZipDir.resolve("F01")).resolve("Card.full.jpg"), new byte[]{1, 2, 3});
+        for (int i = 1; i <= 50; i++) {
+            Files.write(mixedLargeZipDir.resolve("Z" + String.format("%02d", i) + ".zip"), new byte[]{1, 2, 3});
+        }
+
+        ImageCollectionSnapshot zipSnap = ImageCollectionSnapshot.capture(
+                currentDir, false, ImageStorageType.ZIP, ImageFormatPolicy.AUTO
+        );
+        ImagePlan toFolders = ImageWizardPlanFactory.buildSwitchFolderPlan(zipSnap, mixedFoldersDir);
+        Assert.assertEquals(ImageStorageType.FOLDER, toFolders.getTargetStorageType());
+        Assert.assertEquals(ImageStorageType.FOLDER,
+                MergeCollectionsWizardAction.resolveSourceStorageType(mixedFoldersDir, null, ImageStorageType.ZIP));
+
+        ImageCollectionSnapshot folderSnap = ImageCollectionSnapshot.capture(
+                currentDir, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO
+        );
+        ImagePlan toZip = ImageWizardPlanFactory.buildSwitchFolderPlan(folderSnap, mixedLargeZipDir);
+        Assert.assertEquals(ImageStorageType.ZIP, toZip.getTargetStorageType());
+        Assert.assertEquals(ImageStorageType.ZIP,
+                MergeCollectionsWizardAction.resolveSourceStorageType(mixedLargeZipDir, null, ImageStorageType.FOLDER));
+    }
+
     private static byte[] createValidJpgBytes(Color color) throws IOException {
         BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();

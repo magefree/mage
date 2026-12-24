@@ -4,6 +4,7 @@ import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.images.wizard.plans.ImagePlan;
 import org.mage.plugins.card.images.wizard.plans.ImagePlanTask;
+import org.mage.plugins.card.images.wizard.plans.MoveOrCopyCollectionPlanTask;
 import org.mage.plugins.card.images.wizard.plans.SwitchStorageConfigPlanTask;
 
 import java.nio.file.Path;
@@ -107,7 +108,8 @@ public final class ImageDiagnosticsReport {
      */
     public ImagePlan buildFixPlan(List<ImageHealthIssue> selectedIssues) {
         Path targetPath = snapshot.getRootPath();
-        ImageStorageType targetType = snapshot.getConfiguredStorageType();
+        ImageStorageType initialType = snapshot.getConfiguredStorageType();
+        ImageStorageType targetType = initialType;
         ImageFormatPolicy targetPolicy = snapshot.getConfiguredFormatPolicy();
 
         List<ImagePlanTask> tasks = new ArrayList<>();
@@ -117,9 +119,29 @@ public final class ImageDiagnosticsReport {
                     continue;
                 }
                 for (ImagePlanTask task : issue.getFixTasks()) {
-                    tasks.add(task);
-                    if (task instanceof SwitchStorageConfigPlanTask) {
+                    ImagePlanTask effectiveTask = task;
+                    if (task instanceof MoveOrCopyCollectionPlanTask) {
+                        MoveOrCopyCollectionPlanTask moveTask = (MoveOrCopyCollectionPlanTask) task;
+                        if (moveTask.getStorageType() != targetType) {
+                            effectiveTask = new MoveOrCopyCollectionPlanTask(
+                                    moveTask.getSourceRoot(),
+                                    moveTask.getTargetRoot(),
+                                    targetType,
+                                    moveTask.isMove(),
+                                    moveTask.getEstimatedCollectionBytes()
+                            );
+                        }
+                    } else if (task instanceof SwitchStorageConfigPlanTask) {
                         SwitchStorageConfigPlanTask sw = (SwitchStorageConfigPlanTask) task;
+                        if (sw.getTargetStorageType() == initialType && targetType != initialType) {
+                            sw = new SwitchStorageConfigPlanTask(
+                                    sw.isUseDefaultPath(),
+                                    sw.getTargetRootPath(),
+                                    targetType,
+                                    sw.getTargetFormatPolicy()
+                            );
+                            effectiveTask = sw;
+                        }
                         if (sw.getTargetRootPath() != null) {
                             targetPath = sw.getTargetRootPath();
                         }
@@ -130,6 +152,7 @@ public final class ImageDiagnosticsReport {
                             targetPolicy = sw.getTargetFormatPolicy();
                         }
                     }
+                    tasks.add(effectiveTask);
                 }
             }
         }

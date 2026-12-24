@@ -75,6 +75,10 @@ public final class MoveOrCopyCollectionPlanTask implements ImagePlanTask {
         return move;
     }
 
+    public long getEstimatedCollectionBytes() {
+        return estimatedCollectionBytes;
+    }
+
     @Override
     public String getId() {
         return move ? TASK_ID_MOVE : TASK_ID_COPY;

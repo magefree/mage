@@ -77,6 +77,8 @@ public final class ImageWizardFolderStepPanel extends JPanel {
 
     private ImageCollectionSnapshot currentSnapshot;
     private ImageWizardInputType currentInputType = ImageWizardInputType.PICK_TARGET_FOLDER;
+    private Path lastProbedMixedSourcePath;
+    private boolean updatingMixedCombo;
 
     public ImageWizardFolderStepPanel(ImageWizardTheme theme,
                                       Function<Path, Path> directoryChooser,
@@ -221,6 +223,11 @@ public final class ImageWizardFolderStepPanel extends JPanel {
         mixedLabel.setForeground(theme.getTextPrimary());
         this.sourceTypeCombo = new JComboBox<>(ImageStorageType.values());
         this.sourceTypeCombo.setFont(theme.smallFont());
+        this.sourceTypeCombo.addActionListener(e -> {
+            if (!updatingMixedCombo) {
+                refreshLiveValidation();
+            }
+        });
         mixedSourceTypeRow.add(mixedLabel);
         mixedSourceTypeRow.add(sourceTypeCombo);
         mixedSourceTypeRow.setVisible(false);
@@ -322,6 +329,7 @@ public final class ImageWizardFolderStepPanel extends JPanel {
     public void configure(ImageCollectionSnapshot snapshot, ImageWizardAction action) {
         this.currentSnapshot = snapshot;
         this.currentInputType = action != null ? action.getInputType() : ImageWizardInputType.PICK_TARGET_FOLDER;
+        this.lastProbedMixedSourcePath = null;
         this.pathField.setText("");
 
         boolean isTarget = currentInputType == ImageWizardInputType.PICK_TARGET_FOLDER;
@@ -489,6 +497,17 @@ public final class ImageWizardFolderStepPanel extends JPanel {
 
         boolean isMixed = probe.getState() == ImageStorageConfig.DiskContainerState.MIXED;
         mixedSourceTypeRow.setVisible(isMixed);
+        if (isMixed && !chosen.equals(lastProbedMixedSourcePath)) {
+            lastProbedMixedSourcePath = chosen;
+            updatingMixedCombo = true;
+            try {
+                sourceTypeCombo.setSelectedItem(ImageStorageConfig.resolveRecommendedMixedStorageType(probe));
+            } finally {
+                updatingMixedCombo = false;
+            }
+        } else if (!isMixed) {
+            lastProbedMixedSourcePath = null;
+        }
         if (chosen.equals(currentSnapshot.getRootPath())) {
             ImageStorageType effectiveSourceType = probe.getState() == ImageStorageConfig.DiskContainerState.ZIP_ONLY
                     ? ImageStorageType.ZIP

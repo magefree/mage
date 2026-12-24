@@ -258,6 +258,68 @@ public class ImageStorageConfigTest {
         assertNoTempFiles(userDataDir);
     }
 
+    @Test
+    public void test_ResolveRecommendedMixedStorageType_PrefersFoldersExceptLargeZipMajority() throws Exception {
+        // User scenario: Folders is the application default, so mixed collections (both set folders and ZIP archives)
+        // default to Folders unless the collection is a large legacy ZIP collection (> 50 total sets AND ZIP archives
+        // outnumber set folders by at least 5x, i.e. > 80% in ZIP).
+        Path dummy = tempDir.resolve("mixed-probe");
+
+        // 27 folders + 1 ZIP -> Folders
+        Assert.assertEquals(ImageStorageType.FOLDER, ImageStorageConfig.resolveRecommendedMixedStorageType(
+                new ImageStorageConfig.DiskProbeResult(dummy, true, 27, 1)));
+        // Small collection with many ZIPs (45 sets <= 50) -> Folders
+        Assert.assertEquals(ImageStorageType.FOLDER, ImageStorageConfig.resolveRecommendedMixedStorageType(
+                new ImageStorageConfig.DiskProbeResult(dummy, true, 5, 40)));
+        // Boundary: exactly 50 sets (45 ZIPs + 5 folders, NOT > 50) -> Folders
+        Assert.assertEquals(ImageStorageType.FOLDER, ImageStorageConfig.resolveRecommendedMixedStorageType(
+                new ImageStorageConfig.DiskProbeResult(dummy, true, 5, 45)));
+        // > 50 sets, but ratio 4.9x (< 5x) -> Folders
+        Assert.assertEquals(ImageStorageType.FOLDER, ImageStorageConfig.resolveRecommendedMixedStorageType(
+                new ImageStorageConfig.DiskProbeResult(dummy, true, 10, 49)));
+        // > 50 sets, 66.7% ZIP (2x < 5x) -> Folders
+        Assert.assertEquals(ImageStorageType.FOLDER, ImageStorageConfig.resolveRecommendedMixedStorageType(
+                new ImageStorageConfig.DiskProbeResult(dummy, true, 20, 40)));
+
+        // Exception: 51 sets (> 50) and 50x (>= 5x) -> ZIP
+        Assert.assertEquals(ImageStorageType.ZIP, ImageStorageConfig.resolveRecommendedMixedStorageType(
+                new ImageStorageConfig.DiskProbeResult(dummy, true, 1, 50)));
+        // Exception boundary: 60 sets (> 50) and exactly 5x (50 ZIPs vs 10 folders = 83.3% ZIP) -> ZIP
+        Assert.assertEquals(ImageStorageType.ZIP, ImageStorageConfig.resolveRecommendedMixedStorageType(
+                new ImageStorageConfig.DiskProbeResult(dummy, true, 10, 50)));
+        // Veteran large ZIP collection with a few stray folders -> ZIP
+        Assert.assertEquals(ImageStorageType.ZIP, ImageStorageConfig.resolveRecommendedMixedStorageType(
+                new ImageStorageConfig.DiskProbeResult(dummy, true, 3, 300)));
+
+        // Startup with wiped prefs (no saved ZIP flag) picks FOLDER for 27 folders + 1 ZIP and ZIP for 50 ZIPs + 1 folder
+        Path folderMajorityDir = Files.createDirectories(tempDir.resolve("startup-mixed-folders"));
+        Files.write(folderMajorityDir.resolve("S00.zip"), new byte[]{1, 2, 3});
+        for (int i = 1; i <= 27; i++) {
+            Path setDir = Files.createDirectories(folderMajorityDir.resolve("F" + String.format("%02d", i)));
+            Files.write(setDir.resolve("Card.full.jpg"), new byte[]{1, 2, 3});
+        }
+        InMemoryPrefsStore prefsFolder = new InMemoryPrefsStore();
+        prefsFolder.put(PreferencesDialog.KEY_CARD_IMAGES_USE_DEFAULT, "false");
+        prefsFolder.put(PreferencesDialog.KEY_CARD_IMAGES_PATH, folderMajorityDir.toString());
+        ImageStorageConfig.StartupResult resFolder = ImageStorageConfig.initializeOnStartup(
+                prefsFolder, tempDir.resolve("cfg-mf.properties"), defaultImagesDir, legacyImagesDir, false);
+        Assert.assertTrue(resFolder.isMixedContainersDetected());
+        Assert.assertEquals(ImageStorageType.FOLDER, resFolder.getEffectiveStorageType());
+
+        Path zipMajorityDir = Files.createDirectories(tempDir.resolve("startup-mixed-zips"));
+        Files.write(Files.createDirectories(zipMajorityDir.resolve("F01")).resolve("Card.full.jpg"), new byte[]{1, 2, 3});
+        for (int i = 1; i <= 50; i++) {
+            Files.write(zipMajorityDir.resolve("Z" + String.format("%02d", i) + ".zip"), new byte[]{1, 2, 3});
+        }
+        InMemoryPrefsStore prefsZip = new InMemoryPrefsStore();
+        prefsZip.put(PreferencesDialog.KEY_CARD_IMAGES_USE_DEFAULT, "false");
+        prefsZip.put(PreferencesDialog.KEY_CARD_IMAGES_PATH, zipMajorityDir.toString());
+        ImageStorageConfig.StartupResult resZip = ImageStorageConfig.initializeOnStartup(
+                prefsZip, tempDir.resolve("cfg-mz.properties"), defaultImagesDir, legacyImagesDir, false);
+        Assert.assertTrue(resZip.isMixedContainersDetected());
+        Assert.assertEquals(ImageStorageType.ZIP, resZip.getEffectiveStorageType());
+    }
+
     private static void assertNoTempFiles(Path dir) throws IOException {
         if (!Files.exists(dir)) {
             return;

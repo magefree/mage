@@ -62,6 +62,8 @@ public final class ImageStorageConfig {
 
     public static final String KEY_CONFIG_VERSION = "configVersion";
     public static final String CURRENT_CONFIG_VERSION = "1";
+    public static final int MIXED_PREFER_ZIP_MIN_TOTAL_SETS = 51;
+    public static final int MIXED_PREFER_ZIP_MIN_RATIO = 5;
 
     public static final List<String> MIRRORED_PREF_KEYS = Collections.unmodifiableList(Arrays.asList(
             // Card images storage, format, language, tooltip
@@ -176,6 +178,26 @@ public final class ImageStorageConfig {
                     + ", setZips=" + setZipArchivesCount
                     + ", dir=" + directory + '}';
         }
+    }
+
+    /**
+     * Choose the recommended storage type for a MIXED collection containing both set folders and ZIP archives.
+     * <p>
+     * Folders mode is the application default and always has priority, EXCEPT for large legacy ZIP collections
+     * with more than 50 total set containers (&gt;= 51) where ZIP archives outnumber set folders by at least 5x
+     * (more than 80% in ZIP).
+     */
+    public static ImageStorageType resolveRecommendedMixedStorageType(DiskProbeResult probe) {
+        if (probe == null || probe.getState() != DiskContainerState.MIXED) {
+            return ImageStorageType.FOLDER;
+        }
+        int zips = probe.getSetZipArchivesCount();
+        int folders = probe.getSetFoldersCount();
+        int total = zips + folders;
+        if (total >= MIXED_PREFER_ZIP_MIN_TOTAL_SETS && zips >= (long) folders * MIXED_PREFER_ZIP_MIN_RATIO) {
+            return ImageStorageType.ZIP;
+        }
+        return ImageStorageType.FOLDER;
     }
 
     /**
@@ -466,7 +488,8 @@ public final class ImageStorageConfig {
         }
 
         DiskProbeResult activeProbe = probeImagesDir(effectiveDir);
-        boolean configuredZip = "true".equalsIgnoreCase(prefs.get(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP));
+        String rawSaveToZip = prefs.get(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP);
+        boolean configuredZip = "true".equalsIgnoreCase(rawSaveToZip);
         ImageStorageType effectiveType = ImageStorageType.fromSaveToZipFlag(configuredZip);
         ImageStorageType autoDetectedType = null;
         boolean mixedContainers = false;
@@ -487,9 +510,16 @@ public final class ImageStorageConfig {
                     + activeProbe.getSetFoldersCount() + "); auto-switched to FOLDER to prevent duplicate downloads");
         } else if (activeProbe.getState() == DiskContainerState.MIXED) {
             mixedContainers = true;
-            LOGGER.warn("Images config: mixed storage detected in " + effectiveDir + " ("
-                    + activeProbe.getSetFoldersCount() + " set folders and " + activeProbe.getSetZipArchivesCount()
-                    + " ZIP archives); keeping current mode " + effectiveType + " without modifying files");
+            if (rawSaveToZip == null) {
+                effectiveType = resolveRecommendedMixedStorageType(activeProbe);
+                LOGGER.warn("Images config: mixed storage detected in " + effectiveDir + " ("
+                        + activeProbe.getSetFoldersCount() + " set folders and " + activeProbe.getSetZipArchivesCount()
+                        + " ZIP archives) with no saved mode; defaulting to " + effectiveType + " without modifying files");
+            } else {
+                LOGGER.warn("Images config: mixed storage detected in " + effectiveDir + " ("
+                        + activeProbe.getSetFoldersCount() + " set folders and " + activeProbe.getSetZipArchivesCount()
+                        + " ZIP archives); keeping current mode " + effectiveType + " without modifying files");
+            }
         }
 
         // 4. Normalize format policy (default AUTO)

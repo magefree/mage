@@ -54,7 +54,7 @@ public final class ImageWizardPlanFactory {
             detectedType = ImageStorageType.FOLDER;
             diskSummary = probe.getSetFoldersCount() + " set folder(s) detected";
         } else if (probe.getState() == ImageStorageConfig.DiskContainerState.MIXED) {
-            detectedType = currentSnapshot.getConfiguredStorageType();
+            detectedType = ImageStorageConfig.resolveRecommendedMixedStorageType(probe);
             diskSummary = "mixed (" + probe.getSetZipArchivesCount() + " ZIPs, " + probe.getSetFoldersCount() + " folders)";
         } else {
             detectedType = currentSnapshot.getConfiguredStorageType();

@@ -11,9 +11,12 @@ import org.mage.plugins.card.dl.sources.ScryfallImageSource;
 import org.mage.plugins.card.images.DownloadLog;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.storage.ImageStorageType;
+import org.mage.plugins.card.images.wizard.plans.ConvertStoragePlanTask;
 import org.mage.plugins.card.images.wizard.plans.ImagePlan;
 import org.mage.plugins.card.images.wizard.plans.ImagePlanContext;
 import org.mage.plugins.card.images.wizard.plans.ImagePlanExecutionResult;
+import org.mage.plugins.card.images.wizard.plans.MoveOrCopyCollectionPlanTask;
+import org.mage.plugins.card.images.wizard.plans.SwitchStorageConfigPlanTask;
 import org.mage.plugins.card.utils.CardImageUtils;
 
 import javax.imageio.ImageIO;
@@ -167,6 +170,89 @@ public class ImageDiagnosticsQuickChecksTest {
         Assert.assertEquals(ImageHealthSeverity.WARNING, mixed.get(0).getSeverity());
         Assert.assertTrue(mixed.get(0).hasFix());
         Assert.assertFalse("Mixed storage merge must stay unchecked by default", mixed.get(0).isFixSelectedByDefault());
+    }
+
+    @Test
+    public void test_StorageModeMismatch_MixedCollectionPrefersFoldersUnlessLargeZipMajorityAndPropagatesToLegacyMove() throws Exception {
+        // User scenario:
+        // 1. A user has 27 set folders and 1 ZIP archive while ZIP mode is active. Diagnostics must NOT propose
+        //    converting 27 folders into ZIP; it must propose merging the 1 ZIP into Folders and switching active
+        //    mode to Folders. If combined with Legacy Location move, the move task must also use Folders.
+        // 2. When Folders mode is already active on those 27 folders + 1 ZIP, only the offline merge task is needed.
+        // 3. A veteran ZIP user with 50 ZIP archives and 1 stray set folder (51 sets > 50, >= 5x ZIP) while Folders
+        //    mode is active must be offered merging the 1 folder into ZIP and switching active mode to ZIP.
+        byte[] jpg = createValidJpgBytes(Color.GREEN);
+
+        // 1 & 2. 27 folders + 1 ZIP in legacy folder
+        Path folderMajorityDir = Files.createDirectories(tempDir.resolve("mixed-27-folders-1-zip"));
+        writeStoredZip(folderMajorityDir.resolve("Z01.zip"), new String[]{"Z01/Card.full.jpg"}, new byte[][]{jpg});
+        for (int i = 1; i <= 27; i++) {
+            Path setDir = Files.createDirectories(folderMajorityDir.resolve("S" + String.format("%02d", i)));
+            Files.write(setDir.resolve("Card.full.jpg"), jpg);
+        }
+        Path defaultDir = tempDir.resolve("new-default-xmage").resolve("images");
+
+        ImageCollectionSnapshot zipConfiguredSnap = ImageCollectionSnapshot.capture(
+                folderMajorityDir, false, ImageStorageType.ZIP, ImageFormatPolicy.AUTO, defaultDir, true
+        );
+        List<ImageHealthIssue> mixedIssues = new StorageModeMismatchHealthCheck()
+                .check(zipConfiguredSnap, ImageDiagnosticsMode.QUICK, () -> false);
+        Assert.assertEquals(1, mixedIssues.size());
+        ImageHealthIssue mixedIssue = mixedIssues.get(0);
+        Assert.assertEquals("Merge zip into folder and switch to Folders (offline)", mixedIssue.getPlannedActionText());
+        Assert.assertEquals(2, mixedIssue.getFixTasks().size());
+        Assert.assertTrue(mixedIssue.getFixTasks().get(0) instanceof ConvertStoragePlanTask);
+        Assert.assertTrue(mixedIssue.getFixTasks().get(1) instanceof SwitchStorageConfigPlanTask);
+        Assert.assertEquals(ImageStorageType.FOLDER,
+                ((SwitchStorageConfigPlanTask) mixedIssue.getFixTasks().get(1)).getTargetStorageType());
+
+        // Combining Storage Mode fix + Legacy Location move must propagate FOLDER to Move and trailing Switch
+        List<ImageHealthIssue> legacyIssues = new LegacyLocationHealthCheck()
+                .check(zipConfiguredSnap, ImageDiagnosticsMode.QUICK, () -> false);
+        Assert.assertEquals(1, legacyIssues.size());
+        List<ImageHealthIssue> combined = java.util.Arrays.asList(mixedIssue, legacyIssues.get(0));
+        ImageDiagnosticsReport report = new ImageDiagnosticsReport(
+                zipConfiguredSnap, ImageDiagnosticsMode.QUICK, combined, false, 5L
+        );
+        ImagePlan combinedPlan = report.buildFixPlan(report.getIssues());
+        Assert.assertEquals(ImageStorageType.FOLDER, combinedPlan.getTargetStorageType());
+        Assert.assertEquals(defaultDir.toAbsolutePath().normalize(), combinedPlan.getTargetRootPath());
+        Assert.assertEquals(4, combinedPlan.getTasks().size());
+        Assert.assertTrue(combinedPlan.getTasks().get(2) instanceof MoveOrCopyCollectionPlanTask);
+        Assert.assertEquals(ImageStorageType.FOLDER,
+                ((MoveOrCopyCollectionPlanTask) combinedPlan.getTasks().get(2)).getStorageType());
+        Assert.assertTrue(combinedPlan.getTasks().get(3) instanceof SwitchStorageConfigPlanTask);
+        Assert.assertEquals(ImageStorageType.FOLDER,
+                ((SwitchStorageConfigPlanTask) combinedPlan.getTasks().get(3)).getTargetStorageType());
+
+        // Already configured as FOLDER -> only 1 task (no redundant SwitchStorageConfigPlanTask)
+        ImageCollectionSnapshot folderConfiguredSnap = ImageCollectionSnapshot.capture(
+                folderMajorityDir, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, defaultDir, false
+        );
+        List<ImageHealthIssue> alreadyFolderIssues = new StorageModeMismatchHealthCheck()
+                .check(folderConfiguredSnap, ImageDiagnosticsMode.QUICK, () -> false);
+        Assert.assertEquals(1, alreadyFolderIssues.size());
+        Assert.assertEquals("Merge zip into folder (offline)", alreadyFolderIssues.get(0).getPlannedActionText());
+        Assert.assertEquals(1, alreadyFolderIssues.get(0).getFixTasks().size());
+        Assert.assertTrue(alreadyFolderIssues.get(0).getFixTasks().get(0) instanceof ConvertStoragePlanTask);
+
+        // 3. Large ZIP majority (50 ZIPs + 1 folder = 51 > 50, 50x >= 5x) while FOLDER active -> recommends ZIP + switch
+        Path zipMajorityDir = Files.createDirectories(tempDir.resolve("mixed-50-zips-1-folder"));
+        Files.write(Files.createDirectories(zipMajorityDir.resolve("F01")).resolve("Card.full.jpg"), jpg);
+        for (int i = 1; i <= 50; i++) {
+            String code = "Z" + String.format("%02d", i);
+            writeStoredZip(zipMajorityDir.resolve(code + ".zip"), new String[]{code + "/Card.full.jpg"}, new byte[][]{jpg});
+        }
+        ImageCollectionSnapshot largeZipSnap = ImageCollectionSnapshot.capture(
+                zipMajorityDir, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, defaultDir, false
+        );
+        List<ImageHealthIssue> largeZipIssues = new StorageModeMismatchHealthCheck()
+                .check(largeZipSnap, ImageDiagnosticsMode.QUICK, () -> false);
+        Assert.assertEquals(1, largeZipIssues.size());
+        Assert.assertEquals("Merge folder into zip and switch to ZIP (offline)", largeZipIssues.get(0).getPlannedActionText());
+        Assert.assertEquals(2, largeZipIssues.get(0).getFixTasks().size());
+        Assert.assertEquals(ImageStorageType.ZIP,
+                ((SwitchStorageConfigPlanTask) largeZipIssues.get(0).getFixTasks().get(1)).getTargetStorageType());
     }
 
     @Test

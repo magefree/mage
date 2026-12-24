@@ -103,6 +103,9 @@ public final class MergeCollectionsWizardAction implements ImageWizardAction {
         if (probe.getState() == ImageStorageConfig.DiskContainerState.FOLDER_ONLY) {
             return ImageStorageType.FOLDER;
         }
-        return fallbackType != null ? fallbackType : ImageStorageType.ZIP;
+        if (probe.getState() == ImageStorageConfig.DiskContainerState.MIXED) {
+            return ImageStorageConfig.resolveRecommendedMixedStorageType(probe);
+        }
+        return fallbackType != null ? fallbackType : ImageStorageType.FOLDER;
     }
 }
