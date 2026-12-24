@@ -49,6 +49,7 @@ class SkullSkaabTriggeredAbility extends TriggeredAbilityImpl {
 
     SkullSkaabTriggeredAbility() {
         super(Zone.BATTLEFIELD, new CreateTokenEffect(new ZombieToken()));
+        setLeavesTheBattlefieldTrigger(true); // it can exploit itself
     }
 
     private SkullSkaabTriggeredAbility(final SkullSkaabTriggeredAbility ability) {
