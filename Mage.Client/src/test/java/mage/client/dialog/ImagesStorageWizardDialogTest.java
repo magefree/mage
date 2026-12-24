@@ -20,6 +20,8 @@ import org.mage.plugins.card.images.wizard.actions.SwitchStorageWizardAction;
 import org.mage.plugins.card.images.wizard.diag.ImageCollectionSnapshot;
 import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsMode;
 import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsReport;
+import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsRunner;
+import org.mage.plugins.card.images.wizard.diag.ImageHealthCheck;
 import org.mage.plugins.card.images.wizard.diag.ImageHealthIssue;
 import org.mage.plugins.card.images.wizard.diag.ImageHealthSeverity;
 import org.mage.plugins.card.images.wizard.plans.ConvertStoragePlanTask;
@@ -28,10 +30,13 @@ import org.mage.plugins.card.images.wizard.plans.SwitchStorageConfigPlanTask;
 import javax.imageio.ImageIO;
 import javax.swing.JDesktopPane;
 import javax.swing.JTable;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -46,9 +51,12 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 /**
  * Images: headless Swing tests for ImagesStorageWizardDialog flows and UI invariants (IW3d-2)
@@ -768,6 +776,125 @@ public class ImagesStorageWizardDialogTest {
             Assert.assertFalse("Move destination pointing at XMage launcher root must stay blocked",
                     dialog.getFolderStepPanel().getContinueButton().isEnabled());
         });
+    }
+
+    @Test
+    public void test_DiagnosticsScan_CancelAndEscapeWaitForWorkerStopBeforeUnlockingOrClosing() throws Exception {
+        // User scenario: a player runs Collection Diagnostics on a large folder.
+        // 1. While scanning, all controls except [Cancel scan] are disabled; clicking [Cancel scan] disables
+        //    the button as "Stopping..." and keeps controls locked until the worker actually exits, then unlocks
+        //    everything and reports the cancelled scan cleanly.
+        // 2. Starting another scan and pressing Esc keeps the dialog open in "Stopping..." state until the
+        //    worker exits, then hides the dialog automatically.
+        Path collection = Files.createDirectories(tempDir.resolve("diag-stop-check"));
+        AtomicReference<CountDownLatch> startedLatch = new AtomicReference<>(new CountDownLatch(1));
+        AtomicReference<CountDownLatch> allowExitLatch = new AtomicReference<>(new CountDownLatch(1));
+
+        ImageHealthCheck blockingCheck = new ImageHealthCheck() {
+            @Override
+            public String getId() {
+                return "test-blocking-check";
+            }
+
+            @Override
+            public String getCategory() {
+                return "Blocking Test";
+            }
+
+            @Override
+            public List<ImageHealthIssue> check(ImageCollectionSnapshot snapshot,
+                                                ImageDiagnosticsMode mode,
+                                                BooleanSupplier cancelCheck) {
+                startedLatch.get().countDown();
+                try {
+                    allowExitLatch.get().await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return Collections.emptyList();
+            }
+        };
+
+        ImagesStorageWizardDialog.WizardEnvironment env = ImagesStorageWizardDialog.WizardEnvironment.builder()
+                .snapshotSupplier(() -> ImageCollectionSnapshot.capture(
+                        collection, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, tempDir.resolve("def"), false))
+                .diagnosticsRunner(new ImageDiagnosticsRunner(Collections.singletonList(blockingCheck)))
+                .refreshClientCaches(false)
+                .build();
+
+        AtomicReference<ImagesStorageWizardDialog> ref = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            ImagesStorageWizardDialog dlg = new ImagesStorageWizardDialog(env);
+            dlg.setVisible(true);
+            dlg.beginInitialLoad(ImagesStorageWizardDialog.StartStep.DIAGNOSTICS);
+            ref.set(dlg);
+        });
+        ImagesStorageWizardDialog dialog = ref.get();
+
+        // 1. Verify UI locked during active scan, then Cancel waits for worker stop before unlocking
+        Assert.assertTrue("Diagnostics scan must start promptly", startedLatch.get().await(5, TimeUnit.SECONDS));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertTrue(dialog.getDiagnosticsPanel().getCancelScanButton().isVisible());
+            Assert.assertTrue(dialog.getDiagnosticsPanel().getCancelScanButton().isEnabled());
+            Assert.assertEquals("Cancel scan", dialog.getDiagnosticsPanel().getCancelScanButton().getText());
+            Assert.assertFalse(dialog.getDiagnosticsPanel().getRescanButton().isEnabled());
+            Assert.assertFalse(dialog.getDiagnosticsPanel().getModeCombo().isEnabled());
+            Assert.assertFalse(dialog.getDiagnosticsPanel().getBackButton().isEnabled());
+            Assert.assertFalse(dialog.getDiagnosticsPanel().getCloseButton().isEnabled());
+            Assert.assertFalse(dialog.getHeaderPanel().getChangeFolderButton().isEnabled());
+
+            dialog.getDiagnosticsPanel().getCancelScanButton().doClick();
+            Assert.assertFalse("Cancel button must disable while stopping",
+                    dialog.getDiagnosticsPanel().getCancelScanButton().isEnabled());
+            Assert.assertEquals("Stopping...", dialog.getDiagnosticsPanel().getCancelScanButton().getText());
+            Assert.assertFalse("Back button must remain locked until worker exits",
+                    dialog.getDiagnosticsPanel().getBackButton().isEnabled());
+            Assert.assertFalse("Close button must remain locked until worker exits",
+                    dialog.getDiagnosticsPanel().getCloseButton().isEnabled());
+            Assert.assertTrue(dialog.getDiagnosticsPanel().getScanStatusText().contains("Stopping"));
+        });
+
+        allowExitLatch.get().countDown();
+        Assert.assertTrue(dialog.awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertTrue("Dialog must remain open after Cancel scan", dialog.isVisible());
+            Assert.assertFalse(dialog.getDiagnosticsPanel().getCancelScanButton().isVisible());
+            Assert.assertTrue(dialog.getDiagnosticsPanel().getRescanButton().isEnabled());
+            Assert.assertTrue(dialog.getDiagnosticsPanel().getModeCombo().isEnabled());
+            Assert.assertTrue(dialog.getDiagnosticsPanel().getBackButton().isEnabled());
+            Assert.assertTrue(dialog.getDiagnosticsPanel().getCloseButton().isEnabled());
+            Assert.assertTrue(dialog.getHeaderPanel().getChangeFolderButton().isEnabled());
+            Assert.assertTrue("Status must report cancelled scan: " + dialog.getDiagnosticsPanel().getScanStatusText(),
+                    dialog.getDiagnosticsPanel().getScanStatusText().contains("cancelled"));
+        });
+
+        // 2. Start a second scan and press Esc -> dialog stays open until worker stops, then hides automatically
+        startedLatch.set(new CountDownLatch(1));
+        allowExitLatch.set(new CountDownLatch(1));
+        SwingUtilities.invokeAndWait(() -> dialog.getDiagnosticsPanel().getRescanButton().doClick());
+        Assert.assertTrue("Second scan must start promptly", startedLatch.get().await(5, TimeUnit.SECONDS));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            dialog.getActionForKeyStroke(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0))
+                    .actionPerformed(new ActionEvent(dialog, ActionEvent.ACTION_PERFORMED, "escape"));
+            Assert.assertTrue("Dialog must wait for worker stop before closing on Esc", dialog.isVisible());
+            Assert.assertFalse(dialog.getDiagnosticsPanel().getCancelScanButton().isEnabled());
+            Assert.assertEquals("Stopping...", dialog.getDiagnosticsPanel().getCancelScanButton().getText());
+        });
+
+        allowExitLatch.get().countDown();
+        Assert.assertTrue(dialog.awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> Assert.assertFalse(
+                "Dialog must close automatically once the cancelled scan finishes",
+                dialog.isVisible()
+        ));
     }
 
     private static void flushEdt() throws Exception {

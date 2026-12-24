@@ -156,7 +156,7 @@ public final class ConvertStoragePlanTask implements ImagePlanTask {
             ImageTransferService.TransferRequest req = ImageTransferService.TransferRequest
                     .builder(new StorageImageSource(sourceStorage), targetStorage, toConvert)
                     .formatPolicy(policy)
-                    .overwriteExisting(true)
+                    .overwriteExisting(false)
                     .deleteFromSourceAfterSetFlush(removeSourceAfterVerify)
                     .threads(context.getThreads())
                     .cancelCheck(context.getCancelCheck())

@@ -587,10 +587,11 @@ public class DownloadImagesDialog extends MageDialog {
     }
 
     private void onCancel() {
-        // It's only control GUI, all work runs in DownloadPicturesService
-        hideDialog();
+        // Delegate to DownloadPicturesService so active loads stop cleanly before hiding
         if (this.callback != null) {
             this.callback.onDownloadDone();
+        } else {
+            hideDialog();
         }
     }
 }

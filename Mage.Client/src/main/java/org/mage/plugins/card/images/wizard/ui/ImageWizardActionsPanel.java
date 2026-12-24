@@ -62,6 +62,7 @@ public final class ImageWizardActionsPanel extends JPanel {
     private Map<String, ImageWizardActionEvaluation> lastEvaluationsByActionId = Collections.emptyMap();
     private ImageCollectionSnapshot currentSnapshot;
     private ImageDiagnosticsReport currentQuickReport;
+    private boolean busy;
 
     public ImageWizardActionsPanel(ImageWizardTheme theme,
                                    ImageWizardActionRegistry registry,
@@ -170,6 +171,13 @@ public final class ImageWizardActionsPanel extends JPanel {
 
     public Map<String, ImageWizardActionEvaluation> getVisibleEvaluationsByActionId() {
         return lastEvaluationsByActionId;
+    }
+
+    public void setBusy(boolean busy) {
+        this.busy = busy;
+        expertModeCheckBox.setEnabled(!busy);
+        configureManuallyButton.setEnabled(!busy);
+        closeButton.setEnabled(!busy);
     }
 
     public void updateState(ImageCollectionSnapshot snapshot, ImageDiagnosticsReport quickReport) {
@@ -352,7 +360,7 @@ public final class ImageWizardActionsPanel extends JPanel {
 
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    if (onActionChosen != null) {
+                    if (!busy && onActionChosen != null) {
                         onActionChosen.accept(action);
                     }
                 }

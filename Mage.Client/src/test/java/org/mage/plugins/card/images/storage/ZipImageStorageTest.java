@@ -364,6 +364,72 @@ public class ZipImageStorageTest {
     }
 
     @Test
+    public void test_ConcurrentFormatSwapReads_NeverReturnNullBetweenJpgAndWebp() throws Exception {
+        // User scenario: while a player renders a card in a game, a background re-download replaces
+        // that same card's format (.jpg <-> .webp) inside the active ZIP archive. Readers must never
+        // observe a transient null between WEBP and JPG format probes.
+        byte[] jpgBytes = FolderImageStorageTest.createSolidImageBytes("jpg", Color.ORANGE);
+        byte[] webpBytes = FolderImageStorageTest.VALID_WEBP_BYTES;
+        CardDownloadData hotCard = new CardDownloadData("Hot Swap Card", "TS1", "1", false, 0);
+
+        try (ZipImageStorage storage = new ZipImageStorage(tempDir)) {
+            storage.write(hotCard, jpgBytes, ImageFormat.JPG);
+            storage.flushSet("TS1");
+
+            AtomicBoolean stop = new AtomicBoolean(false);
+            List<Throwable> errors = Collections.synchronizedList(new ArrayList<>());
+            List<Thread> readers = new ArrayList<>();
+            for (int r = 0; r < 4; r++) {
+                Thread t = new Thread(() -> {
+                    while (!stop.get() && errors.isEmpty()) {
+                        try {
+                            ImageStorage.LoadedImage loaded = storage.readImage(hotCard);
+                            if (loaded == null || loaded.getImage() == null || loaded.getImage().getWidth() <= 0) {
+                                throw new AssertionError("readImage returned null during concurrent .jpg <-> .webp swap");
+                            }
+                            byte[] raw = storage.readBytes(hotCard);
+                            if (raw == null || raw.length == 0) {
+                                throw new AssertionError("readBytes returned null during concurrent .jpg <-> .webp swap");
+                            }
+                            if (storage.resolveExistingPath(hotCard) == null) {
+                                throw new AssertionError("resolveExistingPath returned null during concurrent .jpg <-> .webp swap");
+                            }
+                        } catch (Throwable e) {
+                            errors.add(e);
+                            return;
+                        }
+                    }
+                }, "zip-format-swap-reader-" + r);
+                t.start();
+                readers.add(t);
+            }
+
+            try {
+                for (int i = 0; i < 60 && errors.isEmpty(); i++) {
+                    if (i % 2 == 0) {
+                        storage.write(hotCard, webpBytes, ImageFormat.WEBP);
+                    } else {
+                        storage.write(hotCard, jpgBytes, ImageFormat.JPG);
+                    }
+                    if (i % 10 == 9) {
+                        storage.flushSet("TS1");
+                    }
+                }
+                storage.flushSet("TS1");
+            } finally {
+                stop.set(true);
+                for (Thread t : readers) {
+                    t.join(5000);
+                }
+            }
+
+            Assert.assertTrue("Concurrent format-swap readers must see zero null gaps: " + errors, errors.isEmpty());
+            Assert.assertNotNull(storage.readImage(hotCard));
+        }
+        assertNoTempFiles(tempDir);
+    }
+
+    @Test
     public void test_LockedExistingArchiveDuringFlush_PreservesOldCardsAndDiscardsPendingCleanly() throws Exception {
         // User scenario: while downloading new cards for a set, the user has that set's .zip archive open/locked
         // in another program (e.g. 7-Zip or Windows Explorer). Saving must fail cleanly without mistaking the

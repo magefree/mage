@@ -7,8 +7,12 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.images.storage.ZipImageStorage;
+import org.mage.plugins.card.images.wizard.diag.ImageCollectionSnapshot;
+import org.mage.plugins.card.images.wizard.plans.CleanDuplicatesPlanTask;
 import org.mage.plugins.card.images.wizard.plans.CleanTempFilesPlanTask;
+import org.mage.plugins.card.images.wizard.plans.ConvertFormatPlanTask;
 import org.mage.plugins.card.images.wizard.plans.DeleteBrokenFilesPlanTask;
+import org.mage.plugins.card.images.wizard.plans.FixWrongExtensionPlanTask;
 import org.mage.plugins.card.images.wizard.plans.ImagePlan;
 import org.mage.plugins.card.images.wizard.plans.ImagePlanContext;
 import org.mage.plugins.card.images.wizard.plans.ImagePlanExecutionResult;
@@ -408,6 +412,69 @@ public class ImageCollectionPathGuardTest {
                 ImageCollectionPathGuard.resolveExistingCollectionSourcePath(pfXmage, fakeHome));
         Assert.assertNull("Resolved Program Files source must pass source validation",
                 ImageCollectionPathGuard.validateSourceCollectionPath(pfImages, fakeHome));
+    }
+
+    @Test
+    public void test_CheckWritableAndReadOnlyPreview_NeverCreateFoldersOrTouchForeignDirectories() throws Exception {
+        // User scenario:
+        // 1. Typing a new target path character-by-character in Move/Copy or Expert mode calls checkImagesFolderWritable()
+        //    on partial paths; it must NEVER create partial folders or empty downloading/ folders on disk.
+        // 2. Previewing a foreign directory (such as a git repo) via captureReadOnlyPreview() must NEVER create
+        //    downloading/ or temp files inside it.
+        // 3. CleanDuplicatesPlanTask, FixWrongExtensionPlanTask, and ConvertFormatPlanTask must reject foreign
+        //    folders in validate() and refuse to modify them in execute().
+        // 4. Positive check: an actually read-only directory is still rejected by checkImagesFolderWritable().
+        Path typedPartial = tempDir.resolve("typed-part").resolve("nested-new-images");
+        Assert.assertNull("Non-existent path under writable parent must validate cleanly",
+                CardImageUtils.checkImagesFolderWritable(typedPartial));
+        Assert.assertFalse("checkImagesFolderWritable must NEVER create non-existent typed folders",
+                Files.exists(tempDir.resolve("typed-part")));
+
+        Path existingEmpty = Files.createDirectories(tempDir.resolve("existing-empty-preview"));
+        Assert.assertNull(CardImageUtils.checkImagesFolderWritable(existingEmpty));
+        Assert.assertFalse("checkImagesFolderWritable must NEVER create an empty downloading/ folder",
+                Files.exists(existingEmpty.resolve(CardImageUtils.DOWNLOADING_FOLDER)));
+
+        Path foreignDir = Files.createDirectories(tempDir.resolve("foreign-preview-repo"));
+        Files.createDirectories(foreignDir.resolve(".git"));
+        Path foreignScript = foreignDir.resolve("app.py");
+        Files.write(foreignScript, "print(1)\n".getBytes(StandardCharsets.UTF_8));
+
+        ImageCollectionSnapshot preview = ImageCollectionSnapshot.captureReadOnlyPreview(
+                foreignDir, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, tempDir.resolve("def"), false
+        );
+        Assert.assertNotNull(preview);
+        Assert.assertFalse("Read-only preview must NEVER create downloading/ inside foreign folder",
+                Files.exists(foreignDir.resolve(CardImageUtils.DOWNLOADING_FOLDER)));
+
+        ImagePlanContext ctx = ImagePlanContext.builder(foreignDir, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO)
+                .catalog(Collections.emptyList())
+                .refreshClientCaches(false)
+                .build();
+        Assert.assertNotNull(new CleanDuplicatesPlanTask(foreignDir, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, 1, 0L).validate(ctx));
+        Assert.assertNotNull(new FixWrongExtensionPlanTask(foreignDir, ImageStorageType.FOLDER, null, null, 1).validate(ctx));
+        Assert.assertNotNull(new ConvertFormatPlanTask(foreignDir, ImageStorageType.FOLDER, ImageFormatPolicy.JPG, 1).validate(ctx));
+        Assert.assertEquals(ImagePlanExecutionResult.Status.FAILED,
+                ImagePlan.builder("Dedup foreign").addTask(new CleanDuplicatesPlanTask(foreignDir, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, 1, 0L))
+                        .build().execute(ctx).getStatus());
+        Assert.assertEquals(ImagePlanExecutionResult.Status.FAILED,
+                ImagePlan.builder("FixExt foreign").addTask(new FixWrongExtensionPlanTask(foreignDir, ImageStorageType.FOLDER, null, null, 1))
+                        .build().execute(ctx).getStatus());
+        Assert.assertTrue(Files.isRegularFile(foreignScript));
+
+        // Positive check: read-only directory must still fail writability check
+        Path readOnlyDir = Files.createDirectories(tempDir.resolve("readonly-check"));
+        boolean locked = readOnlyDir.toFile().setWritable(false, false);
+        if (locked && !Files.isWritable(readOnlyDir)) {
+            try {
+                Assert.assertNotNull("Read-only directory must be rejected by checkImagesFolderWritable",
+                        CardImageUtils.checkImagesFolderWritable(readOnlyDir));
+                Assert.assertNotNull("Nested path under read-only directory must also be rejected",
+                        CardImageUtils.checkImagesFolderWritable(readOnlyDir.resolve("sub").resolve("images")));
+            } finally {
+                readOnlyDir.toFile().setWritable(true, false);
+            }
+        }
     }
 
     private static byte[] createValidJpgBytes(Color color) throws IOException {

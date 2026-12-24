@@ -13,19 +13,25 @@ import java.util.Locale;
  */
 public enum ImageStorageType {
 
-    FOLDER("folder", "Folders (separate image files)"),
-    ZIP("zip", "ZIP archives (one .zip per set)");
+    FOLDER("folder", "Folders", "Folders (separate image files)"),
+    ZIP("zip", "ZIP", "ZIP archives (one .zip per set)");
 
     private final String code;
+    private final String shortDisplayName;
     private final String displayName;
 
-    ImageStorageType(String code, String displayName) {
+    ImageStorageType(String code, String shortDisplayName, String displayName) {
         this.code = code;
+        this.shortDisplayName = shortDisplayName;
         this.displayName = displayName;
     }
 
     public String getCode() {
         return code;
+    }
+
+    public String getShortDisplayName() {
+        return shortDisplayName;
     }
 
     public String getDisplayName() {

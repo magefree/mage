@@ -549,7 +549,6 @@ public final class ContentAndFormatHealthCheck implements ImageHealthCheck {
                         .fixTask(new DeleteBrokenFilesPlanTask(root, false, corruptFiles, corruptZipEntries, corruptCount))
                         .fixSelectedByDefault(true)
                         .plannedActionText("Remove corrupt image(s)")
-                        .suggestsDownloadImages(true)
                         .build());
             }
 

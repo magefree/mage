@@ -21,7 +21,6 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.*;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,6 +29,8 @@ import java.util.stream.IntStream;
 
 /**
  * Mana symbol resources
+ *
+ * @author JayDi85
  */
 public final class ManaSymbols {
 

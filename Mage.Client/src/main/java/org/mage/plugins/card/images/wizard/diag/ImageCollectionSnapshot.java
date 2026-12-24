@@ -84,6 +84,30 @@ public final class ImageCollectionSnapshot {
                                                   ImageFormatPolicy configuredFormatPolicy,
                                                   Path defaultImagesDir,
                                                   boolean legacyLocation) {
+        return captureInternal(rootPath, useDefaultPath, configuredStorageType, configuredFormatPolicy,
+                defaultImagesDir, legacyLocation, true);
+    }
+
+    /**
+     * Capture a strictly read-only preview snapshot of a candidate folder (never runs write-probe I/O on disk).
+     */
+    public static ImageCollectionSnapshot captureReadOnlyPreview(Path rootPath,
+                                                                 boolean useDefaultPath,
+                                                                 ImageStorageType configuredStorageType,
+                                                                 ImageFormatPolicy configuredFormatPolicy,
+                                                                 Path defaultImagesDir,
+                                                                 boolean legacyLocation) {
+        return captureInternal(rootPath, useDefaultPath, configuredStorageType, configuredFormatPolicy,
+                defaultImagesDir, legacyLocation, false);
+    }
+
+    private static ImageCollectionSnapshot captureInternal(Path rootPath,
+                                                           boolean useDefaultPath,
+                                                           ImageStorageType configuredStorageType,
+                                                           ImageFormatPolicy configuredFormatPolicy,
+                                                           Path defaultImagesDir,
+                                                           boolean legacyLocation,
+                                                           boolean checkWritability) {
         if (rootPath == null || configuredStorageType == null) {
             throw new IllegalArgumentException("Root path and storage type must not be null");
         }
@@ -106,7 +130,7 @@ public final class ImageCollectionSnapshot {
         }
         long usableSpace = ImageCollectionUtilityFiles.estimateUsableSpace(normRoot);
         long utilityBytes = ImageCollectionUtilityFiles.calculateUtilityFilesBytes(normRoot);
-        String writeErr = CardImageUtils.checkImagesFolderWritable(normRoot);
+        String writeErr = checkWritability ? CardImageUtils.checkImagesFolderWritable(normRoot) : null;
 
         return new ImageCollectionSnapshot(
                 normRoot,

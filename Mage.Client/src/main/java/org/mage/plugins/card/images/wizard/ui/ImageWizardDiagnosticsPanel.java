@@ -81,6 +81,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
 
     private ImageDiagnosticsReport currentReport;
     private boolean scanning;
+    private boolean stopping;
 
     public ImageWizardDiagnosticsPanel(ImageWizardTheme theme,
                                        Consumer<ImageDiagnosticsMode> onRescanRequested,
@@ -307,28 +308,55 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         return rescanButton;
     }
 
+    public JButton getCancelScanButton() {
+        return cancelScanButton;
+    }
+
+    public JButton getBackButton() {
+        return backButton;
+    }
+
+    public JButton getCloseButton() {
+        return closeButton;
+    }
+
     public List<ImageHealthIssue> getSelectedFixIssues() {
         return tableModel.getSelectedFixIssues();
     }
 
-    public void setScanning(boolean scanning, ImageDiagnosticsMode mode) {
+    public void setBusy(boolean scanning, boolean stopping, ImageDiagnosticsMode mode) {
         this.scanning = scanning;
+        this.stopping = scanning && stopping;
         modeCombo.setEnabled(!scanning);
         rescanButton.setEnabled(!scanning);
         cancelScanButton.setVisible(scanning);
+        cancelScanButton.setEnabled(scanning && !this.stopping);
+        cancelScanButton.setText(this.stopping ? "Stopping..." : "Cancel scan");
         scanProgressBar.setVisible(scanning);
-        if (scanning) {
+        issuesTable.setEnabled(!scanning);
+        backButton.setEnabled(!scanning);
+        closeButton.setEnabled(!scanning);
+        if (scanning && !this.stopping) {
             scanProgressBar.setIndeterminate(true);
             scanProgressBar.setString("");
             scanStatusLabel.setText("Running " + (mode != null ? mode.getDescription() : "diagnostics") + "...");
-            continueButton.setEnabled(false);
+        } else if (scanning) {
+            scanStatusLabel.setText("Stopping scan...");
         } else {
             scanProgressBar.setIndeterminate(false);
             scanProgressBar.setString("");
         }
+        updateActionButtons();
+    }
+
+    public void setScanStatusText(String text) {
+        scanStatusLabel.setText(text == null ? "" : text);
     }
 
     public void updateScanProgress(int completed, int total, String category) {
+        if (stopping) {
+            return;
+        }
         if (total > 0) {
             int clamped = Math.max(0, Math.min(completed, total));
             int pct = (int) Math.min(100L, (clamped * 100L) / total);
@@ -342,6 +370,9 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
 
     public void updateScanDetailProgress(int completedChecks, int totalChecks, String category,
                                          int doneItems, int totalItems, String detailText) {
+        if (stopping) {
+            return;
+        }
         if (totalItems > 0) {
             int clamped = Math.max(0, Math.min(doneItems, totalItems));
             int pct = (int) Math.min(100L, (clamped * 100L) / totalItems);

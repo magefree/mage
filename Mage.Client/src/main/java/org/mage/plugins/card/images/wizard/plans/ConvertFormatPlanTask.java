@@ -2,6 +2,7 @@ package org.mage.plugins.card.images.wizard.plans;
 
 import org.mage.plugins.card.dl.sources.StorageImageSource;
 import org.mage.plugins.card.images.CardDownloadData;
+import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormat;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.ImageTransferService;
@@ -73,6 +74,10 @@ public final class ConvertFormatPlanTask implements ImagePlanTask {
         Path root = targetRootOverride != null ? targetRootOverride : context.getActiveRootPath();
         if (!Files.isDirectory(root)) {
             return "Images folder does not exist: " + root;
+        }
+        String guardErr = ImageCollectionPathGuard.validateSafeForCleanup(root);
+        if (guardErr != null) {
+            return guardErr;
         }
         return CardImageUtils.checkImagesFolderWritable(root);
     }

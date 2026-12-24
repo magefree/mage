@@ -120,17 +120,6 @@ public final class ImageStorageManager {
     }
 
     /**
-     * Clear cached index for one set/container key on the active storage.
-     */
-    public static void invalidateActiveContainerIndex(String containerKey) {
-        synchronized (ACTIVE_STORAGE_LOCK) {
-            if (activeStorage != null) {
-                activeStorage.invalidateContainerIndex(containerKey);
-            }
-        }
-    }
-
-    /**
      * Flush and close the cached active storage instance (e.g. on application shutdown or test teardown).
      */
     public static void closeActiveStorage() {

@@ -1,6 +1,5 @@
 package org.mage.plugins.card.images.wizard.actions;
 
-import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsReport;
 import org.mage.plugins.card.images.wizard.diag.ImageHealthIssue;
@@ -16,7 +15,7 @@ import java.util.List;
  * Carries:
  * - target/source folder selections, move vs copy toggle, overwrite toggle, and source cleanup flag
  * - optional Diagnostics report and user-selected fix rows
- * - optional explicit storage type / format policy overrides
+ * - optional explicit storage type override
  *
  * @author JayDi85
  */
@@ -30,7 +29,6 @@ public final class ImageWizardActionInput {
     private final boolean overwriteExisting;
     private final boolean removeSourceAfterVerify;
     private final ImageStorageType storageTypeOverride;
-    private final ImageFormatPolicy formatPolicyOverride;
     private final ImageDiagnosticsReport diagnosticsReport;
     private final List<ImageHealthIssue> selectedIssues;
 
@@ -43,7 +41,6 @@ public final class ImageWizardActionInput {
         this.overwriteExisting = builder.overwriteExisting;
         this.removeSourceAfterVerify = builder.removeSourceAfterVerify;
         this.storageTypeOverride = builder.storageTypeOverride;
-        this.formatPolicyOverride = builder.formatPolicyOverride;
         this.diagnosticsReport = builder.diagnosticsReport;
         this.selectedIssues = builder.selectedIssues == null
                 ? Collections.emptyList()
@@ -74,10 +71,6 @@ public final class ImageWizardActionInput {
         return storageTypeOverride;
     }
 
-    public ImageFormatPolicy getFormatPolicyOverride() {
-        return formatPolicyOverride;
-    }
-
     public ImageDiagnosticsReport getDiagnosticsReport() {
         return diagnosticsReport;
     }
@@ -97,7 +90,6 @@ public final class ImageWizardActionInput {
         private boolean overwriteExisting = false;
         private boolean removeSourceAfterVerify = true;
         private ImageStorageType storageTypeOverride;
-        private ImageFormatPolicy formatPolicyOverride;
         private ImageDiagnosticsReport diagnosticsReport;
         private List<ImageHealthIssue> selectedIssues;
 
@@ -128,11 +120,6 @@ public final class ImageWizardActionInput {
 
         public Builder storageTypeOverride(ImageStorageType storageTypeOverride) {
             this.storageTypeOverride = storageTypeOverride;
-            return this;
-        }
-
-        public Builder formatPolicyOverride(ImageFormatPolicy formatPolicyOverride) {
-            this.formatPolicyOverride = formatPolicyOverride;
             return this;
         }
 

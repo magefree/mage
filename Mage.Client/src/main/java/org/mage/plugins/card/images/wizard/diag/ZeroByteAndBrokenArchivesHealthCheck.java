@@ -158,7 +158,6 @@ public final class ZeroByteAndBrokenArchivesHealthCheck implements ImageHealthCh
                     .fixTask(new DeleteBrokenFilesPlanTask(root, true, Collections.emptyList(), Collections.emptyMap(), totalBroken))
                     .fixSelectedByDefault(true)
                     .plannedActionText("Remove broken files/archives")
-                    .suggestsDownloadImages(true)
                     .build());
         }
 

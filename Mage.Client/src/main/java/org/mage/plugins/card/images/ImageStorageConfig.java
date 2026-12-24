@@ -24,13 +24,11 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
-import java.util.Set;
 import java.util.prefs.Preferences;
 
 /**
@@ -87,12 +85,6 @@ public final class ImageStorageConfig {
             PreferencesDialog.KEY_BATTLEFIELD_IMAGE_RANDOM,
             PreferencesDialog.KEY_BATTLEFIELD_IMAGE
     ));
-
-    private static final Set<String> MIRRORED_PREF_KEYS_SET = Collections.unmodifiableSet(
-            new LinkedHashSet<>(MIRRORED_PREF_KEYS)
-    );
-
-    private static volatile StartupResult lastStartupResult;
 
     private ImageStorageConfig() {
     }
@@ -335,26 +327,12 @@ public final class ImageStorageConfig {
         return candidate.toAbsolutePath().normalize().equals(getLegacyImagesDir());
     }
 
-    public static boolean isMirroredPreferenceKey(String key) {
-        return key != null && MIRRORED_PREF_KEYS_SET.contains(key);
-    }
-
-    public static StartupResult getLastStartupResult() {
-        return lastStartupResult;
-    }
-
     public static ImageFormatPolicy getFormatPolicy() {
         String code = PreferencesDialog.getCachedValue(
                 PreferencesDialog.KEY_CARD_IMAGES_FORMAT_POLICY,
                 ImageFormatPolicy.AUTO.getCode()
         );
         return ImageFormatPolicy.fromCode(code);
-    }
-
-    public static void saveFormatPolicy(ImageFormatPolicy policy) {
-        ImageFormatPolicy effective = policy == null ? ImageFormatPolicy.AUTO : policy;
-        PreferencesDialog.saveValue(PreferencesDialog.KEY_CARD_IMAGES_FORMAT_POLICY, effective.getCode());
-        syncMirrorFromPreferences();
     }
 
     /**
@@ -385,15 +363,13 @@ public final class ImageStorageConfig {
      * against the live client Preferences and ~/xmage/config/images.properties.
      */
     public static StartupResult initializeOnStartup(boolean isSettingsMigrationToV2) {
-        StartupResult result = initializeOnStartup(
+        return initializeOnStartup(
                 createPreferencesDialogStore(),
                 getImagesConfigFile(),
                 getDefaultImagesDir(),
                 getLegacyImagesDir(),
                 isSettingsMigrationToV2
         );
-        lastStartupResult = result;
-        return result;
     }
 
     /**

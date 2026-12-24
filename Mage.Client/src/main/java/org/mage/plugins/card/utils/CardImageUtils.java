@@ -27,6 +27,11 @@ import java.util.Locale;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
+/**
+ * Images: card/token image path formatting, writability probes, and active collection cleanup helpers
+ *
+ * @author JayDi85
+ */
 public final class CardImageUtils {
 
     private static final Logger LOGGER = Logger.getLogger(CardImageUtils.class);
@@ -332,10 +337,28 @@ public final class CardImageUtils {
         if (imagesRootPath == null) {
             return "Images folder is not writable, choose another folder in preferences: null";
         }
-        Path tempFolder = imagesRootPath.resolve(DOWNLOADING_FOLDER);
+        Path normRoot = imagesRootPath.toAbsolutePath().normalize();
+        // Probe the nearest existing ancestor so live validation and previews never create partial typed folders
+        // or empty downloading/ directories on disk before the user actually runs an operation.
+        Path probeDir = normRoot;
+        while (probeDir != null && !Files.exists(probeDir)) {
+            probeDir = probeDir.getParent();
+        }
+        if (probeDir == null || !Files.isDirectory(probeDir)) {
+            return "Images folder is not writable, choose another folder in preferences: "
+                    + normRoot + " (path is not a directory)";
+        }
+        if (probeDir.equals(normRoot)) {
+            Path existingDownloading = normRoot.resolve(DOWNLOADING_FOLDER);
+            if (Files.isDirectory(existingDownloading)) {
+                probeDir = existingDownloading;
+            } else if (Files.exists(existingDownloading)) {
+                return "Images folder is not writable, choose another folder in preferences: "
+                        + normRoot + " ('" + DOWNLOADING_FOLDER + "' exists as a file)";
+            }
+        }
         try {
-            Files.createDirectories(tempFolder);
-            Path probe = Files.createTempFile(tempFolder, "write-test", ".tmp");
+            Path probe = Files.createTempFile(probeDir, ".xmage-write-test-", ".tmp");
             try {
                 Files.write(probe, new byte[]{1});
             } finally {
@@ -344,7 +367,7 @@ public final class CardImageUtils {
             return null;
         } catch (Throwable e) {
             return "Images folder is not writable, choose another folder in preferences: "
-                    + imagesRootPath + " (" + e.getMessage() + ")";
+                    + normRoot + " (" + e.getMessage() + ")";
         }
     }
 
@@ -369,7 +392,7 @@ public final class CardImageUtils {
         }
 
         // real images check is slow, so it used on images download only (not here)
-        Path rootPath = new File(CardImageUtils.getImagesDir()).toPath();
+        Path rootPath = new File(CardImageUtils.getImagesDir()).toPath().toAbsolutePath().normalize();
         if (!Files.exists(rootPath)) {
             return problems;
         }
@@ -398,14 +421,16 @@ public final class CardImageUtils {
                         return FileVisitResult.CONTINUE;
                     }
 
+                    String lowerName = file.getFileName().toString().toLowerCase(Locale.ENGLISH);
+
                     // 1. temp files delete without warning
-                    if (file.toString().endsWith(".tmp")) {
+                    if (lowerName.endsWith(".tmp")) {
                         tempFilesList.add(file);
                         return FileVisitResult.CONTINUE;
                     }
 
                     // 2. outdated files delete without warning
-                    if (file.toString().endsWith(".thumb.zip")) {
+                    if (lowerName.endsWith(".thumb.zip")) {
                         outdatedFilesList.add(file);
                         return FileVisitResult.CONTINUE;
                     }
@@ -417,7 +442,7 @@ public final class CardImageUtils {
                     }
 
                     // 4. archives must be readable (checks later)
-                    if (file.toString().endsWith(".zip") && file.getParent().equals(rootPath)) {
+                    if (lowerName.endsWith(".zip") && rootPath.equals(file.getParent())) {
                         archivesList.add(file);
                     }
 

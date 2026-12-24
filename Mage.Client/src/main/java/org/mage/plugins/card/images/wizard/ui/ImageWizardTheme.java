@@ -115,10 +115,6 @@ public final class ImageWizardTheme {
         return new ImageWizardTheme(current);
     }
 
-    public static ImageWizardTheme fromTheme(ThemeType theme) {
-        return new ImageWizardTheme(theme);
-    }
-
     public boolean isDark() {
         return dark;
     }

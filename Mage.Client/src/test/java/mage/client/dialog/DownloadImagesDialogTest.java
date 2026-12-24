@@ -109,7 +109,7 @@ public class DownloadImagesDialogTest {
                     emptyDir, true, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, emptyDir, false
             );
             String emptySummary = DownloadPicturesService.formatStorageSummary(emptySnap);
-            Assert.assertTrue(emptySummary.contains("Folder (empty)"));
+            Assert.assertTrue(emptySummary.contains("Folders (empty)"));
             Assert.assertTrue(emptySummary.contains("Format: Auto"));
 
             ImageDiagnosticsReport healthyReport = new ImageDiagnosticsReport(

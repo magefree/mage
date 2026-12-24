@@ -102,8 +102,8 @@ public final class StorageModeMismatchHealthCheck implements ImageHealthCheck {
                     : probe.getSetFoldersCount();
             boolean needsConfigSwitch = targetType != configured;
 
-            String targetShortName = targetType == ImageStorageType.ZIP ? "ZIP" : "Folders";
-            String configuredShortName = configured == ImageStorageType.ZIP ? "ZIP" : "Folders";
+            String targetShortName = targetType.getShortDisplayName();
+            String configuredShortName = configured.getShortDisplayName();
 
             String details = needsConfigSwitch
                     ? "Active mode is " + configured.getDisplayName() + ", but " + targetType.getDisplayName()

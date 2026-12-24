@@ -5,6 +5,7 @@ import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.ImageFormat;
 import org.mage.plugins.card.utils.CardImageUtils;
 
+import java.awt.image.BufferedImage;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -111,13 +112,21 @@ public class ZipImageStorage implements ImageStorage {
         if (card == null) {
             return null;
         }
-        for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
-            String path = resolveExistingPath(card, format);
-            if (path != null) {
-                return path;
+        String containerKey = ImageStorage.getContainerKey(card);
+        String baseLower = buildZipEntryBase(card).toLowerCase(Locale.ENGLISH);
+        ReentrantReadWriteLock swapLock = getSwapLock(containerKey);
+        swapLock.readLock().lock();
+        try {
+            for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+                String path = resolveExistingPathLocked(containerKey, baseLower, format);
+                if (path != null) {
+                    return path;
+                }
             }
+            return null;
+        } finally {
+            swapLock.readLock().unlock();
         }
-        return null;
     }
 
     @Override
@@ -130,23 +139,27 @@ public class ZipImageStorage implements ImageStorage {
         ReentrantReadWriteLock swapLock = getSwapLock(containerKey);
         swapLock.readLock().lock();
         try {
-            PendingWrite staged = getStagedWrite(containerKey, baseLower, format);
-            if (staged != null && staged.size > 0) {
-                Path archivePath = resolveArchivePath(containerKey, true);
-                return formatArchiveDisplayPath(archivePath, staged.exactEntryName);
-            }
-            ZipEntryInfo committed = findBestCommittedNonZeroEntry(containerKey, baseLower, format);
-            if (committed != null) {
-                ArchiveIndex index = archiveIndexCache.get(containerKey);
-                Path archivePath = index != null && index.archivePath != null
-                        ? index.archivePath
-                        : resolveArchivePath(containerKey, true);
-                return formatArchiveDisplayPath(archivePath, committed.exactEntryName);
-            }
-            return null;
+            return resolveExistingPathLocked(containerKey, baseLower, format);
         } finally {
             swapLock.readLock().unlock();
         }
+    }
+
+    private String resolveExistingPathLocked(String containerKey, String baseLower, ImageFormat format) {
+        PendingWrite staged = getStagedWrite(containerKey, baseLower, format);
+        if (staged != null && staged.size > 0) {
+            Path archivePath = resolveArchivePath(containerKey, true);
+            return formatArchiveDisplayPath(archivePath, staged.exactEntryName);
+        }
+        ZipEntryInfo committed = findBestCommittedNonZeroEntry(containerKey, baseLower, format);
+        if (committed != null) {
+            ArchiveIndex index = archiveIndexCache.get(containerKey);
+            Path archivePath = index != null && index.archivePath != null
+                    ? index.archivePath
+                    : resolveArchivePath(containerKey, true);
+            return formatArchiveDisplayPath(archivePath, committed.exactEntryName);
+        }
+        return null;
     }
 
     @Override
@@ -228,13 +241,21 @@ public class ZipImageStorage implements ImageStorage {
         if (card == null) {
             return null;
         }
-        for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
-            byte[] bytes = readBytes(card, format);
-            if (bytes != null && bytes.length > 0) {
-                return bytes;
+        String containerKey = ImageStorage.getContainerKey(card);
+        String baseLower = buildZipEntryBase(card).toLowerCase(Locale.ENGLISH);
+        ReentrantReadWriteLock swapLock = getSwapLock(containerKey);
+        swapLock.readLock().lock();
+        try {
+            for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+                byte[] bytes = readBytesLocked(containerKey, baseLower, format);
+                if (bytes != null && bytes.length > 0) {
+                    return bytes;
+                }
             }
+            return null;
+        } finally {
+            swapLock.readLock().unlock();
         }
-        return null;
     }
 
     @Override
@@ -247,29 +268,94 @@ public class ZipImageStorage implements ImageStorage {
         ReentrantReadWriteLock swapLock = getSwapLock(containerKey);
         swapLock.readLock().lock();
         try {
-            PendingWrite staged = getStagedWrite(containerKey, baseLower, format);
-            if (staged != null && staged.size > 0 && Files.isRegularFile(staged.tempFile)) {
-                return Files.readAllBytes(staged.tempFile);
-            }
-            ZipEntryInfo committed = findBestCommittedNonZeroEntry(containerKey, baseLower, format);
-            if (committed == null) {
-                return null;
-            }
-            ArchiveIndex index = getOrLoadArchiveIndex(containerKey);
-            if (!index.exists || index.broken || index.archivePath == null) {
-                return null;
-            }
-            try (ZipFile zip = new ZipFile(index.archivePath.toFile())) {
-                ZipEntry entry = zip.getEntry(committed.exactEntryName);
-                if (entry == null || entry.isDirectory()) {
-                    return null;
-                }
-                try (InputStream in = zip.getInputStream(entry)) {
-                    return readAllBytes(in);
+            return readBytesLocked(containerKey, baseLower, format);
+        } finally {
+            swapLock.readLock().unlock();
+        }
+    }
+
+    @Override
+    public LoadedImage readImage(CardDownloadData card) {
+        if (card == null) {
+            return null;
+        }
+        String containerKey = ImageStorage.getContainerKey(card);
+        String baseLower = buildZipEntryBase(card).toLowerCase(Locale.ENGLISH);
+        ReentrantReadWriteLock swapLock = getSwapLock(containerKey);
+
+        // Read all existing format candidates under one swapLock.readLock() so a concurrent write()
+        // replacing .jpg with .webp cannot fall between format checks; decode images outside the lock.
+        List<ReadCandidate> candidates = new ArrayList<>(2);
+        swapLock.readLock().lock();
+        try {
+            for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+                try {
+                    byte[] bytes = readBytesLocked(containerKey, baseLower, format);
+                    if (bytes == null || bytes.length == 0) {
+                        continue;
+                    }
+                    String resolvedPath = resolveExistingPathLocked(containerKey, baseLower, format);
+                    candidates.add(new ReadCandidate(
+                            format,
+                            bytes,
+                            resolvedPath != null ? resolvedPath : resolveCardPath(card, format)
+                    ));
+                } catch (IOException e) {
+                    LOGGER.warn("Can't read image data (" + format
+                            + "), trying next format if available: " + resolveCardPath(card, format)
+                            + " - " + e.getMessage());
                 }
             }
         } finally {
             swapLock.readLock().unlock();
+        }
+
+        for (ReadCandidate candidate : candidates) {
+            try {
+                BufferedImage image = ImageFormat.decode(candidate.bytes);
+                return new LoadedImage(image, candidate.format, candidate.resolvedPath);
+            } catch (IOException e) {
+                LOGGER.warn("Can't read image data (" + candidate.format
+                        + "), trying next format if available: " + candidate.resolvedPath
+                        + " - " + e.getMessage());
+            }
+        }
+        return null;
+    }
+
+    private byte[] readBytesLocked(String containerKey, String baseLower, ImageFormat format) throws IOException {
+        PendingWrite staged = getStagedWrite(containerKey, baseLower, format);
+        if (staged != null && staged.size > 0 && Files.isRegularFile(staged.tempFile)) {
+            return Files.readAllBytes(staged.tempFile);
+        }
+        ZipEntryInfo committed = findBestCommittedNonZeroEntry(containerKey, baseLower, format);
+        if (committed == null) {
+            return null;
+        }
+        ArchiveIndex index = getOrLoadArchiveIndex(containerKey);
+        if (!index.exists || index.broken || index.archivePath == null) {
+            return null;
+        }
+        try (ZipFile zip = new ZipFile(index.archivePath.toFile())) {
+            ZipEntry entry = zip.getEntry(committed.exactEntryName);
+            if (entry == null || entry.isDirectory()) {
+                return null;
+            }
+            try (InputStream in = zip.getInputStream(entry)) {
+                return readAllBytes(in);
+            }
+        }
+    }
+
+    private static final class ReadCandidate {
+        final ImageFormat format;
+        final byte[] bytes;
+        final String resolvedPath;
+
+        ReadCandidate(ImageFormat format, byte[] bytes, String resolvedPath) {
+            this.format = format;
+            this.bytes = bytes;
+            this.resolvedPath = resolvedPath;
         }
     }
 

@@ -49,10 +49,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -540,6 +542,71 @@ public class DownloadPicturesServiceTest {
         SwingUtilities.invokeAndWait(() -> {
             Assert.assertTrue("dialog's start button must be enabled after finish errors", service.isStartButtonEnabledForTests());
             Assert.assertTrue("next dialog open must load lists at once", service.prepareDialogOpen());
+        });
+    }
+
+    @Test
+    public void test_CancelDuringRedownloadToggle_RestoresDialogControlsOnCloseAndReopen() throws Exception {
+        // User scenario: a player clicks [x] Re-download all selected images (which disables dialog controls while
+        // recalculating missing cards in the background), then clicks Cancel before the scan finishes.
+        // While stopping, Cancel itself disables as "Stopping..." and controls stay locked until the worker exits;
+        // once the worker stops, controls and buttons are restored cleanly, the dialog hides, and reopening works.
+        CountDownLatch recalcStarted = new CountDownLatch(1);
+        CountDownLatch allowExit = new CountDownLatch(1);
+
+        TestDownloadService service = new TestDownloadService(0);
+        service.prepareDownloadForTests(new TestImageSource(), cards(2), DOWNLOAD_THREADS);
+        service.setCardsAllForTests(Collections.singletonList(new CardInfo(new TestCard("Card 1", "TS1", "1"))));
+        service.onMissingCardsScan = () -> {
+            recalcStarted.countDown();
+            try {
+                allowExit.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        SwingUtilities.invokeAndWait(() -> {
+            service.getDialogForTests().setVisible(true);
+            service.getDialogForTests().getRedownloadCheckbox().doClick();
+        });
+
+        Assert.assertTrue("Background recalculation must start promptly", recalcStarted.await(5, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertFalse("Controls must disable while recalculating missing cards",
+                    service.isStartButtonEnabledForTests());
+            Assert.assertTrue("Cancel button must stay enabled while recalculating",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+
+            // User clicks Cancel while recalculation is running -> enters guaranteed-stop state
+            service.getDialogForTests().getCancelButton().doClick();
+            Assert.assertTrue("Dialog must wait for scan worker to exit before hiding",
+                    service.getDialogForTests().isVisible());
+            Assert.assertFalse("Cancel button must disable while stopping",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Stopping...", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertFalse("Start button must stay locked until worker exits",
+                    service.isStartButtonEnabledForTests());
+            Assert.assertTrue("Global message must show Stopping status: " + service.getGlobalMessageForTests(),
+                    service.getGlobalMessageForTests().contains("Stopping"));
+        });
+
+        allowExit.countDown();
+        Assert.assertTrue("Recalculation worker must exit promptly", service.awaitActiveLoadForTests(5000));
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertFalse("Loading flag must clear after worker exits", service.isLoadingMissingForTests());
+            Assert.assertFalse("Dialog must hide cleanly after worker exits", service.getDialogForTests().isVisible());
+            Assert.assertTrue("Start button must be restored after worker exits",
+                    service.isStartButtonEnabledForTests());
+            Assert.assertTrue("Cancel button must be restored after worker exits",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Cancel", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertTrue("Source combo must be restored after worker exits",
+                    service.getDialogForTests().getSourcesCombo().isEnabled());
+            Assert.assertTrue("Next open must prepare cleanly with enabled controls",
+                    service.prepareDialogOpen());
+            Assert.assertTrue(service.isStartButtonEnabledForTests());
+            Assert.assertTrue(service.getDialogForTests().getRedownloadCheckbox().isEnabled());
         });
     }
 
@@ -1275,37 +1342,43 @@ public class DownloadPicturesServiceTest {
     }
 
     @Test
-    public void test_FindMissingCards_StaleGenerationIgnoredWhileActiveGenerationLoadsCleanly() throws Exception {
-        // User scenario: a player cancels Download Images and rapidly reopens it; an older background
-        // missing-cards scan must not overwrite the new download list or flip dialog controls, whereas the
-        // current active generation populates the list and reveals controls on the Swing EDT cleanly.
+    public void test_FindMissingCards_PopulatesWhenActiveAndSkipsWhenCancelled() throws Exception {
+        // User scenario: opening Download Images in deck-check mode loads the queued missing cards and refreshes
+        // the Storage Status Strip in the same worker; if cancelled before completion, it leaves queued data
+        // untouched and unlocks controls cleanly without leaving a lingering background scan.
         CardDownloadData cardA = new CardDownloadData("Card 0", SET_CODES[0], "1", false, 0);
         CardDownloadData cardB = new CardDownloadData("Card 1", SET_CODES[1], "2", false, 0);
 
         TestDownloadService service = new TestDownloadService(0);
-        service.prepareCustomDownloadForTests(new TestImageSource(), Arrays.asList(cardA, cardB), "Stale Guard Deck", 2);
+        service.prepareCustomDownloadForTests(new TestImageSource(), Arrays.asList(cardA, cardB), "Deck Check Queue", 2);
 
-        // Positive case: active generation populates cardsMissing and switches controls visible on EDT
-        int activeGen = service.nextLoadMissingGeneration();
+        // Positive case: active findMissingCards populates cardsMissing, updates storage strip, and clears loading message
         service.getCardsMissingForTests().clear();
-        service.findMissingCards(activeGen);
+        service.setNeedCancel(false);
+        service.findMissingCards();
         SwingUtilities.invokeAndWait(() -> {
             // drain EDT update from findMissingCards
         });
-        Assert.assertEquals("Active generation must populate custom cardsMissing list", 2, service.getCardsMissingForTests().size());
-        Assert.assertTrue("Active generation must clear loading message on finish", service.getGlobalMessageForTests().isEmpty());
+        Assert.assertFalse("Loading flag must clear after findMissingCards completes", service.isLoadingMissingForTests());
+        Assert.assertEquals("Active load must populate custom cardsMissing list", 2, service.getCardsMissingForTests().size());
+        Assert.assertTrue("Active load must clear loading message on finish", service.getGlobalMessageForTests().isEmpty());
+        Assert.assertTrue("Storage status strip must be populated directly by the same worker: "
+                        + service.getDialogForTests().getStorageSummaryLabel().getText(),
+                service.getDialogForTests().getStorageSummaryLabel().getText().contains("ZIP"));
 
-        // Negative case: after generation is invalidated (cancel/reopen), stale generation must not touch state or message
-        service.invalidateLoadMissingGeneration();
+        // Negative case: cancelled load must not repopulate cardsMissing or overwrite global message
         service.getCardsMissingForTests().clear();
+        service.setNeedCancel(true);
         service.updateGlobalMessage("Waiting for new open...");
-        service.findMissingCards(activeGen);
+        service.findMissingCards();
         SwingUtilities.invokeAndWait(() -> {
             // drain EDT queue
         });
-        Assert.assertEquals("Stale generation must not repopulate cardsMissing", 0, service.getCardsMissingForTests().size());
-        Assert.assertEquals("Stale generation must not overwrite global message",
+        Assert.assertFalse("Loading flag must clear after cancelled load", service.isLoadingMissingForTests());
+        Assert.assertEquals("Cancelled load must not repopulate cardsMissing", 0, service.getCardsMissingForTests().size());
+        Assert.assertEquals("Cancelled load must not overwrite global message",
                 "Waiting for new open...", service.getGlobalMessageForTests());
+        Assert.assertTrue("Controls must be unlocked after cancelled load", service.isStartButtonEnabledForTests());
     }
 
     private List<CardDownloadData> cards(String setCode, int from, int to) {
@@ -1551,6 +1624,7 @@ public class DownloadPicturesServiceTest {
         Function<String, Integer> httpCodes = null; // fake http mode: response code by url (null - fake images stream only)
         final List<String> httpRequests = Collections.synchronizedList(new ArrayList<>()); // urls in requests order
         final AtomicInteger loadMissingCalls = new AtomicInteger(); // dialog's lists reload (no cards database in tests)
+        Runnable onMissingCardsScan = null;
 
         TestDownloadService(int imageDownloadMillis) {
             this.imageDownloadMillis = imageDownloadMillis;
@@ -1593,6 +1667,14 @@ public class DownloadPicturesServiceTest {
         @Override
         void loadMissingCardsInBackground() {
             loadMissingCalls.incrementAndGet();
+        }
+
+        @Override
+        List<CardDownloadData> computeMissingCardsForService(List<CardInfo> allCards, boolean redownloadMode, BooleanSupplier cancelCheck) {
+            if (onMissingCardsScan != null) {
+                onMissingCardsScan.run();
+            }
+            return super.computeMissingCardsForService(allCards, redownloadMode, cancelCheck);
         }
 
         @Override

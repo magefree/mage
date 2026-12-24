@@ -6,7 +6,6 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mage.plugins.card.dl.sources.ScryfallImageSource;
 import org.mage.plugins.card.images.DownloadLog;
-import org.mage.plugins.card.images.ImageFormat;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.ImageStorageManager;
 import org.mage.plugins.card.images.storage.ImageStorageType;

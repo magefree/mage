@@ -126,6 +126,10 @@ public final class ImageDiagnosticsRunner {
             }
         }
 
+        if (!cancelled && (effectiveCancel.getAsBoolean() || Thread.currentThread().isInterrupted())) {
+            cancelled = true;
+        }
+
         long elapsed = System.currentTimeMillis() - start;
         ImageDiagnosticsReport report = new ImageDiagnosticsReport(snapshot, effectiveMode, foundIssues, cancelled, elapsed);
         logReportSummary(report);

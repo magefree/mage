@@ -16,11 +16,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Images: unit tests for FolderImageStorage, ImageStorageType, and ImageStorage fallback rules
@@ -327,5 +330,61 @@ public class FolderImageStorageTest {
         Assert.assertEquals(ImageStorageType.FOLDER, ImageStorageType.fromSaveToZipFlag(false));
         Assert.assertTrue(ImageStorageType.ZIP.isZip());
         Assert.assertFalse(ImageStorageType.FOLDER.isZip());
+    }
+
+    @Test
+    public void test_ConcurrentFormatSwapReads_NeverReturnNullBetweenJpgAndWebp() throws Exception {
+        // User scenario: while a player renders a card in a game, a background re-download replaces
+        // that same card's file (.jpg <-> .webp) in a set folder. Readers must refresh stale directory
+        // indexes cleanly and never observe a transient null during format replacement.
+        byte[] jpgBytes = createSolidImageBytes("jpg", Color.ORANGE);
+        CardDownloadData hotCard = new CardDownloadData("Hot Swap Card", "TS1", "1", false, 0);
+
+        try (FolderImageStorage storage = new FolderImageStorage(tempDir)) {
+            storage.write(hotCard, jpgBytes, ImageFormat.JPG);
+
+            AtomicBoolean stop = new AtomicBoolean(false);
+            List<Throwable> errors = Collections.synchronizedList(new ArrayList<>());
+            List<Thread> readers = new ArrayList<>();
+            for (int r = 0; r < 4; r++) {
+                Thread t = new Thread(() -> {
+                    while (!stop.get() && errors.isEmpty()) {
+                        try {
+                            ImageStorage.LoadedImage loaded = storage.readImage(hotCard);
+                            if (loaded == null || loaded.getImage() == null || loaded.getImage().getWidth() <= 0) {
+                                throw new AssertionError("readImage returned null during concurrent .jpg <-> .webp swap");
+                            }
+                            byte[] raw = storage.readBytes(hotCard);
+                            if (raw == null || raw.length == 0) {
+                                throw new AssertionError("readBytes returned null during concurrent .jpg <-> .webp swap");
+                            }
+                        } catch (Throwable e) {
+                            errors.add(e);
+                            return;
+                        }
+                    }
+                }, "folder-format-swap-reader-" + r);
+                t.start();
+                readers.add(t);
+            }
+
+            try {
+                for (int i = 0; i < 80 && errors.isEmpty(); i++) {
+                    if (i % 2 == 0) {
+                        storage.write(hotCard, VALID_WEBP_BYTES, ImageFormat.WEBP);
+                    } else {
+                        storage.write(hotCard, jpgBytes, ImageFormat.JPG);
+                    }
+                }
+            } finally {
+                stop.set(true);
+                for (Thread t : readers) {
+                    t.join(5000);
+                }
+            }
+
+            Assert.assertTrue("Concurrent folder format-swap readers must see zero null gaps: " + errors, errors.isEmpty());
+            Assert.assertNotNull(storage.readImage(hotCard));
+        }
     }
 }

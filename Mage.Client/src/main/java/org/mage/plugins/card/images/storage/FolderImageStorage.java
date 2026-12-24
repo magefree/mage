@@ -5,10 +5,12 @@ import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.ImageFormat;
 import org.mage.plugins.card.utils.CardImageUtils;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
@@ -22,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
  * Images: works with an images collection stored in per-set folders
@@ -44,7 +47,7 @@ public class FolderImageStorage implements ImageStorage {
 
     private final Path rootPath;
     private final ConcurrentHashMap<String, DirIndex> dirIndexCache = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, Object> dirLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, ReentrantReadWriteLock> dirLocks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Path, ChildDirMap> childDirCache = new ConcurrentHashMap<>();
 
     public FolderImageStorage(Path rootPath) {
@@ -89,13 +92,20 @@ public class FolderImageStorage implements ImageStorage {
         if (card == null) {
             return null;
         }
-        for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
-            FileEntry entry = findBestNonZeroEntry(card, format);
-            if (entry != null) {
-                return entry.path.toString();
+        ReentrantReadWriteLock dirLock = getDirLock(card);
+        dirLock.readLock().lock();
+        try {
+            DirIndex index = getOrLoadDirIndex(card);
+            for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+                FileEntry entry = findBestNonZeroEntry(index, card, format);
+                if (entry != null) {
+                    return entry.path.toString();
+                }
             }
+            return null;
+        } finally {
+            dirLock.readLock().unlock();
         }
-        return null;
     }
 
     @Override
@@ -103,8 +113,14 @@ public class FolderImageStorage implements ImageStorage {
         if (card == null || format == null) {
             return null;
         }
-        FileEntry entry = findBestNonZeroEntry(card, format);
-        return entry != null ? entry.path.toString() : null;
+        ReentrantReadWriteLock dirLock = getDirLock(card);
+        dirLock.readLock().lock();
+        try {
+            FileEntry entry = findBestNonZeroEntry(getOrLoadDirIndex(card), card, format);
+            return entry != null ? entry.path.toString() : null;
+        } finally {
+            dirLock.readLock().unlock();
+        }
     }
 
     @Override
@@ -117,12 +133,19 @@ public class FolderImageStorage implements ImageStorage {
         if (card == null) {
             return null;
         }
-        for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
-            if (findBestNonZeroEntry(card, format) != null) {
-                return format;
+        ReentrantReadWriteLock dirLock = getDirLock(card);
+        dirLock.readLock().lock();
+        try {
+            DirIndex index = getOrLoadDirIndex(card);
+            for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+                if (findBestNonZeroEntry(index, card, format) != null) {
+                    return format;
+                }
             }
+            return null;
+        } finally {
+            dirLock.readLock().unlock();
         }
-        return null;
     }
 
     @Override
@@ -130,13 +153,20 @@ public class FolderImageStorage implements ImageStorage {
         if (card == null) {
             return Collections.emptyList();
         }
-        List<ImageFormat> found = new ArrayList<>();
-        for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
-            if (findBestNonZeroEntry(card, format) != null) {
-                found.add(format);
+        ReentrantReadWriteLock dirLock = getDirLock(card);
+        dirLock.readLock().lock();
+        try {
+            DirIndex index = getOrLoadDirIndex(card);
+            List<ImageFormat> found = new ArrayList<>();
+            for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+                if (findBestNonZeroEntry(index, card, format) != null) {
+                    found.add(format);
+                }
             }
+            return found;
+        } finally {
+            dirLock.readLock().unlock();
         }
-        return found;
     }
 
     @Override
@@ -144,13 +174,20 @@ public class FolderImageStorage implements ImageStorage {
         if (card == null) {
             return -1;
         }
-        for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
-            FileEntry entry = findBestNonZeroEntry(card, format);
-            if (entry != null) {
-                return entry.size;
+        ReentrantReadWriteLock dirLock = getDirLock(card);
+        dirLock.readLock().lock();
+        try {
+            DirIndex index = getOrLoadDirIndex(card);
+            for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+                FileEntry entry = findBestNonZeroEntry(index, card, format);
+                if (entry != null) {
+                    return entry.size;
+                }
             }
+            return -1;
+        } finally {
+            dirLock.readLock().unlock();
         }
-        return -1;
     }
 
     @Override
@@ -158,13 +195,24 @@ public class FolderImageStorage implements ImageStorage {
         if (card == null) {
             return null;
         }
-        for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
-            byte[] bytes = readBytes(card, format);
-            if (bytes != null && bytes.length > 0) {
-                return bytes;
+        ReentrantReadWriteLock dirLock = getDirLock(card);
+        dirLock.readLock().lock();
+        try {
+            DirIndex index = getOrLoadDirIndex(card);
+            for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+                FileEntry entry = findBestNonZeroEntry(index, card, format);
+                if (entry == null) {
+                    continue;
+                }
+                byte[] bytes = readEntryBytesQuietly(card, entry);
+                if (bytes != null && bytes.length > 0) {
+                    return bytes;
+                }
             }
+            return null;
+        } finally {
+            dirLock.readLock().unlock();
         }
-        return null;
     }
 
     @Override
@@ -172,11 +220,71 @@ public class FolderImageStorage implements ImageStorage {
         if (card == null || format == null) {
             return null;
         }
-        FileEntry entry = findBestNonZeroEntry(card, format);
-        if (entry == null || !Files.isRegularFile(entry.path)) {
+        ReentrantReadWriteLock dirLock = getDirLock(card);
+        dirLock.readLock().lock();
+        try {
+            FileEntry entry = findBestNonZeroEntry(getOrLoadDirIndex(card), card, format);
+            if (entry == null) {
+                return null;
+            }
+            return readEntryBytesQuietly(card, entry);
+        } finally {
+            dirLock.readLock().unlock();
+        }
+    }
+
+    @Override
+    public LoadedImage readImage(CardDownloadData card) {
+        if (card == null) {
             return null;
         }
-        return Files.readAllBytes(entry.path);
+        // Read existing format candidates under one dirLock.readLock() so a concurrent write()
+        // swapping .jpg <-> .webp cannot fall between format probes; decode images outside the lock.
+        List<ReadCandidate> candidates = new ArrayList<>(2);
+        ReentrantReadWriteLock dirLock = getDirLock(card);
+        dirLock.readLock().lock();
+        try {
+            DirIndex index = getOrLoadDirIndex(card);
+            for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+                FileEntry entry = findBestNonZeroEntry(index, card, format);
+                if (entry == null) {
+                    continue;
+                }
+                try {
+                    byte[] bytes = readEntryBytesQuietly(card, entry);
+                    if (bytes != null && bytes.length > 0) {
+                        candidates.add(new ReadCandidate(format, bytes, entry.path.toString()));
+                    }
+                } catch (IOException e) {
+                    LOGGER.warn("Can't read image data (" + format
+                            + "), trying next format if available: " + entry.path
+                            + " - " + e.getMessage());
+                }
+            }
+        } finally {
+            dirLock.readLock().unlock();
+        }
+
+        for (ReadCandidate candidate : candidates) {
+            try {
+                BufferedImage image = ImageFormat.decode(candidate.bytes);
+                return new LoadedImage(image, candidate.format, candidate.resolvedPath);
+            } catch (IOException e) {
+                LOGGER.warn("Can't read image data (" + candidate.format
+                        + "), trying next format if available: " + candidate.resolvedPath
+                        + " - " + e.getMessage());
+            }
+        }
+        return null;
+    }
+
+    private byte[] readEntryBytesQuietly(CardDownloadData card, FileEntry entry) throws IOException {
+        try {
+            return Files.readAllBytes(entry.path);
+        } catch (NoSuchFileException e) {
+            dirIndexCache.remove(getDirCacheKey(card));
+            return null;
+        }
     }
 
     @Override
@@ -189,19 +297,26 @@ public class FolderImageStorage implements ImageStorage {
         }
 
         String dirKey = getDirCacheKey(card);
-        Object lock = dirLocks.computeIfAbsent(dirKey, k -> new Object());
-        synchronized (lock) {
-            Path targetDir = resolveActualSetDir(card, true);
-            Files.createDirectories(targetDir);
+        ReentrantReadWriteLock dirLock = getDirLock(dirKey);
 
-            String baseName = CardImageUtils.buildCardOrTokenFileNameWithoutExtension(card);
-            String baseLower = baseName.toLowerCase(Locale.ENGLISH);
-            Path targetFile = targetDir.resolve(baseName + format.getExtension());
+        // Prepare temp file outside writeLock so concurrent readers stay unblocked during disk write
+        Path targetDir = resolveActualSetDir(card, true);
+        Files.createDirectories(targetDir);
+        String baseName = CardImageUtils.buildCardOrTokenFileNameWithoutExtension(card);
+        String baseLower = baseName.toLowerCase(Locale.ENGLISH);
+        Path targetFile = targetDir.resolve(baseName + format.getExtension());
+        Path tempFile = Files.createTempFile(targetDir, ".xmage-img-", ".tmp");
+        try {
+            Files.write(tempFile, data);
+        } catch (IOException e) {
+            deleteQuietly(tempFile);
+            throw e;
+        }
 
-            // 1. Write to temp file in the same directory and move atomically before removing old formats
-            Path tempFile = Files.createTempFile(targetDir, ".xmage-img-", ".tmp");
+        dirLock.writeLock().lock();
+        try {
+            // 1. Move temp file into place atomically before removing old formats
             try {
-                Files.write(tempFile, data);
                 ImageStorage.moveReplacingWithRetry(tempFile, targetFile);
             } catch (IOException e) {
                 deleteQuietly(tempFile);
@@ -217,6 +332,8 @@ public class FolderImageStorage implements ImageStorage {
             if (card.isToken()) {
                 childDirCache.remove(rootPath);
             }
+        } finally {
+            dirLock.writeLock().unlock();
         }
     }
 
@@ -238,8 +355,9 @@ public class FolderImageStorage implements ImageStorage {
             return false;
         }
         String dirKey = getDirCacheKey(card);
-        Object lock = dirLocks.computeIfAbsent(dirKey, k -> new Object());
-        synchronized (lock) {
+        ReentrantReadWriteLock dirLock = getDirLock(dirKey);
+        dirLock.writeLock().lock();
+        try {
             Path dir = resolveActualSetDir(card, false);
             if (dir == null || !Files.isDirectory(dir)) {
                 dirIndexCache.remove(dirKey);
@@ -272,6 +390,8 @@ public class FolderImageStorage implements ImageStorage {
                 dirIndexCache.remove(dirKey);
             }
             return deletedAny;
+        } finally {
+            dirLock.writeLock().unlock();
         }
     }
 
@@ -433,9 +553,16 @@ public class FolderImageStorage implements ImageStorage {
         // No open file handles or staging folders to release
     }
 
-    private FileEntry findBestNonZeroEntry(CardDownloadData card, ImageFormat format) {
-        DirIndex index = getOrLoadDirIndex(card);
-        if (!index.exists) {
+    private ReentrantReadWriteLock getDirLock(CardDownloadData card) {
+        return getDirLock(getDirCacheKey(card));
+    }
+
+    private ReentrantReadWriteLock getDirLock(String dirKey) {
+        return dirLocks.computeIfAbsent(dirKey, k -> new ReentrantReadWriteLock());
+    }
+
+    private FileEntry findBestNonZeroEntry(DirIndex index, CardDownloadData card, ImageFormat format) {
+        if (index == null || !index.exists) {
             return null;
         }
         String baseLower = CardImageUtils.buildCardOrTokenFileNameWithoutExtension(card).toLowerCase(Locale.ENGLISH);
@@ -453,6 +580,18 @@ public class FolderImageStorage implements ImageStorage {
             }
         }
         return best;
+    }
+
+    private static final class ReadCandidate {
+        final ImageFormat format;
+        final byte[] bytes;
+        final String resolvedPath;
+
+        ReadCandidate(ImageFormat format, byte[] bytes, String resolvedPath) {
+            this.format = format;
+            this.bytes = bytes;
+            this.resolvedPath = resolvedPath;
+        }
     }
 
     private static boolean isCanonicalPreferred(FileEntry candidate, FileEntry currentBest) {

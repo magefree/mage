@@ -770,13 +770,30 @@ public final class ImageWizardFinalPanel extends JPanel {
         repaint();
     }
 
+    public void setTargetScanBusy(boolean busy) {
+        if (!folderSwitchMode || running) {
+            return;
+        }
+        this.targetFolderScanning = busy;
+        openFullWizardButton.setEnabled(!busy);
+        closeButton.setEnabled(!busy);
+        if (busy) {
+            startButton.setEnabled(false);
+            confirmFolderSwitchButton.setEnabled(false);
+        } else {
+            refreshPlanPreview();
+        }
+    }
+
     public void updateTargetFolderSnapshot(ImageCollectionSnapshot targetSnapshot) {
         if (!folderSwitchMode) {
             return;
         }
         this.targetFolderSnapshot = targetSnapshot;
         this.targetFolderScanning = false;
-        refreshTargetCardPresentation();
+        openFullWizardButton.setEnabled(!running);
+        closeButton.setEnabled(!running);
+        refreshPlanPreview();
         revalidate();
         repaint();
     }
@@ -1129,10 +1146,10 @@ public final class ImageWizardFinalPanel extends JPanel {
         } else {
             validationBannerArea.setVisible(false);
             validationBannerGap.setVisible(false);
-            boolean canRun = !running && !finished && !tasks.isEmpty();
+            boolean canRun = !running && !finished && !targetFolderScanning && !tasks.isEmpty();
             startButton.setEnabled(canRun);
             confirmFolderSwitchButton.setEnabled(canRun);
-            boolean showConfirm = folderSwitchMode && canRun;
+            boolean showConfirm = folderSwitchMode && !running && !finished && !tasks.isEmpty();
             folderSwitchConfirmCard.setVisible(showConfirm);
             folderSwitchConfirmGap.setVisible(showConfirm);
             boolean showSameFolder = folderSwitchMode && !running && !finished && tasks.isEmpty();

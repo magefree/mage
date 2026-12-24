@@ -60,7 +60,6 @@ import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -129,7 +128,10 @@ public class ImagesStorageWizardDialog extends MageDialog {
         }
 
         public static WizardEnvironment createProduction(Runnable onCompleted) {
-            return builder().onCompleted(onCompleted).build();
+            return builder()
+                    .onCompleted(onCompleted)
+                    .onOpenFullWizard(() -> showWizardDialog(onCompleted))
+                    .build();
         }
 
         public static final class Builder {
@@ -245,8 +247,11 @@ public class ImagesStorageWizardDialog extends MageDialog {
     private ImageDiagnosticsReport latestQuickReport;
     private ImageWizardAction selectedFolderAction;
 
-    private final AtomicInteger scanGeneration = new AtomicInteger();
-    private final AtomicInteger targetScanGeneration = new AtomicInteger();
+    private boolean scanRunning;
+    private boolean scanStopping;
+    private boolean closeAfterScanStop;
+    private boolean openFullWizardAfterScanStop;
+    private boolean closing;
     private volatile AtomicBoolean activeScanCancel = new AtomicBoolean(false);
     private volatile AtomicBoolean activePlanCancel = new AtomicBoolean(false);
     private volatile CountDownLatch activeWorkerLatch = new CountDownLatch(0);
@@ -285,9 +290,13 @@ public class ImagesStorageWizardDialog extends MageDialog {
         this.diagnosticsPanel = new ImageWizardDiagnosticsPanel(
                 theme,
                 this::runDiagnosticsScanAsync,
-                this::cancelActiveScan,
+                () -> requestStopScan(false, false),
                 this::onDiagnosticsContinueToReview,
-                () -> showStep(STEP_ACTIONS),
+                () -> {
+                    if (!isAnyWorkerRunning()) {
+                        showStep(STEP_ACTIONS);
+                    }
+                },
                 this::onSafeClose
         );
 
@@ -362,7 +371,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
             ImagesStorageWizardDialog dialog = new ImagesStorageWizardDialog(environment);
             ImagesToolsLock.LockHandle handle = ImagesToolsLock.tryAcquireOrNotify(
                     ImagesToolsLock.Tool.STORAGE_WIZARD,
-                    () -> dialog.isVisible() || dialog.isIcon() || dialog.finalPanel.isRunning(),
+                    () -> dialog.isVisible() || dialog.isIcon() || dialog.isAnyWorkerRunning(),
                     () -> ImagesToolsLock.focusInternalFrame(dialog)
             );
             if (handle == null) {
@@ -414,9 +423,6 @@ public class ImagesStorageWizardDialog extends MageDialog {
         StartStep target = startStep != null ? startStep : StartStep.ACTIONS;
         showStep(target == StartStep.DIAGNOSTICS ? STEP_DIAGNOSTICS : STEP_ACTIONS);
         headerPanel.setLoadingState();
-        if (target == StartStep.DIAGNOSTICS) {
-            diagnosticsPanel.setScanning(true, ImageDiagnosticsMode.QUICK);
-        }
         runSnapshotAndQuickScanAsync(target == StartStep.DIAGNOSTICS);
     }
 
@@ -460,15 +466,32 @@ public class ImagesStorageWizardDialog extends MageDialog {
         return latch == null || latch.await(timeoutMillis, TimeUnit.MILLISECONDS);
     }
 
+    private boolean isAnyWorkerRunning() {
+        return scanRunning || finalPanel.isRunning();
+    }
+
+    private void setScanBusy(boolean busy, boolean stopping, ImageDiagnosticsMode mode, boolean updateDiagnosticsPanel) {
+        this.scanRunning = busy;
+        this.scanStopping = busy && stopping;
+        headerPanel.setChangeFolderEnabled(!busy && !finalPanel.isRunning() && currentSnapshot != null);
+        actionsPanel.setBusy(busy);
+        if (updateDiagnosticsPanel || STEP_DIAGNOSTICS.equals(currentStep)) {
+            diagnosticsPanel.setBusy(busy, this.scanStopping, mode);
+        }
+        if (STEP_FINAL.equals(currentStep)) {
+            finalPanel.setTargetScanBusy(busy);
+        }
+    }
+
     private void showStep(String stepName) {
         this.currentStep = stepName;
         this.stepCardsLayout.show(stepCardsContainer, stepName);
-        boolean canSwitchFolder = !finalPanel.isRunning() && currentSnapshot != null;
+        boolean canSwitchFolder = !isAnyWorkerRunning() && currentSnapshot != null;
         headerPanel.setChangeFolderEnabled(canSwitchFolder);
     }
 
     private void onTopBarChangeFolder() {
-        if (currentSnapshot == null || finalPanel.isRunning()) {
+        if (currentSnapshot == null || isAnyWorkerRunning()) {
             return;
         }
         Function<Path, Path> chooser = env.directoryChooser != null ? env.directoryChooser : this::showDefaultDirectoryChooser;
@@ -490,7 +513,9 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void scanTargetFolderForPreviewAsync(Path targetDir, ImagePlan switchPlan) {
-        final int gen = targetScanGeneration.incrementAndGet();
+        if (isAnyWorkerRunning()) {
+            return;
+        }
         final ImageCollectionSnapshot baseSnapshot = currentSnapshot;
         final ImageStorageType targetType = switchPlan.getTargetStorageType() != null
                 ? switchPlan.getTargetStorageType()
@@ -500,27 +525,47 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 : baseSnapshot.getConfiguredFormatPolicy();
         final boolean isDefault = targetDir.equals(baseSnapshot.getDefaultImagesDir());
 
+        final AtomicBoolean cancelFlag = new AtomicBoolean(false);
+        this.activeScanCancel = cancelFlag;
+        this.closeAfterScanStop = false;
+        this.openFullWizardAfterScanStop = false;
         final CountDownLatch latch = new CountDownLatch(1);
         this.activeWorkerLatch = latch;
 
+        setScanBusy(true, false, null, false);
         Thread worker = scanThreadFactory.newThread(() -> {
             ImageCollectionSnapshot targetSnapshot = null;
             try {
-                targetSnapshot = ImageCollectionSnapshot.capture(
-                        targetDir,
-                        isDefault,
-                        targetType,
-                        targetPolicy,
-                        baseSnapshot.getDefaultImagesDir(),
-                        false
-                );
+                if (!cancelFlag.get()) {
+                    targetSnapshot = ImageCollectionSnapshot.captureReadOnlyPreview(
+                            targetDir,
+                            isDefault,
+                            targetType,
+                            targetPolicy,
+                            baseSnapshot.getDefaultImagesDir(),
+                            false
+                    );
+                }
             } catch (Throwable t) {
                 LOGGER.warn("Images wizard: failed to scan target folder " + targetDir + " - " + t.getMessage(), t);
             } finally {
                 final ImageCollectionSnapshot captured = targetSnapshot;
                 SwingUtilities.invokeLater(() -> {
-                    if (targetScanGeneration.get() == gen && STEP_FINAL.equals(currentStep)) {
+                    boolean shouldClose = closeAfterScanStop;
+                    boolean shouldOpenFull = openFullWizardAfterScanStop;
+                    closeAfterScanStop = false;
+                    openFullWizardAfterScanStop = false;
+                    setScanBusy(false, false, null, false);
+                    if (STEP_FINAL.equals(currentStep)) {
                         finalPanel.updateTargetFolderSnapshot(captured);
+                    }
+                    if (shouldClose) {
+                        closeDialogCleanly();
+                    } else if (shouldOpenFull) {
+                        closeDialogCleanly();
+                        if (env.onOpenFullWizard != null) {
+                            env.onOpenFullWizard.run();
+                        }
                     }
                 });
                 latch.countDown();
@@ -530,7 +575,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void onActionCardSelected(ImageWizardAction action) {
-        if (action == null || currentSnapshot == null || finalPanel.isRunning()) {
+        if (action == null || currentSnapshot == null || isAnyWorkerRunning()) {
             return;
         }
         ImageWizardInputType inputType = action.getInputType();
@@ -556,7 +601,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void onConfigureManually() {
-        if (currentSnapshot == null || !actionsPanel.isExpertMode() || finalPanel.isRunning()) {
+        if (currentSnapshot == null || !actionsPanel.isExpertMode() || isAnyWorkerRunning()) {
             return;
         }
         ImagePlan plan = ImageWizardPlanFactory.buildManualConfigPlan(
@@ -573,7 +618,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void onDiagnosticsContinueToReview(ImageDiagnosticsReport report, List<ImageHealthIssue> selectedIssues) {
-        if (currentSnapshot == null || report == null) {
+        if (currentSnapshot == null || report == null || isAnyWorkerRunning()) {
             return;
         }
         ImageWizardAction diagAction = env.actionRegistry.findById(DiagnosticsWizardAction.ACTION_ID);
@@ -588,7 +633,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void onFolderInputConfirmed(ImageWizardActionInput input) {
-        if (currentSnapshot == null || selectedFolderAction == null || input == null) {
+        if (currentSnapshot == null || selectedFolderAction == null || input == null || isAnyWorkerRunning()) {
             return;
         }
         ImagePlan plan = selectedFolderAction.buildPlan(currentSnapshot, input);
@@ -598,7 +643,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void onFinalBack() {
-        if (finalPanel.isRunning()) {
+        if (isAnyWorkerRunning()) {
             return;
         }
         if (finalPanel.isFinished()) {
@@ -618,90 +663,77 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void runSnapshotAndQuickScanAsync(boolean updateDiagnosticsTable) {
-        cancelActiveScan();
-        final int gen = scanGeneration.incrementAndGet();
-        final AtomicBoolean cancelFlag = new AtomicBoolean(false);
-        this.activeScanCancel = cancelFlag;
-        final CountDownLatch latch = new CountDownLatch(1);
-        this.activeWorkerLatch = latch;
-
-        Thread worker = scanThreadFactory.newThread(() -> {
-            try {
-                ImageCollectionSnapshot snapshot = env.snapshotSupplier.get();
-                ImageDiagnosticsReport quickReport = env.diagnosticsRunner.run(
-                        snapshot,
-                        ImageDiagnosticsMode.QUICK,
-                        cancelFlag::get,
-                        updateDiagnosticsTable ? createDiagnosticsProgressListener(gen) : null
-                );
-                SwingUtilities.invokeLater(() -> {
-                    if (scanGeneration.get() != gen) {
-                        return;
-                    }
-                    this.currentSnapshot = snapshot;
-                    this.latestQuickReport = quickReport;
-                    headerPanel.updateState(snapshot, quickReport);
-                    headerPanel.setChangeFolderEnabled(!finalPanel.isRunning());
-                    actionsPanel.updateState(snapshot, quickReport);
-                    if (updateDiagnosticsTable || STEP_DIAGNOSTICS.equals(currentStep)) {
-                        diagnosticsPanel.setScanning(false, ImageDiagnosticsMode.QUICK);
-                        diagnosticsPanel.updateReport(snapshot, quickReport);
-                    }
-                });
-            } catch (Throwable t) {
-                LOGGER.error("Images wizard: initial snapshot/scan failed - " + t.getMessage(), t);
-                SwingUtilities.invokeLater(() -> {
-                    if (scanGeneration.get() == gen) {
-                        diagnosticsPanel.setScanning(false, ImageDiagnosticsMode.QUICK);
-                    }
-                });
-            } finally {
-                latch.countDown();
-            }
-        });
-        worker.start();
+        runDiagnosticsWorker(ImageDiagnosticsMode.QUICK, updateDiagnosticsTable);
     }
 
     private void runDiagnosticsScanAsync(ImageDiagnosticsMode mode) {
-        final ImageDiagnosticsMode effectiveMode = mode != null ? mode : ImageDiagnosticsMode.QUICK;
-        cancelActiveScan();
-        final int gen = scanGeneration.incrementAndGet();
+        runDiagnosticsWorker(mode != null ? mode : ImageDiagnosticsMode.QUICK, true);
+    }
+
+    private void runDiagnosticsWorker(ImageDiagnosticsMode effectiveMode, boolean updateDiagnosticsTable) {
+        if (isAnyWorkerRunning()) {
+            return;
+        }
         final AtomicBoolean cancelFlag = new AtomicBoolean(false);
         this.activeScanCancel = cancelFlag;
+        this.closeAfterScanStop = false;
+        this.openFullWizardAfterScanStop = false;
         final CountDownLatch latch = new CountDownLatch(1);
         this.activeWorkerLatch = latch;
 
-        diagnosticsPanel.setScanning(true, effectiveMode);
+        setScanBusy(true, false, effectiveMode, updateDiagnosticsTable);
         Thread worker = scanThreadFactory.newThread(() -> {
+            ImageCollectionSnapshot snapshot = null;
+            ImageDiagnosticsReport report = null;
+            Throwable failure = null;
             try {
-                ImageCollectionSnapshot snapshot = env.snapshotSupplier.get();
-                ImageDiagnosticsReport report = env.diagnosticsRunner.run(
-                        snapshot,
-                        effectiveMode,
-                        cancelFlag::get,
-                        createDiagnosticsProgressListener(gen)
-                );
-                SwingUtilities.invokeLater(() -> {
-                    if (scanGeneration.get() != gen) {
-                        return;
-                    }
-                    this.currentSnapshot = snapshot;
-                    if (effectiveMode == ImageDiagnosticsMode.QUICK) {
-                        this.latestQuickReport = report;
-                    }
-                    headerPanel.updateState(snapshot, report);
-                    actionsPanel.updateState(snapshot, report);
-                    diagnosticsPanel.setScanning(false, effectiveMode);
-                    diagnosticsPanel.updateReport(snapshot, report);
-                });
+                snapshot = env.snapshotSupplier.get();
+                if (!cancelFlag.get()) {
+                    report = env.diagnosticsRunner.run(
+                            snapshot,
+                            effectiveMode,
+                            cancelFlag::get,
+                            updateDiagnosticsTable ? createDiagnosticsProgressListener(cancelFlag) : null
+                    );
+                }
             } catch (Throwable t) {
                 LOGGER.error("Images wizard: diagnostics scan failed - " + t.getMessage(), t);
+                failure = t;
+            } finally {
+                final ImageCollectionSnapshot finalSnapshot = snapshot;
+                final ImageDiagnosticsReport finalReport = report;
+                final Throwable finalFailure = failure;
+                final boolean wasCancelled = cancelFlag.get();
                 SwingUtilities.invokeLater(() -> {
-                    if (scanGeneration.get() == gen) {
-                        diagnosticsPanel.setScanning(false, effectiveMode);
+                    boolean shouldClose = closeAfterScanStop;
+                    closeAfterScanStop = false;
+                    openFullWizardAfterScanStop = false;
+                    if (!shouldClose && finalSnapshot != null) {
+                        this.currentSnapshot = finalSnapshot;
+                        if (effectiveMode == ImageDiagnosticsMode.QUICK && finalReport != null && !finalReport.isCancelled()) {
+                            this.latestQuickReport = finalReport;
+                        }
+                        ImageDiagnosticsReport effectiveReport = (finalReport != null && !finalReport.isCancelled())
+                                ? finalReport
+                                : latestQuickReport;
+                        headerPanel.updateState(finalSnapshot, effectiveReport);
+                        actionsPanel.updateState(finalSnapshot, effectiveReport);
+                    }
+                    setScanBusy(false, false, effectiveMode, updateDiagnosticsTable);
+                    if (shouldClose) {
+                        closeDialogCleanly();
+                        return;
+                    }
+                    if (updateDiagnosticsTable || STEP_DIAGNOSTICS.equals(currentStep)) {
+                        if (finalFailure != null) {
+                            diagnosticsPanel.setScanStatusText("Diagnostics scan failed: " + finalFailure.getMessage());
+                        } else if (finalReport != null) {
+                            diagnosticsPanel.updateReport(finalSnapshot != null ? finalSnapshot : currentSnapshot, finalReport);
+                        } else if (wasCancelled) {
+                            diagnosticsPanel.setScanStatusText("Scan cancelled.");
+                        }
                     }
                 });
-            } finally {
                 latch.countDown();
             }
         });
@@ -709,10 +741,9 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void startPlanExecution(ImagePlan plan) {
-        if (plan == null || plan.isEmpty() || currentSnapshot == null || finalPanel.isRunning()) {
+        if (plan == null || plan.isEmpty() || currentSnapshot == null || isAnyWorkerRunning()) {
             return;
         }
-        cancelActiveScan();
         final AtomicBoolean cancelFlag = new AtomicBoolean(false);
         this.activePlanCancel = cancelFlag;
         final CountDownLatch latch = new CountDownLatch(1);
@@ -803,12 +834,12 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 .build();
     }
 
-    private ImageDiagnosticsRunner.DiagnosticsProgressListener createDiagnosticsProgressListener(int gen) {
+    private ImageDiagnosticsRunner.DiagnosticsProgressListener createDiagnosticsProgressListener(AtomicBoolean cancelFlag) {
         return new ImageDiagnosticsRunner.DiagnosticsProgressListener() {
             @Override
             public void onCheckProgress(int completedChecks, int totalChecks, String currentCategory) {
                 SwingUtilities.invokeLater(() -> {
-                    if (scanGeneration.get() == gen) {
+                    if (scanRunning && !scanStopping && !cancelFlag.get()) {
                         diagnosticsPanel.updateScanProgress(completedChecks, totalChecks, currentCategory);
                     }
                 });
@@ -818,7 +849,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
             public void onDetailProgress(int completedChecks, int totalChecks, String currentCategory,
                                          int doneItems, int totalItems, String detailText) {
                 SwingUtilities.invokeLater(() -> {
-                    if (scanGeneration.get() == gen) {
+                    if (scanRunning && !scanStopping && !cancelFlag.get()) {
                         diagnosticsPanel.updateScanDetailProgress(
                                 completedChecks, totalChecks, currentCategory, doneItems, totalItems, detailText);
                     }
@@ -827,10 +858,32 @@ public class ImagesStorageWizardDialog extends MageDialog {
         };
     }
 
-    private void cancelActiveScan() {
-        AtomicBoolean flag = activeScanCancel;
-        if (flag != null) {
-            flag.set(true);
+    private void requestStopScan(boolean closeWhenStopped, boolean openFullWizardWhenStopped) {
+        if (!scanRunning) {
+            if (closeWhenStopped) {
+                closeDialogCleanly();
+            } else if (openFullWizardWhenStopped) {
+                closeDialogCleanly();
+                if (env.onOpenFullWizard != null) {
+                    env.onOpenFullWizard.run();
+                }
+            }
+            return;
+        }
+        if (closeWhenStopped) {
+            this.closeAfterScanStop = true;
+            this.openFullWizardAfterScanStop = false;
+        } else if (openFullWizardWhenStopped) {
+            this.openFullWizardAfterScanStop = true;
+        }
+        activeScanCancel.set(true);
+        if (!scanStopping) {
+            setScanBusy(true, true, null, STEP_DIAGNOSTICS.equals(currentStep));
+        }
+        if (STEP_DIAGNOSTICS.equals(currentStep)) {
+            diagnosticsPanel.setScanStatusText(closeAfterScanStop
+                    ? "Stopping scan before closing..."
+                    : "Stopping scan...");
         }
     }
 
@@ -842,7 +895,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void onOpenDownloadImagesClicked() {
-        if (finalPanel.isRunning()) {
+        if (isAnyWorkerRunning()) {
             return;
         }
         closeDialogCleanly();
@@ -855,6 +908,10 @@ public class ImagesStorageWizardDialog extends MageDialog {
         if (finalPanel.isRunning()) {
             return;
         }
+        if (scanRunning) {
+            requestStopScan(false, true);
+            return;
+        }
         if (STEP_FINAL.equals(currentStep) && finalPanel.hasPendingUnappliedFolderSwitch()) {
             if (!confirmDiscardPendingFolderSwitch(
                     "You selected a new image collection folder, but have not applied the change yet.\n"
@@ -862,8 +919,6 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 return;
             }
         }
-        cancelActiveScan();
-        targetScanGeneration.incrementAndGet();
         closeDialogCleanly();
         if (env.onOpenFullWizard != null) {
             env.onOpenFullWizard.run();
@@ -875,6 +930,10 @@ public class ImagesStorageWizardDialog extends MageDialog {
             // Protect in-flight archive writes: require clicking Stop first
             return;
         }
+        if (scanRunning) {
+            requestStopScan(true, false);
+            return;
+        }
         if (STEP_FINAL.equals(currentStep) && finalPanel.hasPendingUnappliedFolderSwitch()) {
             if (!confirmDiscardPendingFolderSwitch(
                     "You selected a new image collection folder, but have not applied the change yet.\n"
@@ -882,8 +941,6 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 return;
             }
         }
-        cancelActiveScan();
-        targetScanGeneration.incrementAndGet();
         closeDialogCleanly();
     }
 
@@ -902,6 +959,10 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private void closeDialogCleanly() {
+        if (closing) {
+            return;
+        }
+        closing = true;
         hideDialog();
         releaseLockHandle();
         if (MageFrame.getInstance() != null && MageFrame.getDesktop() != null) {

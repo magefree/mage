@@ -32,7 +32,6 @@ public final class ImageHealthIssue {
     private final boolean fixSelectedByDefault;
     private final List<ImagePlanTask> fixTasks;
     private final String plannedActionText;
-    private final boolean suggestsDownloadImages;
     private final boolean suggestsDownloadSymbols;
 
     private ImageHealthIssue(Builder builder) {
@@ -48,7 +47,6 @@ public final class ImageHealthIssue {
         this.fixTasks = Collections.unmodifiableList(new ArrayList<>(builder.fixTasks));
         this.fixSelectedByDefault = !this.fixTasks.isEmpty() && builder.fixSelectedByDefault;
         this.plannedActionText = builder.plannedActionText;
-        this.suggestsDownloadImages = builder.suggestsDownloadImages;
         this.suggestsDownloadSymbols = builder.suggestsDownloadSymbols;
     }
 
@@ -110,10 +108,6 @@ public final class ImageHealthIssue {
         return fixTasks.get(0).getTitle();
     }
 
-    public boolean isSuggestsDownloadImages() {
-        return suggestsDownloadImages;
-    }
-
     public boolean isSuggestsDownloadSymbols() {
         return suggestsDownloadSymbols;
     }
@@ -149,7 +143,6 @@ public final class ImageHealthIssue {
         private boolean fixSelectedByDefault;
         private final List<ImagePlanTask> fixTasks = new ArrayList<>();
         private String plannedActionText = "";
-        private boolean suggestsDownloadImages;
         private boolean suggestsDownloadSymbols;
 
         private Builder(String checkId, String category, ImageHealthSeverity severity, String summary) {
@@ -209,11 +202,6 @@ public final class ImageHealthIssue {
 
         public Builder plannedActionText(String plannedActionText) {
             this.plannedActionText = plannedActionText == null ? "" : plannedActionText;
-            return this;
-        }
-
-        public Builder suggestsDownloadImages(boolean suggestsDownloadImages) {
-            this.suggestsDownloadImages = suggestsDownloadImages;
             return this;
         }
 

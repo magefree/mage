@@ -344,7 +344,8 @@ public class CheckDeckImagesDialogTest {
     @Test
     public void test_TitleBarCloseButton_CancelsActiveScanAndHidesDialog() throws Exception {
         // User scenario: a player clicks the title-bar [X] close button while a deck check is running;
-        // the dialog must cancel the active scan and close cleanly instead of ignoring [X].
+        // the dialog must lock Cancel as "Stopping...", keep waiting until the worker exits cleanly,
+        // and then hide the dialog once the worker has finished.
         CountDownLatch scanStarted = new CountDownLatch(1);
         CountDownLatch allowExit = new CountDownLatch(1);
 
@@ -391,12 +392,22 @@ public class CheckDeckImagesDialogTest {
         SwingUtilities.invokeAndWait(() -> {
             CheckDeckImagesDialog dialog = dialogRef.get();
             Assert.assertTrue(dialog.isVisible());
+            Assert.assertFalse("Close button must be locked while scan is active", dialog.getCloseButton().isEnabled());
             dialog.doDefaultCloseAction();
-            Assert.assertFalse("Title-bar [X] close button must hide the dialog", dialog.isVisible());
+            Assert.assertTrue("Dialog must wait for worker stop before hiding", dialog.isVisible());
+            Assert.assertFalse("Cancel button must disable while stopping", dialog.getCancelScanButton().isEnabled());
+            Assert.assertEquals("Stopping...", dialog.getCancelScanButton().getText());
+            Assert.assertTrue(dialog.getStatusLabel().getText().contains("Stopping"));
         });
 
         allowExit.countDown();
         Assert.assertTrue(dialogRef.get().awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> Assert.assertFalse(
+                "Dialog must hide cleanly as soon as the cancelled scan worker exits",
+                dialogRef.get().isVisible()
+        ));
     }
 
     @Test
@@ -499,16 +510,34 @@ public class CheckDeckImagesDialogTest {
             CheckDeckImagesDialog dialog = dialogRef.get();
             Assert.assertTrue("Progress bar must be visible during active scan", dialog.getScanProgressBar().isVisible());
             Assert.assertTrue("Cancel button must be visible during active scan", dialog.getCancelScanButton().isVisible());
+            Assert.assertTrue("Cancel button must be enabled during active scan", dialog.getCancelScanButton().isEnabled());
             Assert.assertFalse(dialog.getAddDecksButton().isEnabled());
+            Assert.assertFalse(dialog.getOnlyProblemsCheckBox().isEnabled());
+            Assert.assertFalse(dialog.getSearchField().isEnabled());
+            Assert.assertFalse(dialog.getCloseButton().isEnabled());
 
+            // Clicking Cancel switches into guaranteed-stop state until the worker actually exits
             dialog.getCancelScanButton().doClick();
-            Assert.assertFalse("Progress bar must hide after cancelling", dialog.getScanProgressBar().isVisible());
-            Assert.assertTrue("Add decks button must re-enable after cancel", dialog.getAddDecksButton().isEnabled());
-            Assert.assertTrue(dialog.getStatusLabel().getText().contains("cancelled"));
+            Assert.assertTrue("Progress bar must stay visible while worker is stopping", dialog.getScanProgressBar().isVisible());
+            Assert.assertFalse("Cancel button must disable while stopping", dialog.getCancelScanButton().isEnabled());
+            Assert.assertEquals("Stopping...", dialog.getCancelScanButton().getText());
+            Assert.assertFalse("Controls must remain locked until worker exits", dialog.getAddDecksButton().isEnabled());
+            Assert.assertTrue(dialog.getStatusLabel().getText().contains("Stopping"));
         });
 
         allowExit.countDown();
         Assert.assertTrue(dialogRef.get().awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            CheckDeckImagesDialog dialog = dialogRef.get();
+            Assert.assertFalse("Progress bar must hide after worker exits", dialog.getScanProgressBar().isVisible());
+            Assert.assertTrue("Add decks button must re-enable after worker exits", dialog.getAddDecksButton().isEnabled());
+            Assert.assertTrue("Filter checkbox must re-enable after worker exits", dialog.getOnlyProblemsCheckBox().isEnabled());
+            Assert.assertTrue("Search box must re-enable after worker exits", dialog.getSearchField().isEnabled());
+            Assert.assertTrue("Close button must re-enable after worker exits", dialog.getCloseButton().isEnabled());
+            Assert.assertTrue(dialog.getStatusLabel().getText().contains("cancelled"));
+        });
     }
 
     private static void flushEdt() throws Exception {

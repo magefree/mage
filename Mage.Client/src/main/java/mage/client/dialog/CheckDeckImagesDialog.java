@@ -73,7 +73,6 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
@@ -194,13 +193,14 @@ public class CheckDeckImagesDialog extends MageDialog {
     private final JButton downloadButton;
     private final JButton closeButton;
 
-    private final AtomicInteger scanGeneration = new AtomicInteger();
     private volatile AtomicBoolean activeCancel = new AtomicBoolean(false);
     private volatile CountDownLatch activeWorkerLatch = new CountDownLatch(0);
     private ImagesToolsLock.LockHandle lockHandle;
 
     private DeckImageCheckReport currentReport;
     private boolean scanning;
+    private boolean stopping;
+    private boolean closeAfterStop;
     private boolean closing;
 
     public CheckDeckImagesDialog() {
@@ -488,7 +488,7 @@ public class CheckDeckImagesDialog extends MageDialog {
 
         registerKeyboardAction(
                 e -> {
-                    if (searchField.isFocusOwner() && !searchField.getText().isEmpty()) {
+                    if (!scanning && searchField.isFocusOwner() && !searchField.getText().isEmpty()) {
                         searchField.setText("");
                     } else {
                         closeDialogCleanly();
@@ -516,10 +516,12 @@ public class CheckDeckImagesDialog extends MageDialog {
             CheckDeckImagesDialog existing = findVisibleDialog(MageFrame.getDesktop());
             if (existing != null) {
                 ImagesToolsLock.focusInternalFrame(existing);
-                if (initialDeck != null) {
-                    existing.loadDeckAndCheck(initialDeck);
-                } else if (initialFiles != null && !initialFiles.isEmpty()) {
-                    existing.addDeckFilesAndCheck(initialFiles);
+                if (!existing.scanning) {
+                    if (initialDeck != null) {
+                        existing.loadDeckAndCheck(initialDeck);
+                    } else if (initialFiles != null && !initialFiles.isEmpty()) {
+                        existing.addDeckFilesAndCheck(initialFiles);
+                    }
                 }
                 return;
             }
@@ -529,7 +531,7 @@ public class CheckDeckImagesDialog extends MageDialog {
             CheckDeckImagesDialog dialog = new CheckDeckImagesDialog(Environment.createProduction());
             ImagesToolsLock.LockHandle handle = ImagesToolsLock.tryAcquireOrNotify(
                     ImagesToolsLock.Tool.CHECK_DECK_IMAGES,
-                    () -> dialog.isVisible() || dialog.isIcon(),
+                    () -> dialog.isVisible() || dialog.isIcon() || dialog.scanning,
                     () -> ImagesToolsLock.focusInternalFrame(dialog)
             );
             if (handle == null) {
@@ -579,7 +581,7 @@ public class CheckDeckImagesDialog extends MageDialog {
     }
 
     public void loadDeckAndCheck(Deck deck) {
-        if (deck == null) {
+        if (deck == null || scanning) {
             return;
         }
         String label = (deck.getName() != null && !deck.getName().trim().isEmpty())
@@ -591,7 +593,7 @@ public class CheckDeckImagesDialog extends MageDialog {
     }
 
     public void loadDeckListsAndCheck(String deckName, DeckCardLists deckCardLists) {
-        if (deckCardLists == null) {
+        if (deckCardLists == null || scanning) {
             return;
         }
         String label = (deckName != null && !deckName.trim().isEmpty()) ? deckName.trim() : "Deck";
@@ -601,7 +603,7 @@ public class CheckDeckImagesDialog extends MageDialog {
     }
 
     public void addDeckFilesAndCheck(List<Path> files) {
-        if (files == null || files.isEmpty()) {
+        if (files == null || files.isEmpty() || scanning) {
             return;
         }
         boolean added = false;
@@ -691,7 +693,9 @@ public class CheckDeckImagesDialog extends MageDialog {
     }
 
     private void onClearDecksClicked() {
-        cancelActiveScan();
+        if (scanning) {
+            return;
+        }
         loadedDeckFiles.clear();
         loadedInMemoryDecks.clear();
         currentReport = null;
@@ -711,18 +715,12 @@ public class CheckDeckImagesDialog extends MageDialog {
     }
 
     private void onCancelScanClicked() {
-        if (!scanning) {
-            return;
-        }
-        cancelActiveScan();
-        setScanningState(false);
-        statusLabel.setText("Deck check cancelled.");
-        updateButtons();
+        requestStopScan(false);
     }
 
     private void onSearchTextChanged() {
         boolean hasQuery = !getTrimmedSearchQuery().isEmpty();
-        clearSearchButton.setEnabled(hasQuery);
+        clearSearchButton.setEnabled(!scanning && hasQuery);
         applyTableFilter();
         updateButtons();
     }
@@ -766,27 +764,28 @@ public class CheckDeckImagesDialog extends MageDialog {
     }
 
     private void runCheckAsync() {
-        if (loadedDeckFiles.isEmpty() && loadedInMemoryDecks.isEmpty()) {
+        if (scanning || (loadedDeckFiles.isEmpty() && loadedInMemoryDecks.isEmpty())) {
             return;
         }
-        cancelActiveScan();
-        final int gen = scanGeneration.incrementAndGet();
         final AtomicBoolean cancelFlag = new AtomicBoolean(false);
         this.activeCancel = cancelFlag;
+        this.closeAfterStop = false;
         final CountDownLatch latch = new CountDownLatch(1);
         this.activeWorkerLatch = latch;
 
         final List<Path> filesSnapshot = new ArrayList<>(loadedDeckFiles);
         final Map<String, DeckCardLists> memorySnapshot = new LinkedHashMap<>(loadedInMemoryDecks);
 
-        setScanningState(true);
+        setBusyState(true, false);
         Thread worker = scanThreadFactory.newThread(() -> {
+            DeckImageCheckReport report = null;
+            Throwable failure = null;
             try {
                 DeckImagesChecker checker = env.checkerSupplier.get();
                 ImageStorage storage = env.storageSupplier.get();
 
                 DeckImagesChecker.ProgressListener progressListener = (percent, text) -> SwingUtilities.invokeLater(() -> {
-                    if (scanGeneration.get() != gen || cancelFlag.get()) {
+                    if (!scanning || stopping || cancelFlag.get()) {
                         return;
                     }
                     scanProgressBar.setValue(percent);
@@ -796,48 +795,59 @@ public class CheckDeckImagesDialog extends MageDialog {
                     }
                 });
 
-                DeckImageCheckReport report = checker.checkDecks(
+                report = checker.checkDecks(
                         filesSnapshot, memorySnapshot, storage, cancelFlag::get, progressListener
                 );
-
-                SwingUtilities.invokeLater(() -> {
-                    if (scanGeneration.get() != gen || cancelFlag.get()) {
-                        return;
-                    }
-                    setScanningState(false);
-                    applyReport(report);
-                });
             } catch (Throwable t) {
                 LOGGER.error("Images deck check: failed - " + t.getMessage(), t);
+                failure = t;
+            } finally {
+                final DeckImageCheckReport finalReport = report;
+                final Throwable finalFailure = failure;
+                final boolean wasCancelled = cancelFlag.get();
                 SwingUtilities.invokeLater(() -> {
-                    if (scanGeneration.get() == gen) {
-                        setScanningState(false);
-                        statusLabel.setText("Deck check failed: " + t.getMessage());
+                    setBusyState(false, false);
+                    if (closeAfterStop) {
+                        closeAfterStop = false;
+                        closeDialogCleanly();
+                    } else if (finalFailure != null) {
+                        statusLabel.setText("Deck check failed: " + finalFailure.getMessage());
+                        updateButtons();
+                    } else if (wasCancelled) {
+                        statusLabel.setText("Deck check cancelled.");
+                        updateButtons();
+                    } else {
+                        applyReport(finalReport);
                     }
                 });
-            } finally {
                 latch.countDown();
             }
         });
         worker.start();
     }
 
-    private void setScanningState(boolean isScanning) {
-        this.scanning = isScanning;
-        addDecksButton.setEnabled(!isScanning);
-        clearDecksButton.setEnabled(!isScanning && hasLoadedDecks());
-        recheckButton.setEnabled(!isScanning && hasLoadedDecks());
-        progressRow.setVisible(isScanning);
-        scanProgressBar.setVisible(isScanning);
-        cancelScanButton.setVisible(isScanning);
-        if (isScanning) {
+    private void setBusyState(boolean busy, boolean isStopping) {
+        this.scanning = busy;
+        this.stopping = busy && isStopping;
+        addDecksButton.setEnabled(!busy);
+        clearDecksButton.setEnabled(!busy && hasLoadedDecks());
+        recheckButton.setEnabled(!busy && hasLoadedDecks());
+        onlyProblemsCheckBox.setEnabled(!busy);
+        searchField.setEnabled(!busy);
+        clearSearchButton.setEnabled(!busy && !getTrimmedSearchQuery().isEmpty());
+        cardsTable.setEnabled(!busy);
+        closeButton.setEnabled(!busy);
+        progressRow.setVisible(busy);
+        scanProgressBar.setVisible(busy);
+        cancelScanButton.setVisible(busy);
+        cancelScanButton.setEnabled(busy && !this.stopping);
+        cancelScanButton.setText(this.stopping ? "Stopping..." : "Cancel");
+        if (busy && !this.stopping) {
             scanProgressBar.setValue(0);
             scanProgressBar.setString("0%");
             statusLabel.setText("Checking deck cards against local image collection...");
-            downloadButton.setEnabled(false);
-            selectAllButton.setEnabled(false);
-            selectNoneButton.setEnabled(false);
         }
+        updateButtons();
         progressRow.revalidate();
     }
 
@@ -1044,20 +1054,34 @@ public class CheckDeckImagesDialog extends MageDialog {
         }
     }
 
-    private void cancelActiveScan() {
-        scanGeneration.incrementAndGet();
-        AtomicBoolean prev = activeCancel;
-        if (prev != null) {
-            prev.set(true);
+    private void requestStopScan(boolean closeWhenStopped) {
+        if (!scanning) {
+            if (closeWhenStopped) {
+                closeDialogCleanly();
+            }
+            return;
         }
+        if (closeWhenStopped) {
+            this.closeAfterStop = true;
+        }
+        activeCancel.set(true);
+        if (!stopping) {
+            setBusyState(true, true);
+        }
+        statusLabel.setText(closeAfterStop
+                ? "Stopping deck check before closing..."
+                : "Stopping deck check...");
     }
 
     private void closeDialogCleanly() {
         if (closing) {
             return;
         }
+        if (scanning) {
+            requestStopScan(true);
+            return;
+        }
         closing = true;
-        cancelActiveScan();
         hideDialog();
         releaseLockHandle();
         removeFromDesktop();

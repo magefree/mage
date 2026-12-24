@@ -263,4 +263,105 @@ public class ImageTransferServiceTest {
             Assert.assertNotNull(storage.readImage(card));
         }
     }
+
+    @Test
+    public void test_TransferBatch_MovePreservesHealthyTargetAndReplacesCorruptTargetWhileRemovingSourceDuplicates() throws Exception {
+        // User scenario: during a mixed-mode merge (1 stray ZIP -> 27 set folders with removeSourceAfterVerify=true):
+        // 1. A card already present as a healthy .webp in Folders must NOT be downgraded by an older .jpg in the ZIP,
+        //    yet its duplicate in the ZIP must still be deleted so the stray ZIP archive disappears cleanly.
+        // 2. A card missing from Folders is copied from the ZIP.
+        // 3. A card whose Folders copy is corrupt IS replaced by the healthy copy from the ZIP.
+        byte[] webp = ImageFormatTest.decodeBase64(ImageFormatTest.WEBP_VP8_LOSSY_RGB_B64);
+        byte[] jpg = ImageFormatTest.createJpgBytes(16, 16);
+        CardDownloadData existingHealthy = new CardDownloadData("Lightning Bolt", "SLD", "1", false, 0);
+        CardDownloadData missingInTarget = new CardDownloadData("Shock", "SLD", "2", false, 0);
+        CardDownloadData corruptInTarget = new CardDownloadData("Opt", "SLD", "3", false, 0);
+
+        Path rootDir = Files.createDirectories(tempDir.resolve("mixed-preserve-target"));
+        try (ZipImageStorage srcZip = new ZipImageStorage(rootDir);
+             FolderImageStorage dstFolder = new FolderImageStorage(rootDir)) {
+            srcZip.write(existingHealthy, jpg, ImageFormat.JPG);
+            srcZip.write(missingInTarget, jpg, ImageFormat.JPG);
+            srcZip.write(corruptInTarget, jpg, ImageFormat.JPG);
+            srcZip.flush();
+
+            dstFolder.write(existingHealthy, webp, ImageFormat.WEBP);
+            // Write corrupt HTML stub as .webp in target for corruptInTarget
+            Path corruptPath = rootDir.resolve("SLD").resolve("Opt.full.webp");
+            Files.write(corruptPath, "<html>502 Bad Gateway</html>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            dstFolder.invalidateIndex();
+
+            ImageTransferService.TransferRequest req = ImageTransferService.TransferRequest
+                    .builder(new StorageImageSource(srcZip), dstFolder,
+                            Arrays.asList(existingHealthy, missingInTarget, corruptInTarget))
+                    .formatPolicy(ImageFormatPolicy.AUTO)
+                    .overwriteExisting(false)
+                    .deleteFromSourceAfterSetFlush(true)
+                    .threads(2)
+                    .build();
+
+            ImageTransferService.TransferResult res = ImageTransferService.transferBatch(req);
+            Assert.assertEquals(0, res.getFailedCount());
+            Assert.assertEquals("Healthy target card must be skipped, not overwritten", 1, res.getSkippedCount());
+            Assert.assertEquals("Missing card + corrupt card must be written to target", 2, res.getSavedCount());
+
+            Assert.assertEquals("Healthy .webp in target must NOT be downgraded to .jpg",
+                    ImageFormat.WEBP, dstFolder.findExistingFormat(existingHealthy));
+            Assert.assertArrayEquals(webp, dstFolder.readBytes(existingHealthy));
+            Assert.assertEquals(ImageFormat.JPG, dstFolder.findExistingFormat(missingInTarget));
+            Assert.assertEquals("Corrupt target .webp must be replaced by valid .jpg from source",
+                    ImageFormat.JPG, dstFolder.findExistingFormat(corruptInTarget));
+            Assert.assertNotNull(dstFolder.readImage(corruptInTarget));
+            Assert.assertFalse("Emptied source SLD.zip must be removed after all duplicates are cleaned",
+                    Files.exists(rootDir.resolve("SLD.zip")));
+        }
+    }
+
+    @Test
+    public void test_TransferBatch_LockedTargetArchiveFailsOnlyThatSetAndContinuesRemainingSets() throws Exception {
+        // User scenario: converting multiple sets to ZIP when one existing archive (M21.zip) is locked/unreadable
+        // by another program. The transfer must isolate the flush error to M21 and still finish SLD cleanly.
+        byte[] jpg = ImageFormatTest.createJpgBytes(16, 16);
+        CardDownloadData m21Card = new CardDownloadData("Bolt", "M21", "1", false, 0);
+        CardDownloadData sldCard = new CardDownloadData("Shock", "SLD", "1", false, 0);
+
+        Path srcDir = Files.createDirectories(tempDir.resolve("iso-src"));
+        Path dstDir = Files.createDirectories(tempDir.resolve("iso-dst"));
+        try (FolderImageStorage src = new FolderImageStorage(srcDir)) {
+            src.write(m21Card, jpg, ImageFormat.JPG);
+            src.write(sldCard, jpg, ImageFormat.JPG);
+        }
+
+        // Pre-create an unreadable M21.zip in target so flushing M21 fails with IOException
+        Path lockedM21Zip = dstDir.resolve("M21.zip");
+        try (ZipImageStorage pre = new ZipImageStorage(dstDir)) {
+            pre.write(new CardDownloadData("Old", "M21", "9", false, 0), jpg, ImageFormat.JPG);
+            pre.flush();
+        }
+        boolean locked = lockedM21Zip.toFile().setReadable(false, false);
+        org.junit.Assume.assumeTrue("OS/user must enforce unreadable file permissions",
+                locked && !Files.isReadable(lockedM21Zip));
+
+        try (FolderImageStorage src = new FolderImageStorage(srcDir);
+             ZipImageStorage dst = new ZipImageStorage(dstDir)) {
+            ImageTransferService.TransferRequest req = ImageTransferService.TransferRequest
+                    .builder(new StorageImageSource(src), dst, Arrays.asList(m21Card, sldCard))
+                    .formatPolicy(ImageFormatPolicy.AUTO)
+                    .overwriteExisting(false)
+                    .deleteFromSourceAfterSetFlush(true)
+                    .threads(1)
+                    .build();
+
+            ImageTransferService.TransferResult res = ImageTransferService.transferBatch(req);
+            Assert.assertTrue("Locked M21.zip flush must record failure", res.getFailedCount() > 0);
+            Assert.assertTrue("SLD.zip must still be created cleanly despite M21 failure",
+                    Files.isRegularFile(dstDir.resolve("SLD.zip")));
+            Assert.assertTrue("Unflushed M21 source card must remain intact in source folder",
+                    src.exists(m21Card));
+            Assert.assertFalse("Successfully flushed SLD source card must be deleted from source",
+                    src.exists(sldCard));
+        } finally {
+            Assert.assertTrue(lockedM21Zip.toFile().setReadable(true, false));
+        }
+    }
 }

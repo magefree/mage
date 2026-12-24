@@ -140,7 +140,7 @@ public class ImageStorageConfigTest {
 
     @Test
     public void test_LostJavaPreferences_RestoresStorageAndRenderingSettingsFromMirror() throws Exception {
-        Path customDir = tempDir.resolve("my-custom-gallery");
+        Path customDir = tempDir.resolve("my-custom-collection");
         Files.createDirectories(customDir);
         Files.write(customDir.resolve("M21.zip"), new byte[]{10, 20, 30, 40});
 

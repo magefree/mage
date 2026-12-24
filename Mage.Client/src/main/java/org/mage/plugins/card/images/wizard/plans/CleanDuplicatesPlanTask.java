@@ -1,10 +1,12 @@
 package org.mage.plugins.card.images.wizard.plans;
 
 import org.apache.log4j.Logger;
+import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormat;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.images.storage.ImageStorageType;
+import org.mage.plugins.card.utils.CardImageUtils;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -92,6 +94,19 @@ public final class CleanDuplicatesPlanTask implements ImagePlanTask {
     }
 
     @Override
+    public String validate(ImagePlanContext context) {
+        Path root = targetRootOverride != null ? targetRootOverride : context.getActiveRootPath();
+        String guardErr = ImageCollectionPathGuard.validateSafeForCleanup(root);
+        if (guardErr != null) {
+            return guardErr;
+        }
+        if (Files.isDirectory(root)) {
+            return CardImageUtils.checkImagesFolderWritable(root);
+        }
+        return null;
+    }
+
+    @Override
     public ImagePlanTaskResult execute(ImagePlanContext context) {
         long start = System.currentTimeMillis();
         Path root = targetRootOverride != null ? targetRootOverride : context.getActiveRootPath();
@@ -102,6 +117,15 @@ public final class CleanDuplicatesPlanTask implements ImagePlanTask {
             return ImagePlanTaskResult.builder(this, ImagePlanTaskResult.Status.SKIPPED)
                     .elapsedMillis(System.currentTimeMillis() - start)
                     .detailMessage("Images directory does not exist: " + root)
+                    .build();
+        }
+        String guardErr = ImageCollectionPathGuard.validateSafeForCleanup(root);
+        if (guardErr != null) {
+            return ImagePlanTaskResult.builder(this, ImagePlanTaskResult.Status.FAILED)
+                    .elapsedMillis(System.currentTimeMillis() - start)
+                    .errorCount(1)
+                    .sampleError(guardErr)
+                    .detailMessage(guardErr)
                     .build();
         }
 

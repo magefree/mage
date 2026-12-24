@@ -483,13 +483,15 @@ public final class ImageTransferService {
                 String containerKey = entry.getKey();
                 List<CardDownloadData> setCards = entry.getValue();
                 List<CardDownloadData> succeededInSet = Collections.synchronizedList(new ArrayList<>());
+                List<CardDownloadData> verifiedTargetDuplicatesInSet = Collections.synchronizedList(new ArrayList<>());
 
                 if (executor == null || setCards.size() <= 1) {
                     for (CardDownloadData card : setCards) {
                         if (cancelCheck.getAsBoolean() || Thread.currentThread().isInterrupted()) {
                             break;
                         }
-                        processBatchCard(request, card, containerKey, totalCards, succeededInSet, stats);
+                        processBatchCard(request, card, containerKey, totalCards,
+                                sourceStorage != null, succeededInSet, verifiedTargetDuplicatesInSet, stats);
                     }
                 } else {
                     List<Future<?>> futures = new ArrayList<>(setCards.size());
@@ -498,7 +500,8 @@ public final class ImageTransferService {
                             if (cancelCheck.getAsBoolean()) {
                                 return;
                             }
-                            processBatchCard(request, card, containerKey, totalCards, succeededInSet, stats);
+                            processBatchCard(request, card, containerKey, totalCards,
+                                    sourceStorage != null, succeededInSet, verifiedTargetDuplicatesInSet, stats);
                         }));
                     }
                     for (Future<?> future : futures) {
@@ -515,23 +518,54 @@ public final class ImageTransferService {
                     }
                 }
 
-                // Flush this container once after all cards in the set finish
+                // Flush this container once after all cards in the set finish (isolate per-set I/O errors so one locked
+                // archive never aborts the remaining sets)
+                boolean targetFlushOk = true;
                 if (!succeededInSet.isEmpty()) {
-                    targetStorage.flushSet(containerKey);
-                    touchedContainers.add(containerKey);
+                    try {
+                        targetStorage.flushSet(containerKey);
+                        touchedContainers.add(containerKey);
+                    } catch (IOException e) {
+                        targetFlushOk = false;
+                        targetStorage.discardPendingSet(containerKey);
+                        String err = "Couldn't save target set " + containerKey
+                                + " (may be open in another program): " + e.getMessage();
+                        stats.recordFailed(err);
+                        LOGGER.warn("Images transfer: " + err);
+                    }
+                }
 
-                    // Safe move: delete from distinct source ONLY after target flushSet succeeded and entry exists
-                    if (sourceStorage != null) {
-                        boolean deletedAny = false;
-                        for (CardDownloadData movedCard : succeededInSet) {
-                            if (targetStorage.exists(movedCard)) {
+                // Safe move: delete from distinct source ONLY after target flushSet succeeded and target entry exists
+                if (targetFlushOk && sourceStorage != null
+                        && (!succeededInSet.isEmpty() || !verifiedTargetDuplicatesInSet.isEmpty())) {
+                    List<CardDownloadData> toDeleteFromSource = new ArrayList<>(
+                            succeededInSet.size() + verifiedTargetDuplicatesInSet.size());
+                    toDeleteFromSource.addAll(succeededInSet);
+                    toDeleteFromSource.addAll(verifiedTargetDuplicatesInSet);
+
+                    boolean deletedAny = false;
+                    for (CardDownloadData movedCard : toDeleteFromSource) {
+                        if (targetStorage.exists(movedCard)) {
+                            try {
                                 if (sourceStorage.delete(movedCard)) {
                                     deletedAny = true;
                                 }
+                            } catch (IOException e) {
+                                String err = "Couldn't delete source entry " + movedCard + ": " + e.getMessage();
+                                stats.recordFailed(err);
+                                LOGGER.warn("Images transfer: " + err);
                             }
                         }
-                        if (deletedAny) {
+                    }
+                    if (deletedAny) {
+                        try {
                             sourceStorage.flushSet(containerKey);
+                        } catch (IOException e) {
+                            sourceStorage.discardPendingSet(containerKey);
+                            String err = "Couldn't update source set " + containerKey
+                                    + " (may be open in another program): " + e.getMessage();
+                            stats.recordFailed(err);
+                            LOGGER.warn("Images transfer: " + err);
                         }
                     }
                 }
@@ -566,12 +600,24 @@ public final class ImageTransferService {
                                          CardDownloadData card,
                                          String containerKey,
                                          int totalCards,
+                                         boolean deletingDistinctSource,
                                          List<CardDownloadData> succeededInSet,
+                                         List<CardDownloadData> verifiedTargetDuplicatesInSet,
                                          ImageTransferStats stats) {
         try {
             if (!request.isOverwriteExisting() && request.getTargetStorage().exists(card)) {
-                stats.recordSkipped();
-                return;
+                if (!deletingDistinctSource) {
+                    stats.recordSkipped();
+                    return;
+                }
+                // When cleaning up a distinct source (e.g. mixed-mode merge), preserve an existing healthy target image
+                // (never downgrade a newer target image with an older source copy), and still mark the redundant source
+                // duplicate for removal. If the existing target image is corrupt, fall through and replace it cleanly.
+                if (request.getTargetStorage().readImage(card) != null) {
+                    stats.recordSkipped();
+                    verifiedTargetDuplicatesInSet.add(card);
+                    return;
+                }
             }
             byte[] rawBytes = request.getSource().readDirectImageBytes(card);
             if (rawBytes == null || rawBytes.length == 0) {
