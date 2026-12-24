@@ -61,6 +61,8 @@ public class DownloadImagesDialogTest {
             // No JTabbedPane anywhere in the redesigned dialog
             Assert.assertFalse("DownloadImagesDialog must not contain legacy JTabbedPane tabs",
                     containsComponentOfType(dialog.getContentPane(), JTabbedPane.class));
+            Assert.assertEquals("Idle action button must be labeled Close", "Close", dialog.getCancelButton().getText());
+            Assert.assertEquals("Initial loading button must be labeled Stop", "Stop", dialog.getStopButton().getText());
 
             // Storage summary strip updates text and full path tooltip
             dialog.setStorageSummary("Storage: /home/user/xmage/images  |  Folder (3.5 GB, 4,623 images)  |  Format: Auto",

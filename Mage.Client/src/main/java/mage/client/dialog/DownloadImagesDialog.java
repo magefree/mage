@@ -46,7 +46,7 @@ import java.util.Map;
  * - top Storage Status Strip showing active collection path, storage mode, size/count, format policy,
  *   and quick buttons [Check / Fix...], [Storage / Migrate...], and [Check decks...]
  * - conditional amber warning banner shown only when quick diagnostics finds collection issues
- * - direct download controls (Source, Language, Threads, Sets + search, Re-download, progress bar, Start/Cancel)
+ * - direct download controls (Source, Language, Threads, Sets + search, Re-download, progress bar, Start / Stop / Close)
  *
  * @author JayDi85
  */
@@ -92,6 +92,7 @@ public class DownloadImagesDialog extends MageDialog {
     private Runnable onCheckAndFixAction;
     private Runnable onStorageMigrateAction;
     private Runnable onCheckDecksAction;
+    private Runnable onCancelAction;
     private boolean showingControls = false;
 
     public DownloadImagesDialog() {
@@ -116,7 +117,7 @@ public class DownloadImagesDialog extends MageDialog {
         this.labelGlobal.setForeground(theme.getTextPrimary());
         this.labelGlobal.setAlignmentX(CENTER_ALIGNMENT);
 
-        this.buttonStop = new JButton("Cancel");
+        this.buttonStop = new JButton("Stop");
         this.buttonStop.setFont(theme.baseFont());
         this.buttonStop.setAlignmentX(CENTER_ALIGNMENT);
 
@@ -358,7 +359,7 @@ public class DownloadImagesDialog extends MageDialog {
         this.panelCommands.add(buttonOK);
         getRootPane().setDefaultButton(buttonOK);
 
-        this.buttonCancel = new JButton("Cancel");
+        this.buttonCancel = new JButton("Close");
         this.buttonCancel.setFont(theme.baseFont());
         this.panelCommands.add(buttonCancel);
 
@@ -426,6 +427,14 @@ public class DownloadImagesDialog extends MageDialog {
         this.onCheckAndFixAction = onCheckAndFix;
         this.onStorageMigrateAction = onStorageMigrate;
         this.onCheckDecksAction = onCheckDecks;
+    }
+
+    public void setCancelAction(Runnable onCancelAction) {
+        this.onCancelAction = onCancelAction;
+    }
+
+    public boolean isShowingControls() {
+        return this.showingControls;
     }
 
     public void setStorageSummary(String summaryText, String fullPathTooltip) {
@@ -610,9 +619,11 @@ public class DownloadImagesDialog extends MageDialog {
     }
 
     private void onCancel() {
-        // Delegate to DownloadPicturesService so active loads stop cleanly before hiding
+        // Delegate to DownloadPicturesService so active downloads/scans stop cleanly before closing
         if (this.callback != null) {
             this.callback.onDownloadDone();
+        } else if (this.onCancelAction != null) {
+            this.onCancelAction.run();
         } else {
             hideDialog();
         }

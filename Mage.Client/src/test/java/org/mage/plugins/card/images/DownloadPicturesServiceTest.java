@@ -34,6 +34,7 @@ import org.mage.plugins.card.utils.CardImageUtils;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
+import java.awt.event.ActionEvent;
 import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeListener;
 import java.io.ByteArrayInputStream;
@@ -546,11 +547,13 @@ public class DownloadPicturesServiceTest {
     }
 
     @Test
-    public void test_CancelDuringRedownloadToggle_RestoresDialogControlsOnCloseAndReopen() throws Exception {
-        // User scenario: a player clicks [x] Re-download all selected images (which disables dialog controls while
-        // recalculating missing cards in the background), then clicks Cancel before the scan finishes.
-        // While stopping, Cancel itself disables as "Stopping..." and controls stay locked until the worker exits;
-        // once the worker stops, controls and buttons are restored cleanly, the dialog hides, and reopening works.
+    public void test_StopDuringRedownloadToggle_StaysOpenRevertsCheckboxAndClosesOnSecondClick() throws Exception {
+        // User scenario: a player has Download Images open with controls visible (button says "Close"),
+        // checks [x] Re-download all selected images (button switches to "Stop" while recalculating in background),
+        // then clicks "Stop" before the scan finishes.
+        // Step 1: button disables as "Stopping..." while waiting for worker exit; when worker stops, the dialog stays
+        // open, restores controls, reverts the Re-download checkbox, and switches the button back to "Close".
+        // Step 2: clicking "Close" when idle closes the dialog cleanly.
         CountDownLatch recalcStarted = new CountDownLatch(1);
         CountDownLatch allowExit = new CountDownLatch(1);
 
@@ -567,7 +570,9 @@ public class DownloadPicturesServiceTest {
         };
 
         SwingUtilities.invokeAndWait(() -> {
+            service.getDialogForTests().showDownloadControls(true);
             service.getDialogForTests().setVisible(true);
+            Assert.assertEquals("Idle button must say Close", "Close", service.getDialogForTests().getCancelButton().getText());
             service.getDialogForTests().getRedownloadCheckbox().doClick();
         });
 
@@ -575,14 +580,16 @@ public class DownloadPicturesServiceTest {
         SwingUtilities.invokeAndWait(() -> {
             Assert.assertFalse("Controls must disable while recalculating missing cards",
                     service.isStartButtonEnabledForTests());
-            Assert.assertTrue("Cancel button must stay enabled while recalculating",
+            Assert.assertTrue("Stop button must stay enabled while recalculating",
                     service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Button must say Stop while recalculating",
+                    "Stop", service.getDialogForTests().getCancelButton().getText());
 
-            // User clicks Cancel while recalculation is running -> enters guaranteed-stop state
+            // Step 1: User clicks Stop while recalculation is running -> enters guaranteed-stop state
             service.getDialogForTests().getCancelButton().doClick();
-            Assert.assertTrue("Dialog must wait for scan worker to exit before hiding",
+            Assert.assertTrue("Dialog must stay visible while stopping",
                     service.getDialogForTests().isVisible());
-            Assert.assertFalse("Cancel button must disable while stopping",
+            Assert.assertFalse("Stop button must disable while stopping",
                     service.getDialogForTests().getCancelButton().isEnabled());
             Assert.assertEquals("Stopping...", service.getDialogForTests().getCancelButton().getText());
             Assert.assertFalse("Start button must stay locked until worker exits",
@@ -595,18 +602,200 @@ public class DownloadPicturesServiceTest {
         Assert.assertTrue("Recalculation worker must exit promptly", service.awaitActiveLoadForTests(5000));
         SwingUtilities.invokeAndWait(() -> {
             Assert.assertFalse("Loading flag must clear after worker exits", service.isLoadingMissingForTests());
-            Assert.assertFalse("Dialog must hide cleanly after worker exits", service.getDialogForTests().isVisible());
+            Assert.assertTrue("Dialog must stay open after stopping in-dialog recalculation",
+                    service.getDialogForTests().isVisible());
+            Assert.assertFalse("Cancelled Re-download toggle must revert checkbox to previous state",
+                    service.getDialogForTests().getRedownloadCheckbox().isSelected());
             Assert.assertTrue("Start button must be restored after worker exits",
                     service.isStartButtonEnabledForTests());
-            Assert.assertTrue("Cancel button must be restored after worker exits",
+            Assert.assertTrue("Close button must be enabled after worker exits",
                     service.getDialogForTests().getCancelButton().isEnabled());
-            Assert.assertEquals("Cancel", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertEquals("Close", service.getDialogForTests().getCancelButton().getText());
             Assert.assertTrue("Source combo must be restored after worker exits",
                     service.getDialogForTests().getSourcesCombo().isEnabled());
+
+            // Step 2: Clicking Close while idle closes the dialog
+            service.getDialogForTests().getCancelButton().doClick();
+            Assert.assertFalse("Clicking Close when idle must hide the dialog",
+                    service.getDialogForTests().isVisible());
             Assert.assertTrue("Next open must prepare cleanly with enabled controls",
                     service.prepareDialogOpen());
             Assert.assertTrue(service.isStartButtonEnabledForTests());
             Assert.assertTrue(service.getDialogForTests().getRedownloadCheckbox().isEnabled());
+        });
+    }
+
+    @Test
+    public void test_TwoStepStopAndClose_ButtonAndEscDuringActiveDownload() throws Exception {
+        // User scenario: a player starts downloading images; while downloading, the button changes from "Close"
+        // to "Stop". Pressing Stop or Esc once stops the download WITHOUT closing the dialog, shows "Stopping..."
+        // while saving archives and recalculating missing stats, keeps the dialog open with updated stats and
+        // switches the button back to "Close". Pressing Close or Esc when idle then closes the dialog.
+        int imagesPerSet = 8; // 40 images total
+        int totalCards = imagesPerSet * SET_CODES.length;
+        TestDownloadService service = new TestDownloadService(200);
+        service.prepareDownloadForTests(new TestImageSource(), cards(imagesPerSet), 2);
+
+        SwingUtilities.invokeAndWait(() -> {
+            service.getDialogForTests().showDownloadControls(true);
+            service.getDialogForTests().setVisible(true);
+            Assert.assertEquals("Close", service.getDialogForTests().getCancelButton().getText());
+            service.getDialogForTests().getStartButton().doClick();
+        });
+
+        // Wait until at least 2 images have completed downloading
+        long startDeadline = System.currentTimeMillis() + 5000L;
+        while (System.currentTimeMillis() < startDeadline && service.finishedDownloads.get() < 2) {
+            sleep(25);
+        }
+        Assert.assertTrue("At least 2 images must finish downloading before stop", service.finishedDownloads.get() >= 2);
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertFalse("Start button must be disabled while downloading",
+                    service.isStartButtonEnabledForTests());
+            Assert.assertTrue("Stop button must be enabled while downloading",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Stop", service.getDialogForTests().getCancelButton().getText());
+
+            // Step 1 via Esc: must stop download without closing the dialog
+            Action escAction = service.getDialogForTests().getRootPane().getActionMap().get("cancel");
+            Assert.assertNotNull("Esc cancel action must be registered", escAction);
+            escAction.actionPerformed(new ActionEvent(service.getDialogForTests(), 0, "cancel"));
+
+            Assert.assertTrue("First Esc during active download must NOT close the dialog",
+                    service.getDialogForTests().isVisible());
+            Assert.assertFalse("Stop button must disable as Stopping... while finishing",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Stopping...", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertTrue("Global status must indicate stopping: " + service.getGlobalMessageForTests(),
+                    service.getGlobalMessageForTests().contains("Stopping download"));
+
+            // Second Esc while still stopping must also keep the dialog open until finish
+            escAction.actionPerformed(new ActionEvent(service.getDialogForTests(), 0, "cancel"));
+            Assert.assertTrue("Repeated Esc while Stopping... must NOT close the dialog prematurely",
+                    service.getDialogForTests().isVisible());
+        });
+
+        // Wait until download finishes flushing and recalculating stats on EDT
+        long deadline = System.currentTimeMillis() + 15000L;
+        boolean finishedOnEdt = false;
+        while (System.currentTimeMillis() < deadline) {
+            AtomicBoolean ready = new AtomicBoolean(false);
+            SwingUtilities.invokeAndWait(() -> ready.set(service.isStartButtonEnabledForTests()));
+            if (ready.get()) {
+                finishedOnEdt = true;
+                break;
+            }
+            sleep(50);
+        }
+        Assert.assertTrue("Download must finish stopping and re-enable controls promptly", finishedOnEdt);
+
+        final int[] savedAfterFirstStop = new int[1];
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertTrue("Dialog must remain open after stopping so player sees refreshed stats",
+                    service.getDialogForTests().isVisible());
+            Assert.assertEquals("Button must switch back to Close once idle",
+                    "Close", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertTrue("Close button must be enabled once idle",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Temporary stopping message must clear after finish",
+                    "", service.getGlobalMessageForTests());
+            Assert.assertTrue("Some images must have been saved before stop", service.finishedDownloads.get() > 0);
+            Assert.assertTrue("Download must stop before finishing entire queue",
+                    service.finishedDownloads.get() < totalCards);
+            savedAfterFirstStop[0] = totalCards - service.getCardsMissingForTests().size();
+            Assert.assertTrue("Recalculated missing count must reflect saved images", savedAfterFirstStop[0] > 0);
+            Assert.assertEquals("Download queue must match recalculated missing count",
+                    service.getCardsMissingForTests().size(), service.getDownloadQueueForTests().size());
+            String progressText = service.getDialogForTests().getProgressBar().getString();
+            Assert.assertTrue("Progress bar must show STOPPED status instead of downloading: " + progressText,
+                    progressText.contains("STOPPED"));
+            Assert.assertFalse("Progress bar must not claim image downloading after stop: " + progressText,
+                    progressText.contains("image downloading"));
+
+            // Also verify restarting and stopping via Stop button click works in the same open dialog
+            service.getDialogForTests().getStartButton().doClick();
+            Assert.assertEquals("Stop", service.getDialogForTests().getCancelButton().getText());
+            service.getDialogForTests().getCancelButton().doClick();
+            Assert.assertTrue("Clicking Stop button must NOT close the dialog",
+                    service.getDialogForTests().isVisible());
+            Assert.assertEquals("Stopping...", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertFalse(service.getDialogForTests().getCancelButton().isEnabled());
+        });
+
+        long secondDeadline = System.currentTimeMillis() + 15000L;
+        boolean secondFinished = false;
+        while (System.currentTimeMillis() < secondDeadline) {
+            AtomicBoolean ready = new AtomicBoolean(false);
+            SwingUtilities.invokeAndWait(() -> ready.set(service.isStartButtonEnabledForTests()));
+            if (ready.get()) {
+                secondFinished = true;
+                break;
+            }
+            sleep(50);
+        }
+        Assert.assertTrue("Second stop must finish cleanly", secondFinished);
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertTrue("Dialog must stay open after button Stop", service.getDialogForTests().isVisible());
+            Assert.assertEquals("Close", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertTrue(service.getDialogForTests().getCancelButton().isEnabled());
+
+            // Step 2 via Esc when idle: closes the dialog cleanly
+            Action escAction = service.getDialogForTests().getRootPane().getActionMap().get("cancel");
+            escAction.actionPerformed(new ActionEvent(service.getDialogForTests(), 0, "cancel"));
+            Assert.assertFalse("Esc when idle (Close state) must close the dialog",
+                    service.getDialogForTests().isVisible());
+        });
+    }
+
+    @Test
+    public void test_StopDuringInitialLoading_ClosesWhenWorkerExits() throws Exception {
+        // User scenario: a player opens Download Images and clicks Stop while the initial loading screen
+        // (before main controls have appeared) is still scanning. Button disables as "Stopping..." and the
+        // dialog closes automatically once the background scan worker exits.
+        CountDownLatch scanStarted = new CountDownLatch(1);
+        CountDownLatch allowExit = new CountDownLatch(1);
+
+        TestDownloadService service = new TestDownloadService(0) {
+            @Override
+            void loadMissingCardsInBackground() {
+                super.loadMissingCardsInBackground();
+            }
+        };
+        service.setCardsAllForTests(Collections.singletonList(new CardInfo(new TestCard("Card 1", "TS1", "1"))));
+        service.onMissingCardsScan = () -> {
+            scanStarted.countDown();
+            try {
+                allowExit.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        SwingUtilities.invokeAndWait(() -> {
+            service.getDialogForTests().showDownloadControls(false);
+            service.getDialogForTests().setVisible(true);
+            // Trigger background scan while dialog is still in loading-only mode (!showingControls)
+            service.getDialogForTests().getRedownloadCheckbox().doClick();
+        });
+
+        Assert.assertTrue("Initial background scan must start promptly", scanStarted.await(5, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertEquals("Stop", service.getDialogForTests().getStopButton().getText());
+            service.getDialogForTests().getStopButton().doClick();
+            Assert.assertTrue("Dialog must stay visible until initial scan exits",
+                    service.getDialogForTests().isVisible());
+            Assert.assertEquals("Stopping...", service.getDialogForTests().getStopButton().getText());
+            Assert.assertFalse(service.getDialogForTests().getStopButton().isEnabled());
+        });
+
+        allowExit.countDown();
+        Assert.assertTrue("Initial scan worker must exit promptly", service.awaitActiveLoadForTests(5000));
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertFalse("Dialog must hide cleanly after initial loading is stopped",
+                    service.getDialogForTests().isVisible());
+            Assert.assertEquals("Close", service.getDialogForTests().getCancelButton().getText());
         });
     }
 

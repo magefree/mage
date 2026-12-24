@@ -70,6 +70,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     private static final String ALL_TOKENS = "- TOKEN images";
     private static final String ALL_BASICS = "- BASIC LAND images";
     private static final String SELECTED_DECK_CARDS = "- SELECTED deck cards";
+    private static final String STOPPING_DOWNLOAD_MESSAGE = "Stopping download, please wait...";
+    private static final String STOPPING_LOAD_MESSAGE = "Stopping, please wait...";
 
     private static final List<String> basicList = Arrays.asList("Plains", "Island", "Swamp", "Mountain", "Forest");
 
@@ -88,8 +90,11 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     private volatile boolean needCancel; // set from GUI thread, read by worker threads
     private volatile boolean loadingMissing; // from background missing-cards scan/recalc start until its EDT finish
     private volatile boolean downloadRunning; // from start button until the finish GUI update (lists must not be changed)
-    private boolean stoppingLoad; // user requested cancel/close while loadingMissing is active (swing thread only)
-    private boolean closeAfterLoadStop; // close dialog once active loadingMissing worker exits (swing thread only)
+    private boolean stoppingLoad; // user requested stop while loadingMissing is active (swing thread only)
+    private boolean stoppingDownload; // user requested stop while downloadRunning is active (swing thread only)
+    private boolean lastDownloadStoppedByUser; // previous download ended by user stop (swing thread only)
+    private boolean ignoreRedownloadToggle; // suppress listener when programmatically updating checkbox (swing thread only)
+    private boolean closeAfterLoadStop; // close dialog once initial loadingMissing worker exits (swing thread only)
     private boolean reloadAfterBusy; // dialog re-opened while a previous download or scan was finishing (swing thread only)
     private volatile CountDownLatch activeLoadLatch = new CountDownLatch(0);
     private final AtomicInteger errorCount = new AtomicInteger(); // increased by download threads
@@ -211,8 +216,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         // show control dialog
         try {
             instance.uiDialog.showDialog(() -> {
-                // on finish/close/cancel
-                doStopAndClose();
+                // two-step: stop active download/scan with stats refresh first, close when idle
+                doStopOrClose();
             });
         } catch (RuntimeException ex) {
             if (!instance.downloadRunning && !instance.loadingMissing) {
@@ -261,9 +266,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         return !customDownloadCards.isEmpty();
     }
 
-    static private void doStopAndClose() {
+    static private void doStopOrClose() {
         if (instance != null) {
-            instance.stopAndClose();
+            instance.stopOrClose();
         }
     }
 
@@ -272,45 +277,70 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
             this.uiDialog.enableActionControls(false);
             this.uiDialog.getStartButton().setEnabled(false);
             this.uiDialog.getCancelButton().setEnabled(!stopping);
-            this.uiDialog.getCancelButton().setText(stopping ? "Stopping..." : "Cancel");
+            this.uiDialog.getCancelButton().setText(stopping ? "Stopping..." : "Stop");
             this.uiDialog.getStopButton().setEnabled(!stopping);
-            this.uiDialog.getStopButton().setText(stopping ? "Stopping..." : "Cancel");
+            this.uiDialog.getStopButton().setText(stopping ? "Stopping..." : "Stop");
         } else {
             this.uiDialog.enableActionControls(true);
             this.uiDialog.getStartButton().setEnabled(true);
             this.uiDialog.getCancelButton().setEnabled(true);
-            this.uiDialog.getCancelButton().setText("Cancel");
+            this.uiDialog.getCancelButton().setText("Close");
             this.uiDialog.getStopButton().setEnabled(true);
-            this.uiDialog.getStopButton().setText("Cancel");
+            this.uiDialog.getStopButton().setText("Close");
         }
     }
 
-    void stopAndClose() {
-        setNeedCancel(true);
-        this.reloadAfterBusy = false;
-        if (this.loadingMissing) {
-            // Guaranteed stop: disable Cancel/Stop with "Stopping..." and close/unlock only when the scan worker exits
-            this.closeAfterLoadStop = true;
-            if (!this.stoppingLoad) {
-                this.stoppingLoad = true;
+    private void setRedownloadCheckboxSilently(boolean selected) {
+        this.ignoreRedownloadToggle = true;
+        try {
+            uiDialog.getRedownloadCheckbox().setSelected(selected);
+        } finally {
+            this.ignoreRedownloadToggle = false;
+        }
+    }
+
+    void stopOrClose() {
+        if (this.downloadRunning) {
+            // Step 1: stop active download, keep dialog open to save archives and refresh stats
+            setNeedCancel(true);
+            this.reloadAfterBusy = false;
+            if (!this.stoppingDownload) {
+                this.stoppingDownload = true;
                 setDialogBusy(true, true);
-                updateGlobalMessage("Stopping, please wait...");
+                if (!this.rateLimitStop.get()) {
+                    updateGlobalMessage(STOPPING_DOWNLOAD_MESSAGE);
+                }
             }
             return;
         }
-        uiDialog.hideDialog();
-        if (!this.downloadRunning) {
-            setDialogBusy(false, false);
-            releaseLockHandle();
+        if (this.loadingMissing) {
+            // Step 1: stop background scan/recalculation and wait for worker exit
+            setNeedCancel(true);
+            this.reloadAfterBusy = false;
+            if (!this.uiDialog.isShowingControls()) {
+                // Initial loading before main controls appeared: close once the scan worker exits
+                this.closeAfterLoadStop = true;
+            }
+            if (!this.stoppingLoad) {
+                this.stoppingLoad = true;
+                setDialogBusy(true, true);
+                updateGlobalMessage(STOPPING_LOAD_MESSAGE);
+            }
+            return;
         }
+        // Step 2: no active work -> close the dialog cleanly
+        setNeedCancel(false);
+        this.reloadAfterBusy = false;
+        uiDialog.hideDialog();
+        setDialogBusy(false, false);
+        releaseLockHandle();
     }
 
     /**
      * Dialog open (swing thread only)
      * <p>
-     * Cancel/close doesn't wait the download threads, so a user can open the dialog again while the previous
-     * download is finishing (cancel, archives save, stats). Its lists must not be changed or cleared, so the
-     * missing cards will be loaded after the finish (see run)
+     * If a previous download or scan is still finishing (cancel, archives save, stats), its lists must not
+     * be changed or cleared, so the missing cards will be loaded after the finish (see run)
      *
      * @return true if can load missing cards now
      */
@@ -325,6 +355,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         setNeedCancel(false);
         resetErrorCount();
         this.stoppingLoad = false;
+        this.stoppingDownload = false;
+        this.lastDownloadStoppedByUser = false;
         this.closeAfterLoadStop = false;
         setDialogBusy(false, false);
         return true;
@@ -470,33 +502,36 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
             }
 
             // run
+            this.stoppingDownload = false;
+            this.lastDownloadStoppedByUser = false;
             setDialogBusy(true, false);
             setNeedCancel(false); // a new start after a stop by errors (rate limit, storage) in the same dialog
             downloadRunning = true;
             new Thread(DownloadPicturesService.this).start();
         });
 
-        // BUTTON CANCEL (dialog and loading)
-        uiDialog.getCancelButton().addActionListener(e -> stopAndClose());
-        uiDialog.getStopButton().addActionListener(e -> stopAndClose());
+        // BUTTON STOP / CLOSE (dialog, loading, and Esc key)
+        uiDialog.setCancelAction(this::stopOrClose);
+        uiDialog.getCancelButton().addActionListener(e -> stopOrClose());
+        uiDialog.getStopButton().addActionListener(e -> stopOrClose());
 
         // STORAGE STRIP NAVIGATION (100% offline wizard & deck image checker)
         uiDialog.setNavigationActions(
                 () -> {
                     if (!downloadRunning && !loadingMissing) {
-                        stopAndClose();
+                        stopOrClose();
                         ImagesStorageWizardDialog.showDiagnosticsDialog();
                     }
                 },
                 () -> {
                     if (!downloadRunning && !loadingMissing) {
-                        stopAndClose();
+                        stopOrClose();
                         ImagesStorageWizardDialog.showWizardDialog();
                     }
                 },
                 () -> {
                     if (!downloadRunning && !loadingMissing) {
-                        stopAndClose();
+                        stopOrClose();
                         CheckDeckImagesDialog.showDialog();
                     }
                 }
@@ -706,7 +741,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                     this.cardsMissing.addAll(loadedMissing);
                     this.cardsDownloadQueue.clear();
                     if (customMode) {
-                        this.uiDialog.getRedownloadCheckbox().setSelected(false);
+                        setRedownloadCheckboxSilently(false);
                         this.uiDialog.getRedownloadCheckbox().setEnabled(false);
                     } else {
                         this.uiDialog.getRedownloadCheckbox().setEnabled(true);
@@ -733,6 +768,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         this.reloadAfterBusy = false;
 
         if (!this.downloadRunning) {
+            if (!shouldReload) {
+                setNeedCancel(false);
+            }
             setDialogBusy(false, false);
         }
         if (shouldClose) {
@@ -855,6 +893,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
     private void comboboxSourceSelected(ItemEvent evt) {
         if (this.uiDialog.getSourcesCombo().isEnabled()) {
+            this.lastDownloadStoppedByUser = false;
             selectedSource = ((DownloadSources) evt.getItem()).getSource();
             reloadSetsForSelectedSource();
             reloadLanguagesForSelectedSource();
@@ -1004,15 +1043,17 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
     private void comboboxSetSelected(ItemEvent event) {
         // Update the cards to download related to the selected set
+        this.lastDownloadStoppedByUser = false;
         reloadCardsToDownload(event.getItem().toString());
     }
 
     private void checkboxRedowloadChanged(ItemEvent event) {
         // Recompute missing cards off the Swing EDT so toggling the checkbox never freezes the dialog
-        if (this.downloadRunning || this.loadingMissing || this.cardsAll.isEmpty()) {
+        if (this.ignoreRedownloadToggle || this.downloadRunning || this.loadingMissing || this.cardsAll.isEmpty()) {
             return;
         }
         final boolean redownload = uiDialog.getRedownloadCheckbox().isSelected();
+        final boolean previousRedownload = !redownload;
         final List<CardInfo> allCardsSnapshot = new ArrayList<>(this.cardsAll);
         this.loadingMissing = true;
         this.stoppingLoad = false;
@@ -1039,8 +1080,11 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                         this.cardsMissing.addAll(finalList);
                         Object selectedSet = uiDialog.getSetsCombo().getSelectedItem();
                         if (selectedSet != null) {
+                            this.lastDownloadStoppedByUser = false;
                             reloadCardsToDownload(selectedSet.toString());
                         }
+                    } else if (wasCancelled) {
+                        setRedownloadCheckboxSilently(previousRedownload);
                     }
                     updateGlobalMessage("");
                 }));
@@ -1073,10 +1117,10 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         String statusEnd;
         if (imageSum == 0) {
             statusEnd = "you have all images. Please close.";
-        } else if (cardIndex == 0) {
-            statusEnd = "image download NOT STARTED. Please start.";
+        } else if (this.lastDownloadStoppedByUser) {
+            statusEnd = String.format("image download STOPPED. Press Start to continue or Close [%.1f MB left].", mb);
         } else {
-            statusEnd = String.format("image downloading... Please wait [%.1f MB left].", mb);
+            statusEnd = "image download NOT STARTED. Please start.";
         }
         updateProgressMessage(String.format("%d of %d (%d cards and %d tokens) %s",
                 0, imageSum, cardCount, tokenCount, statusEnd
@@ -1345,7 +1389,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                 saveChangedArchives(storage, problems);
 
                 // IMAGES CHECK (download process can leave stray temp files, so fix it here too)
-                updateProgressMessage("Image download DONE, checking files... Please wait.");
+                updateProgressMessage((isNeedCancel() ? "Download stopped" : "Image download DONE") + ", checking files... Please wait.");
                 logger.info("Images: search broken files...");
                 problems.addAll(CardImageUtils.checkAndFixImageFiles());
             }
@@ -1404,12 +1448,22 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     private void finishDownloadInSwingThread(StorageStatusSnapshot storageStatus) {
+        boolean stoppedByUser = this.stoppingDownload;
         try {
+            this.cardIndex = 0;
+            this.lastDownloadStoppedByUser = stoppedByUser;
             reloadCardsToDownload(uiDialog.getSetsCombo().getSelectedItem().toString());
             GUISizeHelper.refreshGUIAndCards(false);
         } catch (Throwable e) {
             logger.error("Images: can't refresh GUI after download: " + e, e);
         } finally {
+            this.stoppingDownload = false;
+            if (stoppedByUser && STOPPING_DOWNLOAD_MESSAGE.equals(uiDialog.getGlobalInfo())) {
+                updateGlobalMessage("");
+            }
+            if (stoppedByUser && !this.reloadAfterBusy) {
+                setNeedCancel(false);
+            }
             enableDialogButtons();
             this.downloadRunning = false;
             if (this.uiDialog.isVisible() || this.uiDialog.isIcon()) {
@@ -1485,7 +1539,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         int done = 0;
         List<String> failedContainers = new ArrayList<>();
         for (String containerKey : containers) {
-            updateProgressMessage(String.format("Image download DONE, saving archives... %d of %d", done, total), done, total);
+            String prefix = isNeedCancel() ? "Download stopped" : "Image download DONE";
+            updateProgressMessage(String.format("%s, saving archives... %d of %d", prefix, done, total), done, total);
             try {
                 storage.flushSet(containerKey);
             } catch (IOException e) {
@@ -1725,13 +1780,14 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     private void updateStatsProgress(int done, int total) {
-        updateProgressMessage(String.format("Image download DONE, refreshing stats... %d of %d", done, total), done, total);
+        String prefix = isNeedCancel() ? "Download stopped" : "Image download DONE";
+        updateProgressMessage(String.format("%s, refreshing stats... %d of %d", prefix, done, total), done, total);
     }
 
     private static final long serialVersionUID = 1L;
 
     private void enableDialogButtons() {
-        uiDialog.getRedownloadCheckbox().setSelected(false); // reset re-download button after finished
+        setRedownloadCheckboxSilently(false); // reset re-download button after finished
         setDialogBusy(false, false);
     }
 
