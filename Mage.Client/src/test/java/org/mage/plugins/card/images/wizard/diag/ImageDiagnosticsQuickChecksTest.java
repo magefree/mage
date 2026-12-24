@@ -389,11 +389,11 @@ public class ImageDiagnosticsQuickChecksTest {
     }
 
     @Test
-    public void test_SymbolsZipInFolderCollection_NotTreatedAsMixedStorageOrBrokenCardZip_ReportedAsForeignWarning() throws Exception {
+    public void test_SymbolsZipInFolderCollection_NotTreatedAsMixedStorageOrBrokenCardZip_ReportedAsOptionalInfo() throws Exception {
         // User scenario: a user has 28 set folders plus symbols/, default/, downloading/, temp/, TOK/ and a stray
         // symbols.zip in ~/xmage/images/. Diagnostics must NOT count symbols.zip as a card set ZIP (no false Mixed
         // storage warning loop and never deleted as a broken card archive); instead ForeignAndObsoleteFilesHealthCheck
-        // emits an advisory WARNING with no auto-fix.
+        // emits an optional INFO advisory (leaving collection Healthy with no amber warning banners) and no auto-fix.
         byte[] jpg = createValidJpgBytes(Color.GREEN);
         Path colDir = Files.createDirectories(tempDir.resolve("symbols-zip-collection"));
         for (int i = 1; i <= 27; i++) {
@@ -426,9 +426,15 @@ public class ImageDiagnosticsQuickChecksTest {
                 .check(snap, ImageDiagnosticsMode.QUICK, () -> false);
         Assert.assertEquals(1, foreignIssues.size());
         ImageHealthIssue issue = foreignIssues.get(0);
-        Assert.assertEquals(ImageHealthSeverity.WARNING, issue.getSeverity());
+        Assert.assertEquals("Foreign/obsolete check must be optional INFO so it does not nag with yellow warnings",
+                ImageHealthSeverity.INFO, issue.getSeverity());
+        ImageDiagnosticsReport report = new ImageDiagnosticsReport(snap, ImageDiagnosticsMode.QUICK, foreignIssues, false, 1L);
+        Assert.assertTrue("INFO-only foreign items must keep collection Healthy", report.isHealthy());
+        Assert.assertFalse("INFO-only foreign items must not trigger warning banners", report.hasErrorsOrWarnings());
+        Assert.assertEquals(0, report.getWarningCount());
+        Assert.assertEquals(1, report.getInfoCount());
         Assert.assertEquals(1, issue.getAffectedCount());
-        Assert.assertFalse("Foreign/obsolete warning must NOT offer automatic delete fix", issue.hasFix());
+        Assert.assertFalse("Foreign/obsolete info item must NOT offer automatic delete fix", issue.hasFix());
         Assert.assertFalse(issue.isFixSelectedByDefault());
         Assert.assertTrue("Sample path must point to symbols.zip: " + issue.getSamplePath(),
                 issue.getSamplePath().endsWith("symbols.zip"));
@@ -506,7 +512,7 @@ public class ImageDiagnosticsQuickChecksTest {
         List<ImageHealthIssue> issues = check.check(dirtySnap, ImageDiagnosticsMode.QUICK, () -> false);
         Assert.assertEquals(1, issues.size());
         ImageHealthIssue issue = issues.get(0);
-        Assert.assertEquals(ImageHealthSeverity.WARNING, issue.getSeverity());
+        Assert.assertEquals(ImageHealthSeverity.INFO, issue.getSeverity());
         Assert.assertEquals("All 8 foreign/obsolete root and inner items must be counted", 8, issue.getAffectedCount());
         Assert.assertEquals("Every foreign/obsolete item must be listed in affectedItems", 8, issue.getAffectedItems().size());
         String fullReport = issue.buildFullReportText();

@@ -6,7 +6,8 @@ package org.mage.plugins.card.images.wizard.diag;
  * Ordering:
  * - ERROR: blocking problem or broken files needing repair
  * - WARNING: non-blocking risk, duplicate waste, missing symbols, or suboptimal path
- * - INFO: advisory recommendation (e.g. legacy plugins/images location)
+ * - INFO: optional advisory note (e.g. legacy plugins/images location, foreign/obsolete files);
+ *   listed in Collection Diagnostics without turning the collection badge or banners yellow
  *
  * @author JayDi85
  */

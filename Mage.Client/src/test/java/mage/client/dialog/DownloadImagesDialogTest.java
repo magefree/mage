@@ -119,19 +119,37 @@ public class DownloadImagesDialogTest {
             );
             Assert.assertNull(DownloadPicturesService.formatStorageWarning(healthyReport));
 
+            // Optional INFO-only findings (such as Foreign & Obsolete Files or Legacy Location) must NOT show the amber warning banner
+            ImageHealthIssue infoForeign = ImageHealthIssue.builder(
+                    "foreign-and-obsolete-files", "Foreign & Obsolete Files", ImageHealthSeverity.INFO,
+                    "Found 2 foreign or obsolete file(s)/folder(s) not used by XMage"
+            ).build();
+            ImageHealthIssue infoLegacy = ImageHealthIssue.builder(
+                    "legacy", "Location", ImageHealthSeverity.INFO, "Legacy plugins/images folder"
+            ).build();
+            ImageDiagnosticsReport infoOnlyReport = new ImageDiagnosticsReport(
+                    emptySnap, ImageDiagnosticsMode.QUICK, Arrays.asList(infoForeign, infoLegacy), false, 6L
+            );
+            Assert.assertNull("INFO-only report must not trigger amber warning banner",
+                    DownloadPicturesService.formatStorageWarning(infoOnlyReport));
+
+            // Real ERROR / WARNING issues show the amber warning banner while excluding optional INFO entries from count and summary
             ImageHealthIssue issue1 = ImageHealthIssue.builder("mixed", "Storage", ImageHealthSeverity.WARNING, "Mixed storage detected")
                     .build();
-            ImageHealthIssue issue2 = ImageHealthIssue.builder("legacy", "Location", ImageHealthSeverity.INFO, "Legacy plugins/images folder")
+            ImageHealthIssue issue2 = ImageHealthIssue.builder("dups", "Duplicates", ImageHealthSeverity.WARNING, "Found 4 duplicate cards")
                     .build();
             ImageHealthIssue issue3 = ImageHealthIssue.builder("zero", "Files", ImageHealthSeverity.ERROR, "Found 3 empty files")
                     .build();
             ImageDiagnosticsReport issuesReport = new ImageDiagnosticsReport(
-                    emptySnap, ImageDiagnosticsMode.QUICK, Arrays.asList(issue1, issue2, issue3), false, 10L
+                    emptySnap, ImageDiagnosticsMode.QUICK, Arrays.asList(issue1, infoForeign, issue2, issue3), false, 10L
             );
             String warning = DownloadPicturesService.formatStorageWarning(issuesReport);
             Assert.assertNotNull(warning);
-            Assert.assertTrue(warning.contains("Found 3 collection issue(s)"));
+            Assert.assertTrue("Banner must count only ERROR/WARNING issues (3, excluding INFO): " + warning,
+                    warning.contains("Found 3 collection issue(s)"));
             Assert.assertTrue(warning.contains("(+1 more)"));
+            Assert.assertFalse("Banner must not include optional INFO summary: " + warning,
+                    warning.contains("foreign or obsolete"));
             Assert.assertTrue(warning.contains("Check / Fix..."));
         } finally {
             Files.walk(emptyDir).sorted(Comparator.reverseOrder()).forEach(p -> {

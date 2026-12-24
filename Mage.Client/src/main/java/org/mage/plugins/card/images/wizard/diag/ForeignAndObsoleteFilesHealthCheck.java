@@ -39,7 +39,8 @@ import java.util.zip.ZipFile;
  *   in any supported format (.webp, .jpg, .jpeg, .png)
  * - illegal items: non-set files/archives in the root (such as symbols.zip or backups), foreign folders,
  *   removed/unknown set folders or ZIPs, and obsolete/renamed card or token files inside valid containers
- * - never offers automatic deletion; advises copying actively used files to a new empty folder
+ * - never offers automatic deletion; reports as optional INFO (does not mark the collection unhealthy
+ *   or trigger amber warning banners) and advises copying actively used files to a new empty folder
  *
  * @author JayDi85
  */
@@ -193,7 +194,7 @@ public final class ForeignAndObsoleteFilesHealthCheck implements ImageHealthChec
         return Collections.singletonList(ImageHealthIssue.builder(
                         CHECK_ID,
                         getCategory(),
-                        ImageHealthSeverity.WARNING,
+                        ImageHealthSeverity.INFO,
                         "Found " + stats.count + " foreign or obsolete file(s)/folder(s) not used by XMage"
                 )
                 .details("The images folder contains files, folders, or obsolete set/card entries that XMage does not use "

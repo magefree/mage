@@ -456,7 +456,13 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         tableModel.setIssues(report.getIssues());
 
         boolean hasIssues = !report.getIssues().isEmpty();
-        healthyBannerArea.setVisible(!hasIssues && !report.isCancelled());
+        boolean healthy = report.isHealthy() && !report.isCancelled();
+        if (healthy) {
+            healthyBannerArea.setText(hasIssues
+                    ? "Your image collection is healthy - no errors or warnings were found (optional info items listed below)."
+                    : "Your image collection is healthy - no problems were found.");
+        }
+        healthyBannerArea.setVisible(healthy);
         tableScrollPane.setVisible(hasIssues);
         detailTextArea.setVisible(hasIssues);
 

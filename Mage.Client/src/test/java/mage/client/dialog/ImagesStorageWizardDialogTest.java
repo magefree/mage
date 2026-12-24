@@ -962,6 +962,7 @@ public class ImagesStorageWizardDialogTest {
             ImageHealthIssue opened = diag.getLastOpenedDetailsIssue();
             Assert.assertNotNull(opened);
             Assert.assertEquals(ForeignAndObsoleteFilesHealthCheck.CHECK_ID, opened.getCheckId());
+            Assert.assertEquals(ImageHealthSeverity.INFO, opened.getSeverity());
 
             // Verify memo panel renders complete text including BOTH symbols.zip and readme.txt
             JPanel memoPanel = diag.createIssueDetailsContentPanel(opened, () -> {
@@ -975,6 +976,59 @@ public class ImagesStorageWizardDialogTest {
             Assert.assertTrue("Memo must list readme.txt", memoText.contains("readme.txt"));
 
             diag.closeIssueDetailsDialog();
+        });
+    }
+
+    @Test
+    public void test_OptionalForeignFilesOnly_KeepsHeaderHealthyAndStep1NeutralWhileListingRowInDiagnosticsTable() throws Exception {
+        // User scenario: after an XMage update removes or renames old sets/cards (or symbols.zip sits in the
+        // images root), ForeignAndObsoleteFilesHealthCheck reports optional INFO only. The wizard header must stay
+        // green "Healthy", Step 1 "Check collection for errors" must stay neutral (not amber Recommended), and
+        // opening Diagnostics must still list the Foreign & Obsolete Files INFO row in the table below the healthy banner.
+        Path collection = Files.createDirectories(tempDir.resolve("optional-foreign-only"));
+        Files.write(Files.createDirectories(collection.resolve("SLD")).resolve("Lightning Bolt.full.jpg"),
+                createValidJpgBytes(Color.GREEN));
+        Files.write(collection.resolve("symbols.zip"), new byte[]{1, 2, 3, 4});
+
+        ImageCollectionSnapshot snapshot = ImageCollectionSnapshot.capture(
+                collection, true, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, collection, false
+        );
+        ImageDiagnosticsRunner runner = new ImageDiagnosticsRunner(
+                Collections.singletonList(new ForeignAndObsoleteFilesHealthCheck())
+        );
+
+        ImagesStorageWizardDialog.WizardEnvironment env = ImagesStorageWizardDialog.WizardEnvironment.builder()
+                .snapshotSupplier(() -> snapshot)
+                .diagnosticsRunner(runner)
+                .refreshClientCaches(false)
+                .build();
+
+        AtomicReference<ImagesStorageWizardDialog> ref = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            ImagesStorageWizardDialog dlg = new ImagesStorageWizardDialog(env);
+            dlg.beginInitialLoad(ImagesStorageWizardDialog.StartStep.DIAGNOSTICS);
+            ref.set(dlg);
+        });
+        ImagesStorageWizardDialog dialog = ref.get();
+        Assert.assertTrue(dialog.awaitActiveWorker(5000));
+        flushEdt();
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertEquals("Header badge must stay Healthy when only optional INFO items exist",
+                    "Healthy", dialog.getHeaderPanel().getStatusBadgeText());
+
+            ImageDiagnosticsReport quickReport = runner.run(snapshot, ImageDiagnosticsMode.QUICK, () -> false, null);
+            ImageWizardActionEvaluation eval = new DiagnosticsWizardAction().evaluate(snapshot, quickReport, false);
+            Assert.assertEquals("Step 1 diagnostics card must stay neutral ENABLED (not amber WARNING)",
+                    ImageWizardActionEvaluation.State.ENABLED, eval.getState());
+            Assert.assertTrue("Step 1 diagnostics card must have no Recommended badge", eval.getBadgeText().isEmpty());
+
+            ImageWizardDiagnosticsPanel diag = dialog.getDiagnosticsPanel();
+            JTable table = diag.getIssuesTable();
+            Assert.assertEquals("Diagnostics table must still display the optional INFO row", 1, table.getRowCount());
+            Assert.assertEquals("INFO", table.getModel().getValueAt(0, ImageWizardDiagnosticsPanel.COL_SEVERITY));
+            Assert.assertEquals("Foreign & Obsolete Files", table.getModel().getValueAt(0, ImageWizardDiagnosticsPanel.COL_CATEGORY));
+            Assert.assertFalse("No auto-fix is selected so Continue stays disabled", diag.getContinueButton().isEnabled());
         });
     }
 

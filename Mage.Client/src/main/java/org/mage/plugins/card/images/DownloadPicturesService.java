@@ -28,6 +28,7 @@ import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsMode;
 import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsReport;
 import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsRunner;
 import org.mage.plugins.card.images.wizard.diag.ImageHealthIssue;
+import org.mage.plugins.card.images.wizard.diag.ImageHealthSeverity;
 import org.mage.plugins.card.images.wizard.plans.ImageCollectionUtilityFiles;
 import org.mage.plugins.card.utils.CardImageUtils;
 
@@ -620,21 +621,29 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     public static String formatStorageWarning(ImageDiagnosticsReport report) {
-        if (report == null || report.getIssues().isEmpty()) {
+        if (report == null || !report.hasErrorsOrWarnings()) {
             return null;
         }
-        List<ImageHealthIssue> issues = report.getIssues();
+        List<ImageHealthIssue> actionable = new ArrayList<>();
+        for (ImageHealthIssue issue : report.getIssues()) {
+            if (issue.getSeverity() != ImageHealthSeverity.INFO) {
+                actionable.add(issue);
+            }
+        }
+        if (actionable.isEmpty()) {
+            return null;
+        }
         StringBuilder sb = new StringBuilder();
-        sb.append("Found ").append(issues.size()).append(" collection issue(s): ");
-        int shown = Math.min(2, issues.size());
+        sb.append("Found ").append(actionable.size()).append(" collection issue(s): ");
+        int shown = Math.min(2, actionable.size());
         for (int i = 0; i < shown; i++) {
             if (i > 0) {
                 sb.append("; ");
             }
-            sb.append(issues.get(i).getSummary());
+            sb.append(actionable.get(i).getSummary());
         }
-        if (issues.size() > shown) {
-            sb.append(" (+").append(issues.size() - shown).append(" more)");
+        if (actionable.size() > shown) {
+            sb.append(" (+").append(actionable.size() - shown).append(" more)");
         }
         sb.append(" - click 'Check / Fix...' to review.");
         return sb.toString();
