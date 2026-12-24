@@ -20,6 +20,8 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -199,6 +201,44 @@ public final class ImageCache {
                 return new ImageCacheData("ERROR: see client logs for details", null);
             }
         }
+    }
+
+    /**
+     * Invalidate all cached size variants for a single card or token.
+     */
+    public static void invalidateCard(CardDownloadData card) {
+        if (card == null) {
+            return;
+        }
+        String targetKey = ImageRefreshManager.buildCardKey(card);
+        List<String> keysToInvalidate = new ArrayList<>();
+        for (String cacheKey : SHARED_CARD_IMAGES_CACHE.asMap().keySet()) {
+            if (matchesCacheKey(cacheKey, targetKey)) {
+                keysToInvalidate.add(cacheKey);
+            }
+        }
+        if (!keysToInvalidate.isEmpty()) {
+            SHARED_CARD_IMAGES_CACHE.invalidateAll(keysToInvalidate);
+        }
+    }
+
+    private static boolean matchesCacheKey(String cacheKey, String targetCanonicalKey) {
+        if (cacheKey == null || targetCanonicalKey == null) {
+            return false;
+        }
+        String normalizedKey = cacheKey.replace("#usesVariousArt", "");
+        Matcher m = CARD_IMAGE_KEY_PATTERN.matcher(normalizedKey);
+        if (!m.matches()) {
+            return false;
+        }
+        int imageNumber;
+        try {
+            imageNumber = Integer.parseInt(m.group(3));
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        String entryKey = ImageRefreshManager.buildCardKey(m.group(1), m.group(2), m.group(4), imageNumber);
+        return targetCanonicalKey.equals(entryKey);
     }
 
     /**

@@ -55,6 +55,7 @@ import org.apache.log4j.Logger;
 import org.mage.card.arcane.ManaSymbols;
 import org.mage.card.arcane.SvgUtils;
 import org.mage.plugins.card.images.DownloadPicturesService;
+import org.mage.plugins.card.images.ImageRefreshManager;
 import org.mage.plugins.card.images.ImageStorageConfig;
 import org.mage.plugins.card.images.ImageStorageManager;
 import org.mage.plugins.card.images.ImagesToolsLock;
@@ -1901,6 +1902,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     public void refreshGUIAndCards() {
         ThreadUtils.ensureRunInGUISwingThread();
 
+        ImageStorageManager.invalidateActiveIndex();
         ImageCaches.clearAll();
 
         setGUISize();
@@ -1929,6 +1931,9 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         } catch (Exception ex) {
             ex.printStackTrace();
         }
+
+        // Refresh all live card panels, BigCard previews, and card info panes unconditionally
+        ImageRefreshManager.dispatchAllImagesUpdated();
 
         this.revalidate();
         this.repaint();

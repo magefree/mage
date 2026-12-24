@@ -3007,7 +3007,9 @@ public class PreferencesDialog extends javax.swing.JDialog {
         save(prefs, dialog.cbUseRandomBattleImage, KEY_BATTLEFIELD_IMAGE_RANDOM, "true", "false");
 
         // rendering
+        int previousRenderMode = getRenderMode();
         save(prefs, dialog.cbCardRenderImageFallback, KEY_CARD_RENDERING_IMAGE_MODE);
+        boolean renderModeRestartRequired = requiresRestartForRenderModeChange(previousRenderMode, getRenderMode());
         save(prefs, dialog.cbCardRenderIconsForAbilities, KEY_CARD_RENDERING_ICONS_FOR_ABILITIES, "true", "false");
         save(prefs, dialog.cbCardRenderIconsForPlayable, KEY_CARD_RENDERING_ICONS_FOR_PLAYABLE, "true", "false");
         save(prefs, dialog.cbCardRenderHideSetSymbol, KEY_CARD_RENDERING_SET_SYMBOL, "true", "false");
@@ -3083,6 +3085,15 @@ public class PreferencesDialog extends javax.swing.JDialog {
         }
 
         dialog.setVisible(false);
+
+        if (renderModeRestartRequired && MageFrame.getInstance() != null) {
+            UserRequestMessage message = new UserRequestMessage(
+                    "Restart required",
+                    "Switching between Image and MTGO/Forced card render modes requires restarting XMage to apply cleanly to already open windows."
+            );
+            message.setButton1("OK", null);
+            MageFrame.getInstance().showUserRequestDialog(message);
+        }
     }//GEN-LAST:event_saveButtonActionPerformed
 
     private void saveTheme(boolean refreshTheme) {
@@ -3754,6 +3765,12 @@ public class PreferencesDialog extends javax.swing.JDialog {
 
     public static int getRenderMode() {
         return CardRenderMode.fromString(getCachedValue(PreferencesDialog.KEY_CARD_RENDERING_IMAGE_MODE, CardRenderMode.MTGO.toString())).getId();
+    }
+
+    public static boolean requiresRestartForRenderModeChange(int previousRenderMode, int newRenderMode) {
+        boolean previousIsImage = CardRenderMode.fromId(previousRenderMode) == CardRenderMode.IMAGE;
+        boolean newIsImage = CardRenderMode.fromId(newRenderMode) == CardRenderMode.IMAGE;
+        return previousIsImage != newIsImage;
     }
 
     public static boolean getRenderIconsForAbilities() {

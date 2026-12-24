@@ -628,27 +628,43 @@ public class CardPanelRenderModeImage extends CardPanel {
     }
 
     @Override
+    protected void refreshCardAppearance(boolean globalRefresh) {
+        if (isLoadImage()) {
+            updateArtImage();
+        }
+        repaint();
+    }
+
+    @Override
     public void updateArtImage() {
         setTappedAngle(isTapped() ? CardPanel.TAPPED_ANGLE : 0);
         setFlippedAngle(isFlipped() ? CardPanel.FLIPPED_ANGLE : 0);
 
+        final int width = getCardWidth();
+        final int height = getCardHeight();
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+
+        final CardView card = getGameCard();
         final int stamp = ++updateArtImageStamp;
 
         Util.threadPool.submit(() -> {
             try {
-                ImageCacheData data = ImageCache.getCardImage(getGameCard(), getCardWidth(), getCardHeight());
-
-                // save missing image
-                if (data.getImage() == null) {
-                    setFullPath(data.getPath());
-                }
+                ImageCacheData data = ImageCache.getCardImage(card, width, height);
 
                 UI.invokeLater(() -> {
-                    if (stamp == updateArtImageStamp) {
-                        hasImage = data.getImage() != null;
-                        setTitle(getGameCard());
-                        setImage(data.getImage());
+                    if (isCleanedUp() || stamp != updateArtImageStamp) {
+                        return;
                     }
+                    hasImage = data.getImage() != null;
+                    if (data.getImage() == null) {
+                        setFullPath(data.getPath());
+                    } else {
+                        clearFullPath();
+                    }
+                    setTitle(getGameCard());
+                    setImage(data.getImage());
                 });
             } catch (Exception | Error e) {
                 e.printStackTrace();
@@ -679,8 +695,7 @@ public class CardPanelRenderModeImage extends CardPanel {
 
     private void setFullPath(String fullImagePath) {
         if (!PreferencesDialog.CARD_SHOW_FULL_IMAGE_PATH || fullImagePath == null) {
-            this.fullImagePath = null;
-            fullImageText.setText("");
+            clearFullPath();
             return;
         }
         this.fullImagePath = fullImagePath;
@@ -689,6 +704,11 @@ public class CardPanelRenderModeImage extends CardPanel {
         this.fullImagePath = "<html>" + this.fullImagePath + "</html>";
         fullImageText.setText(this.fullImagePath);
         doLayout();
+    }
+
+    private void clearFullPath() {
+        this.fullImagePath = null;
+        fullImageText.setText("");
     }
 
     private void setImage(BufferedImage srcImage) {

@@ -9,13 +9,10 @@ import mage.client.util.ClientDefaultSettings;
 import mage.client.util.ClientEventType;
 import mage.client.util.Event;
 import mage.client.util.Listener;
-import mage.client.util.gui.GuiDisplayUtil;
-import mage.constants.EnlargeMode;
 import mage.cards.RateCard;
 import mage.view.CardView;
 import mage.view.CardsView;
 import org.apache.log4j.Logger;
-import org.jdesktop.swingx.JXPanel;
 import org.mage.card.arcane.ManaSymbols;
 
 import javax.swing.*;
@@ -23,7 +20,6 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableColumnModel;
 import java.awt.*;
 import java.awt.event.*;
-import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.*;
 import java.util.Map.Entry;
@@ -384,21 +380,8 @@ public class TableModel extends AbstractTableModel implements ICardGrid {
     private void showImage(int row) {
         CardView card = view.get(row);
         if (!card.getId().equals(bigCard.getCardId())) {
-            Image image = Plugins.instance.getOriginalImage(card);
-            if (image instanceof BufferedImage) {
-                // XXX: scaled to fit width
-                bigCard.setCard(card.getId(), EnlargeMode.NORMAL, image, new ArrayList<>(), false);
-            } else {
-                drawCardText(card);
-            }
+            bigCard.showCard(card, Plugins.instance.getOriginalImage(card));
         }
-    }
-
-    private void drawCardText(CardView card) {
-        JXPanel panel = GuiDisplayUtil.getDescription(card, bigCard.getWidth(), bigCard.getHeight());
-        panel.setVisible(true);
-        bigCard.hideTextComponent();
-        bigCard.addJXPanel(card.getId(), panel);
     }
 
     public List<CardView> getCardsView() {
