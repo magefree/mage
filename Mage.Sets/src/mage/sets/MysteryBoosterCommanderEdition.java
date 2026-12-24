@@ -69,6 +69,7 @@ public final class MysteryBoosterCommanderEdition extends ExpansionSet {
         cards.add(new SetCardInfo("Swiftfoot Boots", 77, Rarity.UNCOMMON, mage.cards.s.SwiftfootBoots.class, FUTURE_ART));
         cards.add(new SetCardInfo("Sifa Grent", 51, Rarity.RARE, mage.cards.s.SifaGrent.class));
         cards.add(new SetCardInfo("The Everforger", 59, Rarity.RARE, mage.cards.t.TheEverforger.class));
+        cards.add(new SetCardInfo("The Muckslinger Gang", 46, Rarity.RARE, mage.cards.t.TheMuckslingerGang.class));
         cards.add(new SetCardInfo("Thought Vessel", 78, Rarity.UNCOMMON, mage.cards.t.ThoughtVessel.class, FUTURE_ART));
         cards.add(new SetCardInfo("Tolabow, Loch Rascal", 12, Rarity.RARE, mage.cards.t.TolabowLochRascal.class));
         cards.add(new SetCardInfo("Tsagan, Raider Warlord", 53, Rarity.RARE, mage.cards.t.TsaganRaiderWarlord.class));
