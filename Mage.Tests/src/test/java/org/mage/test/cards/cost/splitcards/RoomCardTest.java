@@ -1,6 +1,8 @@
 package org.mage.test.cards.cost.splitcards;
 
+import mage.ObjectColor;
 import mage.constants.*;
+import mage.game.permanent.Permanent;
 import mage.view.CardView;
 import mage.view.GameView;
 import mage.view.PlayerView;
@@ -1074,5 +1076,86 @@ public class RoomCardTest extends CardTestPlayerBase {
         // opalescence makes it a 0/0 and it dies
         assertPermanentCount(playerA, sakashimaTheImpostor, 0);
         assertGraveyardCount(playerA, sakashimaTheImpostor, 1);
+    }
+
+    @Test
+    public void testColorFollowsUnlockedDoors() {
+        // Smoky Lounge {2}{R} // Misty Salon {3}{U}
+        addCard(Zone.HAND, playerA, "Smoky Lounge // Misty Salon");
+        addCard(Zone.BATTLEFIELD, playerA, "Volcanic Island", 7);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Smoky Lounge", true);
+        runCode("only left door unlocked", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+            assertColor(playerA, "Smoky Lounge", "R", true);
+            assertColor(playerA, "Smoky Lounge", "U", false);
+        });
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{3}{U}: Unlock the right half.");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertColor(playerA, "Smoky Lounge // Misty Salon", "UR", true);
+    }
+
+    @Test
+    public void testFullyLockedRoomIsColorless() {
+        addCard(Zone.BATTLEFIELD, playerA, "Smoky Lounge // Misty Salon");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        Permanent room = currentGame.getBattlefield().getAllActivePermanents()
+                .stream()
+                .filter(p -> p.hasSubtype(SubType.ROOM, currentGame))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(room, "Room must be on the battlefield");
+        assertEquals(new ObjectColor(), room.getColor(currentGame), "Fully locked room must be colorless");
+    }
+
+    @Test
+    public void testColorChangingEffectAppliesToRoom() {
+        addCard(Zone.HAND, playerA, "Smoky Lounge // Misty Salon");
+        addCard(Zone.HAND, playerA, "Painter's Servant"); // all objects are the chosen color in addition
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 5);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Smoky Lounge", true);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Painter's Servant");
+        setChoice(playerA, "Green");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertColor(playerA, "Smoky Lounge", "RG", true);
+        assertColor(playerA, "Smoky Lounge", "U", false);
+    }
+
+    @Test
+    public void testCopyEffectColorIsKeptOnRoom() {
+        addCard(Zone.BATTLEFIELD, playerA, "Smoky Lounge // Misty Salon");
+        addCard(Zone.BATTLEFIELD, playerA, "Opalescence");
+        addCard(Zone.BATTLEFIELD, playerA, "Glorious Anthem"); // keeps the 0/0 copy alive
+        // enters as a copy of a creature, except it doesn't copy that creature's color
+        addCard(Zone.HAND, playerA, "Vesuvan Doppelganger");
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 5);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Vesuvan Doppelganger");
+        setChoice(playerA, "Yes");
+        setChoice(playerA, EmptyNames.FULLY_LOCKED_ROOM.getTestCommand());
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.PRECOMBAT_MAIN);
+        execute();
+
+        Permanent copy = currentGame.getBattlefield().getAllActivePermanents()
+                .stream()
+                .filter(Permanent::isCopy)
+                .findFirst()
+                .orElse(null);
+        assertNotNull(copy, "Vesuvan Doppelganger must be on the battlefield as a copy");
+        assertEquals(new ObjectColor("U"), copy.getColor(currentGame), "Copy must keep its own color");
     }
 }

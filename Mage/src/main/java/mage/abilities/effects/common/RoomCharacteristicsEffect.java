@@ -1,6 +1,7 @@
 package mage.abilities.effects.common;
 
 import mage.MageObject;
+import mage.ObjectColor;
 import mage.abilities.Abilities;
 import mage.abilities.AbilitiesImpl;
 import mage.abilities.Ability;
@@ -24,7 +25,7 @@ import mage.util.CardUtil;
 import java.util.UUID;
 
 /**
- * Continuous effect that sets the name and mana value of a Room permanent based
+ * Continuous effect that sets the name, mana cost and color of a Room permanent based
  * on its unlocked halves.
  * Functions as a characteristic-defining ability.
  * 709.5. Some split cards are permanent cards with a single shared type line.
@@ -125,6 +126,11 @@ public class RoomCharacteristicsEffect extends ContinuousEffectImpl {
             roomCardManaCosts = new ManaCostsImpl<>();
         }
         permanent.setManaCost(roomCardManaCosts);
+
+        // color comes from the remaining mana cost, but a copy effect could have set another one
+        if (permanent.getColor(game).equals(roomCard.getColor(game))) {
+            permanent.getColor(game).setColor(new ObjectColor(roomCardManaCosts.getText()));
+        }
 
 
         // Remove abilities from locked halves and add unlock abilities
