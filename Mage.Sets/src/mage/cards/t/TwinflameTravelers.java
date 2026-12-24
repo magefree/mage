@@ -4,7 +4,7 @@ import java.util.UUID;
 import mage.MageInt;
 import mage.constants.SubType;
 import mage.filter.FilterPermanent;
-import mage.filter.common.FilterControlledCreaturePermanent;
+import mage.filter.common.FilterControlledPermanent;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.game.Game;
 import mage.game.events.GameEvent;
@@ -53,7 +53,7 @@ public final class TwinflameTravelers extends CardImpl {
 
 class TwinflameTravelersReplacementEffect extends ReplacementEffectImpl {
 
-    private static final FilterPermanent filter = new FilterControlledCreaturePermanent();
+    private static final FilterPermanent filter = new FilterControlledPermanent();
 
     static {
         filter.add(AnotherPredicate.instance);
