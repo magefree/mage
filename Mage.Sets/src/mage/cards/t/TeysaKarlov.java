@@ -87,12 +87,22 @@ class TeysaKarlovEffect extends ReplacementEffectImpl {
         if (event instanceof NumberOfTriggersEvent) {
             NumberOfTriggersEvent numberOfTriggersEvent = (NumberOfTriggersEvent) event;
             return source.isControlledBy(event.getPlayerId())
-                    && game.getPermanentOrLKIBattlefield(numberOfTriggersEvent.getSourceId()) != null
+                    && isPermanentTrigger(numberOfTriggersEvent, game)
                     && numberOfTriggersEvent.getDiedPermanents(game)
                     .stream()
                     .anyMatch(permanent -> permanent.isCreature(game));
         }
         return false;
+    }
+
+    private static boolean isPermanentTrigger(NumberOfTriggersEvent event, Game game) {
+        if (game.getPermanent(event.getSourceId()) != null) {
+            return true;
+        }
+        // 603.6c
+        // "put into a graveyard from anywhere" is a trigger of the card in graveyard, not of the died permanent
+        return event.getSourceTrigger().isLeavesTheBattlefieldTrigger()
+                && game.getPermanentOrLKIBattlefield(event.getSourceId()) != null;
     }
 
     @Override
