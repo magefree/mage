@@ -1,24 +1,21 @@
 package mage.cards.c;
 
 import mage.MageInt;
-import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldAbility;
 import mage.abilities.dynamicvalue.common.CreaturesYouControlDiedCount;
-import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DamageWithPowerFromOneToAnotherTargetEffect;
+import mage.abilities.effects.common.SacrificeTargetEffect;
 import mage.abilities.effects.common.counter.AddCountersSourceEffect;
 import mage.abilities.hint.Hint;
 import mage.abilities.hint.ValueHint;
 import mage.cards.AdventureCard;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.counters.CounterType;
 import mage.filter.common.FilterAnyTarget;
 import mage.filter.common.FilterPermanentOrPlayer;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
+import mage.filter.predicate.other.AnotherTargetPredicate;
 import mage.target.common.TargetControlledCreaturePermanent;
 import mage.target.common.TargetPermanentOrPlayer;
 
@@ -30,6 +27,10 @@ import java.util.UUID;
 public final class CallousSellSword extends AdventureCard {
 
     private static final FilterPermanentOrPlayer filterSecondTarget = new FilterAnyTarget("any other target");
+
+    static {
+        filterSecondTarget.getPermanentFilter().add(new AnotherTargetPredicate(2));
+    }
 
     private static final Hint hint = new ValueHint(
             "Creatures that died under your control this turn", CreaturesYouControlDiedCount.instance
@@ -55,7 +56,7 @@ public final class CallousSellSword extends AdventureCard {
         this.getSpellCard().getSpellAbility().addEffect(new DamageWithPowerFromOneToAnotherTargetEffect());
         this.getSpellCard().getSpellAbility().addTarget(new TargetControlledCreaturePermanent().setTargetTag(1));
         this.getSpellCard().getSpellAbility().addTarget(new TargetPermanentOrPlayer(filterSecondTarget).setTargetTag(2));
-        this.getSpellCard().getSpellAbility().addEffect(new CallousSellSwordSacrificeFirstTargetEffect().concatBy("Then"));
+        this.getSpellCard().getSpellAbility().addEffect(new SacrificeTargetEffect("sacrifice it").concatBy("Then"));
 
         this.finalizeAdventure();
     }
@@ -67,28 +68,5 @@ public final class CallousSellSword extends AdventureCard {
     @Override
     public CallousSellSword copy() {
         return new CallousSellSword(this);
-    }
-}
-
-class CallousSellSwordSacrificeFirstTargetEffect extends OneShotEffect {
-
-    CallousSellSwordSacrificeFirstTargetEffect() {
-        super(Outcome.Sacrifice);
-        staticText = "sacrifice it";
-    }
-
-    private CallousSellSwordSacrificeFirstTargetEffect(final CallousSellSwordSacrificeFirstTargetEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public CallousSellSwordSacrificeFirstTargetEffect copy() {
-        return new CallousSellSwordSacrificeFirstTargetEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Permanent permanent = game.getPermanent(source.getFirstTarget());
-        return permanent != null && permanent.sacrifice(source, game);
     }
 }

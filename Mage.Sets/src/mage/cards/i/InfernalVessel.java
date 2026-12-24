@@ -5,13 +5,13 @@ import mage.abilities.Ability;
 import mage.abilities.common.DiesSourceTriggeredAbility;
 import mage.abilities.condition.Condition;
 import mage.abilities.effects.OneShotEffect;
-import mage.abilities.effects.common.ReturnFromGraveyardToBattlefieldWithCounterTargetEffect;
 import mage.abilities.effects.common.continuous.AddCardSubTypeTargetEffect;
 import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.counters.CounterType;
+import mage.counters.Counters;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
@@ -83,19 +83,16 @@ class InfernalVesselReturnEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        if (controller == null || game.getState().getZone(source.getSourceId()) != Zone.GRAVEYARD) {
+        if (game.getState().getZone(source.getSourceId()) != Zone.GRAVEYARD) {
             return false;
         }
         Card card = game.getCard(source.getSourceId());
-        if (card == null) {
+        Player owner = card == null ? null : game.getPlayer(card.getOwnerId());
+        if (owner == null) {
             return false;
         }
-        OneShotEffect effect = new ReturnFromGraveyardToBattlefieldWithCounterTargetEffect(
-                CounterType.P1P1.createInstance(2)
-        );
-        effect.setTargetPointer(new FixedTarget(card, game));
-        effect.apply(game, source);
+        game.setEnterWithCounters(card.getId(), new Counters(CounterType.P1P1.createInstance(2)));
+        owner.moveCards(card, Zone.BATTLEFIELD, source, game);
         game.processAction();
         Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
         if (permanent != null) {

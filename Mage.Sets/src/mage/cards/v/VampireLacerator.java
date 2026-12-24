@@ -3,6 +3,7 @@ package mage.cards.v;
 import mage.MageInt;
 import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
 import mage.abilities.condition.Condition;
+import mage.abilities.condition.InvertCondition;
 import mage.abilities.condition.common.LifeCompareCondition;
 import mage.abilities.decorator.ConditionalOneShotEffect;
 import mage.abilities.effects.common.LoseLifeSourceControllerEffect;
@@ -21,7 +22,9 @@ import java.util.UUID;
  */
 public final class VampireLacerator extends CardImpl {
 
-    private static final Condition condition = new LifeCompareCondition(TargetController.OPPONENT, ComparisonType.MORE_THAN, 10);
+    private static final Condition condition = new InvertCondition(
+            new LifeCompareCondition(TargetController.OPPONENT, ComparisonType.OR_LESS, 10)
+    );
 
     public VampireLacerator(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId,setInfo,new CardType[]{CardType.CREATURE},"{B}");

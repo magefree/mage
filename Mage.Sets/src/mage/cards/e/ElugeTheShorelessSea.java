@@ -1,7 +1,5 @@
 package mage.cards.e;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import mage.MageInt;
 import mage.abilities.Ability;
@@ -27,12 +25,10 @@ import mage.filter.predicate.ObjectSourcePlayer;
 import mage.filter.predicate.ObjectSourcePlayerPredicate;
 import mage.game.Controllable;
 import mage.game.Game;
-import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
-import mage.game.stack.Spell;
 import mage.target.common.TargetLandPermanent;
 import mage.util.CardUtil;
-import mage.watchers.Watcher;
+import mage.watchers.common.SpellsCastWatcher;
 
 /**
  *
@@ -79,8 +75,7 @@ public final class ElugeTheShorelessSea extends CardImpl {
         // The first instant or sorcery spell you cast each turn costs {U} (or {1}) less to cast for each land you
         // control with a flood counter on it.
         Effect effect = new SpellsCostReductionControllerEffect(spellFilter, new ManaCostsImpl<>("{U}"), new PermanentsOnBattlefieldCount(floodLandFilter), true);
-        this.addAbility(new SimpleStaticAbility(effect),
-                new ElugeTheShorelessSeaWatcher());
+        this.addAbility(new SimpleStaticAbility(effect));
     }
 
     private ElugeTheShorelessSea(final ElugeTheShorelessSea card) {
@@ -100,9 +95,10 @@ enum ElugeTheShorelessSeaPredicate implements ObjectSourcePlayerPredicate<Card> 
     public boolean apply(ObjectSourcePlayer<Card> input, Game game) {
         if (input.getObject() != null &&
                 input.getObject().isInstantOrSorcery(game)) {
-            ElugeTheShorelessSeaWatcher watcher = game.getState().getWatcher(ElugeTheShorelessSeaWatcher.class);
-            return watcher != null &&
-                    watcher.getInstantOrSorcerySpellsCastThisTurn(input.getPlayerId()) == 0;
+            return game.getState().getWatcher(SpellsCastWatcher.class)
+                    .getSpellsCastThisTurn(input.getPlayerId())
+                    .stream()
+                    .noneMatch(spell -> spell.isInstantOrSorcery(game));
         }
         return false;
     }
@@ -138,39 +134,5 @@ class ElugeTheShorelessSeaEffect extends BecomesBasicLandTargetEffect {
             return false;
         }
         return super.apply(game, source);
-    }
-}
-
-// Based on MelekReforgedResearcherWatcher
-class ElugeTheShorelessSeaWatcher extends Watcher {
-
-    private final Map<UUID, Integer> playerInstantOrSorcerySpells = new HashMap<>();
-
-    ElugeTheShorelessSeaWatcher() {
-        super(WatcherScope.GAME);
-    }
-
-    @Override
-    public void watch (GameEvent event, Game game) {
-        if (event.getType() != GameEvent.EventType.SPELL_CAST) {
-            return;
-        }
-
-        Spell spell = game.getSpell(event.getTargetId());
-        if (spell == null || !spell.isInstantOrSorcery(game)) {
-            return;
-        }
-        playerInstantOrSorcerySpells.put(event.getPlayerId(),
-                getInstantOrSorcerySpellsCastThisTurn(event.getPlayerId()) + 1);
-    }
-
-    @Override
-    public void reset() {
-        playerInstantOrSorcerySpells.clear();
-        super.reset();
-    }
-
-    public int getInstantOrSorcerySpellsCastThisTurn(UUID playerId) {
-        return playerInstantOrSorcerySpells.getOrDefault(playerId, 0);
     }
 }

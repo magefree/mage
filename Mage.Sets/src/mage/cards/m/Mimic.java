@@ -30,7 +30,7 @@ public final class Mimic extends CardImpl {
         this.addAbility(new SimpleActivatedAbility(new BecomesCreatureSourceEffect(
                 new CreatureToken(
                         3, 3, "Shapeshifter artifact creature with base power and toughness 3/3"
-                ).withType(CardType.ARTIFACT).withSubType(SubType.SHAPESHIFTER), null, Duration.EndOfTurn
+                ).withType(CardType.ARTIFACT).withSubType(SubType.SHAPESHIFTER), CardType.ARTIFACT, Duration.EndOfTurn
         ), new GenericManaCost(2)));
     }
 

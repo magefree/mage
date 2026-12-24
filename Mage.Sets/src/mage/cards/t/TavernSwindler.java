@@ -7,15 +7,12 @@ import mage.abilities.Ability;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.common.PayLifeCost;
 import mage.abilities.costs.common.TapSourceCost;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.FlipCoinEffect;
+import mage.abilities.effects.common.GainLifeEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
-import mage.constants.Outcome;
-import mage.constants.Zone;
-import mage.game.Game;
-import mage.players.Player;
 
 /**
  *
@@ -32,7 +29,7 @@ public final class TavernSwindler extends CardImpl {
         this.toughness = new MageInt(2);
 
         // {T}, Pay 3 life: Flip a coin. If you win the flip, you gain 6 life.
-        Ability ability = new SimpleActivatedAbility(new TavernSwindlerEffect(),new TapSourceCost());
+        Ability ability = new SimpleActivatedAbility(new FlipCoinEffect(new GainLifeEffect(6)), new TapSourceCost());
         ability.addCost(new PayLifeCost(3));
         this.addAbility(ability);
     }
@@ -44,33 +41,5 @@ public final class TavernSwindler extends CardImpl {
     @Override
     public TavernSwindler copy() {
         return new TavernSwindler(this);
-    }
-}
-
-class TavernSwindlerEffect extends OneShotEffect {
-
-    TavernSwindlerEffect() {
-        super(Outcome.Damage);
-        staticText = "Flip a coin. If you win the flip, you gain 6 life";
-    }
-
-    private TavernSwindlerEffect(final TavernSwindlerEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        if (controller != null) {
-            if (controller.flipCoin(source, game, true)) {
-                game.informPlayers(controller.getLogName() + " got " + controller.gainLife(6, game, source)+ " live");
-            }
-        }
-        return false;
-    }
-
-    @Override
-    public TavernSwindlerEffect copy() {
-        return new TavernSwindlerEffect(this);
     }
 }

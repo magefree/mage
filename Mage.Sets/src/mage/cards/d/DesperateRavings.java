@@ -1,19 +1,13 @@
 
 package mage.cards.d;
 
-import mage.abilities.Ability;
 import mage.abilities.costs.mana.ManaCostsImpl;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.DrawCardSourceControllerEffect;
+import mage.abilities.effects.common.discard.DiscardControllerEffect;
 import mage.abilities.keyword.FlashbackAbility;
-import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
-import mage.cards.Cards;
 import mage.constants.CardType;
-import mage.constants.Outcome;
-import mage.constants.TimingRule;
-import mage.game.Game;
-import mage.players.Player;
 
 import java.util.UUID;
 
@@ -27,7 +21,8 @@ public final class DesperateRavings extends CardImpl {
 
 
         // Draw two cards, then discard a card at random.
-        this.getSpellAbility().addEffect(new DesperateRavingsEffect());
+        this.getSpellAbility().addEffect(new DrawCardSourceControllerEffect(2));
+        this.getSpellAbility().addEffect(new DiscardControllerEffect(1, true).concatBy(", then"));
         // Flashback {2}{U}
         this.addAbility(new FlashbackAbility(this, new ManaCostsImpl<>("{2}{U}")));
     }
@@ -39,35 +34,5 @@ public final class DesperateRavings extends CardImpl {
     @Override
     public DesperateRavings copy() {
         return new DesperateRavings(this);
-    }
-}
-
-class DesperateRavingsEffect extends OneShotEffect {
-
-    DesperateRavingsEffect() {
-        super(Outcome.DrawCard);
-        this.staticText = "Draw two cards, then discard a card at random";
-    }
-
-    private DesperateRavingsEffect(final DesperateRavingsEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public DesperateRavingsEffect copy() {
-        return new DesperateRavingsEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(source.getControllerId());
-        if (player != null) {
-            player.drawCards(2, source, game);
-            Cards hand = player.getHand();
-            Card card = hand.getRandom(game);
-            player.discard(card, false, source, game);
-            return true;
-        }
-        return false;
     }
 }

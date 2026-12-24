@@ -115,7 +115,7 @@ class FerventMasteryEffect extends OneShotEffect {
         if (player == null) {
             return false;
         }
-        TargetCardInLibrary target = new TargetCardInLibrary(3, StaticFilters.FILTER_CARD);
+        TargetCardInLibrary target = new TargetCardInLibrary(0, 3, StaticFilters.FILTER_CARD);
         player.searchLibrary(target, source, game);
         Cards cards = new CardsImpl(target.getTargets());
         cards.removeIf(uuid -> game.getState().getZone(uuid) != Zone.LIBRARY);

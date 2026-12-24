@@ -14,6 +14,7 @@ import mage.constants.WatcherScope;
 import mage.counters.CounterType;
 import mage.game.Game;
 import mage.game.events.GameEvent;
+import mage.game.permanent.Permanent;
 import mage.game.permanent.token.InsectToken;
 import mage.util.CardUtil;
 import mage.watchers.Watcher;
@@ -90,6 +91,16 @@ class IridescentHornbeetleWatcher extends Watcher {
     public void watch(GameEvent event, Game game) {
         if (event.getType() != GameEvent.EventType.COUNTER_ADDED
                 || !event.getData().equals(CounterType.P1P1.getName())) {
+            return;
+        }
+        // Counters placed as a creature enters count too, so look at the entering permanent as well.
+        Permanent permanent = game.getPermanentOrLKIBattlefield(event.getTargetId());
+        if (permanent == null) {
+            permanent = game.getPermanentEntering(event.getTargetId());
+        }
+        if (permanent == null
+                || !permanent.isCreature(game)
+                || !permanent.isControlledBy(event.getPlayerId())) {
             return;
         }
         playerMap.compute(event.getPlayerId(), CardUtil::setOrIncrementValue);

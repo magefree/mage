@@ -5,13 +5,11 @@ import mage.abilities.Ability;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.costs.mana.ColoredManaCost;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.dynamicvalue.common.SourcePermanentPowerValue;
+import mage.abilities.effects.common.DamageTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
-import mage.players.Player;
 import mage.target.common.TargetAnyTarget;
 
 import java.util.UUID;
@@ -30,7 +28,11 @@ public final class SpikeshotGoblin extends CardImpl {
         this.toughness = new MageInt(2);
 
         // {R}, {tap}: Spikeshot Goblin deals damage equal to its power to any target.
-        Ability ability = new SimpleActivatedAbility(new SpikeshotGoblinEffect(), new ColoredManaCost(ColoredManaSymbol.R));
+        Ability ability = new SimpleActivatedAbility(
+                new DamageTargetEffect(SourcePermanentPowerValue.NOT_NEGATIVE)
+                        .setText("{this} deals damage equal to its power to any target"),
+                new ColoredManaCost(ColoredManaSymbol.R)
+        );
         ability.addCost(new TapSourceCost());
         ability.addTarget(new TargetAnyTarget());
         this.addAbility(ability);
@@ -44,43 +46,4 @@ public final class SpikeshotGoblin extends CardImpl {
     public SpikeshotGoblin copy() {
         return new SpikeshotGoblin(this);
     }
-}
-
-class SpikeshotGoblinEffect extends OneShotEffect {
-    public SpikeshotGoblinEffect() {
-        super(Outcome.Damage);
-        staticText = "{this} deals damage equal to its power to any target";
-    }
-
-    private SpikeshotGoblinEffect(final SpikeshotGoblinEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Permanent sourcePermanent = game.getPermanentOrLKIBattlefield(source.getSourceId());
-        if (sourcePermanent == null) {
-            return false;
-        }
-
-        int damage = sourcePermanent.getPower().getValue();
-
-        Permanent permanent = game.getPermanent(source.getFirstTarget());
-        if (permanent != null) {
-            permanent.damage(damage, sourcePermanent.getId(), source, game, false, true);
-            return true;
-        }
-        Player player = game.getPlayer(source.getFirstTarget());
-        if (player != null) {
-            player.damage(damage, sourcePermanent.getId(), source, game);
-            return true;
-        }
-        return false;
-    }
-
-    @Override
-    public SpikeshotGoblinEffect copy() {
-        return new SpikeshotGoblinEffect(this);
-    }
-
 }

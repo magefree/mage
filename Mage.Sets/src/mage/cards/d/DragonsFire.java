@@ -129,8 +129,9 @@ class DragonsFireCost extends CostImpl {
                     chosenZone = DragonZone.BATTLEFIELD;
                 }
             }
+            // Revealing or choosing a Dragon is optional, so declining still pays the cost.
             if (chosenZone == null) {
-                return false;
+                return paid = true;
             }
             switch (chosenZone) {
                 case HAND:

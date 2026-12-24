@@ -1,6 +1,5 @@
 package mage.cards.l;
 
-import java.util.List;
 import java.util.UUID;
 
 import mage.abilities.Ability;
@@ -17,7 +16,6 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCardInYourGraveyard;
-import mage.target.targetpointer.EachTargetPointer;
 
 /**
  *
@@ -52,7 +50,6 @@ class LieInWaitTargetEffect extends OneShotEffect {
         super(Outcome.Benefit);
         staticText = "Return target creature card from your graveyard to your hand. "
                 + "{this} deals damage equal to that card's power to target creature";
-        setTargetPointer(new EachTargetPointer());
     }
 
     private LieInWaitTargetEffect(final LieInWaitTargetEffect effect) {
@@ -66,8 +63,9 @@ class LieInWaitTargetEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        List<UUID> targets = getTargetPointer().getTargets(game, source);
-        Card card = game.getCard(targets.get(0));
+        // Read each target separately: EachTargetPointer drops an illegal target from its
+        // list, which would shift the creature into the card's place.
+        Card card = game.getCard(source.getTargets().get(0).getFirstTarget());
         if (card == null) {
             return false;
         }
@@ -75,11 +73,10 @@ class LieInWaitTargetEffect extends OneShotEffect {
         if (controller == null) {
             return false;
         }
-        boolean result = card.moveToZone(Zone.HAND, source, game,false);
-        if (result && targets.size() >= 2) {
-            int power = card.getPower().getValue();
-            Permanent permanent = game.getPermanent(targets.get(1));
-            permanent.damage(power, source, game);       
+        boolean result = card.moveToZone(Zone.HAND, source, game, false);
+        Permanent permanent = game.getPermanent(source.getTargets().get(1).getFirstTarget());
+        if (result && permanent != null) {
+            permanent.damage(card.getPower().getValue(), source, game);
         }
         return result;
     }

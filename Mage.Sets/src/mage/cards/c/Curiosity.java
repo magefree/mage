@@ -3,7 +3,7 @@ package mage.cards.c;
 
 import java.util.UUID;
 import mage.abilities.Ability;
-import mage.abilities.TriggeredAbilityImpl;
+import mage.abilities.common.DealsDamageToAPlayerAttachedTriggeredAbility;
 import mage.abilities.effects.common.AttachEffect;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.abilities.keyword.EnchantAbility;
@@ -12,11 +12,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
 import mage.constants.Outcome;
-import mage.constants.Zone;
-import mage.game.Game;
-import mage.game.events.GameEvent;
-import mage.game.events.GameEvent.EventType;
-import mage.game.permanent.Permanent;
+import mage.constants.TargetController;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCreaturePermanent;
 
@@ -39,7 +35,9 @@ public final class Curiosity extends CardImpl {
         this.addAbility(ability);
 
         // Whenever enchanted creature deals damage to an opponent, you may draw a card.
-        this.addAbility(new CuriosityAbility());
+        this.addAbility(new DealsDamageToAPlayerAttachedTriggeredAbility(
+                new DrawCardSourceControllerEffect(1), "enchanted creature", true, false, false, TargetController.OPPONENT
+        ));
     }
 
     private Curiosity(final Curiosity card) {
@@ -52,35 +50,3 @@ public final class Curiosity extends CardImpl {
     }
 }
 
-
-class CuriosityAbility extends TriggeredAbilityImpl {
-
-    public CuriosityAbility() {
-        super(Zone.BATTLEFIELD, new DrawCardSourceControllerEffect(1), true);
-    }
-
-    private CuriosityAbility(final CuriosityAbility ability) {
-        super(ability);
-    }
-
-    @Override
-    public CuriosityAbility copy() {
-        return new CuriosityAbility(this);
-    }
-
-    @Override
-    public boolean checkEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.DAMAGED_PLAYER;
-    }
-
-    @Override
-    public boolean checkTrigger(GameEvent event, Game game) {
-        Permanent permanent = game.getPermanent(event.getSourceId());
-        return permanent != null && game.getOpponents(this.controllerId).contains(event.getTargetId()) && permanent.getAttachments().contains(this.getSourceId());
-    }
-
-    @Override
-    public String getRule() {
-        return "Whenever enchanted creature deals damage to an opponent, you may draw a card.";
-    }
-}

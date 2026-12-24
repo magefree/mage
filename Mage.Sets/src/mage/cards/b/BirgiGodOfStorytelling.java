@@ -91,7 +91,7 @@ class BirgiGodOfStorytellingEffect extends ReplacementEffectImpl {
         if (!(ability instanceof BoastAbility)) {
             return false;
         }
-        return source.isControlledBy(event.getPlayerId());
+        return source.isControlledBy(event.getPlayerId()) && game.isActivePlayer(event.getPlayerId());
     }
 
     @Override

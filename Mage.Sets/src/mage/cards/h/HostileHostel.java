@@ -29,7 +29,7 @@ import mage.game.ExileZone;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.target.common.TargetCardInGraveyard;
+import mage.target.common.TargetCardInYourGraveyard;
 import mage.util.CardUtil;
 
 import java.util.UUID;
@@ -107,7 +107,7 @@ class CreepingInnEffect extends OneShotEffect {
         Permanent permanent = source.getSourcePermanentOrLKI(game);
         if (player != null && permanent != null) {
             UUID exileId = CardUtil.getExileZoneId(game, source);
-            TargetCardInGraveyard target = new TargetCardInGraveyard(0, 1, StaticFilters.FILTER_CARD_CREATURE_YOUR_GRAVEYARD);
+            TargetCardInYourGraveyard target = new TargetCardInYourGraveyard(0, 1, StaticFilters.FILTER_CARD_CREATURE_YOUR_GRAVEYARD);
             target.withNotTarget(true);
             if (target.canChoose(player.getId(), source, game)) {
                 if (player.choose(Outcome.Exile, target, source, game)) {

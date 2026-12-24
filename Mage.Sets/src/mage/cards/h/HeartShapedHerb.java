@@ -21,6 +21,7 @@ import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.counters.CounterType;
+import mage.counters.Counters;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.events.GameEvent;
@@ -142,11 +143,9 @@ class HeartShapedHerbOneShotEffect extends OneShotEffect {
                 continue;
             }
             Player owner = game.getPlayer(card.getOwnerId());
-            if (owner != null && owner.moveCards(card, Zone.BATTLEFIELD, source, game)) {
-                Permanent returned = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
-                if (returned != null) {
-                    returned.addCounters(CounterType.P1P1.createInstance(3), source.getControllerId(), source, game);
-                }
+            if (owner != null) {
+                game.setEnterWithCounters(card.getId(), new Counters(CounterType.P1P1.createInstance(3)));
+                owner.moveCards(card, Zone.BATTLEFIELD, source, game);
             }
         }
 

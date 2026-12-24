@@ -16,6 +16,7 @@ import mage.constants.SubType;
 import mage.counters.CounterType;
 import mage.filter.common.FilterControlledPermanent;
 import mage.filter.predicate.Predicates;
+import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.target.common.TargetControlledPermanent;
 
 import java.util.UUID;
@@ -33,6 +34,7 @@ public final class MukotaiSoulripper extends CardImpl {
                 CardType.ARTIFACT.getPredicate(),
                 CardType.CREATURE.getPredicate()
         ));
+        filter.add(AnotherPredicate.instance);
     }
 
     public MukotaiSoulripper(UUID ownerId, CardSetInfo setInfo) {

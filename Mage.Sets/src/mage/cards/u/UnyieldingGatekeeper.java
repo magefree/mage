@@ -86,7 +86,7 @@ class UnyieldingGatekeeperEffect extends OneShotEffect {
 
         if (permanent.isControlledBy(source.getControllerId())) {
             new ExileThenReturnTargetEffect(
-                    false, false, PutCards.BATTLEFIELD_TAPPED).apply(game, source);
+                    true, false, PutCards.BATTLEFIELD_TAPPED).apply(game, source);
         } else {
             new ExileTargetEffect().apply(game, source);
             new CreateTokenControllerTargetEffect(new DetectiveToken()).apply(game, source);

@@ -84,6 +84,9 @@ class KayaTheInexorableEmblemEffect extends OneShotEffect {
         zoneChoice.setChoices(choices);
         zoneChoice.clearChoice();
         player.choose(Outcome.PlayForFree, zoneChoice, game);
+        if (zoneChoice.getChoice() == null) {
+            return false;
+        }
         Cards cards = new CardsImpl();
         switch (zoneChoice.getChoice()) {
             case "Hand":

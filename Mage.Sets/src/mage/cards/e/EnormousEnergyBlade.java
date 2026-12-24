@@ -71,6 +71,6 @@ class EnormousEnergyBladeEffect extends OneShotEffect {
                 .map(Permanent.class::cast)
                 .filter(Objects::nonNull)
                 .map(permanent -> permanent.tap(source, game))
-                .orElse(null);
+                .orElse(false);
     }
 }

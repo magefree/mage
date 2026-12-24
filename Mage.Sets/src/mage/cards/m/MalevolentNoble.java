@@ -1,7 +1,6 @@
 package mage.cards.m;
 
 import mage.MageInt;
-import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.common.SacrificeTargetCost;
@@ -13,10 +12,7 @@ import mage.constants.CardType;
 import mage.constants.SubType;
 import mage.counters.CounterType;
 import mage.filter.common.FilterControlledPermanent;
-import mage.filter.predicate.ObjectSourcePlayer;
-import mage.filter.predicate.ObjectSourcePlayerPredicate;
-import mage.game.Game;
-import mage.target.common.TargetControlledPermanent;
+import mage.filter.predicate.mageobject.AnotherCreatureOrAnArtifactPredicate;
 
 import java.util.UUID;
 
@@ -29,7 +25,7 @@ public final class MalevolentNoble extends CardImpl {
             = new FilterControlledPermanent("an artifact or another creature");
 
     static {
-        filter.add(MalevolentNoblePredicate.instance);
+        filter.add(AnotherCreatureOrAnArtifactPredicate.instance);
     }
 
     public MalevolentNoble(UUID ownerId, CardSetInfo setInfo) {
@@ -55,19 +51,5 @@ public final class MalevolentNoble extends CardImpl {
     @Override
     public MalevolentNoble copy() {
         return new MalevolentNoble(this);
-    }
-}
-
-enum MalevolentNoblePredicate implements ObjectSourcePlayerPredicate<MageObject> {
-    instance;
-
-    @Override
-    public boolean apply(ObjectSourcePlayer<MageObject> input, Game game) {
-        MageObject obj = input.getObject();
-        if (obj.getId().equals(input.getSourceId())) {
-            return obj.isArtifact(game);
-        }
-        return obj.isArtifact(game)
-                || obj.isCreature(game);
     }
 }

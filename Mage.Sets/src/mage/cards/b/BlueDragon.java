@@ -3,18 +3,19 @@ package mage.cards.b;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
-import mage.abilities.effects.ContinuousEffectImpl;
+import mage.abilities.effects.common.continuous.BoostTargetEffect;
 import mage.abilities.keyword.FlyingAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
-import mage.constants.*;
+import mage.constants.CardType;
+import mage.constants.Duration;
+import mage.constants.SubType;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.filter.predicate.other.AnotherTargetPredicate;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
-import mage.target.Target;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetOpponentsCreaturePermanent;
+import mage.target.targetpointer.SecondTargetPointer;
+import mage.target.targetpointer.ThirdTargetPointer;
 
 import java.util.UUID;
 
@@ -42,9 +43,16 @@ public final class BlueDragon extends CardImpl {
         this.addAbility(FlyingAbility.getInstance());
 
         // Lightning Breath — When Blue Dragon enters the battlefield, until your next turn, target creature an opponent controls gets -3/-0, up to one other target creature gets -2/-0, and up to one other target creature gets -1/-0.
-        Ability ability = new EntersBattlefieldTriggeredAbility(new BlueDragonEffect());
+        Ability ability = new EntersBattlefieldTriggeredAbility(new BoostTargetEffect(-3, 0, Duration.UntilYourNextTurn)
+                .setText("until your next turn, target creature an opponent controls gets -3/-0"));
         ability.addTarget(new TargetOpponentsCreaturePermanent().setTargetTag(1).withChooseHint("-3/-0"));
+        ability.addEffect(new BoostTargetEffect(-2, 0, Duration.UntilYourNextTurn)
+                .setTargetPointer(new SecondTargetPointer())
+                .setText(", up to one other target creature gets -2/-0"));
         ability.addTarget(new TargetPermanent(0, 1, filter2).setTargetTag(2).withChooseHint("-2/-0"));
+        ability.addEffect(new BoostTargetEffect(-1, 0, Duration.UntilYourNextTurn)
+                .setTargetPointer(new ThirdTargetPointer())
+                .setText(", and up to one other target creature gets -1/-0"));
         ability.addTarget(new TargetPermanent(0, 1, filter3).setTargetTag(3).withChooseHint("-1/-0"));
         this.addAbility(ability.withFlavorWord("Lightning Breath"));
     }
@@ -56,37 +64,5 @@ public final class BlueDragon extends CardImpl {
     @Override
     public BlueDragon copy() {
         return new BlueDragon(this);
-    }
-}
-
-class BlueDragonEffect extends ContinuousEffectImpl {
-
-    BlueDragonEffect() {
-        super(Duration.UntilYourNextTurn, Layer.PTChangingEffects_7, SubLayer.ModifyPT_7c, Outcome.UnboostCreature);
-        this.staticText = "until your next turn, target creature an opponent controls gets -3/-0, up to one other target creature gets -2/-0, and up to one other target creature gets -1/-0";
-    }
-
-    private BlueDragonEffect(final BlueDragonEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public BlueDragonEffect copy() {
-        return new BlueDragonEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        int power = -3;
-        int affectedTargets = 0;
-        for (Target target : source.getTargets()) {
-            Permanent permanent = game.getPermanent(target.getFirstTarget());
-            if (permanent != null && permanent.isCreature(game)) {
-                permanent.addPower(power);
-                affectedTargets++;
-            }
-            power++;
-        }
-        return affectedTargets > 0;
     }
 }

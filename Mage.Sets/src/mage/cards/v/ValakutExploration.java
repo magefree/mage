@@ -142,7 +142,7 @@ class ValakutExplorationDamageEffect extends OneShotEffect {
         player.moveCards(exileZone, Zone.GRAVEYARD, source, game);
         for (UUID playerId : game.getOpponents(source.getControllerId())) {
             player = game.getPlayer(playerId);
-            if (playerId == null) {
+            if (player == null) {
                 continue;
             }
             player.damage(count, source.getSourceId(), source, game);

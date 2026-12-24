@@ -15,7 +15,7 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.target.common.TargetNonlandPermanent;
+import mage.target.TargetPermanent;
 
 /**
  *
@@ -68,7 +68,7 @@ class ConsumingTideEffect extends OneShotEffect {
         for (UUID playerId : game.getState().getPlayersInRange(controller.getId(), game)) {
             Player player = game.getPlayer(playerId);
             if (player != null) {
-                TargetNonlandPermanent target = new TargetNonlandPermanent();
+                TargetPermanent target = new TargetPermanent(StaticFilters.FILTER_CONTROLLED_PERMANENT_NON_LAND);
                 target.withNotTarget(true);
                 player.choose(Outcome.Benefit, target, source, game);
                 UUID permId = target.getFirstTarget();

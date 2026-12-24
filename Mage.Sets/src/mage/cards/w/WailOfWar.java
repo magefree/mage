@@ -10,7 +10,7 @@ import mage.constants.Duration;
 import mage.constants.TargetController;
 import mage.filter.StaticFilters;
 import mage.filter.common.FilterCreaturePermanent;
-import mage.target.common.TargetCardInGraveyard;
+import mage.target.common.TargetCardInYourGraveyard;
 import mage.target.common.TargetOpponent;
 
 import java.util.UUID;
@@ -38,7 +38,7 @@ public final class WailOfWar extends CardImpl {
 
         // Mode 2: Return creatures from graveyard
         Mode returnCreaturesFromGraveyardMode = new Mode(new ReturnFromGraveyardToHandTargetEffect());
-        returnCreaturesFromGraveyardMode.addTarget(new TargetCardInGraveyard(
+        returnCreaturesFromGraveyardMode.addTarget(new TargetCardInYourGraveyard(
             0, 2, StaticFilters.FILTER_CARD_CREATURES_YOUR_GRAVEYARD
         ));
         this.getSpellAbility().addMode(returnCreaturesFromGraveyardMode);

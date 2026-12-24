@@ -4,10 +4,8 @@ import mage.abilities.Ability;
 import mage.abilities.LoyaltyAbility;
 import mage.abilities.common.delayed.ReflexiveTriggeredAbility;
 import mage.abilities.dynamicvalue.common.CardsInControllerHandCount;
-import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DamageTargetEffect;
-import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.abilities.effects.common.DrawDiscardControllerEffect;
 import mage.abilities.effects.common.continuous.BoostTargetEffect;
 import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
@@ -17,6 +15,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.game.Game;
+import mage.players.Player;
 import mage.target.common.TargetAnyTarget;
 import mage.target.common.TargetCreaturePermanent;
 
@@ -67,8 +66,6 @@ public final class TheRoyalScions extends CardImpl {
 
 class TheRoyalScionsCreateReflexiveTriggerEffect extends OneShotEffect {
 
-    private static final Effect effect = new DrawCardSourceControllerEffect(4);
-
     TheRoyalScionsCreateReflexiveTriggerEffect() {
         super(Outcome.Benefit);
         staticText = "Draw four cards. When you do, {this} deals damage " +
@@ -86,7 +83,11 @@ class TheRoyalScionsCreateReflexiveTriggerEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        effect.apply(game, source);
+        Player controller = game.getPlayer(source.getControllerId());
+        // The reflexive ability triggers only if you drew all four cards (ruling).
+        if (controller == null || controller.drawCards(4, source, game) < 4) {
+            return false;
+        }
         ReflexiveTriggeredAbility ability = new ReflexiveTriggeredAbility(
                 new DamageTargetEffect(CardsInControllerHandCount.ANY), false,
                 "{this} deals damage to any target equal to the number of cards in your hand"

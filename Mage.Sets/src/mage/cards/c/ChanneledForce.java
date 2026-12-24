@@ -30,7 +30,7 @@ public final class ChanneledForce extends CardImpl {
         // Target player draws X cards. Channeled Force deals X damage to up to one target creature or planeswalker.
         this.getSpellAbility().addEffect(new ChanneledForceEffect());
         this.getSpellAbility().addTarget(new TargetPlayer());
-        this.getSpellAbility().addTarget(new TargetCreatureOrPlaneswalker());
+        this.getSpellAbility().addTarget(new TargetCreatureOrPlaneswalker(0, 1));
     }
 
     private ChanneledForce(final ChanneledForce card) {

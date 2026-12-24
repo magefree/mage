@@ -77,7 +77,7 @@ class HatefulEidolonTriggeredAbility extends TriggeredAbilityImpl {
             return false;
         }
         Permanent deadCreature = game.getPermanentOrLKIBattlefield(event.getTargetId());
-        if (deadCreature.getAttachments().isEmpty()) {
+        if (deadCreature == null || !deadCreature.isCreature(game) || deadCreature.getAttachments().isEmpty()) {
             return false;
         }
         for (UUID auraId : deadCreature.getAttachments()) {

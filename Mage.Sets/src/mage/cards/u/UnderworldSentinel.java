@@ -4,20 +4,15 @@ import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.AttacksTriggeredAbility;
 import mage.abilities.common.DiesSourceTriggeredAbility;
-import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.ExileTargetForSourceEffect;
+import mage.abilities.effects.common.ReturnFromExileForSourceEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.filter.StaticFilters;
-import mage.game.ExileZone;
-import mage.game.Game;
-import mage.players.Player;
 import mage.target.common.TargetCardInYourGraveyard;
-import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -40,7 +35,8 @@ public final class UnderworldSentinel extends CardImpl {
         this.addAbility(ability);
 
         // When Underworld Sentinel dies, put all cards exiled with it onto the battlefield.
-        this.addAbility(new DiesSourceTriggeredAbility(new UnderworldSentinelEffect()));
+        this.addAbility(new DiesSourceTriggeredAbility(new ReturnFromExileForSourceEffect(Zone.BATTLEFIELD)
+                .setText("put all cards exiled with it onto the battlefield")));
     }
 
     private UnderworldSentinel(final UnderworldSentinel card) {
@@ -50,34 +46,5 @@ public final class UnderworldSentinel extends CardImpl {
     @Override
     public UnderworldSentinel copy() {
         return new UnderworldSentinel(this);
-    }
-}
-
-class UnderworldSentinelEffect extends OneShotEffect {
-
-    UnderworldSentinelEffect() {
-        super(Outcome.PutCardInPlay);
-        this.staticText = "put all cards exiled with it onto the battlefield";
-    }
-
-    private UnderworldSentinelEffect(final UnderworldSentinelEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public UnderworldSentinelEffect copy() {
-        return new UnderworldSentinelEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        if (controller == null) {
-            return false;
-        }
-        ExileZone exileZone = game.getExile().getExileZone(
-                CardUtil.getExileZoneId(game, source.getSourceId(), source.getStackMomentSourceZCC())
-        );
-        return exileZone != null && controller.moveCards(exileZone, Zone.BATTLEFIELD, source, game);
     }
 }

@@ -99,7 +99,7 @@ class DjeruAndHazoretEffect extends OneShotEffect {
         if (card != null) {
             player.moveCards(card, Zone.EXILED, source, game);
             game.addEffect(new PlayFromNotOwnHandZoneTargetEffect(
-                    Zone.EXILED, TargetController.YOU, Duration.Custom, true
+                    Zone.EXILED, TargetController.YOU, Duration.EndOfTurn, true
             ).setTargetPointer(new FixedTarget(card, game)), source);
         }
         cards.retainZone(Zone.LIBRARY, game);

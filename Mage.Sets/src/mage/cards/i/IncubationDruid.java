@@ -137,7 +137,6 @@ class AnyColorLandsProduceManaEffect extends ManaEffect {
             choice.getChoices().add("Blue");
             choice.getChoices().add("Green");
             choice.getChoices().add("White");
-            choice.getChoices().add("Colorless");
         }
         if (!choice.getChoices().isEmpty()) {
             Player player = game.getPlayer(source.getControllerId());

@@ -5,7 +5,6 @@ import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.ChooseACardNameEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
-import mage.cards.Cards;
 import mage.cards.CardsImpl;
 import mage.constants.CardType;
 import mage.constants.Outcome;
@@ -20,7 +19,6 @@ import mage.target.TargetCard;
 import mage.target.common.TargetCardInLibrary;
 import mage.target.common.TargetOpponent;
 
-import java.util.HashSet;
 import java.util.UUID;
 
 /**
@@ -101,17 +99,10 @@ class NecromentiaEffect extends OneShotEffect {
             }
 
             // cards in Library
-            Cards cardsInLibrary = new CardsImpl();
-            cardsInLibrary.addAllCards(targetPlayer.getLibrary().getCards(game));
-            cardsCount = (cardName.isEmpty() ? 0 : cardsInLibrary.count(filter, game));
-            if (cardsCount > 0) {
-                filter.setMessage("card named " + cardName + " in the library of " + targetPlayer.getLogName());
-                TargetCardInLibrary targetLib = new TargetCardInLibrary(0, cardsCount, filter);
-                if (controller.choose(Outcome.Exile, cardsInLibrary, targetLib, source, game)) {
-                    controller.moveCards(new CardsImpl(targetLib.getTargets()), Zone.EXILED, source, game);
-                }
-            } else {
-                targetPlayer.revealCards(targetPlayer.getName() + "'s Library", new CardsImpl(new HashSet<>(targetPlayer.getLibrary().getCards(game))), game);
+            filter.setMessage("card named " + cardName + " in the library of " + targetPlayer.getLogName());
+            TargetCardInLibrary targetLib = new TargetCardInLibrary(0, Integer.MAX_VALUE, filter);
+            if (controller.searchLibrary(targetLib, source, game, targetPlayer.getId())) {
+                controller.moveCards(new CardsImpl(targetLib.getTargets()), Zone.EXILED, source, game);
             }
 
             targetPlayer.shuffleLibrary(source, game);

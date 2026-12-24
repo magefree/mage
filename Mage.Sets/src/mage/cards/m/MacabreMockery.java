@@ -80,7 +80,7 @@ class MacabreMockeryEffect extends OneShotEffect {
         if (permanent == null) {
             return false;
         }
-        ContinuousEffect effect = new GainAbilityTargetEffect(HasteAbility.getInstance(), Duration.Custom);
+        ContinuousEffect effect = new GainAbilityTargetEffect(HasteAbility.getInstance(), Duration.EndOfTurn);
         effect.setTargetPointer(new FixedTarget(permanent, game));
         game.addEffect(effect, source);
         effect = new BoostTargetEffect(2, 0, Duration.EndOfTurn);

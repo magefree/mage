@@ -7,7 +7,7 @@ import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.costs.Cost;
 import mage.abilities.dynamicvalue.common.DomainValue;
 import mage.abilities.effects.OneShotEffect;
-import mage.abilities.effects.common.cost.CostModificationEffectImpl;
+import mage.abilities.effects.common.cost.SpellCostReductionForEachSourceEffect;
 import mage.abilities.hint.common.DomainHint;
 import mage.abilities.keyword.FlyingAbility;
 import mage.cards.CardImpl;
@@ -16,7 +16,6 @@ import mage.constants.*;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.util.CardUtil;
 import mage.util.ManaUtil;
 
 import java.util.UUID;
@@ -35,8 +34,10 @@ public final class Draco extends CardImpl {
         // Flying
         this.addAbility(FlyingAbility.getInstance());
 
-        // Domain - Draco costs {2} less to cast for each basic land type among lands you control.
-        this.addAbility(new SimpleStaticAbility(Zone.ALL, new DracoCostReductionEffect()).addHint(DomainHint.instance));
+        // Domain — This spell costs {2} less to cast for each basic land type among lands you control.
+        this.addAbility(new SimpleStaticAbility(Zone.ALL,
+                new SpellCostReductionForEachSourceEffect(2, DomainValue.REGULAR)
+        ).addHint(DomainHint.instance).setAbilityWord(AbilityWord.DOMAIN));
 
         // Domain - At the beginning of your upkeep, sacrifice Draco unless you pay {10}. This cost is reduced by {2} for each basic land type among lands you control.
         this.addAbility(new BeginningOfUpkeepTriggeredAbility(new DracoSacrificeUnlessPaysEffect())
@@ -50,33 +51,6 @@ public final class Draco extends CardImpl {
     @Override
     public Draco copy() {
         return new Draco(this);
-    }
-}
-
-class DracoCostReductionEffect extends CostModificationEffectImpl {
-
-    DracoCostReductionEffect() {
-        super(Duration.WhileOnStack, Outcome.Benefit, CostModificationType.REDUCE_COST);
-        staticText = "<i>Domain</i> &mdash; This spell costs {2} less to cast for each basic land type among lands you control.";
-    }
-
-    protected DracoCostReductionEffect(final DracoCostReductionEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source, Ability abilityToModify) {
-        CardUtil.reduceCost(abilityToModify, 2 * DomainValue.REGULAR.calculate(game, source, this));
-        return true;
-    }
-
-    public boolean applies(Ability abilityToModify, Ability source, Game game) {
-        return abilityToModify.getSourceId().equals(source.getSourceId());
-    }
-
-    @Override
-    public DracoCostReductionEffect copy() {
-        return new DracoCostReductionEffect(this);
     }
 }
 

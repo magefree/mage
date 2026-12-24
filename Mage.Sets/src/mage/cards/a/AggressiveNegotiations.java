@@ -11,8 +11,8 @@ import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
-import mage.target.TargetPlayer;
 import mage.target.common.TargetControlledCreaturePermanent;
+import mage.target.common.TargetOpponent;
 import mage.target.targetpointer.SecondTargetPointer;
 
 /**
@@ -27,7 +27,7 @@ public final class AggressiveNegotiations extends CardImpl {
         // Target opponent reveals their hand. You choose a nonland card from it. That player exiles that card.
         Effect effect1 = new ExileCardYouChooseTargetOpponentEffect(StaticFilters.FILTER_CARD_A_NON_LAND);
         this.getSpellAbility().addEffect(effect1);
-        this.getSpellAbility().addTarget(new TargetPlayer());
+        this.getSpellAbility().addTarget(new TargetOpponent());
 
         // Put a +1/+1 counter on target creature you control.
         this.getSpellAbility().addEffect(new AddCountersTargetEffect(

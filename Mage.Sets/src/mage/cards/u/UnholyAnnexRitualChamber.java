@@ -4,20 +4,18 @@ import mage.abilities.Ability;
 import mage.abilities.common.UnlockThisDoorTriggeredAbility;
 import mage.abilities.condition.common.PermanentsOnTheBattlefieldCondition;
 import mage.abilities.decorator.ConditionalOneShotEffect;
-import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.CreateTokenEffect;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
+import mage.abilities.effects.common.GainLifeEffect;
+import mage.abilities.effects.common.LoseLifeOpponentsEffect;
 import mage.abilities.effects.common.LoseLifeSourceControllerEffect;
 import mage.abilities.hint.ConditionHint;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.cards.CardSetInfo;
 import mage.cards.RoomCard;
-import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.filter.common.FilterControlledPermanent;
-import mage.game.Game;
 import mage.game.permanent.token.Demon66Token;
-import mage.players.Player;
 
 import java.util.UUID;
 
@@ -38,9 +36,9 @@ public final class UnholyAnnexRitualChamber extends RoomCard {
         // Unholy Annex: At the beginning of your end step, draw a card. If you control a Demon, each opponent loses 2 life and you gain 2 life. Otherwise, you lose 2 life.
         Ability left = new BeginningOfEndStepTriggeredAbility(new DrawCardSourceControllerEffect(1));
         left.addEffect(new ConditionalOneShotEffect(
-                new UnholyAnnexDrainEffect(), new LoseLifeSourceControllerEffect(2),
+                new LoseLifeOpponentsEffect(2), new LoseLifeSourceControllerEffect(2),
                 new PermanentsOnTheBattlefieldCondition(filter), "If you control a Demon, each opponent loses 2 life and you gain 2 life. Otherwise, you lose 2 life"
-        ));
+        ).addEffect(new GainLifeEffect(2)));
         left.addHint(new ConditionHint(new PermanentsOnTheBattlefieldCondition(filter), "You control a Demon"));
         this.getLeftHalfCard().addAbility(left);
 
@@ -56,34 +54,5 @@ public final class UnholyAnnexRitualChamber extends RoomCard {
     @Override
     public UnholyAnnexRitualChamber copy() {
         return new UnholyAnnexRitualChamber(this);
-    }
-}
-
-class UnholyAnnexDrainEffect extends OneShotEffect {
-
-    UnholyAnnexDrainEffect() {
-        super(Outcome.GainLife);
-        this.staticText = "each opponent loses 2 life and you gain 2 life";
-    }
-
-    private UnholyAnnexDrainEffect(final UnholyAnnexDrainEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public UnholyAnnexDrainEffect copy() {
-        return new UnholyAnnexDrainEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        for (UUID opponentId : game.getOpponents(source.getControllerId())) {
-            Player player = game.getPlayer(opponentId);
-            if (player != null) {
-                player.loseLife(2, game, source, false);
-            }
-        }
-        game.getPlayer(source.getControllerId()).gainLife(2, game, source);
-        return true;
     }
 }

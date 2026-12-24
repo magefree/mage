@@ -21,7 +21,6 @@ import mage.game.Game;
 import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
-import mage.game.permanent.PermanentToken;
 import mage.game.stack.Spell;
 import mage.game.stack.StackAbility;
 import mage.players.Player;
@@ -127,8 +126,7 @@ class SpiderPunkRiotETBEffect extends ReplacementEffectImpl {
         return creature != null
                 && !Objects.equals(creature.getId(), source.getSourceId())
                 && creature.isControlledBy(source.getControllerId())
-                && SpiderPunk.filter.match(creature, source.getControllerId(), source, game)
-                && !(creature instanceof PermanentToken);
+                && SpiderPunk.filter.match(creature, source.getControllerId(), source, game);
     }
 
     @Override

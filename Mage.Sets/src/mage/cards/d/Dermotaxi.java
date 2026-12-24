@@ -120,7 +120,7 @@ class DermotaxiCopyEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Permanent sourcePermanent = source.getSourcePermanentIfItStillExists(game);
-        if (sourcePermanent == null) {
+        if (sourcePermanent == null || sourcePermanent.getImprinted().isEmpty()) {
             return false;
         }
         Card card = game.getCard(sourcePermanent.getImprinted().get(0));

@@ -1,7 +1,6 @@
 package mage.cards.o;
 
-import mage.abilities.Ability;
-import mage.abilities.condition.Condition;
+import mage.abilities.condition.common.TargetHasCounterCondition;
 import mage.abilities.decorator.ConditionalOneShotEffect;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
@@ -11,8 +10,6 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.counters.CounterType;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
 import mage.target.common.TargetControlledCreaturePermanent;
 
 import java.util.UUID;
@@ -30,7 +27,7 @@ public final class OblivionsHunger extends CardImpl {
                 IndestructibleAbility.getInstance(), Duration.EndOfTurn
         ));
         this.getSpellAbility().addEffect(new ConditionalOneShotEffect(
-                new DrawCardSourceControllerEffect(1), OblivionsHungerCondition.instance,
+                new DrawCardSourceControllerEffect(1), new TargetHasCounterCondition(CounterType.P1P1),
                 "Draw a card if that creature has a +1/+1 counter on it"
         ));
         this.getSpellAbility().addTarget(new TargetControlledCreaturePermanent());
@@ -43,15 +40,5 @@ public final class OblivionsHunger extends CardImpl {
     @Override
     public OblivionsHunger copy() {
         return new OblivionsHunger(this);
-    }
-}
-
-enum OblivionsHungerCondition implements Condition {
-    instance;
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Permanent permanent = game.getPermanent(source.getFirstTarget());
-        return permanent != null && permanent.getCounters(game).containsKey(CounterType.P1P1);
     }
 }

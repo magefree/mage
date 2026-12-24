@@ -1,19 +1,11 @@
 package mage.cards.t;
 
-import mage.abilities.Ability;
-import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DestroyAllEffect;
+import mage.abilities.effects.common.ReturnToHandChosenControlledPermanentEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Outcome;
-import mage.constants.Zone;
 import mage.filter.StaticFilters;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
-import mage.players.Player;
-import mage.target.Target;
-import mage.target.common.TargetControlledCreaturePermanent;
 
 import java.util.UUID;
 
@@ -26,7 +18,8 @@ public final class TimeWipe extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.SORCERY}, "{2}{W}{W}{U}");
 
         // Return a creature you control to its owner's hand, then destroy all creatures.
-        this.getSpellAbility().addEffect(new TimeWipeEffect());
+        this.getSpellAbility().addEffect(new ReturnToHandChosenControlledPermanentEffect(StaticFilters.FILTER_CONTROLLED_CREATURE));
+        this.getSpellAbility().addEffect(new DestroyAllEffect(StaticFilters.FILTER_PERMANENT_CREATURES).concatBy(", then"));
     }
 
     private TimeWipe(final TimeWipe card) {
@@ -36,39 +29,5 @@ public final class TimeWipe extends CardImpl {
     @Override
     public TimeWipe copy() {
         return new TimeWipe(this);
-    }
-}
-
-class TimeWipeEffect extends OneShotEffect {
-
-    TimeWipeEffect() {
-        super(Outcome.Benefit);
-        staticText = "Return a creature you control to its owner's hand, then destroy all creatures.";
-    }
-
-    private TimeWipeEffect(final TimeWipeEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public TimeWipeEffect copy() {
-        return new TimeWipeEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(source.getControllerId());
-        if (player == null) {
-            return false;
-        }
-        Target target = new TargetControlledCreaturePermanent();
-        target.withNotTarget(true);
-        if (player.choose(outcome, target, source, game)) {
-            Permanent permanent = game.getPermanent(target.getFirstTarget());
-            if (permanent != null) {
-                player.moveCards(permanent, Zone.HAND, source, game);
-            }
-        }
-        return new DestroyAllEffect(StaticFilters.FILTER_PERMANENT_A_CREATURE).apply(game, source);
     }
 }

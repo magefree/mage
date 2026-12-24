@@ -1,7 +1,7 @@
 package mage.cards.e;
 
 import mage.MageInt;
-import mage.abilities.TriggeredAbilityImpl;
+import mage.abilities.common.EntersBattlefieldAllTriggeredAbility;
 import mage.abilities.common.EntersBattlefieldWithCountersAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.dynamicvalue.DynamicValue;
@@ -13,12 +13,11 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.SubType;
-import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
 import mage.game.Game;
-import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -56,10 +55,10 @@ public class EvolvingAdaptive extends CardImpl {
     }
 }
 
-class EvolvingAdaptiveTriggeredAbility extends TriggeredAbilityImpl {
+class EvolvingAdaptiveTriggeredAbility extends EntersBattlefieldAllTriggeredAbility {
 
     public EvolvingAdaptiveTriggeredAbility() {
-        super(Zone.BATTLEFIELD, new AddCountersSourceEffect(CounterType.OIL.createInstance()));
+        super(new AddCountersSourceEffect(CounterType.OIL.createInstance()), StaticFilters.FILTER_ANOTHER_CREATURE_YOU_CONTROL);
         this.setTriggerPhrase("Whenever another creature enters the battlefield under your " +
                 "control, if that creature has greater power or toughness than {this}, ");
     }
@@ -73,22 +72,15 @@ class EvolvingAdaptiveTriggeredAbility extends TriggeredAbilityImpl {
         return new EvolvingAdaptiveTriggeredAbility(this);
     }
 
+    // The stored permanent keeps the entering creature's LKI if it has left.
     @Override
-    public boolean checkEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.ENTERS_THE_BATTLEFIELD;
-    }
-
-    @Override
-    public boolean checkTrigger(GameEvent event, Game game) {
-        Permanent enteringCreature = game.getPermanent(event.getTargetId());
-        Permanent permanent = getSourcePermanentIfItStillExists(game);
-        if (enteringCreature == null
-                || permanent == null
-                || !StaticFilters.FILTER_ANOTHER_CREATURE_YOU_CONTROL.match(enteringCreature, getControllerId(), this, game)) {
-            return false;
-        }
-
-        return !(enteringCreature.getPower().getValue() <= permanent.getPower().getValue() &&
-                enteringCreature.getToughness().getValue() <= permanent.getToughness().getValue());
+    public boolean checkInterveningIfClause(Game game) {
+        Permanent sourcePermanent = getSourcePermanentOrLKI(game);
+        return sourcePermanent != null
+                && CardUtil
+                .getEffectValueFromAbility(this, "permanentEnteringBattlefield", Permanent.class)
+                .filter(permanent -> sourcePermanent.getPower().getValue() < permanent.getPower().getValue()
+                        || sourcePermanent.getToughness().getValue() < permanent.getToughness().getValue())
+                .isPresent();
     }
 }

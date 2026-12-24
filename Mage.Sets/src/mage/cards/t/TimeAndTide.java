@@ -54,6 +54,8 @@ class TimeAndTideEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         final Set<Permanent> phasein = game.getBattlefield().getPhasedOut(null).stream().filter(Permanent::isCreature).collect(Collectors.toSet());
         final List<UUID> phaseout = game.getBattlefield().getPhasingOut(game, null).stream().filter(Permanent::isCreature).map(Permanent::getId).collect(Collectors.toList());
-        return new PhaseOutAllEffect(phaseout).apply(game, source) && phasein.stream().allMatch(perm -> perm.phaseIn(game));
+        new PhaseOutAllEffect(phaseout).apply(game, source);
+        phasein.forEach(perm -> perm.phaseIn(game));
+        return true;
     }
 }

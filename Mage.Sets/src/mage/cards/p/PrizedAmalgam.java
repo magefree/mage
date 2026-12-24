@@ -86,7 +86,10 @@ class PrizedAmalgamTriggerdAbility extends EntersBattlefieldAllTriggeredAbility 
         boolean result = false;
         if (super.checkTrigger(event, game)) {
             EntersTheBattlefieldEvent entersEvent = (EntersTheBattlefieldEvent) event;
-            if (entersEvent.getFromZone() == Zone.GRAVEYARD) {
+            // A card is only ever in its owner's graveyard, so "your graveyard" means you own it.
+            if (!entersEvent.getTarget().isOwnedBy(getControllerId())) {
+                result = false;
+            } else if (entersEvent.getFromZone() == Zone.GRAVEYARD) {
                 result = true;
             } else if (entersEvent.getFromZone() == Zone.STACK && entersEvent.getTarget().isControlledBy(getControllerId())) {
                 CastFromGraveyardWatcher watcher = game.getState().getWatcher(CastFromGraveyardWatcher.class);

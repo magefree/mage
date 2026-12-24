@@ -1,18 +1,14 @@
 package mage.cards.i;
 
-import mage.abilities.Ability;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.CreateTokenControllerTargetEffect;
 import mage.abilities.effects.common.ExileTargetEffect;
 import mage.abilities.effects.common.LookLibraryAndPickControllerEffect;
 import mage.cards.CardSetInfo;
 import mage.cards.SplitCard;
 import mage.constants.CardType;
-import mage.constants.Outcome;
 import mage.constants.PutCards;
 import mage.constants.SpellAbilityType;
 import mage.filter.StaticFilters;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
 import mage.game.permanent.token.FrogLizardToken;
 import mage.target.common.TargetCreaturePermanent;
 
@@ -36,7 +32,8 @@ public final class IncubationIncongruity extends SplitCard {
         // Exile target creature. That creature's controller creates a 3/3 green Frog Lizard creature token.
         this.getRightHalfCard().getSpellAbility().addTarget(new TargetCreaturePermanent());
         this.getRightHalfCard().getSpellAbility().addEffect(new ExileTargetEffect());
-        this.getRightHalfCard().getSpellAbility().addEffect(new IncongruityEffect());
+        this.getRightHalfCard().getSpellAbility().addEffect(new CreateTokenControllerTargetEffect(new FrogLizardToken())
+                .setText("That creature's controller creates a 3/3 green Frog Lizard creature token"));
     }
 
     private IncubationIncongruity(final IncubationIncongruity card) {
@@ -46,35 +43,5 @@ public final class IncubationIncongruity extends SplitCard {
     @Override
     public IncubationIncongruity copy() {
         return new IncubationIncongruity(this);
-    }
-}
-
-class IncongruityEffect extends OneShotEffect {
-
-    IncongruityEffect() {
-        super(Outcome.PutCreatureInPlay);
-        staticText = "That creature's controller creates a 3/3 green Frog Lizard creature token";
-    }
-
-    private IncongruityEffect(final IncongruityEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public IncongruityEffect copy() {
-        return new IncongruityEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        // If the target creature is an illegal target by the time Incongruity tries to resolve, the spell doesn’t resolve.
-        // No player creates a Frog Lizard token.
-        // (2019-01-25)
-        Permanent permanent = getTargetPointer().getFirstTargetPermanentOrLKI(game, source); // must use LKI
-        if (permanent != null) {
-            FrogLizardToken token = new FrogLizardToken();
-            token.putOntoBattlefield(1, game, source, permanent.getControllerId());
-        }
-        return true;
     }
 }

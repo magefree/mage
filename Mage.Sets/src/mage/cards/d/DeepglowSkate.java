@@ -4,17 +4,12 @@ import java.util.UUID;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.DoubleCountersTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
-import mage.constants.Outcome;
-import mage.counters.Counter;
-import mage.filter.FilterPermanent;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
-import mage.target.Target;
+import mage.filter.StaticFilters;
 import mage.target.TargetPermanent;
 
 /**
@@ -31,8 +26,8 @@ public final class DeepglowSkate extends CardImpl {
         this.toughness = new MageInt(3);
 
         // When Deepglow Skate enters the battlefield, double the number of each kind of counter on any number of target permanents.
-        Ability ability = new EntersBattlefieldTriggeredAbility(new DeepglowSkateEffect(), false);
-        ability.addTarget(new TargetPermanent(0, Integer.MAX_VALUE, new FilterPermanent(), false));
+        Ability ability = new EntersBattlefieldTriggeredAbility(new DoubleCountersTargetEffect(), false);
+        ability.addTarget(new TargetPermanent(0, Integer.MAX_VALUE, StaticFilters.FILTER_PERMANENTS));
         this.addAbility(ability);
     }
 
@@ -44,41 +39,4 @@ public final class DeepglowSkate extends CardImpl {
     public DeepglowSkate copy() {
         return new DeepglowSkate(this);
     }
-}
-
-class DeepglowSkateEffect extends OneShotEffect {
-
-    DeepglowSkateEffect() {
-        super(Outcome.Benefit);
-        this.staticText = "double the number of each kind of counter on any number of target permanents";
-    }
-
-    private DeepglowSkateEffect(final DeepglowSkateEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public DeepglowSkateEffect copy() {
-        return new DeepglowSkateEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        boolean didOne = false;
-
-        for (Target target : source.getTargets()) {
-            for (UUID targetID : target.getTargets()) {
-                Permanent permanent = game.getPermanent(targetID);
-                if (permanent != null) {
-                    for (Counter counter : permanent.getCounters(game).values()) {
-                        Counter newCounter = new Counter(counter.getName(), counter.getCount());
-                        permanent.addCounters(newCounter, source.getControllerId(), source, game);
-                        didOne = true;
-                    }
-                }
-            }
-        }
-        return didOne;
-    }
-
 }

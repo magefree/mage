@@ -1,19 +1,14 @@
 package mage.cards.n;
 
 import mage.MageInt;
-import mage.abilities.Ability;
 import mage.abilities.common.BecomesBlockedByCreatureTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.DrawCardTargetControllerEffect;
 import mage.abilities.effects.common.combat.MustBeBlockedByAllSourceEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Outcome;
 import mage.constants.SubType;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
-import mage.players.Player;
 
 import java.util.UUID;
 
@@ -33,7 +28,9 @@ public final class NessianBoar extends CardImpl {
         this.addAbility(new SimpleStaticAbility(new MustBeBlockedByAllSourceEffect()));
 
         // Whenever Nessian Boar becomes blocked by a creature, that creature's controller draws a card.
-        this.addAbility(new BecomesBlockedByCreatureTriggeredAbility(new NessianBoarEffect(), false));
+        this.addAbility(new BecomesBlockedByCreatureTriggeredAbility(
+                new DrawCardTargetControllerEffect(1).setText("that creature's controller draws a card"), false
+        ));
     }
 
     private NessianBoar(final NessianBoar card) {
@@ -43,32 +40,5 @@ public final class NessianBoar extends CardImpl {
     @Override
     public NessianBoar copy() {
         return new NessianBoar(this);
-    }
-}
-
-class NessianBoarEffect extends OneShotEffect {
-
-    NessianBoarEffect() {
-        super(Outcome.Benefit);
-        staticText = "that creature's controller draws a card";
-    }
-
-    private NessianBoarEffect(final NessianBoarEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public NessianBoarEffect copy() {
-        return new NessianBoarEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Permanent permanent = game.getPermanent(getTargetPointer().getFirst(game, source));
-        if (permanent == null) {
-            return false;
-        }
-        Player player = game.getPlayer(permanent.getControllerId());
-        return player != null && player.drawCards(1, source, game) > 0;
     }
 }

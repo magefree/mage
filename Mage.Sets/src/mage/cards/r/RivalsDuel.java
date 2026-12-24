@@ -65,9 +65,6 @@ class RivalsDuelEffect extends OneShotEffect {
                 .map(game::getPermanent)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
-        System.out.println(permanents.size());
-        System.out.println(permanents.get(0));
-        System.out.println(permanents.get(1));
         return permanents.size() >= 2 && permanents.get(0).fight(permanents.get(1), source, game);
     }
 }

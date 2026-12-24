@@ -3,7 +3,7 @@ package mage.cards.d;
 
 import java.util.UUID;
 import mage.MageInt;
-import mage.abilities.TriggeredAbilityImpl;
+import mage.abilities.common.GainLifeControllerTriggeredAbility;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.abilities.keyword.DoubleStrikeAbility;
 import mage.abilities.keyword.FlyingAbility;
@@ -12,10 +12,6 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.SubType;
-import mage.constants.Zone;
-import mage.game.Game;
-import mage.game.events.GameEvent;
-import mage.game.events.GameEvent.EventType;
 
 /**
  *
@@ -34,7 +30,7 @@ public final class DrogskolReaver extends CardImpl {
         this.addAbility(DoubleStrikeAbility.getInstance());
         this.addAbility(LifelinkAbility.getInstance());
         // Whenever you gain life, draw a card.
-        this.addAbility(new DrogskolReaverAbility());
+        this.addAbility(new GainLifeControllerTriggeredAbility(new DrawCardSourceControllerEffect(1)));
     }
 
     private DrogskolReaver(final DrogskolReaver card) {
@@ -45,36 +41,4 @@ public final class DrogskolReaver extends CardImpl {
     public DrogskolReaver copy() {
         return new DrogskolReaver(this);
     }
-}
-
-class DrogskolReaverAbility extends TriggeredAbilityImpl {
-
-    public DrogskolReaverAbility() {
-        super(Zone.BATTLEFIELD, new DrawCardSourceControllerEffect(1), false);
-    }
-
-    private DrogskolReaverAbility(final DrogskolReaverAbility ability) {
-        super(ability);
-    }
-
-    @Override
-    public DrogskolReaverAbility copy() {
-        return new DrogskolReaverAbility(this);
-    }
-
-    @Override
-    public boolean checkEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.GAINED_LIFE;
-    }
-
-    @Override
-    public boolean checkTrigger(GameEvent event, Game game) {
-        return event.getPlayerId().equals(controllerId);
-    }
-
-    @Override
-    public String getRule() {
-        return "Whenever you gain life, draw a card.";
-    }
-
 }

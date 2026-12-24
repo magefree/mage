@@ -11,7 +11,7 @@ import mage.abilities.mana.AnyColorManaAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
-import mage.filter.common.FilterCreaturePermanent;
+import mage.filter.FilterPermanent;
 import mage.filter.common.FilterCreatureSpell;
 import mage.filter.predicate.mageobject.ManaValuePredicate;
 import mage.game.permanent.token.EldraziSpawnToken;
@@ -23,7 +23,7 @@ import java.util.UUID;
  */
 public final class PathOfAnnihilation extends CardImpl {
 
-    private static final FilterCreaturePermanent filter = new FilterCreaturePermanent(SubType.ELDRAZI, "Eldrazi");
+    private static final FilterPermanent filter = new FilterPermanent(SubType.ELDRAZI, "Eldrazi");
     private static final FilterCreatureSpell filter2 = new FilterCreatureSpell("a creature spell with mana value 7 or greater");
 
     static {

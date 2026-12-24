@@ -1,10 +1,10 @@
 package mage.cards.l;
 
-import mage.abilities.Ability;
 import mage.abilities.Mode;
-import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.CreateTokenEffect;
+import mage.abilities.effects.common.DamageTargetEffect;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
+import mage.abilities.effects.common.GainLifeTargetEffect;
 import mage.abilities.effects.common.SacrificeControllerEffect;
 import mage.abilities.effects.common.continuous.BoostControlledEffect;
 import mage.abilities.effects.common.continuous.GainAbilityControlledEffect;
@@ -14,14 +14,11 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
-import mage.constants.Outcome;
 import mage.filter.StaticFilters;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
 import mage.game.permanent.token.Spirit32Token;
-import mage.players.Player;
 import mage.target.TargetPlayer;
 import mage.target.common.TargetAnyTarget;
+import mage.target.targetpointer.SecondTargetPointer;
 
 import java.util.UUID;
 
@@ -55,8 +52,9 @@ public final class LoreholdCommand extends CardImpl {
         this.getSpellAbility().addMode(mode);
 
         // • Lorehold Command deals 3 damage to any target. Target player gains 3 life.
-        mode = new Mode(new LoreholdCommandEffect());
+        mode = new Mode(new DamageTargetEffect(3));
         mode.addTarget(new TargetAnyTarget().withChooseHint("To deal damage"));
+        mode.addEffect(new GainLifeTargetEffect(3).setTargetPointer(new SecondTargetPointer()));
         mode.addTarget(new TargetPlayer().withChooseHint("To gain life"));
         this.getSpellAbility().addMode(mode);
 
@@ -73,39 +71,5 @@ public final class LoreholdCommand extends CardImpl {
     @Override
     public LoreholdCommand copy() {
         return new LoreholdCommand(this);
-    }
-}
-
-class LoreholdCommandEffect extends OneShotEffect {
-
-    LoreholdCommandEffect() {
-        super(Outcome.Benefit);
-        staticText = "{this} deals 3 damage to any target. Target player gains 3 life";
-    }
-
-    private LoreholdCommandEffect(final LoreholdCommandEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public LoreholdCommandEffect copy() {
-        return new LoreholdCommandEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player targetPlayer = game.getPlayer(source.getFirstTarget());
-        if (targetPlayer != null) {
-            targetPlayer.damage(3, source.getSourceId(), source, game);
-        }
-        Permanent targetPermanent = game.getPermanent(source.getFirstTarget());
-        if (targetPermanent != null) {
-            targetPermanent.damage(3, source.getSourceId(), source, game);
-        }
-        Player player = game.getPlayer(source.getTargets().get(1).getFirstTarget());
-        if (player != null) {
-            player.gainLife(3, game, source);
-        }
-        return true;
     }
 }

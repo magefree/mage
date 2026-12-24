@@ -6,17 +6,14 @@ import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.common.SacrificeTargetCost;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.costs.mana.GenericManaCost;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.dynamicvalue.common.SacrificeCostCreaturesToughness;
+import mage.abilities.effects.common.DrawCardSourceControllerEffect;
+import mage.abilities.effects.common.GainLifeEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.filter.StaticFilters;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
-import mage.players.Player;
-import mage.target.common.TargetControlledPermanent;
 
 import java.util.UUID;
 
@@ -34,7 +31,12 @@ public final class BushmeatPoacher extends CardImpl {
         this.toughness = new MageInt(4);
 
         // {1}, {T}, Sacrifice another creature: You gain life equal to that creature's toughness. Draw a card.
-        Ability ability = new SimpleActivatedAbility(new BushmeatPoacherEffect(), new GenericManaCost(1));
+        Ability ability = new SimpleActivatedAbility(
+                new GainLifeEffect(SacrificeCostCreaturesToughness.instance)
+                        .setText("you gain life equal to the sacrificed creature's toughness"),
+                new GenericManaCost(1)
+        );
+        ability.addEffect(new DrawCardSourceControllerEffect(1).concatBy("."));
         ability.addCost(new TapSourceCost());
         ability.addCost(new SacrificeTargetCost(StaticFilters.FILTER_CONTROLLED_ANOTHER_CREATURE));
         this.addAbility(ability);
@@ -47,49 +49,5 @@ public final class BushmeatPoacher extends CardImpl {
     @Override
     public BushmeatPoacher copy() {
         return new BushmeatPoacher(this);
-    }
-}
-
-class BushmeatPoacherEffect extends OneShotEffect {
-
-    BushmeatPoacherEffect() {
-        super(Outcome.Benefit);
-        staticText = "you gain life equal to the sacrificed creature's toughness. Draw a card";
-    }
-
-    private BushmeatPoacherEffect(final BushmeatPoacherEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public BushmeatPoacherEffect copy() {
-        return new BushmeatPoacherEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(source.getControllerId());
-        if (player == null) {
-            return false;
-        }
-        SacrificeTargetCost cost = source
-                .getCosts()
-                .stream()
-                .filter(SacrificeTargetCost.class::isInstance)
-                .map(SacrificeTargetCost.class::cast)
-                .findFirst()
-                .orElse(null);
-        if (cost == null) {
-            return false;
-        }
-        Permanent permanent = cost.getPermanents().get(0);
-        if (permanent == null) {
-            return false;
-        }
-        int amount = permanent.getToughness().getValue();
-        if (amount > 0) {
-            player.gainLife(amount, game, source);
-        }
-        return player.drawCards(1, source, game) > 0;
     }
 }

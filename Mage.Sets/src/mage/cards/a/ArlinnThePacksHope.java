@@ -44,7 +44,7 @@ public final class ArlinnThePacksHope extends TransformingDoubleFacedCard {
         Ability ability = new LoyaltyAbility(new CastAsThoughItHadFlashAllEffect(
                 Duration.UntilYourNextTurn, filter
         ).setText("until your next turn, you may cast creature spells as though they had flash"), 1);
-        ability.addEffect(new EntersWithCountersControlledEffect(
+        ability.addEffect(new EntersWithCountersControlledEffect(Duration.UntilYourNextTurn,
                 StaticFilters.FILTER_PERMANENT_CREATURE, CounterType.P1P1.createInstance(), false
         ).concatBy(", and"));
         this.getLeftHalfCard().addAbility(ability);

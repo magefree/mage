@@ -47,7 +47,7 @@ public final class MurdocksCrusade extends CardImpl {
         // Exile target creature with toughness 4 or greater.
         this.getSpellAbility().addEffect(new ExileTargetEffect());
         this.getSpellAbility().addTarget(new TargetPermanent(creatureFilter));
-        this.getSpellAbility().getModes().getMode().withFlavorWord("Steet Justice");
+        this.getSpellAbility().getModes().getMode().withFlavorWord("Street Justice");
 
         // Legal Justice
         // Exile target enchantment with mana value 4 or greater.

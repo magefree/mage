@@ -17,7 +17,6 @@ import mage.cards.CardSetInfo;
 import mage.counters.CounterType;
 import mage.game.Game;
 import mage.game.events.*;
-import mage.util.CardUtil;
 
 /**
  *
@@ -88,7 +87,8 @@ class ObNixilisCaptiveKingpinAbility extends TriggeredAbilityImpl implements Bat
             return false;
         }
         // if here, at least one opponent lost some amount of life
-        return CardUtil.getEventTargets(event).stream()
+        return filteredEvents.stream()
+                .map(LifeLostEvent::getTargetId)
                 .allMatch(uuid -> LifeLostBatchEvent.getLifeLostByPlayer(filteredEvents, uuid) <= 1);
     }
 

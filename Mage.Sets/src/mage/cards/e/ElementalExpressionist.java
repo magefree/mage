@@ -74,7 +74,7 @@ class ElementalExpressionistTriggeredAbility extends ZoneChangeTriggeredAbility 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
         ZoneChangeEvent zEvent = (ZoneChangeEvent) event;
-        if (!zEvent.isPermanentMoved() || zEvent.getTarget() != getSourcePermanentOrLKI(game)) {
+        if (!zEvent.isPermanentMoved() || !zEvent.getTargetId().equals(getSourceId())) {
             return false;
         }
         // custom check cause ZoneChangeTriggeredAbility for source object only

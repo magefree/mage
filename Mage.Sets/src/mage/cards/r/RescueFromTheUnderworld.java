@@ -203,12 +203,9 @@ class RescueFromTheUnderworldReturnEffect extends OneShotEffect {
                 for (UUID targetId : source.getTargets().get(1).getTargets()) {
                     Card card = game.getCard(targetId);
                     if (card != null && !card.isFaceDown(game)) {
-                        Player player = game.getPlayer(card.getOwnerId());
-                        if (player != null) {
-                            Zone currentZone = game.getState().getZone(card.getId());
-                            if (currentZone == Zone.COMMAND || currentZone == Zone.GRAVEYARD || currentZone == Zone.EXILED) {
-                                return player.moveCards(card, Zone.BATTLEFIELD, source, game);
-                            }
+                        Zone currentZone = game.getState().getZone(card.getId());
+                        if (currentZone == Zone.COMMAND || currentZone == Zone.GRAVEYARD || currentZone == Zone.EXILED) {
+                            return controller.moveCards(card, Zone.BATTLEFIELD, source, game);
                         }
                     }
                 }

@@ -79,7 +79,7 @@ class DiscoverTheImpossibleEffect extends OneShotEffect {
         player.choose(outcome, cards, target, source, game);
         Card card = game.getCard(target.getFirstTarget());
         if (card == null) {
-            player.putCardsOnBottomOfLibrary(card, game, source);
+            player.putCardsOnBottomOfLibrary(cards, game, source, false);
             return true;
         }
         player.moveCards(card, Zone.EXILED, source, game);

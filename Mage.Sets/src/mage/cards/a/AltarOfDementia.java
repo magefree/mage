@@ -4,19 +4,14 @@ package mage.cards.a;
 import java.util.UUID;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleActivatedAbility;
-import mage.abilities.costs.Cost;
 import mage.abilities.costs.common.SacrificeTargetCost;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.dynamicvalue.common.SacrificeCostCreaturesPower;
+import mage.abilities.effects.common.MillCardsTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Outcome;
-import mage.constants.Zone;
 import mage.filter.StaticFilters;
-import mage.game.Game;
-import mage.players.Player;
 import mage.target.TargetPlayer;
-import mage.target.common.TargetControlledPermanent;
 
 /**
  *
@@ -28,7 +23,8 @@ public final class AltarOfDementia extends CardImpl {
         super(ownerId, setInfo, new CardType[]{CardType.ARTIFACT}, "{2}");
 
         // Sacrifice a creature: Target player puts a number of cards equal to the sacrificed creature's power from the top of their library into their graveyard.
-        Ability ability = new SimpleActivatedAbility(new AltarOfDementiaEffect(), new SacrificeTargetCost(StaticFilters.FILTER_PERMANENT_CREATURE));
+        Ability ability = new SimpleActivatedAbility(new MillCardsTargetEffect(SacrificeCostCreaturesPower.instance)
+                .setText("Target player mills cards equal to the sacrificed creature's power"), new SacrificeTargetCost(StaticFilters.FILTER_PERMANENT_CREATURE));
         ability.addTarget(new TargetPlayer());
         this.addAbility(ability);
 
@@ -41,41 +37,5 @@ public final class AltarOfDementia extends CardImpl {
     @Override
     public AltarOfDementia copy() {
         return new AltarOfDementia(this);
-    }
-}
-
-class AltarOfDementiaEffect extends OneShotEffect {
-
-    AltarOfDementiaEffect() {
-        super(Outcome.Damage);
-        staticText = "Target player mills cards equal to the sacrificed creature's power";
-    }
-
-    private AltarOfDementiaEffect(final AltarOfDementiaEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(source.getFirstTarget());
-        if (player != null) {
-            int amount = 0;
-            for (Cost cost : source.getCosts()) {
-                if (cost instanceof SacrificeTargetCost && !((SacrificeTargetCost) cost).getPermanents().isEmpty()) {
-                    amount = ((SacrificeTargetCost) cost).getPermanents().get(0).getPower().getValue();
-                    break;
-                }
-            }
-            if (amount > 0) {
-                player.millCards(amount, source, game);
-            }
-            return true;
-        }
-        return false;
-    }
-
-    @Override
-    public AltarOfDementiaEffect copy() {
-        return new AltarOfDementiaEffect(this);
     }
 }
