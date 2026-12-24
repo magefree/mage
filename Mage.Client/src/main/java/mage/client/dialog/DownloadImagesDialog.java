@@ -52,9 +52,12 @@ import java.util.Map;
  */
 public class DownloadImagesDialog extends MageDialog {
 
+    private static final Dimension BASE_SIZE_MESSAGE_AND_CONTROLS = new Dimension(820, 420);
+    private static final Dimension BASE_SIZE_MESSAGE_ONLY = new Dimension(460, 125);
+
     private final ImageWizardTheme theme;
-    private final Dimension sizeModeMessageOnly;
-    private final Dimension sizeModeMessageAndControls;
+    private Dimension sizeModeMessageOnly;
+    private Dimension sizeModeMessageAndControls;
     private final Map<Component, Boolean> actionsControlStates = new HashMap<>();
     private DownloadImagesCallback callback = null;
 
@@ -99,8 +102,8 @@ public class DownloadImagesDialog extends MageDialog {
         setModal(true);
         setResizable(true);
 
-        this.sizeModeMessageAndControls = GUISizeHelper.dialogGuiScaleSize(new Dimension(820, 420));
-        this.sizeModeMessageOnly = GUISizeHelper.dialogGuiScaleSize(new Dimension(460, 125));
+        this.sizeModeMessageAndControls = GUISizeHelper.dialogGuiScaleSize(BASE_SIZE_MESSAGE_AND_CONTROLS);
+        this.sizeModeMessageOnly = GUISizeHelper.dialogGuiScaleSize(BASE_SIZE_MESSAGE_ONLY);
 
         // Top global message panel (used while initializing/loading or displaying global errors such as HTTP 429)
         this.panelGlobal = new JPanel();
@@ -219,7 +222,6 @@ public class DownloadImagesDialog extends MageDialog {
         this.comboLanguage = new JComboBox<>(new DefaultComboBoxModel<>(new Object[]{"English"}));
         this.comboLanguage.setMaximumRowCount(15);
         this.comboLanguage.setFont(theme.smallFont());
-        this.comboLanguage.setPreferredSize(new Dimension(theme.scale(130), theme.scale(26)));
 
         this.labelDownloadThreads = new JLabel("Download threads:");
         this.labelDownloadThreads.setFont(theme.smallFont());
@@ -228,7 +230,6 @@ public class DownloadImagesDialog extends MageDialog {
         this.comboDownloadThreads = new JComboBox<>(new DefaultComboBoxModel<>(new String[]{"5"}));
         this.comboDownloadThreads.setMaximumRowCount(15);
         this.comboDownloadThreads.setFont(theme.smallFont());
-        this.comboDownloadThreads.setPreferredSize(new Dimension(theme.scale(115), theme.scale(26)));
 
         this.labelMode = new JLabel("Sets to download:");
         this.labelMode.setFont(theme.smallFont());
@@ -246,7 +247,6 @@ public class DownloadImagesDialog extends MageDialog {
             this.buttonSearchSet.setText("...");
         }
         this.buttonSearchSet.setToolTipText("Search set to download");
-        this.buttonSearchSet.setPreferredSize(new Dimension(theme.scale(28), theme.scale(26)));
         this.buttonSearchSet.addActionListener(e ->
                 FastSearchUtil.showFastSearchForStringComboBox(comboSets, FastSearchUtil.DEFAULT_EXPANSION_SEARCH_MESSAGE, 400, 500));
 
@@ -263,8 +263,7 @@ public class DownloadImagesDialog extends MageDialog {
         this.progress = new JProgressBar();
         this.progress.setStringPainted(true);
         this.progress.setFont(theme.smallFont());
-        this.progress.setPreferredSize(new Dimension(theme.scale(560), theme.scale(26)));
-        this.progress.setMinimumSize(new Dimension(theme.scale(200), theme.scale(24)));
+        applyScaledControlSizes();
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.fill = GridBagConstraints.HORIZONTAL;
@@ -571,6 +570,30 @@ public class DownloadImagesDialog extends MageDialog {
             this.setWindowSize(this.sizeModeMessageOnly.width, this.sizeModeMessageOnly.height);
         }
         this.makeWindowCentered();
+        this.revalidate();
+        this.repaint();
+    }
+
+    private void applyScaledControlSizes() {
+        this.comboLanguage.setPreferredSize(new Dimension(theme.scale(130), theme.scale(26)));
+        this.comboDownloadThreads.setPreferredSize(new Dimension(theme.scale(115), theme.scale(26)));
+        this.buttonSearchSet.setPreferredSize(new Dimension(theme.scale(28), theme.scale(26)));
+        this.progress.setPreferredSize(new Dimension(theme.scale(560), theme.scale(26)));
+        this.progress.setMinimumSize(new Dimension(theme.scale(200), theme.scale(24)));
+    }
+
+    @Override
+    public void changeGUISize() {
+        super.changeGUISize();
+        this.sizeModeMessageAndControls = theme.computeScaledDialogSize(BASE_SIZE_MESSAGE_AND_CONTROLS, this);
+        this.sizeModeMessageOnly = theme.computeScaledDialogSize(BASE_SIZE_MESSAGE_ONLY, this);
+        applyScaledControlSizes();
+        theme.applyGuiSizeRecursive(getContentPane());
+        if (this.showingControls) {
+            updateDialogHeightForCurrentState();
+        } else {
+            this.setWindowSize(this.sizeModeMessageOnly.width, this.sizeModeMessageOnly.height);
+        }
         this.revalidate();
         this.repaint();
     }

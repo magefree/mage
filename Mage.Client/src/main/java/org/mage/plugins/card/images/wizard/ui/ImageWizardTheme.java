@@ -8,12 +8,17 @@ import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.Painter;
 import javax.swing.Scrollable;
 import javax.swing.UIDefaults;
 import javax.swing.border.Border;
+import javax.swing.table.JTableHeader;
+import javax.swing.table.TableColumn;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.LayoutManager;
@@ -31,7 +36,11 @@ import java.util.List;
  */
 public final class ImageWizardTheme {
 
+    private static final String CLIENT_PROP_FONT_DELTA = "xmage.wizard.fontDelta";
+    private static final String CLIENT_PROP_LAST_BASE_FONT_SIZE = "xmage.wizard.lastBaseFontSize";
+
     private final boolean dark;
+    private final float initialBaseFontSize;
     private final Color panelBg;
     private final Color cardBg;
     private final Color cardHoverBg;
@@ -61,6 +70,7 @@ public final class ImageWizardTheme {
 
         double lum = (0.299 * ctrl.getRed() + 0.587 * ctrl.getGreen() + 0.114 * ctrl.getBlue()) / 255.0;
         this.dark = lum < 0.5;
+        this.initialBaseFontSize = baseFont().getSize2D();
         this.panelBg = ctrl;
         this.textPrimary = primaryText;
 
@@ -224,6 +234,107 @@ public final class ImageWizardTheme {
 
     public int scale(int px) {
         return GUISizeHelper.dialogGuiScaleSize(px);
+    }
+
+    /**
+     * Compute a dialog dimension scaled by GUISizeHelper and clamped cleanly to the parent desktop bounds when available.
+     */
+    public Dimension computeScaledDialogSize(Dimension baseSize, Component dialog) {
+        Dimension scaled = GUISizeHelper.dialogGuiScaleSize(baseSize);
+        Container parent = dialog != null ? dialog.getParent() : null;
+        if (parent != null && parent.getWidth() > 100 && parent.getHeight() > 100) {
+            int maxW = Math.max(320, parent.getWidth() - 32);
+            int maxH = Math.max(240, parent.getHeight() - 32);
+            return new Dimension(Math.min(scaled.width, maxW), Math.min(scaled.height, maxH));
+        }
+        return scaled;
+    }
+
+    /**
+     * Set scaled min/preferred/max widths on a JTable column safely regardless of scaling direction.
+     */
+    public void setScaledColumnWidths(TableColumn col, int minPx, int prefPx, int maxPx) {
+        col.setMinWidth(0);
+        col.setMaxWidth(Integer.MAX_VALUE);
+        if (minPx > 0) {
+            col.setMinWidth(scale(minPx));
+        }
+        if (maxPx > 0) {
+            col.setMaxWidth(scale(maxPx));
+        }
+        col.setPreferredWidth(scale(prefPx));
+    }
+
+    /**
+     * Record the current base dialog font size on a secondary container root (such as a pop-out memo dialog)
+     * created after this theme was instantiated, so future live GUI size changes scale it accurately.
+     */
+    public void markGuiSizeRoot(JComponent root) {
+        if (root != null) {
+            root.putClientProperty(CLIENT_PROP_LAST_BASE_FONT_SIZE, baseFont().getSize2D());
+        }
+    }
+
+    /**
+     * Recursively update fonts (preserving each component's exact relative size offset from dialogFont)
+     * and JTable row/header heights when GUI Size settings change live.
+     */
+    public void applyGuiSizeRecursive(Component root) {
+        if (root == null) {
+            return;
+        }
+        float previousBaseSize = this.initialBaseFontSize;
+        if (root instanceof JComponent) {
+            Float stored = (Float) ((JComponent) root).getClientProperty(CLIENT_PROP_LAST_BASE_FONT_SIZE);
+            if (stored != null) {
+                previousBaseSize = stored;
+            }
+        }
+        float newBaseSize = baseFont().getSize2D();
+        updateComponentFontsRecursive(root, previousBaseSize, newBaseSize);
+        if (root instanceof JComponent) {
+            ((JComponent) root).putClientProperty(CLIENT_PROP_LAST_BASE_FONT_SIZE, newBaseSize);
+        }
+        root.revalidate();
+        root.repaint();
+    }
+
+    private void updateComponentFontsRecursive(Component component, float previousBaseSize, float newBaseSize) {
+        if (component instanceof JComponent) {
+            JComponent jc = (JComponent) component;
+            if (jc instanceof JTable) {
+                JTable table = (JTable) jc;
+                Font tableFont = smallFont();
+                table.setFont(tableFont);
+                table.setRowHeight(Math.max(scale(24), tableFont.getSize() + scale(10)));
+                JTableHeader header = table.getTableHeader();
+                if (header != null) {
+                    Font headerFont = smallBoldFont();
+                    header.setFont(headerFont);
+                    header.setPreferredSize(new Dimension(0, Math.max(scale(26), headerFont.getSize() + scale(10))));
+                }
+            } else if (jc instanceof JTableHeader) {
+                Font headerFont = smallBoldFont();
+                jc.setFont(headerFont);
+                jc.setPreferredSize(new Dimension(0, Math.max(scale(26), headerFont.getSize() + scale(10))));
+            } else {
+                Font current = jc.getFont();
+                if (current != null) {
+                    Float delta = (Float) jc.getClientProperty(CLIENT_PROP_FONT_DELTA);
+                    if (delta == null) {
+                        delta = current.getSize2D() - previousBaseSize;
+                        jc.putClientProperty(CLIENT_PROP_FONT_DELTA, delta);
+                    }
+                    float targetSize = Math.max(9f, newBaseSize + delta);
+                    jc.setFont(current.deriveFont(targetSize));
+                }
+            }
+        }
+        if (component instanceof Container) {
+            for (Component child : ((Container) component).getComponents()) {
+                updateComponentFontsRecursive(child, previousBaseSize, newBaseSize);
+            }
+        }
     }
 
     public Border createCardBorder(Color borderColor, int thickness, int padV, int padH) {

@@ -93,6 +93,7 @@ public class CheckDeckImagesDialog extends MageDialog {
 
     private static final Logger LOGGER = Logger.getLogger(CheckDeckImagesDialog.class);
     private static final String PREF_LAST_DECK_FOLDER = "lastDeckFolder";
+    private static final Dimension BASE_DIALOG_SIZE = new Dimension(900, 600);
 
     /**
      * Images: injectable environment hooks for production client execution and headless Swing testing
@@ -484,7 +485,7 @@ public class CheckDeckImagesDialog extends MageDialog {
         root.add(footer, BorderLayout.SOUTH);
 
         setContentPane(root);
-        setSize(GUISizeHelper.dialogGuiScaleSize(new Dimension(900, 600)));
+        setSize(GUISizeHelper.dialogGuiScaleSize(BASE_DIALOG_SIZE));
 
         registerKeyboardAction(
                 e -> {
@@ -1151,22 +1152,32 @@ public class CheckDeckImagesDialog extends MageDialog {
         return paths;
     }
 
+    @Override
+    public void changeGUISize() {
+        super.changeGUISize();
+        theme.applyGuiSizeRecursive(getContentPane());
+        applyTableColumnWidths();
+        setSize(theme.computeScaledDialogSize(BASE_DIALOG_SIZE, this));
+        revalidate();
+        repaint();
+    }
+
     private void configureTableColumns() {
         TableColumnModel cm = cardsTable.getColumnModel();
-        cm.getColumn(0).setMinWidth(theme.scale(80));
-        cm.getColumn(0).setPreferredWidth(theme.scale(86));
-        cm.getColumn(0).setMaxWidth(theme.scale(98));
-        cm.getColumn(1).setMinWidth(theme.scale(88));
-        cm.getColumn(1).setPreferredWidth(theme.scale(96));
-        cm.getColumn(1).setMaxWidth(theme.scale(112));
-        cm.getColumn(2).setPreferredWidth(theme.scale(230));
-        cm.getColumn(3).setPreferredWidth(theme.scale(95));
-        cm.getColumn(4).setPreferredWidth(theme.scale(64));
-        cm.getColumn(4).setMaxWidth(theme.scale(82));
-        cm.getColumn(5).setPreferredWidth(theme.scale(235));
+        applyTableColumnWidths();
 
         cm.getColumn(0).setCellRenderer(new DownloadCheckRenderer());
         cm.getColumn(1).setCellRenderer(new StatusBadgeRenderer(theme));
+    }
+
+    private void applyTableColumnWidths() {
+        TableColumnModel cm = cardsTable.getColumnModel();
+        theme.setScaledColumnWidths(cm.getColumn(0), 80, 86, 98);
+        theme.setScaledColumnWidths(cm.getColumn(1), 88, 96, 112);
+        theme.setScaledColumnWidths(cm.getColumn(2), 0, 230, 0);
+        theme.setScaledColumnWidths(cm.getColumn(3), 0, 95, 0);
+        theme.setScaledColumnWidths(cm.getColumn(4), 0, 64, 82);
+        theme.setScaledColumnWidths(cm.getColumn(5), 0, 235, 0);
     }
 
     private static final class DeckEntriesTableModel extends AbstractTableModel implements TableModelWithTooltip {

@@ -1,5 +1,6 @@
 package mage.client.dialog;
 
+import mage.client.util.GUISizeHelper;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -28,6 +29,7 @@ import org.mage.plugins.card.images.wizard.diag.ImageHealthSeverity;
 import org.mage.plugins.card.images.wizard.plans.ConvertStoragePlanTask;
 import org.mage.plugins.card.images.wizard.plans.SwitchStorageConfigPlanTask;
 import org.mage.plugins.card.images.wizard.ui.ImageWizardDiagnosticsPanel;
+import org.mage.plugins.card.images.wizard.ui.ImageWizardTheme;
 
 import javax.imageio.ImageIO;
 import javax.swing.JDesktopPane;
@@ -40,6 +42,8 @@ import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -972,6 +976,113 @@ public class ImagesStorageWizardDialogTest {
 
             diag.closeIssueDetailsDialog();
         });
+    }
+
+    @Test
+    public void test_LiveChangeGUISize_UpdatesFontsTablesAndDialogSizesWithoutDrift() throws Exception {
+        // User scenario: user opens ImagesStorageWizardDialog, CheckDeckImagesDialog, or DownloadImagesDialog
+        // at 14pt, drags Preferences -> GUI Size slider up to 20pt and then back to 14pt. Every open dialog must
+        // rescale its fonts, table row/header heights, column widths, and window bounds live with zero rounding drift.
+        Font prevDialogFont = GUISizeHelper.dialogFont;
+        float prevDialogScale = GUISizeHelper.dialogGuiScale;
+        Path collection = Files.createDirectories(tempDir.resolve("gui-size-test"));
+        Files.write(Files.createDirectories(collection.resolve("SLD")).resolve("Bolt.full.jpg"),
+                createValidJpgBytes(Color.GREEN));
+
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                GUISizeHelper.dialogFont = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+                GUISizeHelper.dialogGuiScale = 1.0f;
+
+                ImagesStorageWizardDialog.WizardEnvironment env = ImagesStorageWizardDialog.WizardEnvironment.builder()
+                        .snapshotSupplier(() -> ImageCollectionSnapshot.capture(
+                                collection, false, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, tempDir.resolve("def"), false))
+                        .refreshClientCaches(false)
+                        .build();
+                ImagesStorageWizardDialog wizard = new ImagesStorageWizardDialog(env);
+                CheckDeckImagesDialog checkDecks = new CheckDeckImagesDialog();
+                DownloadImagesDialog downloadDialog = new DownloadImagesDialog() {
+                    @Override
+                    public void makeWindowCentered() {
+                        // no-op in headless tests
+                    }
+                };
+                downloadDialog.showDownloadControls(true);
+
+                JTable diagTable = wizard.getDiagnosticsPanel().getIssuesTable();
+                float wizardBtnFont14 = wizard.getDiagnosticsPanel().getCloseButton().getFont().getSize2D();
+                float diagTableFont14 = diagTable.getFont().getSize2D();
+                int diagRowHeight14 = diagTable.getRowHeight();
+                Dimension wizardSize14 = wizard.getSize();
+                float checkBtnFont14 = checkDecks.getAddDecksButton().getFont().getSize2D();
+                Dimension downloadSize14 = downloadDialog.getSize();
+                float downloadBtnFont14 = downloadDialog.getStartButton().getFont().getSize2D();
+
+                ImageWizardTheme sharedTheme = ImageWizardTheme.fromCurrentTheme();
+                // Also build a memo panel at 14pt to verify shared ImageWizardTheme scales secondary roots independently
+                ImageHealthIssue sampleIssue = ImageHealthIssue.builder(
+                                "foreign-files", "Foreign & Obsolete Files", ImageHealthSeverity.WARNING, "Found 1 foreign item(s)")
+                        .affectedItems(Collections.singletonList("symbols.zip"))
+                        .build();
+                JPanel memoPanel = wizard.getDiagnosticsPanel().createIssueDetailsContentPanel(sampleIssue, () -> {});
+                JTextArea memoArea = findFirstTextArea(memoPanel);
+                Assert.assertNotNull(memoArea);
+                float memoFont14 = memoArea.getFont().getSize2D();
+
+                // Scale UP to 20pt
+                GUISizeHelper.dialogFont = new Font(Font.SANS_SERIF, Font.PLAIN, 20);
+                GUISizeHelper.dialogGuiScale = 20.0f / 14.0f;
+                wizard.changeGUISize();
+                checkDecks.changeGUISize();
+                downloadDialog.changeGUISize();
+                sharedTheme.applyGuiSizeRecursive(memoPanel);
+
+                Assert.assertEquals("Wizard base button font must scale to 20pt",
+                        20.0f, wizard.getDiagnosticsPanel().getCloseButton().getFont().getSize2D(), 0.01f);
+                Assert.assertEquals("Diagnostics table header font must scale to smallBoldFont without double-scaling",
+                        sharedTheme.smallBoldFont().getSize2D(), diagTable.getTableHeader().getFont().getSize2D(), 0.01f);
+                Assert.assertTrue("Diagnostics table font must grow", diagTable.getFont().getSize2D() > diagTableFont14);
+                Assert.assertTrue("Diagnostics table row height must grow", diagTable.getRowHeight() > diagRowHeight14);
+                Assert.assertTrue("Wizard dialog width must grow", wizard.getSize().width > wizardSize14.width);
+                Assert.assertTrue("CheckDeckImagesDialog button font must grow",
+                        checkDecks.getAddDecksButton().getFont().getSize2D() > checkBtnFont14);
+                Assert.assertTrue("DownloadImagesDialog width must grow",
+                        downloadDialog.getSize().width > downloadSize14.width);
+                Assert.assertEquals("DownloadImagesDialog bold button font must scale to 20pt",
+                        20.0f, downloadDialog.getStartButton().getFont().getSize2D(), 0.01f);
+                Assert.assertTrue("Memo panel text font must grow independently from wizard",
+                        memoArea.getFont().getSize2D() > memoFont14);
+
+                // Scale BACK DOWN to 14pt -> exact restoration with zero rounding drift
+                GUISizeHelper.dialogFont = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+                GUISizeHelper.dialogGuiScale = 1.0f;
+                wizard.changeGUISize();
+                checkDecks.changeGUISize();
+                downloadDialog.changeGUISize();
+                sharedTheme.applyGuiSizeRecursive(memoPanel);
+
+                Assert.assertEquals("Wizard button font must restore exactly to 14pt",
+                        wizardBtnFont14, wizard.getDiagnosticsPanel().getCloseButton().getFont().getSize2D(), 0.01f);
+                Assert.assertEquals("Diagnostics table font must restore exactly",
+                        diagTableFont14, diagTable.getFont().getSize2D(), 0.01f);
+                Assert.assertEquals("Diagnostics table header font must restore exactly",
+                        sharedTheme.smallBoldFont().getSize2D(), diagTable.getTableHeader().getFont().getSize2D(), 0.01f);
+                Assert.assertEquals("Diagnostics row height must restore exactly",
+                        diagRowHeight14, diagTable.getRowHeight());
+                Assert.assertEquals("Wizard dialog size must restore exactly", wizardSize14, wizard.getSize());
+                Assert.assertEquals("CheckDeckImagesDialog button font must restore exactly",
+                        checkBtnFont14, checkDecks.getAddDecksButton().getFont().getSize2D(), 0.01f);
+                Assert.assertEquals("DownloadImagesDialog size must restore exactly",
+                        downloadSize14, downloadDialog.getSize());
+                Assert.assertEquals("DownloadImagesDialog button font must restore exactly",
+                        downloadBtnFont14, downloadDialog.getStartButton().getFont().getSize2D(), 0.01f);
+                Assert.assertEquals("Memo panel text font must restore exactly",
+                        memoFont14, memoArea.getFont().getSize2D(), 0.01f);
+            });
+        } finally {
+            GUISizeHelper.dialogFont = prevDialogFont;
+            GUISizeHelper.dialogGuiScale = prevDialogScale;
+        }
     }
 
     private static JTextArea findFirstTextArea(Container root) {

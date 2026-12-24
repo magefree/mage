@@ -79,6 +79,7 @@ import java.util.function.Supplier;
 public class ImagesStorageWizardDialog extends MageDialog {
 
     private static final Logger LOGGER = Logger.getLogger(ImagesStorageWizardDialog.class);
+    private static final Dimension BASE_DIALOG_SIZE = new Dimension(920, 640);
 
     public static final String STEP_ACTIONS = "actions";
     public static final String STEP_DIAGNOSTICS = "diagnostics";
@@ -333,7 +334,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
         root.add(stepCardsContainer, BorderLayout.CENTER);
 
         setContentPane(root);
-        setSize(GUISizeHelper.dialogGuiScaleSize(new Dimension(920, 640)));
+        setSize(GUISizeHelper.dialogGuiScaleSize(BASE_DIALOG_SIZE));
 
         registerKeyboardAction(
                 e -> onSafeClose(),
@@ -448,6 +449,16 @@ public class ImagesStorageWizardDialog extends MageDialog {
 
     public ImageWizardFinalPanel getFinalPanel() {
         return finalPanel;
+    }
+
+    @Override
+    public void changeGUISize() {
+        super.changeGUISize();
+        theme.applyGuiSizeRecursive(getContentPane());
+        diagnosticsPanel.changeGUISize();
+        setSize(theme.computeScaledDialogSize(BASE_DIALOG_SIZE, this));
+        revalidate();
+        repaint();
     }
 
     public ImageCollectionSnapshot getCurrentSnapshot() {

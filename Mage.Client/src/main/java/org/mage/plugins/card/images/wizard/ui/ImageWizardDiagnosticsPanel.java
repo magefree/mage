@@ -116,6 +116,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
     private ImageDiagnosticsReport currentReport;
     private boolean scanning;
     private boolean stopping;
+    private ViewDetailsButtonColumn viewButtonColumn;
     private MageDialog openMageDetailsDialog;
     private JDialog openWindowDetailsDialog;
     private ImageHealthIssue lastOpenedDetailsIssue;
@@ -550,11 +551,20 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         this.lastOpenedDetailsIssue = issue;
 
         String title = "Diagnostics Details - " + issue.getCategory();
-        Dimension size = GUISizeHelper.dialogGuiScaleSize(new Dimension(760, 480));
+        Dimension baseMemoSize = new Dimension(760, 480);
 
         if (MageFrame.getInstance() != null && MageFrame.getDesktop() != null) {
             JDesktopPane desktop = MageFrame.getDesktop();
-            MageDialog detailsDialog = new MageDialog();
+            MageDialog detailsDialog = new MageDialog() {
+                @Override
+                public void changeGUISize() {
+                    super.changeGUISize();
+                    theme.applyGuiSizeRecursive(getContentPane());
+                    setSize(theme.computeScaledDialogSize(baseMemoSize, this));
+                    revalidate();
+                    repaint();
+                }
+            };
             detailsDialog.setTitle(title);
             detailsDialog.setModal(false);
             detailsDialog.setResizable(true);
@@ -573,11 +583,12 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
                     JComponent.WHEN_IN_FOCUSED_WINDOW
             );
             detailsDialog.setContentPane(content);
+            desktop.add(detailsDialog, JLayeredPane.PALETTE_LAYER);
+            Dimension size = theme.computeScaledDialogSize(baseMemoSize, detailsDialog);
             detailsDialog.setSize(size);
             int x = Math.max(20, (desktop.getWidth() - size.width) / 2);
             int y = Math.max(20, (desktop.getHeight() - size.height) / 2);
             detailsDialog.setLocation(x, y);
-            desktop.add(detailsDialog, JLayeredPane.PALETTE_LAYER);
             this.openMageDetailsDialog = detailsDialog;
             detailsDialog.setVisible(true);
             detailsDialog.toFront();
@@ -593,6 +604,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
                     JComponent.WHEN_IN_FOCUSED_WINDOW
             );
             detailsDialog.setContentPane(content);
+            Dimension size = GUISizeHelper.dialogGuiScaleSize(baseMemoSize);
             detailsDialog.setSize(size);
             detailsDialog.setLocationRelativeTo(this);
             this.openWindowDetailsDialog = detailsDialog;
@@ -621,6 +633,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
      */
     public JPanel createIssueDetailsContentPanel(ImageHealthIssue issue, Runnable onCloseAction) {
         JPanel root = new JPanel(new BorderLayout(0, theme.scale(8)));
+        theme.markGuiSizeRoot(root);
         root.setOpaque(true);
         root.setBackground(theme.getPanelBg());
         root.setBorder(BorderFactory.createEmptyBorder(theme.scale(10), theme.scale(12), theme.scale(10), theme.scale(12)));
@@ -737,33 +750,52 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         }
     }
 
+    public void changeGUISize() {
+        scanProgressBar.setPreferredSize(new Dimension(theme.scale(190), theme.scale(18)));
+        applyTableColumnWidths();
+        if (viewButtonColumn != null) {
+            viewButtonColumn.updateFonts(theme);
+        }
+        MageDialog mageDlg = this.openMageDetailsDialog;
+        if (mageDlg != null && mageDlg.isVisible()) {
+            mageDlg.changeGUISize();
+        }
+        JDialog winDlg = this.openWindowDetailsDialog;
+        if (winDlg != null && winDlg.isDisplayable()) {
+            theme.applyGuiSizeRecursive(winDlg.getContentPane());
+            winDlg.setSize(GUISizeHelper.dialogGuiScaleSize(new Dimension(760, 480)));
+            winDlg.revalidate();
+            winDlg.repaint();
+        }
+    }
+
     private void configureTableColumns() {
         TableColumnModel cm = issuesTable.getColumnModel();
-        cm.getColumn(COL_FIX).setPreferredWidth(theme.scale(42));
-        cm.getColumn(COL_FIX).setMaxWidth(theme.scale(54));
-        cm.getColumn(COL_SEVERITY).setPreferredWidth(theme.scale(72));
-        cm.getColumn(COL_SEVERITY).setMinWidth(theme.scale(68));
-        cm.getColumn(COL_SEVERITY).setMaxWidth(theme.scale(88));
-        cm.getColumn(COL_CATEGORY).setPreferredWidth(theme.scale(145));
-        cm.getColumn(COL_DETAILS).setPreferredWidth(theme.scale(225));
-        cm.getColumn(COL_VIEW_FULL).setPreferredWidth(theme.scale(38));
-        cm.getColumn(COL_VIEW_FULL).setMinWidth(theme.scale(34));
-        cm.getColumn(COL_VIEW_FULL).setMaxWidth(theme.scale(46));
-        cm.getColumn(COL_IMPACT).setPreferredWidth(theme.scale(105));
-        cm.getColumn(COL_PLANNED_TASK).setPreferredWidth(theme.scale(170));
+        applyTableColumnWidths();
 
         cm.getColumn(COL_FIX).setCellRenderer(new FixCheckRenderer());
         cm.getColumn(COL_SEVERITY).setCellRenderer(new SeverityCellRenderer(theme));
 
-        ViewDetailsButtonColumn viewButtonCol = new ViewDetailsButtonColumn(
+        this.viewButtonColumn = new ViewDetailsButtonColumn(
                 issuesTable, theme, this::openIssueDetailsForModelRow
         );
-        cm.getColumn(COL_VIEW_FULL).setCellRenderer(viewButtonCol);
-        cm.getColumn(COL_VIEW_FULL).setCellEditor(viewButtonCol);
+        cm.getColumn(COL_VIEW_FULL).setCellRenderer(viewButtonColumn);
+        cm.getColumn(COL_VIEW_FULL).setCellEditor(viewButtonColumn);
 
         if (issuesTable.getRowSorter() instanceof TableRowSorter) {
             ((TableRowSorter<?>) issuesTable.getRowSorter()).setSortable(COL_VIEW_FULL, false);
         }
+    }
+
+    private void applyTableColumnWidths() {
+        TableColumnModel cm = issuesTable.getColumnModel();
+        theme.setScaledColumnWidths(cm.getColumn(COL_FIX), 0, 42, 54);
+        theme.setScaledColumnWidths(cm.getColumn(COL_SEVERITY), 68, 72, 88);
+        theme.setScaledColumnWidths(cm.getColumn(COL_CATEGORY), 0, 145, 0);
+        theme.setScaledColumnWidths(cm.getColumn(COL_DETAILS), 0, 225, 0);
+        theme.setScaledColumnWidths(cm.getColumn(COL_VIEW_FULL), 34, 38, 46);
+        theme.setScaledColumnWidths(cm.getColumn(COL_IMPACT), 0, 105, 0);
+        theme.setScaledColumnWidths(cm.getColumn(COL_PLANNED_TASK), 0, 170, 0);
     }
 
     private static final class IssuesTableModel extends AbstractTableModel implements TableModelWithTooltip {
@@ -1012,6 +1044,11 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
             btn.setMargin(new Insets(0, 4, 0, 4));
             btn.setFocusPainted(false);
             return btn;
+        }
+
+        void updateFonts(ImageWizardTheme theme) {
+            renderButton.setFont(theme.smallBoldFont());
+            editButton.setFont(theme.smallBoldFont());
         }
 
         @Override
