@@ -81,6 +81,8 @@ public final class ImageCache {
                 return new ImageCacheData(loaded.getResolvedPath(), getRoundCorner(loaded.getImage()));
             }
 
+            UsedMissingImagesTracker.recordMissing(info);
+
             if (isToken) {
                 // try unknown token image (default cardback)
                 String fallbackPath = CardImageUtils.buildImagePathToDefault(storage.getRootPath(), DirectLinksForDownload.cardbackFilename);

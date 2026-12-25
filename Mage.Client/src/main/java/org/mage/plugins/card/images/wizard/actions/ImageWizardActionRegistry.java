@@ -58,6 +58,7 @@ public final class ImageWizardActionRegistry {
     public static List<ImageWizardAction> createDefaultActions() {
         return Collections.unmodifiableList(Arrays.asList(
                 new MoveToDefaultWizardAction(),
+                new DownloadUsedCardsWizardAction(),
                 new DiagnosticsWizardAction(),
                 new MoveOrCopyWizardAction(),
                 new MergeCollectionsWizardAction(),

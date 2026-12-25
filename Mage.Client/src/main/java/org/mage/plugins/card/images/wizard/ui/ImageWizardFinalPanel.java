@@ -504,7 +504,7 @@ public final class ImageWizardFinalPanel extends JPanel {
 
         JTextArea fullWizardText = theme.createWrappingTextArea(
                 "Want to merge multiple collections, convert between ZIP and Folders, change image format, or check for broken images? "
-                        + "Open the full Storage & Diagnostics Wizard (also available via 'Download Images -> Verify and download cards collection').",
+                        + "Open the full Storage & Diagnostics Wizard (also available via 'Download Images -> Verify my images collection').",
                 theme.smallFont(), theme.getTextMuted(), null
         );
         fullWizardText.setColumns(48);

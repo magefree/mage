@@ -117,6 +117,7 @@ public final class ImageRefreshManager {
         for (CardDownloadData card : validCards) {
             ImageCache.invalidateCard(card);
         }
+        UsedMissingImagesTracker.markPresent(validCards);
         dispatchOnEdt(Collections.unmodifiableSet(keys));
     }
 

@@ -7,6 +7,7 @@ import org.junit.Test;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.ImageFormat;
 import org.mage.plugins.card.images.ImageFormatPolicy;
+import org.mage.plugins.card.images.UsedMissingImagesTracker;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.images.storage.ZipImageStorage;
 import org.mage.plugins.card.images.wizard.diag.ImageCollectionSnapshot;
@@ -59,11 +60,13 @@ public class ImageWizardActionsTest {
 
     @Before
     public void setUp() throws Exception {
+        UsedMissingImagesTracker.clear();
         tempDir = Files.createTempDirectory("xmage-wizard-actions-test");
     }
 
     @After
     public void tearDown() throws Exception {
+        UsedMissingImagesTracker.clear();
         deleteRecursively(tempDir);
     }
 

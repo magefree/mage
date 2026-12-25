@@ -71,6 +71,9 @@ public class DownloadImagesDialog extends MageDialog {
     private final JButton storageMigrateButton;
     private final JButton checkDecksButton;
     private final JTextArea storageWarningArea;
+    private final JPanel usedMissingBannerPanel;
+    private final JTextArea usedMissingBannerArea;
+    private final JButton downloadUsedOnlyButton;
 
     private final JTextArea labelInfo;
     private final JLabel labelSource;
@@ -92,6 +95,7 @@ public class DownloadImagesDialog extends MageDialog {
     private Runnable onCheckAndFixAction;
     private Runnable onStorageMigrateAction;
     private Runnable onCheckDecksAction;
+    private Runnable onDownloadUsedOnlyAction;
     private Runnable onCancelAction;
     private boolean showingControls = false;
 
@@ -198,6 +202,33 @@ public class DownloadImagesDialog extends MageDialog {
                 theme.getWarnBg(), theme.getWarnBorder(), theme.getWarnText(), theme.smallBoldFont()
         );
         this.storageWarningArea.setVisible(false);
+
+        // Conditional amber banner offering direct switch to recently used missing card/token images
+        this.usedMissingBannerPanel = new JPanel(new BorderLayout(theme.scale(10), 0));
+        this.usedMissingBannerPanel.setOpaque(true);
+        this.usedMissingBannerPanel.setBackground(theme.getWarnBg());
+        this.usedMissingBannerPanel.setBorder(theme.createCardBorder(theme.getWarnBorder(), 1, 6, 10));
+
+        this.usedMissingBannerArea = theme.createWrappingTextArea(
+                "",
+                theme.smallBoldFont(), theme.getWarnText(), null
+        );
+        this.downloadUsedOnlyButton = new JButton("Download used only");
+        this.downloadUsedOnlyButton.setFont(theme.smallBoldFont());
+        this.downloadUsedOnlyButton.setToolTipText("Switch to downloading only the missing card and token images encountered during this session");
+        this.downloadUsedOnlyButton.addActionListener(e -> {
+            if (onDownloadUsedOnlyAction != null) {
+                onDownloadUsedOnlyAction.run();
+            }
+        });
+
+        JPanel usedBtnWrapper = new JPanel(new GridBagLayout());
+        usedBtnWrapper.setOpaque(false);
+        usedBtnWrapper.add(downloadUsedOnlyButton);
+
+        this.usedMissingBannerPanel.add(usedMissingBannerArea, BorderLayout.CENTER);
+        this.usedMissingBannerPanel.add(usedBtnWrapper, BorderLayout.EAST);
+        this.usedMissingBannerPanel.setVisible(false);
 
         // Main download controls card (tabless)
         JPanel controlsCard = new JPanel(new GridBagLayout());
@@ -337,11 +368,22 @@ public class DownloadImagesDialog extends MageDialog {
         gbc.insets = new Insets(0, 0, 0, 0);
         controlsCard.add(progress, gbc);
 
-        // Assemble tabless center container (BorderLayout ensures multi-line amber warning never clips vertically)
-        JPanel topBlocks = new JPanel(new BorderLayout(0, theme.scale(6)));
+        // Assemble tabless center container (GridBagLayout ensures multi-line amber banners never clip vertically)
+        JPanel topBlocks = new JPanel(new GridBagLayout());
         topBlocks.setOpaque(false);
-        topBlocks.add(storageCard, BorderLayout.NORTH);
-        topBlocks.add(storageWarningArea, BorderLayout.SOUTH);
+        GridBagConstraints topGbc = new GridBagConstraints();
+        topGbc.gridx = 0;
+        topGbc.weightx = 1.0;
+        topGbc.fill = GridBagConstraints.HORIZONTAL;
+        topGbc.gridy = 0;
+        topGbc.insets = new Insets(0, 0, 0, 0);
+        topBlocks.add(storageCard, topGbc);
+        topGbc.gridy = 1;
+        topGbc.insets = new Insets(theme.scale(6), 0, 0, 0);
+        topBlocks.add(storageWarningArea, topGbc);
+        topGbc.gridy = 2;
+        topGbc.insets = new Insets(theme.scale(6), 0, 0, 0);
+        topBlocks.add(usedMissingBannerPanel, topGbc);
 
         this.mainContentPanel = new JPanel(new BorderLayout(0, theme.scale(8)));
         this.mainContentPanel.setOpaque(false);
@@ -431,6 +473,27 @@ public class DownloadImagesDialog extends MageDialog {
 
     public void setCancelAction(Runnable onCancelAction) {
         this.onCancelAction = onCancelAction;
+    }
+
+    public void setUsedMissingAction(Runnable onDownloadUsedOnly) {
+        this.onDownloadUsedOnlyAction = onDownloadUsedOnly;
+    }
+
+    public void setUsedMissingCount(int missingCount, boolean alreadyInUsedMode) {
+        int count = Math.max(0, missingCount);
+        boolean show = count > 0 && !alreadyInUsedMode;
+        if (show) {
+            this.usedMissingBannerArea.setText(
+                    count + " recently used card/token image(s) are missing - switch to download only those images."
+            );
+            this.downloadUsedOnlyButton.setText("Download used only (" + count + ")");
+        }
+        this.usedMissingBannerPanel.setVisible(show);
+        if (this.showingControls) {
+            updateDialogHeightForCurrentState();
+        }
+        this.mainContentPanel.revalidate();
+        this.mainContentPanel.repaint();
     }
 
     public boolean isShowingControls() {
@@ -523,6 +586,14 @@ public class DownloadImagesDialog extends MageDialog {
         return this.storageWarningArea;
     }
 
+    public JPanel getUsedMissingBannerPanel() {
+        return this.usedMissingBannerPanel;
+    }
+
+    public JButton getDownloadUsedOnlyButton() {
+        return this.downloadUsedOnlyButton;
+    }
+
     public JButton getCheckFixButton() {
         return this.checkFixButton;
     }
@@ -554,6 +625,7 @@ public class DownloadImagesDialog extends MageDialog {
         enableActionControl(enable, checkFixButton);
         enableActionControl(enable, storageMigrateButton);
         enableActionControl(enable, checkDecksButton);
+        enableActionControl(enable, downloadUsedOnlyButton);
         enableActionControl(enable, comboSource);
         enableActionControl(enable, comboSets);
         enableActionControl(enable, buttonSearchSet);
@@ -611,6 +683,9 @@ public class DownloadImagesDialog extends MageDialog {
         int extraHeight = 0;
         if (this.storageWarningArea.isVisible()) {
             extraHeight += theme.scale(this.storageWarningArea.getRows() > 1 ? 64 : 44);
+        }
+        if (this.usedMissingBannerPanel.isVisible()) {
+            extraHeight += theme.scale(52);
         }
         if (this.panelGlobal.isVisible()) {
             extraHeight += theme.scale(28);

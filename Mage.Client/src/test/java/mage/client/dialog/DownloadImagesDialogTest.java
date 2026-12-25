@@ -86,18 +86,36 @@ public class DownloadImagesDialogTest {
             Assert.assertEquals(1, storageMigrateClicks.get());
             Assert.assertEquals(1, checkDecksClicks.get());
 
-            // Disabling action controls during active download must also lock out wizard/deck navigation buttons
+            // Amber used-missing banner stays hidden at 0 or when already in used mode, shows with count > 0, and disables during download
+            AtomicInteger usedOnlyClicks = new AtomicInteger();
+            dialog.setUsedMissingAction(usedOnlyClicks::incrementAndGet);
+            Assert.assertFalse(dialog.getUsedMissingBannerPanel().isVisible());
+            dialog.setUsedMissingCount(7, false);
+            Assert.assertTrue(dialog.getUsedMissingBannerPanel().isVisible());
+            Assert.assertEquals("Download used only (7)", dialog.getDownloadUsedOnlyButton().getText());
+            dialog.getDownloadUsedOnlyButton().doClick();
+            Assert.assertEquals(1, usedOnlyClicks.get());
+
+            // Disabling action controls during active download must also lock out wizard/deck/used-missing buttons
             dialog.enableActionControls(false);
             Assert.assertFalse(dialog.getCheckFixButton().isEnabled());
             Assert.assertFalse(dialog.getStorageMigrateButton().isEnabled());
             Assert.assertFalse(dialog.getCheckDecksButton().isEnabled());
+            Assert.assertFalse(dialog.getDownloadUsedOnlyButton().isEnabled());
             Assert.assertFalse(dialog.getSourcesCombo().isEnabled());
 
             dialog.enableActionControls(true);
             Assert.assertTrue(dialog.getCheckFixButton().isEnabled());
             Assert.assertTrue(dialog.getStorageMigrateButton().isEnabled());
             Assert.assertTrue(dialog.getCheckDecksButton().isEnabled());
+            Assert.assertTrue(dialog.getDownloadUsedOnlyButton().isEnabled());
             Assert.assertTrue(dialog.getSourcesCombo().isEnabled());
+
+            dialog.setUsedMissingCount(7, true);
+            Assert.assertFalse("Used-missing banner must hide when already in used-only mode",
+                    dialog.getUsedMissingBannerPanel().isVisible());
+            dialog.setUsedMissingCount(0, false);
+            Assert.assertFalse(dialog.getUsedMissingBannerPanel().isVisible());
         });
     }
 

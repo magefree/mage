@@ -71,6 +71,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     private static final String ALL_TOKENS = "- TOKEN images";
     private static final String ALL_BASICS = "- BASIC LAND images";
     private static final String SELECTED_DECK_CARDS = "- SELECTED deck cards";
+    private static final String USED_MISSING_CARDS = "- USED missing cards";
     private static final String STOPPING_DOWNLOAD_MESSAGE = "Stopping download, please wait...";
     private static final String STOPPING_LOAD_MESSAGE = "Stopping, please wait...";
 
@@ -111,6 +112,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     private List<CardDownloadData> cardsDownloadQueue;
     private final List<CardDownloadData> customDownloadCards = Collections.synchronizedList(new ArrayList<>());
     private volatile String customDownloadTitle = "";
+    private volatile boolean usedMissingDownloadMode = false;
+    private final UsedMissingImagesTracker.MissingCountListener missingUsedImagesListener = this::onMissingUsedImagesChanged;
 
     private final List<String> selectedSets = new ArrayList<>();
     private CardImageSource selectedSource;
@@ -147,30 +150,38 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         return instance;
     }
 
-    public static void startDownload() {
-        startDownloadInternal(null, null);
-    }
-
-    /**
-     * Open Download Images dialog preloaded with a specific list of card/token images (for example from CheckDeckImagesDialog).
-     */
     public static void startDownloadForCards(List<CardDownloadData> cardsToDownload, String titleHint) {
         if (cardsToDownload == null || cardsToDownload.isEmpty()) {
             startDownload();
             return;
         }
-        startDownloadInternal(cardsToDownload, titleHint);
+        startDownloadInternal(cardsToDownload, titleHint, false);
     }
 
-    private static void startDownloadInternal(List<CardDownloadData> customCards, String titleHint) {
+    /**
+     * Open Download Images dialog preloaded with all missing recently used card/token images tracked in this session.
+     * If Download Images is already open and idle, switches it directly into used-missing-cards mode.
+     */
+    public static void startDownloadForUsedCards() {
+        startDownloadInternal(null, "Used cards without images", true);
+    }
+
+    public static void startDownload() {
+        startDownloadInternal(null, null, false);
+    }
+
+    private static void startDownloadInternal(List<CardDownloadData> customCards, String titleHint, boolean usedMissingMode) {
         if (!SwingUtilities.isEventDispatchThread()) {
-            SwingUtilities.invokeLater(() -> startDownloadInternal(customCards, titleHint));
+            SwingUtilities.invokeLater(() -> startDownloadInternal(customCards, titleHint, usedMissingMode));
             return;
         }
 
-        // If Download Images is already open, focus it without disturbing any active download or form state
+        // If Download Images is already open, focus it (and switch to used-missing mode if requested while idle)
         if (instance != null && (instance.uiDialog.isVisible() || instance.uiDialog.isIcon())) {
             ImagesToolsLock.focusInternalFrame(instance.uiDialog);
+            if (usedMissingMode && !instance.downloadRunning && !instance.loadingMissing) {
+                instance.switchToUsedMissingCardsMode();
+            }
             return;
         }
 
@@ -202,7 +213,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
             instance.lockHandle = handle;
         }
 
-        instance.setCustomDownloadList(customCards, titleHint);
+        instance.usedMissingDownloadMode = usedMissingMode;
+        instance.setCustomDownloadList(usedMissingMode ? null : customCards, titleHint);
 
         // refresh ui
         instance.uiDialog.setGlobalInfo("Initializing image download...");
@@ -265,6 +277,27 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
     private boolean isCustomDownloadMode() {
         return !customDownloadCards.isEmpty();
+    }
+
+    private boolean isCustomOrUsedDownloadMode() {
+        return isCustomDownloadMode() || usedMissingDownloadMode;
+    }
+
+    private void onMissingUsedImagesChanged(int count) {
+        if (!downloadRunning && !loadingMissing && uiDialog.isShowingControls()) {
+            uiDialog.setUsedMissingCount(count, isCustomOrUsedDownloadMode());
+        }
+    }
+
+    void switchToUsedMissingCardsMode() {
+        if (this.downloadRunning || this.loadingMissing) {
+            return;
+        }
+        this.usedMissingDownloadMode = true;
+        setCustomDownloadList(null, "Used cards without images");
+        this.lastDownloadStoppedByUser = false;
+        setNeedCancel(false);
+        loadMissingCardsInBackground();
     }
 
     static private void doStopOrClose() {
@@ -515,6 +548,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         uiDialog.setCancelAction(this::stopOrClose);
         uiDialog.getCancelButton().addActionListener(e -> stopOrClose());
         uiDialog.getStopButton().addActionListener(e -> stopOrClose());
+        uiDialog.setUsedMissingAction(this::switchToUsedMissingCardsMode);
+        UsedMissingImagesTracker.registerListener(missingUsedImagesListener);
 
         // STORAGE STRIP NAVIGATION (100% offline wizard & deck image checker)
         uiDialog.setNavigationActions(
@@ -666,7 +701,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     public void findMissingCards() {
         this.loadingMissing = true;
         final boolean customMode = isCustomDownloadMode();
-        final boolean redownloadSelected = !customMode && uiDialog.getRedownloadCheckbox().isSelected();
+        final boolean usedMissingMode = !customMode && this.usedMissingDownloadMode;
+        final boolean targetedMode = customMode || usedMissingMode;
+        final boolean redownloadSelected = !targetedMode && uiDialog.getRedownloadCheckbox().isSelected();
         final List<CardInfo> loadedAll = new ArrayList<>();
         final List<CardDownloadData> loadedMissing = new ArrayList<>();
         String storageError = null;
@@ -679,7 +716,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
             }
             updateGlobalMessageIfActive("Loading...");
 
-            if (customMode) {
+            if (targetedMode) {
                 if (!downloadRunning) {
                     updateGlobalMessageIfActive("Checking images storage...");
                     storageError = CardImageUtils.checkImagesFolderWritable();
@@ -693,8 +730,13 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                 if (isNeedCancel()) {
                     return;
                 }
-                synchronized (customDownloadCards) {
-                    loadedMissing.addAll(customDownloadCards);
+                if (usedMissingMode) {
+                    updateGlobalMessageIfActive("Resolving missing used cards...");
+                    loadedMissing.addAll(UsedMissingImagesTracker.resolveMissingDownloadData(ImageStorageManager.getActiveStorage()));
+                } else {
+                    synchronized (customDownloadCards) {
+                        loadedMissing.addAll(customDownloadCards);
+                    }
                 }
                 completed = true;
                 return;
@@ -749,7 +791,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                     this.cardsMissing.clear();
                     this.cardsMissing.addAll(loadedMissing);
                     this.cardsDownloadQueue.clear();
-                    if (customMode) {
+                    if (targetedMode) {
                         setRedownloadCheckboxSilently(false);
                         this.uiDialog.getRedownloadCheckbox().setEnabled(false);
                     } else {
@@ -758,6 +800,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                     this.uiDialog.getSetsCombo().setModel(new DefaultComboBoxModel<>(getSetsForCurrentImageSource()));
                     reloadCardsToDownload(this.uiDialog.getSetsCombo().getSelectedItem().toString());
                     applyStorageStatus(finalStorageStatus);
+                    this.uiDialog.setUsedMissingCount(UsedMissingImagesTracker.getMissingCount(), targetedMode);
                     updateGlobalMessage(finalStorageError == null ? "" : finalStorageError);
                     this.uiDialog.showDownloadControls(true);
                 } else if (finalFailure != null) {
@@ -809,6 +852,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
      * Prepare download data without cards database and dialog (for tests, see findMissingCards)
      */
     void prepareDownloadForTests(CardImageSource source, List<CardDownloadData> missingCards, int downloadThreads) {
+        this.usedMissingDownloadMode = false;
         setCustomDownloadList(null, null);
         this.selectedSource = source;
         this.cardsMissing.clear();
@@ -819,6 +863,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     void prepareCustomDownloadForTests(CardImageSource source, List<CardDownloadData> targetCards, String titleHint, int downloadThreads) {
+        this.usedMissingDownloadMode = false;
         setCustomDownloadList(targetCards, titleHint);
         this.selectedSource = source;
         this.cardsMissing.clear();
@@ -943,6 +988,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         if (isCustomDownloadMode()) {
             return new Object[]{SELECTED_DECK_CARDS};
         }
+        if (this.usedMissingDownloadMode) {
+            return new Object[]{USED_MISSING_CARDS};
+        }
         // Set the available sets to the combo box
         List<String> supportedSets = selectedSource.getSupportedSets();
         List<String> setNames = new ArrayList<>();
@@ -984,6 +1032,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         switch (selectedItem) {
 
             case SELECTED_DECK_CARDS:
+            case USED_MISSING_CARDS:
             case ALL_IMAGES:
                 selectedSets.addAll(selectedSource.getSupportedSets());
                 break;
@@ -1115,7 +1164,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         String missingNote = (missingCardsCount > 0 || missingTokensCount > 0)
                 ? " (some missing images may be added to Scryfall or other sources later)"
                 : "";
-        if (isCustomDownloadMode()) {
+        if (this.usedMissingDownloadMode) {
+            uiDialog.setCurrentInfo("Used cards without images - " + missingCardsCount + " card image(s) / " + missingTokensCount + " token image(s) queued" + missingNote);
+        } else if (isCustomDownloadMode()) {
             String label = customDownloadTitle.isEmpty() ? "Selected deck cards" : "Deck check: " + customDownloadTitle;
             uiDialog.setCurrentInfo(label + " - " + missingCardsCount + " card image(s) / " + missingTokensCount + " token image(s) queued" + missingNote);
         } else {
@@ -1434,6 +1485,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
             // refresh missing list (after archives close, so it can read saved zip files without re-sync)
             removeDownloadedFromMissing();
+            UsedMissingImagesTracker.pruneExisting(ImageStorageManager.getActiveStorage());
             problems.forEach(problem -> downloadLog.add("PROBLEM: " + problem));
             downloadLog.add("finished, errors: " + errorCount.get() + ", problems: " + problems.size() + ", missing images: " + cardsMissing.size());
             if (errorCount.get() > 0 || !problems.isEmpty()) {
@@ -1478,6 +1530,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
             if (this.uiDialog.isVisible() || this.uiDialog.isIcon()) {
                 if (!this.reloadAfterBusy) {
                     applyStorageStatus(storageStatus);
+                    this.uiDialog.setUsedMissingCount(UsedMissingImagesTracker.getMissingCount(), isCustomOrUsedDownloadMode());
                 }
             } else {
                 releaseLockHandle();

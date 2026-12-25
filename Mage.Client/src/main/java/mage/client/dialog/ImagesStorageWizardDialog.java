@@ -11,7 +11,9 @@ import org.mage.plugins.card.images.DownloadPicturesService;
 import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.ImageStorageConfig;
+import org.mage.plugins.card.images.ImageStorageManager;
 import org.mage.plugins.card.images.ImagesToolsLock;
+import org.mage.plugins.card.images.UsedMissingImagesTracker;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.images.wizard.actions.DiagnosticsWizardAction;
 import org.mage.plugins.card.images.wizard.actions.ImageWizardAction;
@@ -103,6 +105,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
         private final Supplier<List<CardDownloadData>> catalogSupplier;
         private final ImagePlanContext.StorageSettingsApplier settingsApplier;
         private final Runnable onOpenDownloadImages;
+        private final Runnable onOpenDownloadUsedImages;
         private final Runnable onOpenFullWizard;
         private final Predicate<String> confirmDiscardHandler;
         private final Runnable onCompleted;
@@ -116,6 +119,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
             this.catalogSupplier = builder.catalogSupplier;
             this.settingsApplier = builder.settingsApplier;
             this.onOpenDownloadImages = builder.onOpenDownloadImages;
+            this.onOpenDownloadUsedImages = builder.onOpenDownloadUsedImages;
             this.onOpenFullWizard = builder.onOpenFullWizard;
             this.confirmDiscardHandler = builder.confirmDiscardHandler;
             this.onCompleted = builder.onCompleted;
@@ -147,6 +151,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
                             policy
                     );
             private Runnable onOpenDownloadImages = DownloadPicturesService::startDownload;
+            private Runnable onOpenDownloadUsedImages = DownloadPicturesService::startDownloadForUsedCards;
             private Runnable onOpenFullWizard = ImagesStorageWizardDialog::showWizardDialog;
             private Predicate<String> confirmDiscardHandler;
             private Runnable onCompleted;
@@ -183,6 +188,13 @@ public class ImagesStorageWizardDialog extends MageDialog {
             public Builder onOpenDownloadImages(Runnable onOpenDownloadImages) {
                 if (onOpenDownloadImages != null) {
                     this.onOpenDownloadImages = onOpenDownloadImages;
+                }
+                return this;
+            }
+
+            public Builder onOpenDownloadUsedImages(Runnable onOpenDownloadUsedImages) {
+                if (onOpenDownloadUsedImages != null) {
+                    this.onOpenDownloadUsedImages = onOpenDownloadUsedImages;
                 }
                 return this;
             }
@@ -258,6 +270,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
     private volatile CountDownLatch activeWorkerLatch = new CountDownLatch(0);
     private Path lastChosenSwitchFolder;
     private ImagesToolsLock.LockHandle lockHandle;
+    private final UsedMissingImagesTracker.MissingCountListener missingUsedImagesListener = this::onMissingUsedImagesChanged;
 
     public ImagesStorageWizardDialog() {
         this(WizardEnvironment.createProduction(null));
@@ -341,6 +354,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT
         );
+        UsedMissingImagesTracker.registerListener(missingUsedImagesListener);
     }
 
     public static void showWizardDialog() {
@@ -593,6 +607,13 @@ public class ImagesStorageWizardDialog extends MageDialog {
             return;
         }
         ImageWizardInputType inputType = action.getInputType();
+        if (inputType == ImageWizardInputType.OPEN_DOWNLOAD_USED_CARDS) {
+            closeDialogCleanly();
+            if (env.onOpenDownloadUsedImages != null) {
+                env.onOpenDownloadUsedImages.run();
+            }
+            return;
+        }
         if (inputType == ImageWizardInputType.DIAGNOSTICS) {
             diagnosticsPanel.updateReport(currentSnapshot, latestQuickReport);
             showStep(STEP_DIAGNOSTICS);
@@ -793,10 +814,12 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 result = plan.execute(ctx);
                 refreshedSnapshot = env.snapshotSupplier.get();
                 refreshedQuick = env.diagnosticsRunner.run(refreshedSnapshot, ImageDiagnosticsMode.QUICK);
-                if (env.refreshClientCaches
-                        && refreshedSnapshot != null
-                        && !Objects.equals(startSnapshot.getRootPath(), refreshedSnapshot.getRootPath())) {
-                    ManaSymbols.loadImages();
+                if (env.refreshClientCaches) {
+                    if (refreshedSnapshot != null
+                            && !Objects.equals(startSnapshot.getRootPath(), refreshedSnapshot.getRootPath())) {
+                        ManaSymbols.loadImages();
+                    }
+                    UsedMissingImagesTracker.pruneExisting(ImageStorageManager.getActiveStorage());
                 }
             } catch (Throwable t) {
                 LOGGER.error("Images wizard: plan execution failed - " + t.getMessage(), t);
@@ -972,11 +995,18 @@ public class ImagesStorageWizardDialog extends MageDialog {
         return answer == JOptionPane.YES_OPTION;
     }
 
+    private void onMissingUsedImagesChanged(int count) {
+        if (!closing && !isAnyWorkerRunning() && currentSnapshot != null && STEP_ACTIONS.equals(currentStep)) {
+            actionsPanel.updateState(currentSnapshot, latestQuickReport);
+        }
+    }
+
     private void closeDialogCleanly() {
         if (closing) {
             return;
         }
         closing = true;
+        UsedMissingImagesTracker.unregisterListener(missingUsedImagesListener);
         diagnosticsPanel.closeIssueDetailsDialog();
         hideDialog();
         releaseLockHandle();

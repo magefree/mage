@@ -59,6 +59,7 @@ import org.mage.plugins.card.images.ImageRefreshManager;
 import org.mage.plugins.card.images.ImageStorageConfig;
 import org.mage.plugins.card.images.ImageStorageManager;
 import org.mage.plugins.card.images.ImagesToolsLock;
+import org.mage.plugins.card.images.UsedMissingImagesTracker;
 import org.mage.plugins.card.info.CardInfoPaneImpl;
 import org.mage.plugins.card.utils.CardImageUtils;
 import org.mage.plugins.card.utils.impl.ImageManagerImpl;
@@ -252,6 +253,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         }
 
         initComponents();
+        initDownloadUsedImagesMenu();
 
         // auto-update switch panels button with actual stats
         desktopPane.addContainerListener(new ContainerAdapter() {
@@ -976,10 +978,12 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         menuDebugSeparator = new javax.swing.JPopupMenu.Separator();
         menuDebugTestCustomCode = new javax.swing.JMenuItem();
         popupDownload = new javax.swing.JPopupMenu();
+        menuDownloadUsedImages = new javax.swing.JMenuItem();
+        menuDownloadUsedSeparator = new javax.swing.JPopupMenu.Separator();
         menuDownloadVerifyCollection = new javax.swing.JMenuItem();
         menuDownloadSeparator = new javax.swing.JPopupMenu.Separator();
-        menuDownloadSymbols = new javax.swing.JMenuItem();
         menuDownloadImages = new javax.swing.JMenuItem();
+        menuDownloadSymbols = new javax.swing.JMenuItem();
         desktopPane = new MageJDesktop();
         mageToolbar = new javax.swing.JToolBar();
         btnPreferences = new javax.swing.JButton();
@@ -1025,7 +1029,16 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         });
         popupDebug.add(menuDebugTestCustomCode);
 
-        menuDownloadVerifyCollection.setText("Verify and download cards collection");
+        menuDownloadUsedImages.setText("Download used cards (0 miss)");
+        menuDownloadUsedImages.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuDownloadUsedImagesActionPerformed(evt);
+            }
+        });
+        popupDownload.add(menuDownloadUsedImages);
+        popupDownload.add(menuDownloadUsedSeparator);
+
+        menuDownloadVerifyCollection.setText("Verify my images collection");
         menuDownloadVerifyCollection.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 menuDownloadVerifyCollectionActionPerformed(evt);
@@ -1034,14 +1047,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         popupDownload.add(menuDownloadVerifyCollection);
         popupDownload.add(menuDownloadSeparator);
 
-        menuDownloadSymbols.setText("Download mana symbols");
-        menuDownloadSymbols.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                menuDownloadSymbolsActionPerformed(evt);
-            }
-        });
-        popupDownload.add(menuDownloadSymbols);
-
         menuDownloadImages.setText("Download card images");
         menuDownloadImages.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -1049,6 +1054,14 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             }
         });
         popupDownload.add(menuDownloadImages);
+
+        menuDownloadSymbols.setText("Download mana symbols");
+        menuDownloadSymbols.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuDownloadSymbolsActionPerformed(evt);
+            }
+        });
+        popupDownload.add(menuDownloadSymbols);
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
         setMinimumSize(new java.awt.Dimension(1000, 500));
@@ -1262,8 +1275,13 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         if (!SwingUtilities.isLeftMouseButton(evt)) {
             return;
         }
+        updateDownloadUsedImagesMenu(UsedMissingImagesTracker.getMissingCount());
         popupDownload.show(evt.getComponent(), 0, evt.getComponent().getHeight());
     }//GEN-LAST:event_btnDownloadMouseClicked
+
+    private void menuDownloadUsedImagesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuDownloadUsedImagesActionPerformed
+        downloadUsedImages();
+    }//GEN-LAST:event_menuDownloadUsedImagesActionPerformed
 
     private void menuDownloadVerifyCollectionActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuDownloadVerifyCollectionActionPerformed
         showImagesWizard();
@@ -1287,6 +1305,30 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
 
     public void downloadImages() {
         DownloadPicturesService.startDownload();
+    }
+
+    public void downloadUsedImages() {
+        DownloadPicturesService.startDownloadForUsedCards();
+    }
+
+    private void initDownloadUsedImagesMenu() {
+        UsedMissingImagesTracker.registerListener(missingUsedImagesListener);
+        updateDownloadUsedImagesMenu(UsedMissingImagesTracker.getMissingCount());
+    }
+
+    private void updateDownloadUsedImagesMenu(int missingCount) {
+        int count = Math.max(0, missingCount);
+        if (btnDownload != null) {
+            btnDownload.setText(count > 0 ? "Download Images (" + count + ")" : "Download Images");
+        }
+        if (menuDownloadUsedImages != null) {
+            menuDownloadUsedImages.setText("Download used cards (" + count + " miss)");
+            menuDownloadUsedImages.setEnabled(count > 0);
+        }
+        if (mageToolbar != null) {
+            mageToolbar.revalidate();
+            mageToolbar.repaint();
+        }
     }
 
     public void exitApp() {
@@ -1650,6 +1692,8 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private javax.swing.JMenuItem menuDownloadImages;
     private javax.swing.JPopupMenu.Separator menuDownloadSeparator;
     private javax.swing.JMenuItem menuDownloadSymbols;
+    private javax.swing.JMenuItem menuDownloadUsedImages;
+    private javax.swing.JPopupMenu.Separator menuDownloadUsedSeparator;
     private javax.swing.JMenuItem menuDownloadVerifyCollection;
     private javax.swing.JPopupMenu popupDebug;
     private javax.swing.JPopupMenu popupDownload;
@@ -1659,6 +1703,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
     private static final long serialVersionUID = -9104885239063142218L;
     private ImagePanel backgroundPane;
     private final TablesPane tablesPane;
+    private final UsedMissingImagesTracker.MissingCountListener missingUsedImagesListener = this::updateDownloadUsedImagesMenu;
 
     public void setConnectButtonText(String status) {
         this.btnConnect.setText(status);
@@ -1968,9 +2013,10 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         this.connectDialog.changeGUISize();
         this.errorDialog.changeGUISize();
 
+        menuDownloadUsedImages.setFont(font);
         menuDownloadVerifyCollection.setFont(font);
-        menuDownloadSymbols.setFont(font);
         menuDownloadImages.setFont(font);
+        menuDownloadSymbols.setFont(font);
         menuDebugTestModalDialog.setFont(font);
         menuDebugTestCardRenderModesDialog.setFont(font);
         menuDebugTestCustomCode.setFont(font);

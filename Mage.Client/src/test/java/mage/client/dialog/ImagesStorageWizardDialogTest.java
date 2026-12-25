@@ -8,10 +8,12 @@ import org.junit.Test;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.ImageFormat;
 import org.mage.plugins.card.images.ImageFormatPolicy;
+import org.mage.plugins.card.images.UsedMissingImagesTracker;
 import org.mage.plugins.card.images.storage.ImageStorageType;
 import org.mage.plugins.card.images.storage.ZipImageStorage;
 import org.mage.plugins.card.images.wizard.actions.ConvertFormatWizardAction;
 import org.mage.plugins.card.images.wizard.actions.DiagnosticsWizardAction;
+import org.mage.plugins.card.images.wizard.actions.DownloadUsedCardsWizardAction;
 import org.mage.plugins.card.images.wizard.actions.ImageWizardActionEvaluation;
 import org.mage.plugins.card.images.wizard.actions.ImageWizardPlanFactory;
 import org.mage.plugins.card.images.wizard.actions.MergeCollectionsWizardAction;
@@ -91,11 +93,13 @@ public class ImagesStorageWizardDialogTest {
 
     @Before
     public void setUp() throws Exception {
+        UsedMissingImagesTracker.clear();
         tempDir = Files.createTempDirectory("xmage-wizard-dialog-test");
     }
 
     @After
     public void tearDown() throws Exception {
+        UsedMissingImagesTracker.clear();
         deleteRecursively(tempDir);
     }
 
@@ -555,7 +559,7 @@ public class ImagesStorageWizardDialogTest {
 
     @Test
     public void test_FindVisibleDialog_DetectsOpenWizardAndIgnoresHiddenOrEmptyDesktop() throws Exception {
-        // User scenario: clicking 'Download Images -> Verify and download cards collection' while the wizard is already open
+        // User scenario: clicking 'Download Images -> Verify my images collection' while the wizard is already open
         // focuses the existing window instead of opening a second copy; after closing the wizard, a fresh one can be opened.
         Path collection = tempDir.resolve("single-instance-check");
         Files.createDirectories(collection);
@@ -1033,6 +1037,74 @@ public class ImagesStorageWizardDialogTest {
     }
 
     @Test
+    public void test_DownloadUsedCardsWizardAction_ShowsAmberCardWhenMissingAndHandsOffToUsedDownload() throws Exception {
+        // User scenario: when missing recently used cards have been tracked, Step 1 displays a highlighted amber
+        // "Download used cards (N miss)" card in Priority section; clicking it closes the wizard and opens
+        // Download Images in used-missing-cards mode. When 0 cards are missing, the card is hidden.
+        UsedMissingImagesTracker.clear();
+        try {
+            Path collection = Files.createDirectories(tempDir.resolve("used-cards-wizard-handoff"));
+            Files.write(Files.createDirectories(collection.resolve("SLD")).resolve("Lightning Bolt.full.jpg"),
+                    createValidJpgBytes(Color.GREEN));
+            ImageCollectionSnapshot snapshot = ImageCollectionSnapshot.capture(
+                    collection, true, ImageStorageType.FOLDER, ImageFormatPolicy.AUTO, collection, false
+            );
+            ImageDiagnosticsRunner runner = new ImageDiagnosticsRunner(Collections.emptyList());
+
+            AtomicInteger handoffCount = new AtomicInteger();
+            ImagesStorageWizardDialog.WizardEnvironment env = ImagesStorageWizardDialog.WizardEnvironment.builder()
+                    .snapshotSupplier(() -> snapshot)
+                    .diagnosticsRunner(runner)
+                    .onOpenDownloadUsedImages(handoffCount::incrementAndGet)
+                    .refreshClientCaches(false)
+                    .build();
+
+            // 1. With 0 missing used cards -> card must be hidden
+            AtomicReference<ImagesStorageWizardDialog> refEmpty = new AtomicReference<>();
+            SwingUtilities.invokeAndWait(() -> {
+                ImagesStorageWizardDialog dlg = new ImagesStorageWizardDialog(env);
+                dlg.beginInitialLoad(ImagesStorageWizardDialog.StartStep.ACTIONS);
+                refEmpty.set(dlg);
+            });
+            Assert.assertTrue(refEmpty.get().awaitActiveWorker(5000));
+            flushEdt();
+            SwingUtilities.invokeAndWait(() -> Assert.assertFalse(
+                    "Download used cards card must be hidden when 0 missing",
+                    refEmpty.get().getActionsPanel().getVisibleEvaluationsByActionId()
+                            .containsKey(DownloadUsedCardsWizardAction.ACTION_ID)));
+
+            // 2. Record 2 missing used cards -> amber card appears with "2 miss" badge and hands off on click
+            Assert.assertTrue(UsedMissingImagesTracker.recordMissing(new CardDownloadData("Opt", "M21", "59", false, 0)));
+            Assert.assertTrue(UsedMissingImagesTracker.recordMissing(new CardDownloadData("Shock", "M21", "159", false, 0)));
+
+            AtomicReference<ImagesStorageWizardDialog> refMissing = new AtomicReference<>();
+            SwingUtilities.invokeAndWait(() -> {
+                ImagesStorageWizardDialog dlg = new ImagesStorageWizardDialog(env);
+                dlg.setVisible(true);
+                dlg.beginInitialLoad(ImagesStorageWizardDialog.StartStep.ACTIONS);
+                refMissing.set(dlg);
+            });
+            Assert.assertTrue(refMissing.get().awaitActiveWorker(5000));
+            flushEdt();
+            SwingUtilities.invokeAndWait(() -> {
+                ImageWizardActionEvaluation eval = refMissing.get().getActionsPanel()
+                        .getVisibleEvaluationsByActionId().get(DownloadUsedCardsWizardAction.ACTION_ID);
+                Assert.assertNotNull("Download used cards card must appear when missing > 0", eval);
+                Assert.assertEquals(ImageWizardActionEvaluation.State.WARNING, eval.getState());
+                Assert.assertEquals("2 miss", eval.getBadgeText());
+                Assert.assertTrue(eval.getTitle().contains("2 miss"));
+
+                refMissing.get().triggerActionById(DownloadUsedCardsWizardAction.ACTION_ID);
+                Assert.assertEquals("Triggering card must invoke used-cards download handoff", 1, handoffCount.get());
+                Assert.assertFalse("Wizard must close cleanly before handing off to Download Images",
+                        refMissing.get().isVisible());
+            });
+        } finally {
+            UsedMissingImagesTracker.clear();
+        }
+    }
+
+    @Test
     public void test_LiveChangeGUISize_UpdatesFontsTablesAndDialogSizesWithoutDrift() throws Exception {
         // User scenario: user opens ImagesStorageWizardDialog, CheckDeckImagesDialog, or DownloadImagesDialog
         // at 14pt, drags Preferences -> GUI Size slider up to 20pt and then back to 14pt. Every open dialog must
@@ -1061,6 +1133,7 @@ public class ImagesStorageWizardDialogTest {
                         // no-op in headless tests
                     }
                 };
+                downloadDialog.setUsedMissingCount(5, false);
                 downloadDialog.showDownloadControls(true);
 
                 JTable diagTable = wizard.getDiagnosticsPanel().getIssuesTable();
@@ -1071,6 +1144,7 @@ public class ImagesStorageWizardDialogTest {
                 float checkBtnFont14 = checkDecks.getAddDecksButton().getFont().getSize2D();
                 Dimension downloadSize14 = downloadDialog.getSize();
                 float downloadBtnFont14 = downloadDialog.getStartButton().getFont().getSize2D();
+                float usedOnlyBtnFont14 = downloadDialog.getDownloadUsedOnlyButton().getFont().getSize2D();
 
                 ImageWizardTheme sharedTheme = ImageWizardTheme.fromCurrentTheme();
                 // Also build a memo panel at 14pt to verify shared ImageWizardTheme scales secondary roots independently
@@ -1104,6 +1178,8 @@ public class ImagesStorageWizardDialogTest {
                         downloadDialog.getSize().width > downloadSize14.width);
                 Assert.assertEquals("DownloadImagesDialog bold button font must scale to 20pt",
                         20.0f, downloadDialog.getStartButton().getFont().getSize2D(), 0.01f);
+                Assert.assertTrue("DownloadImagesDialog used-only banner button font must grow",
+                        downloadDialog.getDownloadUsedOnlyButton().getFont().getSize2D() > usedOnlyBtnFont14);
                 Assert.assertTrue("Memo panel text font must grow independently from wizard",
                         memoArea.getFont().getSize2D() > memoFont14);
 
@@ -1130,6 +1206,8 @@ public class ImagesStorageWizardDialogTest {
                         downloadSize14, downloadDialog.getSize());
                 Assert.assertEquals("DownloadImagesDialog button font must restore exactly",
                         downloadBtnFont14, downloadDialog.getStartButton().getFont().getSize2D(), 0.01f);
+                Assert.assertEquals("DownloadImagesDialog used-only banner button font must restore exactly",
+                        usedOnlyBtnFont14, downloadDialog.getDownloadUsedOnlyButton().getFont().getSize2D(), 0.01f);
                 Assert.assertEquals("Memo panel text font must restore exactly",
                         memoFont14, memoArea.getFont().getSize2D(), 0.01f);
             });
