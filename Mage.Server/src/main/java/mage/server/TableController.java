@@ -582,8 +582,9 @@ public class TableController {
             return false;
         }
         User user = _user.get();
+        boolean isAdmin = managerFactory.userManager().isAdmin(userId);
         if (table.isTournament()) {
-            if (!userPlayerMap.containsKey(userId) && table.userIsBanned(user.getName())) {
+            if (!isAdmin && !userPlayerMap.containsKey(userId) && table.userIsBanned(user.getName())) {
                 logger.info("Watch tournament rejected (banned user): user=" + user.getName()
                         + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
                 user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
@@ -599,23 +600,25 @@ public class TableController {
             if (userPlayerMap.get(userId) != null) {
                 return false;
             }
-            if (table.isTournamentSubTable() && !table.getTournament().getOptions().isWatchingAllowed()) {
-                logger.info("Watch table rejected (spectators disabled): user=" + user.getName()
-                        + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
-                user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
-                return false;
-            }
-            if (!table.isTournamentSubTable() && table.getMatch() != null && !table.getMatch().getOptions().isSpectatorsAllowed()) {
-                logger.info("Watch table rejected (spectators disabled): user=" + user.getName()
-                        + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
-                user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
-                return false;
-            }
-            if (table.userIsBanned(user.getName())) {
-                logger.info("Watch table rejected (banned user): user=" + user.getName()
-                        + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
-                user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
-                return false;
+            if (!isAdmin) {
+                if (table.isTournamentSubTable() && !table.getTournament().getOptions().isWatchingAllowed()) {
+                    logger.info("Watch table rejected (spectators disabled): user=" + user.getName()
+                            + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
+                    user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
+                    return false;
+                }
+                if (!table.isTournamentSubTable() && table.getMatch() != null && !table.getMatch().getOptions().isSpectatorsAllowed()) {
+                    logger.info("Watch table rejected (spectators disabled): user=" + user.getName()
+                            + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
+                    user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
+                    return false;
+                }
+                if (table.userIsBanned(user.getName())) {
+                    logger.info("Watch table rejected (banned user): user=" + user.getName()
+                            + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
+                    user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
+                    return false;
+                }
             }
             return user.ccWatchGame(table.getId(), table.getParentTableId(), match.getGame().getId());
         }

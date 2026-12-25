@@ -312,13 +312,16 @@ public class Table implements Serializable {
         if (username == null) {
             return false;
         }
+        Set<String> bannedUsers = null;
         if (match != null && match.getOptions() != null) {
-            return match.getOptions().getBannedUsers().contains(username);
+            bannedUsers = match.getOptions().getBannedUsers();
+        } else if (tournament != null && tournament.getOptions() != null && tournament.getOptions().getMatchOptions() != null) {
+            bannedUsers = tournament.getOptions().getMatchOptions().getBannedUsers();
         }
-        if (tournament != null && tournament.getOptions() != null && tournament.getOptions().getMatchOptions() != null) {
-            return tournament.getOptions().getMatchOptions().getBannedUsers().contains(username);
+        if (bannedUsers == null || bannedUsers.isEmpty()) {
+            return false;
         }
-        return false;
+        return bannedUsers.contains(username.toLowerCase(Locale.ROOT)) || bannedUsers.contains(username);
     }
 
     public TableProto toProto() {

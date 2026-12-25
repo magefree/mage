@@ -1298,7 +1298,7 @@ public class MageServerImpl implements MageServer {
                 droppedInvalid++;
                 continue;
             }
-            sanitized.add(entry);
+            sanitized.add(entry.toLowerCase(Locale.ROOT));
         }
         if (droppedInvalid > 0) {
             logger.warn("Sanitized bannedUsers on " + dialogTitle.toLowerCase(Locale.ROOT)

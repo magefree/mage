@@ -222,14 +222,14 @@ public class ChatUserIndicatorsTest {
 
             // 3. Also add to Ignore -> Ignored overrides Friend on next message
             chat.clear();
-            IgnoreList.ignore(TEST_SERVER, "DynamicUser");
+            IgnoreList.addIgnoredUser(TEST_SERVER, "DynamicUser");
             chat.receiveMessage("DynamicUser", "has started watching", time, null, MessageType.STATUS, MessageColor.BLUE);
             assertContainsColor(chat.getText(), UserListUiHelper.CHAT_IGNORED_COLOR);
             assertNotContainsColor(chat.getText(), UserListUiHelper.CHAT_FRIEND_COLOR);
 
             // 4. Remove from both -> returns to neutral
             chat.clear();
-            IgnoreList.unignore(TEST_SERVER, "DynamicUser");
+            IgnoreList.removeIgnoredUser(TEST_SERVER, "DynamicUser");
             FriendsList.removeFriend(TEST_SERVER, "DynamicUser");
             chat.receiveMessage("DynamicUser", "Neutral again", time, null, MessageType.TALK, MessageColor.BLACK);
             assertNotContainsColor(chat.getText(), UserListUiHelper.CHAT_FRIEND_COLOR);

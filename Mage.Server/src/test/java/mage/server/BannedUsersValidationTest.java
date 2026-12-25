@@ -205,7 +205,7 @@ public class BannedUsersValidationTest {
         try (LogCapture logs = new LogCapture(Logger.getLogger(MageServerImpl.class))) {
             TableView created = server.roomCreateTable(host.getSessionId(), roomId, mixed);
             assertThat(created).isNotNull();
-            assertThat(mixed.getBannedUsers()).containsExactlyInAnyOrder("BlockedUser", maxLenValid);
+            assertThat(mixed.getBannedUsers()).containsExactlyInAnyOrder("blockeduser", maxLenValid);
             assertThat(logs.messages())
                     .anyMatch(msg -> msg.contains("Sanitized bannedUsers") && msg.contains("dropped 4 invalid entries"));
 
@@ -233,7 +233,7 @@ public class BannedUsersValidationTest {
         TableView tourneyTableView = server.roomCreateTournament(host.getSessionId(), roomId, tourneyOptions);
         assertThat(tourneyTableView).isNotNull();
         Set<String> normalized = tourneyOptions.getMatchOptions().getBannedUsers();
-        assertThat(normalized).containsExactly("BannedSpy");
+        assertThat(normalized).containsExactly("bannedspy");
         assertThatThrownBy(() -> normalized.add("Another"))
                 .isInstanceOf(UnsupportedOperationException.class);
 
@@ -274,6 +274,42 @@ public class BannedUsersValidationTest {
         } finally {
             controller.cleanUp();
         }
+    }
+
+    @Test
+    void test_BannedUsers_StoredLowercaseAndMatchedCaseInsensitively() throws Exception {
+        TestManagerFactory managers = new TestManagerFactory();
+        MageServerImpl server = new MageServerImpl(managers, "", true, false);
+        UUID roomId = managers.gamesRoomManager().getMainRoomId();
+        RecordingUser host = managers.addConnectedUser("CaseHost");
+        RecordingUser lowerTroll = managers.addConnectedUser("trolluser");
+        RecordingUser upperTroll = managers.addConnectedUser("TROLLUSER");
+        RecordingUser cleanUser = managers.addConnectedUser("Friendly");
+
+        Set<String> raw = new HashSet<>(Arrays.asList("TrollUser", "TROLLUSER"));
+        MatchOptions options = createMatchOptions(raw);
+        TableView created = server.roomCreateTable(host.getSessionId(), roomId, options);
+        assertThat(created).isNotNull();
+
+        // Server stores normalized lowercase entries without case-variant duplicates
+        assertThat(options.getBannedUsers()).containsExactly("trolluser");
+
+        Table table = managers.tableManager().getTable(created.getTableId());
+        assertThat(table.userIsBanned("TrollUser")).isTrue();
+        assertThat(table.userIsBanned("trolluser")).isTrue();
+        assertThat(table.userIsBanned("TROLLUSER")).isTrue();
+        assertThat(table.userIsBanned("Friendly")).isFalse();
+
+        // Both lowercase and uppercase variants are blocked from joining
+        assertThat(managers.tableManager().joinTable(
+                lowerTroll.getId(), created.getTableId(), lowerTroll.getName(),
+                PlayerType.HUMAN, 1, new DeckCardLists(), "")).isFalse();
+        assertThat(managers.tableManager().joinTable(
+                upperTroll.getId(), created.getTableId(), upperTroll.getName(),
+                PlayerType.HUMAN, 1, new DeckCardLists(), "")).isFalse();
+        assertThat(managers.tableManager().joinTable(
+                cleanUser.getId(), created.getTableId(), cleanUser.getName(),
+                PlayerType.HUMAN, 1, new DeckCardLists(), "")).isTrue();
     }
 
     private static final class LogCapture extends AppenderSkeleton implements AutoCloseable {

@@ -159,7 +159,7 @@ public class LobbyUserHighlightingTest {
 
                 // Live refresh when unignoring BadHost clears highlight immediately while keeping all tables visible
                 PreferencesDialog.setCurrentTheme(ThemeType.DEFAULT);
-                IgnoreList.unignore(TEST_SERVER, "BadHost");
+                IgnoreList.removeIgnoredUser(TEST_SERVER, "BadHost");
                 panel.onUserListsChanged();
                 assertEquals(7, table.getRowCount());
                 assertNotEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, ignoredSoloRow, TablesTableModel.COLUMN_OWNER));

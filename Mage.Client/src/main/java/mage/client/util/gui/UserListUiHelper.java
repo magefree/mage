@@ -156,7 +156,7 @@ public final class UserListUiHelper {
         if (serverAddress == null || serverAddress.isEmpty() || username == null || username.isEmpty()) {
             return UserRelation.NONE;
         }
-        if (username.equals(currentUserName)) {
+        if (currentUserName != null && username.equalsIgnoreCase(currentUserName)) {
             return UserRelation.NONE;
         }
         // Ignore list always takes precedence over friends list
@@ -787,14 +787,15 @@ public final class UserListUiHelper {
         JMenuItem ignoreItem = new JMenuItem(isIgnored ? "Remove from Ignore" : "Add to Ignore");
         ignoreItem.addActionListener(e -> {
             if (isIgnored) {
-                IgnoreList.unignore(serverAddress, targetUserName);
+                IgnoreList.removeIgnoredUser(serverAddress, targetUserName);
                 notifyLocalChangeIfStandalone(onLocalChanged);
             } else {
-                String result = IgnoreList.ignore(serverAddress, targetUserName);
-                if (!IgnoreList.userIsIgnored(serverAddress, targetUserName)) {
+                boolean added = IgnoreList.addIgnoredUser(serverAddress, targetUserName);
+                if (!added && !IgnoreList.userIsIgnored(serverAddress, targetUserName)) {
                     JOptionPane.showMessageDialog(
                             parent,
-                            result,
+                            "Could not add \"" + targetUserName + "\" to your ignore list (max "
+                                    + IgnoreList.MAX_IGNORE_LIST_SIZE + " users).",
                             "Ignore List",
                             JOptionPane.WARNING_MESSAGE
                     );

@@ -2,7 +2,6 @@ package mage.client;
 
 import mage.cards.decks.DeckCardLists;
 import static mage.cards.decks.DeckFormats.XMAGE;
-import mage.client.chat.LocalCommands;
 import mage.client.constants.Constants.DeckEditorMode;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.preference.MagePreferences;
@@ -376,11 +375,7 @@ public final class SessionHandler {
     }
 
     public static boolean sendChatMessage(UUID chatId, String text) {
-        if (!LocalCommands.handleLocalCommands(chatId, text)) {
-            return session.sendChatMessage(chatId, text);
-        } else {
-            return false;
-        }
+        return session.sendChatMessage(chatId, text);
     }
 
     public static boolean sendPlayerManaType(UUID gameId, UUID playerId, ManaType data) {

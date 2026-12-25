@@ -38,6 +38,7 @@ public class Session {
     private static final Pattern digitsPattern = Pattern.compile("[0-9]");
 
     public static final String REGISTRATION_DISABLED_MESSAGE = "Registration has been disabled on the server. You can use any name and empty password to login.";
+    static final String MSG_USERNAME_NOT_ALLOWED = "You cannot use this username.";
 
     // Connection and reconnection logic:
     // - server allows only one user intance (user name for search, userId for memory/db store)
@@ -133,6 +134,10 @@ public class Session {
             sendErrorMessageToClient(returnMessage);
             return returnMessage;
         }
+        if (userName == null || isReservedAdminName(userName)) {
+            sendErrorMessageToClient(MSG_USERNAME_NOT_ALLOWED);
+            return MSG_USERNAME_NOT_ALLOWED;
+        }
         synchronized (AuthorizedUserRepository.getInstance()) {
             // name
             String returnMessage = validateUserName(userName);
@@ -204,9 +209,13 @@ public class Session {
         return null;
     }
 
+    private static boolean isReservedAdminName(String userName) {
+        return userName != null && userName.trim().equalsIgnoreCase(User.ADMIN_NAME);
+    }
+
     private String validateUserName(String userName) {
-        if (userName.equals(User.ADMIN_NAME)) {
-            return "User name already in use";
+        if (userName == null || isReservedAdminName(userName)) {
+            return MSG_USERNAME_NOT_ALLOWED;
         }
 
         String returnMessage = validateUserNameLength(userName);
@@ -262,6 +271,9 @@ public class Session {
 
     public String connectUser(String userName, String password, String restoreSessionId) throws MageException {
         // check username
+        if (userName == null || isReservedAdminName(userName)) {
+            return MSG_USERNAME_NOT_ALLOWED;
+        }
         String errorMessage = validateUserNameLength(userName);
         if (errorMessage != null) {
             return errorMessage;
@@ -282,6 +294,9 @@ public class Session {
      */
     public String connectUserHandling(String userName, String password, String restoreSessionId) {
         this.isAdmin = false;
+        if (userName == null || isReservedAdminName(userName)) {
+            return MSG_USERNAME_NOT_ALLOWED;
+        }
 
         // find auth user
         AuthorizedUser authorizedUser = null;
@@ -405,19 +420,56 @@ public class Session {
         return null;
     }
 
-    public void connectAdmin() {
-        this.isAdmin = true;
-        User user = managerFactory.userManager().createUser(User.ADMIN_NAME, host, null)
-                .orElse(managerFactory.userManager().getUserByName(User.ADMIN_NAME).get());
+    public boolean connectAdmin() {
+        this.isAdmin = false;
+
+        // Clean up any previous user attached to this session (e.g. re-login over same session)
+        if (this.userId != null) {
+            UUID prevUserId = this.userId;
+            this.userId = null;
+            disconnectUserPreservingCurrentSession(prevUserId);
+        }
+
+        // Disconnect and remove any existing Admin user(s) so admin always starts from a clean slate
+        // without ever inheriting another user's active tables, games, or chats
+        List<UUID> existingAdminUserIds = new ArrayList<>();
+        for (User existing : managerFactory.userManager().getUsers()) {
+            if (isReservedAdminName(existing.getName())) {
+                existingAdminUserIds.add(existing.getId());
+            }
+        }
+        for (UUID existingId : existingAdminUserIds) {
+            disconnectUserPreservingCurrentSession(existingId);
+        }
+
+        Optional<User> newUserOpt = managerFactory.userManager().createUser(User.ADMIN_NAME, host, null);
+        if (!newUserOpt.isPresent()) {
+            logger.warn("Error creating clean admin user");
+            return false;
+        }
+        User user = newUserOpt.get();
         UserData adminUserData = UserData.getDefaultUserDataView();
         adminUserData.setGroupId(UserGroup.ADMIN.getGroupId());
         user.setUserData(adminUserData);
         if (!managerFactory.userManager().connectToSession(sessionId, user.getId())) {
-            logger.info("Error connecting as admin");
-        } else {
-            user.setUserState(User.UserState.Connected);
+            logger.warn("Error connecting as admin");
+            managerFactory.userManager().removeUser(user.getId());
+            return false;
         }
+        user.setUserState(User.UserState.Connected);
         this.userId = user.getId();
+        this.isAdmin = true;
+        return true;
+    }
+
+    private void disconnectUserPreservingCurrentSession(UUID targetUserId) {
+        managerFactory.userManager().getUser(targetUserId).ifPresent(existingUser -> {
+            if (Objects.equals(this.sessionId, existingUser.getSessionId())) {
+                // Keep this session registered in SessionManager while removing the old User and its tables/games
+                existingUser.setSessionId("");
+            }
+            managerFactory.userManager().disconnect(targetUserId, DisconnectReason.DisconnectedByAdmin);
+        });
     }
 
     public boolean setUserData(UserData userData, String clientVersion, String userIdStr) {

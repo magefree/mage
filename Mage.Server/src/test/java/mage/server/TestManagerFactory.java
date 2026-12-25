@@ -59,10 +59,14 @@ public class TestManagerFactory implements ManagerFactory {
     private final ThreadExecutor threadExecutor;
 
     public TestManagerFactory() {
+        this(false);
+    }
+
+    public TestManagerFactory(boolean authenticationActivated) {
         Config config = new Config();
         Server server = new Server();
         server.setSaveGameActivated(false);
-        server.setAuthenticationActivated(false);
+        server.setAuthenticationActivated(authenticationActivated);
         server.setMinUserNameLength(BigInteger.valueOf(3));
         server.setMaxUserNameLength(BigInteger.valueOf(14));
         server.setMaxAiOpponents("15");
@@ -116,6 +120,19 @@ public class TestManagerFactory implements ManagerFactory {
         User user = sessionManager.getSession(sessionId)
                 .flatMap(s -> userManager.getUser(s.getUserId()))
                 .orElseThrow(() -> new IllegalStateException("Session user not found: " + name));
+        return (RecordingUser) user;
+    }
+
+    public RecordingUser addConnectedAdmin() {
+        String sessionId = UUID.randomUUID().toString();
+        sessionManager.createSession(sessionId, null);
+        boolean connected = sessionManager.connectAdmin(sessionId);
+        if (!connected) {
+            throw new IllegalStateException("Failed to connect test admin");
+        }
+        User user = sessionManager.getSession(sessionId)
+                .flatMap(s -> userManager.getUser(s.getUserId()))
+                .orElseThrow(() -> new IllegalStateException("Admin session user not found"));
         return (RecordingUser) user;
     }
 
@@ -272,7 +289,7 @@ public class TestManagerFactory implements ManagerFactory {
 
         @Override
         public Collection<User> getUsers() {
-            return users.values();
+            return new ArrayList<>(users.values());
         }
 
         @Override
@@ -287,11 +304,19 @@ public class TestManagerFactory implements ManagerFactory {
 
         @Override
         public void disconnect(UUID userId, DisconnectReason reason) {
+            User user = users.get(userId);
+            if (user != null) {
+                user.onLostConnection(reason);
+            }
         }
 
         @Override
         public boolean isAdmin(UUID userId) {
-            return false;
+            return getUser(userId)
+                    .map(User::getSessionId)
+                    .filter(sessionId -> !sessionId.isEmpty())
+                    .map(sessionId -> managerFactory.sessionManager().isAdmin(sessionId))
+                    .orElse(false);
         }
 
         @Override

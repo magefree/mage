@@ -452,7 +452,7 @@ public class TournamentPanelTest {
                     cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
 
             // Add Player2 to Ignore -> Ignored overrides Friend immediately
-            IgnoreList.ignore(TEST_SERVER, "Player2");
+            IgnoreList.addIgnoredUser(TEST_SERVER, "Player2");
             panel.onUserListsChanged();
             assertEquals(UserListUiHelper.LIGHT_IGNORED_BG,
                     cellBackground(panel.getPlayersTable(), 1, playerNameCol));
@@ -460,7 +460,7 @@ public class TournamentPanelTest {
                     cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
 
             // Remove Player2 from both lists -> returns to neutral
-            IgnoreList.unignore(TEST_SERVER, "Player2");
+            IgnoreList.removeIgnoredUser(TEST_SERVER, "Player2");
             FriendsList.removeFriend(TEST_SERVER, "Player2");
             panel.onUserListsChanged();
             assertNotEquals(UserListUiHelper.LIGHT_FRIEND_BG,

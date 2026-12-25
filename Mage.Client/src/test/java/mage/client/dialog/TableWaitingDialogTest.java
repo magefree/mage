@@ -509,13 +509,13 @@ public class TableWaitingDialogTest {
             assertEquals("DynamicUser (Friend)", model.getTooltipAt(1, TableWaitingDialog.COLUMN_PLAYER_NAME));
 
             // Add to Ignore as well -> Ignore overrides Friend -> red
-            IgnoreList.ignore(TEST_SERVER, "DynamicUser");
+            IgnoreList.addIgnoredUser(TEST_SERVER, "DynamicUser");
             dialog.onUserListsChanged();
             assertRowHighlight(dialog.getSeatsTable(), 1, UserListUiHelper.LIGHT_IGNORED_BG);
             assertEquals("DynamicUser (Ignored)", model.getTooltipAt(1, TableWaitingDialog.COLUMN_PLAYER_NAME));
 
             // Remove from both -> returns to neutral
-            IgnoreList.unignore(TEST_SERVER, "DynamicUser");
+            IgnoreList.removeIgnoredUser(TEST_SERVER, "DynamicUser");
             FriendsList.removeFriend(TEST_SERVER, "DynamicUser");
             dialog.onUserListsChanged();
             assertRowHighlight(dialog.getSeatsTable(), 1, null);

@@ -120,6 +120,45 @@ public class MagePreferencesTest {
     }
 
     @Test
+    public void testUserListPreservesExactSpellingsAndMatchesCaseInsensitively() throws Exception {
+        // Distinct case spellings are all preserved as entered in storage/display
+        MagePreferences.addFriendUser("test.com.xx", "DragonMaster");
+        MagePreferences.addFriendUser("test.com.xx", "dragonmaster");
+        assertEquals(2, MagePreferences.friendsList("test.com.xx").size());
+        assertTrue(MagePreferences.friendsList("test.com.xx").contains("DragonMaster"));
+        assertTrue(MagePreferences.friendsList("test.com.xx").contains("dragonmaster"));
+        assertTrue(MagePreferences.isFriendUser("test.com.xx", "DragonMaster"));
+        assertTrue(MagePreferences.isFriendUser("test.com.xx", "dragonmaster"));
+        assertTrue(MagePreferences.isFriendUser("test.com.xx", "DRAGONMASTER"));
+
+        // Removing by any case clears all matching variants cleanly
+        assertTrue(MagePreferences.removeFriendUser("test.com.xx", "DRAGONMASTER"));
+        assertFalse(MagePreferences.isFriendUser("test.com.xx", "DragonMaster"));
+        assertTrue(MagePreferences.friendsList("test.com.xx").isEmpty());
+
+        // Bulk set preserves all distinct case spellings as entered (only exact duplicates collapse)
+        MagePreferences.setIgnoredUsers("test.com.xx", Arrays.asList("TrollOne", "trollone", "TROLLONE", "TrollOne", "OtherBad"));
+        Set<String> ignored = MagePreferences.ignoreList("test.com.xx");
+        assertEquals(4, ignored.size());
+        assertTrue(ignored.contains("TrollOne"));
+        assertTrue(ignored.contains("trollone"));
+        assertTrue(ignored.contains("TROLLONE"));
+        assertTrue(ignored.contains("OtherBad"));
+        assertTrue(MagePreferences.isIgnoredUser("test.com.xx", "tRoLlOnE"));
+
+        // Cold reload from backing Preferences preserves all exact spellings and case-insensitive lookup
+        MagePreferences.clearUserListCache();
+        Set<String> reloaded = MagePreferences.ignoreList("test.com.xx");
+        assertEquals(4, reloaded.size());
+        assertTrue(reloaded.contains("TrollOne"));
+        assertTrue(reloaded.contains("trollone"));
+        assertTrue(reloaded.contains("TROLLONE"));
+        assertTrue(MagePreferences.isIgnoredUser("test.com.xx", "tRoLlOnE"));
+        assertTrue(MagePreferences.removeIgnoredUser("test.com.xx", "tRoLlOnE"));
+        assertFalse(MagePreferences.isIgnoredUser("test.com.xx", "TrollOne"));
+    }
+
+    @Test
     public void testGuiSizeRecommends() {
         // possible presets
         // 1366 x 768

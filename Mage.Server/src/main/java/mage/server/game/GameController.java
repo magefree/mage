@@ -495,13 +495,14 @@ public class GameController implements GameCallback {
             return false;
         }
         User watcher = watcherOpt.get();
-        if (!isSpectatorsAllowedForGame()) {
+        boolean isAdmin = managerFactory.userManager().isAdmin(userId);
+        if (!isAdmin && !isSpectatorsAllowedForGame()) {
             logger.info("Watch game rejected (spectators disabled): user=" + watcher.getName()
                     + " (userId=" + userId + "), gameId=" + game.getId() + ", tableId=" + tableId);
             watcher.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
             return false;
         }
-        if (!isAllowedToWatch(userId)) {
+        if (!isAdmin && !isAllowedToWatch(userId)) {
             // Do not reveal host ignore list to the rejected user or to game chat
             logger.info("Watch game rejected (banned user): user=" + watcher.getName()
                     + " (userId=" + userId + "), gameId=" + game.getId() + ", tableId=" + tableId);
@@ -1336,6 +1337,9 @@ public class GameController implements GameCallback {
         Optional<User> user = managerFactory.userManager().getUser(userId);
         if (!user.isPresent()) {
             return false;
+        }
+        if (managerFactory.userManager().isAdmin(userId)) {
+            return true;
         }
         Table table = managerFactory.tableManager().getTable(tableId);
         return table == null || !table.userIsBanned(user.get().getName());

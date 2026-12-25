@@ -92,4 +92,14 @@ public class FriendsListTest {
         assertFalse(FriendsList.addFriend(TEST_SERVER, "bad\0friend"));
         assertTrue(FriendsList.getFriends(TEST_SERVER).isEmpty());
     }
+
+    @Test
+    public void test_CaseInsensitiveMatchingAndRemoval() {
+        assertTrue(FriendsList.addFriend(TEST_SERVER, "AliceFriend"));
+        assertFalse(FriendsList.addFriend(TEST_SERVER, "alicefriend"));
+        assertEquals(1, FriendsList.getFriends(TEST_SERVER).size());
+        assertTrue(FriendsList.isFriend(TEST_SERVER, "ALICEFRIEND"));
+        assertTrue(FriendsList.removeFriend(TEST_SERVER, "ALICEFRIEND"));
+        assertFalse(FriendsList.isFriend(TEST_SERVER, "AliceFriend"));
+    }
 }

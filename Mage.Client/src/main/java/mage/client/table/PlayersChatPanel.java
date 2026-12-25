@@ -246,9 +246,8 @@ public class PlayersChatPanel extends javax.swing.JPanel {
         int totalFriends = friends.size();
         int onlineFriends = 0;
         if (totalFriends > 0 && totalOnline > 0) {
-            Set<String> onlinePlayers = userTableModel.getOnlinePlayers();
-            for (String friend : friends) {
-                if (onlinePlayers.contains(friend)) {
+            for (String onlinePlayer : userTableModel.getOnlinePlayers()) {
+                if (FriendsList.isFriend(serverAddress, onlinePlayer)) {
                     onlineFriends++;
                 }
             }

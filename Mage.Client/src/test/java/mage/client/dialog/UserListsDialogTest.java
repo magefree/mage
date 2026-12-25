@@ -39,21 +39,29 @@ public class UserListsDialogTest {
 
     @Test
     public void test_ParseAndFormatUsernames() {
-        Set<String> parsed = UserListsDialog.parseUsernames("  Alice  \r\n\n  Mr. Clean \nAlice\n\t\nbob");
-        assertEquals(3, parsed.size());
+        Set<String> parsed = UserListsDialog.parseUsernames("  Alice  \r\n\n  Mr. Clean \nAlice\nalice\nALICE\n\t\nbob");
+        // Exact duplicate "Alice" collapses, while distinct case spellings are all preserved as entered
+        assertEquals(5, parsed.size());
         assertTrue(parsed.contains("Alice"));
+        assertTrue(parsed.contains("alice"));
+        assertTrue(parsed.contains("ALICE"));
         assertTrue(parsed.contains("Mr. Clean"));
         assertTrue(parsed.contains("bob"));
 
         String formatted = UserListsDialog.formatUsernamesForEditor(parsed);
-        assertEquals("Alice\nbob\nMr. Clean", formatted);
+        assertEquals("ALICE\nAlice\nalice\nbob\nMr. Clean", formatted);
     }
 
     @Test
     public void test_CountOnlineUsers() {
         assertEquals(2, UserListsDialog.countOnlineUsers(
                 Arrays.asList("Alice", "Bob", "Charlie"),
-                Arrays.asList("Bob", "Other", "Charlie")
+                Arrays.asList("bob", "Other", "CHARLIE")
+        ));
+        // Multiple saved spellings of one nick do not double-count a single online user
+        assertEquals(1, UserListsDialog.countOnlineUsers(
+                Arrays.asList("Alice", "alice", "ALICE"),
+                Collections.singletonList("Alice")
         ));
         assertEquals(0, UserListsDialog.countOnlineUsers(
                 Arrays.asList("Alice", "Bob"),

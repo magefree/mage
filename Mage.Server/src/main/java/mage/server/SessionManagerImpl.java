@@ -94,8 +94,7 @@ public class SessionManagerImpl implements SessionManager {
     @Override
     public boolean connectAdmin(String sessionId) {
         Session session = sessions.get(sessionId);
-        if (session != null) {
-            session.connectAdmin();
+        if (session != null && session.connectAdmin()) {
             logger.warn("Admin connected from " + session.getHost());
             return true;
         }
@@ -160,6 +159,15 @@ public class SessionManagerImpl implements SessionManager {
 
     private Optional<User> getUserFromSession(String sessionId) {
         return getSession(sessionId).flatMap(s -> managerFactory.userManager().getUser(s.getUserId()));
+    }
+
+    @Override
+    public boolean isAdmin(String sessionId) {
+        if (sessionId == null || sessionId.isEmpty()) {
+            return false;
+        }
+        Session session = sessions.get(sessionId);
+        return session != null && session.isAdmin();
     }
 
     @Override

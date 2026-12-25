@@ -837,14 +837,19 @@ public class UserListsDialog extends MageDialog {
         if (listUsers == null || listUsers.isEmpty() || onlineUsers == null || onlineUsers.isEmpty()) {
             return 0;
         }
-        Set<String> onlineSet = (onlineUsers instanceof Set) ? (Set<String>) onlineUsers : new HashSet<>(onlineUsers);
-        int count = 0;
+        Set<String> listLower = new HashSet<>(listUsers.size());
         for (String user : listUsers) {
-            if (onlineSet.contains(user)) {
-                count++;
+            if (user != null && !user.isEmpty()) {
+                listLower.add(user.toLowerCase(Locale.ROOT));
             }
         }
-        return count;
+        Set<String> matchedOnline = new HashSet<>();
+        for (String onlineUser : onlineUsers) {
+            if (onlineUser != null && listLower.contains(onlineUser.toLowerCase(Locale.ROOT))) {
+                matchedOnline.add(onlineUser);
+            }
+        }
+        return matchedOnline.size();
     }
 
     static ValidationResult validateUsernames(String listName, Collection<String> usernames, int maxSize) {

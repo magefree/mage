@@ -187,7 +187,16 @@ public final class MagePreferences {
         if (username == null || username.isEmpty()) {
             return false;
         }
-        return getCachedUserList(nodeKey, serverAddress).contains(username);
+        Set<String> cached = getCachedUserList(nodeKey, serverAddress);
+        if (cached.contains(username)) {
+            return true;
+        }
+        for (String entry : cached) {
+            if (entry.equalsIgnoreCase(username)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void addUserToList(String nodeKey, String serverAddress, String username) {
@@ -212,16 +221,24 @@ public final class MagePreferences {
         synchronized (USER_LIST_CACHE_LOCK) {
             Set<String> current = getCachedUserListLocked(nodeKey, serverAddress);
             Preferences userList = userListNode(nodeKey, serverAddress);
-            boolean exists = userList.getBoolean(username, false);
-            if (exists) {
-                userList.remove(username);
+            boolean removed = false;
+            Set<String> updated = new LinkedHashSet<>(current.size());
+            for (String entry : current) {
+                if (entry.equalsIgnoreCase(username)) {
+                    userList.remove(entry);
+                    removed = true;
+                } else {
+                    updated.add(entry);
+                }
             }
-            if (current.contains(username)) {
-                Set<String> updated = new LinkedHashSet<>(current);
-                updated.remove(username);
+            if (!removed && userList.getBoolean(username, false)) {
+                userList.remove(username);
+                removed = true;
+            }
+            if (removed) {
                 putCachedUserListLocked(nodeKey, serverAddress, updated);
             }
-            return exists;
+            return removed;
         }
     }
 

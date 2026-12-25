@@ -34,6 +34,8 @@ public interface SessionManager {
 
     void disconnectAnother(String sessionId, String userSessionId);
 
+    boolean isAdmin(String sessionId);
+
     boolean checkAdminAccess(String sessionId);
 
     boolean isValidSession(String sessionId);
