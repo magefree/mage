@@ -74,7 +74,7 @@ public class TableController {
             this.controllerName = "System";
         }
         this.table = new Table(roomId, options.getGameType(), options.getName(), controllerName, DeckValidatorFactory.instance.createDeckValidator(options.getDeckType()),
-                options.getPlayerTypes(), new TableRecorderImpl(managerFactory.userManager()), match, options.getBannedUsers(), options.isPlaneChase());
+                options.getPlayerTypes(), new TableRecorderImpl(managerFactory.userManager()), match, options.isPlaneChase());
         this.chatId = managerFactory.chatManager().createTableChatSession(table);
         init();
     }
@@ -96,7 +96,7 @@ public class TableController {
             controllerName = "System";
         }
         table = new Table(roomId, options.getTournamentType(), options.getName(), controllerName, DeckValidatorFactory.instance.createDeckValidator(options.getMatchOptions().getDeckType()),
-                options.getPlayerTypes(), new TableRecorderImpl(managerFactory.userManager()), tournament, options.getMatchOptions().getBannedUsers(), options.isPlaneChase());
+                options.getPlayerTypes(), new TableRecorderImpl(managerFactory.userManager()), tournament, options.isPlaneChase());
         chatId = managerFactory.chatManager().createTableChatSession(table);
     }
 
@@ -757,7 +757,7 @@ public class TableController {
             gameOptions.perPlayerEmblemCards = match.getOptions().getPerPlayerEmblemCards();
             gameOptions.globalEmblemCards = match.getOptions().getGlobalEmblemCards();
             match.getGame().setGameOptions(gameOptions);
-            managerFactory.gameManager().createGameSession(match.getGame(), userPlayerMap, table.getId(), choosingPlayerId, match.getOptions().getBannedUsers());
+            managerFactory.gameManager().createGameSession(match.getGame(), userPlayerMap, table.getId(), choosingPlayerId);
             String creator = null;
             StringBuilder opponent = new StringBuilder();
             for (Entry<UUID, UUID> entry : userPlayerMap.entrySet()) { // do only for no AI players

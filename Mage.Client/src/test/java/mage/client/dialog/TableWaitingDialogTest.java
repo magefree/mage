@@ -667,7 +667,7 @@ public class TableWaitingDialogTest {
         };
         String host = occupied.isEmpty() ? CURRENT_USER : occupied.get(0).name;
         Table table = new Table(UUID.randomUUID(), "Commander Free For All", "Highlight Test Table", host,
-                validator, types, null, match, Collections.emptySet(), false);
+                validator, types, null, match, false);
         for (int i = 0; i < occupied.size(); i++) {
             SeatSpec spec = occupied.get(i);
             StubPlayer player = new StubPlayer(spec.name, RangeOfInfluence.ALL);
@@ -762,7 +762,7 @@ public class TableWaitingDialogTest {
                 return 0;
             }
         };
-        Table table = new Table(UUID.randomUUID(), gameType, "Test Table", "Player1", validator, types, null, match, Collections.emptySet(), false);
+        Table table = new Table(UUID.randomUUID(), gameType, "Test Table", "Player1", validator, types, null, match, false);
         List<String> flags = Arrays.asList("us", "de", "ru", "gb", "jp", "fr");
         for (int i = 0; i < occupiedSeats; i++) {
             StubPlayer player = new StubPlayer("Player" + (i + 1), RangeOfInfluence.ALL);

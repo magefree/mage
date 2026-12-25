@@ -2,6 +2,7 @@ package mage.client.util;
 
 import mage.client.MageFrame;
 import mage.client.preference.MagePreferences;
+import mage.constants.Constants;
 
 import java.util.Collection;
 import java.util.Set;
@@ -15,7 +16,7 @@ import java.util.prefs.Preferences;
  */
 public final class FriendsList {
 
-    public static final int MAX_FRIENDS_LIST_SIZE = 500;
+    public static final int MAX_FRIENDS_LIST_SIZE = Constants.MAX_USER_LIST_SIZE;
 
     private FriendsList() {
     }

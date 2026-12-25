@@ -306,7 +306,7 @@ public class UserListUiHelperTest {
         };
         Table table = new Table(
                 UUID.randomUUID(), "Commander Free For All", "Test table", host, validator,
-                new ArrayList<>(seatTypes), null, match, Collections.emptySet(), false
+                new ArrayList<>(seatTypes), null, match, false
         );
         for (int i = 0; i < seatedPlayers.size(); i++) {
             StubPlayer player = new StubPlayer(seatedPlayers.get(i), RangeOfInfluence.ALL);

@@ -1,6 +1,7 @@
 package mage.client.util;
 
 import mage.client.preference.MagePreferences;
+import mage.constants.Constants;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -72,6 +73,8 @@ public class FriendsListTest {
 
     @Test
     public void test_MaxSizeEnforced() {
+        assertEquals(999, Constants.MAX_USER_LIST_SIZE);
+        assertEquals(Constants.MAX_USER_LIST_SIZE, FriendsList.MAX_FRIENDS_LIST_SIZE);
         for (int i = 0; i < FriendsList.MAX_FRIENDS_LIST_SIZE; i++) {
             assertTrue(FriendsList.addFriend(TEST_SERVER, "friend_" + i));
         }

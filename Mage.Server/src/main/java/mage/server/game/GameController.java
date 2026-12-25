@@ -84,7 +84,6 @@ public class GameController implements GameCallback {
     private final UUID choosingPlayerId;
     private Future<?> gameFuture;
     private boolean useResponseIdleTimeout = true; // control currently active player (if no response for 600 seconds then concede him)
-    private final Set<String> bannedUsers;
 
     private ConcurrentHashMap<UUID, GameView> defaultGameViews = new ConcurrentHashMap<>(); // default game views on first connect
 
@@ -92,7 +91,7 @@ public class GameController implements GameCallback {
     private int turnsToRollback;
     private int requestsOpen;
 
-    public GameController(ManagerFactory managerFactory, Game game, ConcurrentMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId, Set<String> bannedUsers) {
+    public GameController(ManagerFactory managerFactory, Game game, ConcurrentMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId) {
         this.managerFactory = managerFactory;
         this.gameExecutor = managerFactory.threadExecutor().getGameExecutor();
         this.responseIdleTimeoutExecutor = managerFactory.threadExecutor().getTimeoutIdleExecutor();
@@ -104,9 +103,6 @@ public class GameController implements GameCallback {
         this.game.setSaveGame(managerFactory.configSettings().isSaveGameActivated());
         this.tableId = tableId;
         this.choosingPlayerId = choosingPlayerId;
-        this.bannedUsers = (bannedUsers == null || bannedUsers.isEmpty())
-                ? Collections.emptySet()
-                : Collections.unmodifiableSet(new HashSet<>(bannedUsers));
         this.useResponseIdleTimeout = game.getPlayers().values().stream().filter(Player::isHuman).count() > 1;
         init();
     }
@@ -1338,10 +1334,11 @@ public class GameController implements GameCallback {
 
     public boolean isAllowedToWatch(UUID userId) {
         Optional<User> user = managerFactory.userManager().getUser(userId);
-        if (user.isPresent()) {
-            return !bannedUsers.contains(user.get().getName());
+        if (!user.isPresent()) {
+            return false;
         }
-        return false;
+        Table table = managerFactory.tableManager().getTable(tableId);
+        return table == null || !table.userIsBanned(user.get().getName());
     }
 
     public String getGameStateDebugMessage() {

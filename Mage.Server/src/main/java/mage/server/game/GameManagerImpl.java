@@ -11,7 +11,6 @@ import mage.view.GameView;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -33,8 +32,8 @@ public class GameManagerImpl implements GameManager {
     }
 
     @Override
-    public UUID createGameSession(Game game, ConcurrentHashMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId, Set<String> bannedUsers) {
-        GameController gameController = new GameController(managerFactory, game, userPlayerMap, tableId, choosingPlayerId, bannedUsers);
+    public UUID createGameSession(Game game, ConcurrentHashMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId) {
+        GameController gameController = new GameController(managerFactory, game, userPlayerMap, tableId, choosingPlayerId);
         final Lock w = gameControllersLock.writeLock();
         w.lock();
         try {

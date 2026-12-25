@@ -3,6 +3,7 @@ package mage.client.util;
 import com.google.common.collect.ImmutableSet;
 import mage.client.MageFrame;
 import mage.client.preference.MagePreferences;
+import mage.constants.Constants;
 import mage.view.ChatMessage;
 
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ public final class IgnoreList {
             + "<br>\\ignore username - add username to ignore list (they won't be able to chat or join to your new game)."
             + "<br>\\unignore username - remove a username from your ignore list on this server.</font>";
 
-    public static final int MAX_IGNORE_LIST_SIZE = 500;
+    public static final int MAX_IGNORE_LIST_SIZE = Constants.MAX_USER_LIST_SIZE;
     public static final Set<ChatMessage.MessageType> IGNORED_MESSAGE_TYPES
             = ImmutableSet.of(ChatMessage.MessageType.TALK,
             ChatMessage.MessageType.WHISPER_FROM);

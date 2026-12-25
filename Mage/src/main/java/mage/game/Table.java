@@ -44,7 +44,6 @@ public class Table implements Serializable {
     private Match match;
     private Tournament tournament;
     private TableRecorder recorder;
-    private Set<String> bannedUsernames;
     private boolean isPlaneChase;
 
     @FunctionalInterface
@@ -55,8 +54,8 @@ public class Table implements Serializable {
 
     protected TableEventSource tableEventSource = new TableEventSource();
 
-    public Table(UUID roomId, String gameType, String name, String controllerName, DeckValidator validator, List<PlayerType> playerTypes, TableRecorder recorder, Tournament tournament, Set<String> bannedUsernames, boolean isPlaneChase) {
-        this(roomId, gameType, name, controllerName, validator, playerTypes, recorder, bannedUsernames, isPlaneChase);
+    public Table(UUID roomId, String gameType, String name, String controllerName, DeckValidator validator, List<PlayerType> playerTypes, TableRecorder recorder, Tournament tournament, boolean isPlaneChase) {
+        this(roomId, gameType, name, controllerName, validator, playerTypes, recorder, isPlaneChase);
         this.tournament = tournament;
         this.isTournament = true;
         setState(TableState.WAITING);
@@ -64,8 +63,8 @@ public class Table implements Serializable {
         DataCollectorServices.getInstance().onTableStart(this);
     }
 
-    public Table(UUID roomId, String gameType, String name, String controllerName, DeckValidator validator, List<PlayerType> playerTypes, TableRecorder recorder, Match match, Set<String> bannedUsernames, boolean isPlaneChase) {
-        this(roomId, gameType, name, controllerName, validator, playerTypes, recorder, bannedUsernames, isPlaneChase);
+    public Table(UUID roomId, String gameType, String name, String controllerName, DeckValidator validator, List<PlayerType> playerTypes, TableRecorder recorder, Match match, boolean isPlaneChase) {
+        this(roomId, gameType, name, controllerName, validator, playerTypes, recorder, isPlaneChase);
         this.match = match;
         this.match.setTableId(this.getId());
         this.isTournament = false;
@@ -74,7 +73,7 @@ public class Table implements Serializable {
         DataCollectorServices.getInstance().onTableStart(this);
     }
 
-    protected Table(UUID roomId, String gameType, String name, String controllerName, DeckValidator validator, List<PlayerType> playerTypes, TableRecorder recorder, Set<String> bannedUsernames, boolean isPlaneChase) {
+    protected Table(UUID roomId, String gameType, String name, String controllerName, DeckValidator validator, List<PlayerType> playerTypes, TableRecorder recorder, boolean isPlaneChase) {
         this.tableId = UUID.randomUUID();
         this.tableIndex = GLOBAL_INDEX.incrementAndGet();
         this.roomId = roomId;
@@ -86,7 +85,6 @@ public class Table implements Serializable {
         createSeats(playerTypes);
         this.validator = validator;
         this.recorder = recorder;
-        this.bannedUsernames = new HashSet<>(bannedUsernames);
         this.isPlaneChase = isPlaneChase;
     }
 
@@ -311,7 +309,16 @@ public class Table implements Serializable {
     }
 
     public boolean userIsBanned(String username) {
-        return bannedUsernames.contains(username);
+        if (username == null) {
+            return false;
+        }
+        if (match != null && match.getOptions() != null) {
+            return match.getOptions().getBannedUsers().contains(username);
+        }
+        if (tournament != null && tournament.getOptions() != null && tournament.getOptions().getMatchOptions() != null) {
+            return tournament.getOptions().getMatchOptions().getBannedUsers().contains(username);
+        }
+        return false;
     }
 
     public TableProto toProto() {

@@ -104,8 +104,7 @@ public class TableAndGameBanPrivacyTest {
                 createGame(),
                 new ConcurrentHashMap<>(),
                 table.getId(),
-                null,
-                Collections.singleton("BannedWatcher")
+                null
         );
         try (LogCapture logs = attachLogCapture(GameController.class)) {
             managers.chatManager().joinChat(controller.getChatId(), host.getId());
@@ -139,10 +138,10 @@ public class TableAndGameBanPrivacyTest {
         Table openTableWithBan = managers.tableManager().createTable(UUID.randomUUID(), host.getId(), createMatchOptions(true, "BannedWatcher"));
 
         GameController privateController = new GameController(
-                managers, createGame(), new ConcurrentHashMap<>(), privateTable.getId(), null, Collections.emptySet()
+                managers, createGame(), new ConcurrentHashMap<>(), privateTable.getId(), null
         );
         GameController bannedController = new GameController(
-                managers, createGame(), new ConcurrentHashMap<>(), openTableWithBan.getId(), null, Collections.singleton("BannedWatcher")
+                managers, createGame(), new ConcurrentHashMap<>(), openTableWithBan.getId(), null
         );
         try (LogCapture logs = attachLogCapture(GameController.class)) {
             assertThat(privateController.watch(normalWatcher.getId())).isFalse();
