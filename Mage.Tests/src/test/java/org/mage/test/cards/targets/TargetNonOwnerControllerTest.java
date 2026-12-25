@@ -1049,6 +1049,62 @@ public class TargetNonOwnerControllerTest extends CardTestPlayerBaseWithAIHelps 
     }
 
     @Test
+    public void test_GoblinWelderAIUsesOnlyItsControllerOwnedGraveyardCards() {
+        addCard(Zone.BATTLEFIELD, playerA, "Goblin Welder");
+        addCard(Zone.BATTLEFIELD, playerA, "Darksteel Relic");
+        addCard(Zone.GRAVEYARD, playerA, "Wurmcoil Engine");
+        addCard(Zone.GRAVEYARD, playerB, "Mycosynth Wellspring");
+
+        aiPlayStep(1, PhaseStep.PRECOMBAT_MAIN, playerA);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertPermanentCount(playerA, "Wurmcoil Engine", 1);
+        assertGraveyardCount(playerA, "Darksteel Relic", 1);
+        assertGraveyardCount(playerB, "Mycosynth Wellspring", 1);
+        assertPermanentCount(playerB, "Mycosynth Wellspring", 0);
+    }
+
+    @Test
+    public void test_GoblinWelderDoesNotResolveWithTargetsOwnedByDifferentPlayers() {
+        addCard(Zone.BATTLEFIELD, playerA, "Goblin Welder");
+        addCard(Zone.BATTLEFIELD, playerA, "Darksteel Relic");
+        addCard(Zone.GRAVEYARD, playerB, "Wurmcoil Engine");
+
+        runCode("verify Goblin Welder does not use mismatched targets", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+            Permanent welder = getPermanent("Goblin Welder", playerA);
+            Permanent relic = getPermanent("Darksteel Relic", playerA);
+            Card opponentWurmcoil = playerB.getGraveyard().getCards(game).stream()
+                    .filter(card -> card.getName().equals("Wurmcoil Engine"))
+                    .findFirst()
+                    .orElse(null);
+            Assert.assertNotNull(opponentWurmcoil);
+
+            ActivatedAbility welderAbility = (ActivatedAbility) welder.getAbilities(game).stream()
+                    .filter(ability -> ability instanceof ActivatedAbility && ability.getRule().contains("Choose target artifact"))
+                    .findFirst()
+                    .orElse(null);
+            Assert.assertNotNull("Goblin Welder ability must exist", welderAbility);
+
+            ActivatedAbility abilityCopy = welderAbility.copy();
+            abilityCopy.getTargets().get(0).addTarget(relic.getId(), abilityCopy, game);
+            abilityCopy.getTargets().get(1).addTarget(opponentWurmcoil.getId(), abilityCopy, game);
+
+            Assert.assertFalse("Mismatched target owners must not resolve",
+                    abilityCopy.getEffects().get(0).apply(game, abilityCopy));
+            Assert.assertNotNull("The artifact must not be sacrificed", game.getPermanent(relic.getId()));
+            Assert.assertEquals("The opponent's card must remain in their graveyard",
+                    Zone.GRAVEYARD, game.getState().getZone(opponentWurmcoil.getId()));
+        });
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+    }
+
+    @Test
     public void test_TwoTargetGraveyardPossibleTargets_LodestoneBauble() {
         // {1}, {T}, Sacrifice Lodestone Bauble: Put up to four target basic land cards from a player's graveyard
         // on top of their library in any order. That player draws a card at the beginning of the next turn's upkeep.

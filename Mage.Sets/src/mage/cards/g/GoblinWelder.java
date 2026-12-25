@@ -78,7 +78,8 @@ public final class GoblinWelder extends CardImpl {
             Player controller = game.getPlayer(source.getControllerId());
             if (artifact == null
                     || card == null
-                    || controller == null) {
+                    || controller == null
+                    || !card.isOwnedBy(artifact.getControllerId())) {
                 return false;
             }
             Player owner = game.getPlayer(card.getOwnerId());
