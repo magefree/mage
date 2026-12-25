@@ -6,36 +6,39 @@ import java.util.*;
 /**
  * User data that is passed during connection to the server.
  *
- * @author ayrat
+ * @author ayrat, JayDi85
  */
 public class UserData implements Serializable {
 
-    protected int groupId;
-    protected int avatarId;
-    protected boolean allowRequestShowHandCards;
-    protected boolean confirmEmptyManaPool;
-    protected UserSkipPrioritySteps userSkipPrioritySteps;
-    protected String flagName;
-    protected boolean askMoveToGraveOrder;
-    protected boolean manaPoolAutomatic;
-    protected boolean manaPoolAutomaticRestricted;
-    protected boolean passPriorityCast;
-    protected boolean passPriorityActivation;
-    protected boolean autoOrderTrigger; // auto-order triggers with same rule text
-    protected int autoTargetLevel;
-    protected boolean useSameSettingsForReplacementEffects;
-    protected boolean useFirstManaAbility = false;
+    private static final long serialVersionUID = 1L;
+
+    protected int groupId; // visible for all players
+    protected int avatarId; // visible for all players
+    protected boolean allowRequestShowHandCards; // visible for controlled player only
+    protected boolean confirmEmptyManaPool; // visible for controlled player only
+    protected UserSkipPrioritySteps userSkipPrioritySteps; // visible for controlled player only
+    protected String flagName; // visible for all players
+    protected boolean askMoveToGraveOrder; // visible for controlled player only
+    protected boolean manaPoolAutomatic; // visible for controlled player only
+    protected boolean manaPoolAutomaticRestricted; // visible for controlled player only
+    protected boolean passPriorityCast; // visible for controlled player only
+    protected boolean passPriorityActivation; // visible for controlled player only
+    protected boolean autoOrderTrigger; // visible for controlled player only, auto-order triggers with same rule text
+    protected int autoTargetLevel; // visible for controlled player only
+    protected boolean useSameSettingsForReplacementEffects; // visible for controlled player only
+    protected boolean useFirstManaAbility = false; // visible for controlled player only
+    // server-only fields below (never sent in PlayerView, even to the controlled player)
     private String userIdStr; // TODO: delete as un-used or use for hardware id instead?
     protected Map<UUID, Set<UUID>> requestedHandPlayersList; // game -> players list
 
-    protected String matchHistory;
-    protected int matchQuitRatio;
-    protected String tourneyHistory;
-    protected int tourneyQuitRatio;
+    protected String matchHistory; // visible for all players
+    protected int matchQuitRatio; // visible for all players
+    protected String tourneyHistory; // visible for all players
+    protected int tourneyQuitRatio; // visible for all players
 
-    private int generalRating;
-    private int constructedRating;
-    private int limitedRating;
+    private int generalRating; // visible for all players
+    private int constructedRating; // visible for all players
+    private int limitedRating; // visible for all players
 
     public UserData(UserGroup userGroup,
                     int avatarId,
@@ -94,6 +97,48 @@ public class UserData implements Serializable {
         this.useFirstManaAbility = userData.useFirstManaAbility;
         this.userIdStr = userData.userIdStr;
         // todo: why we don't update user stats here? => can't be updated from client side
+    }
+
+    /**
+     * Returns a copy containing only public profile fields visible to other players and watchers
+     * (no private gameplay settings, hand-request state, or userIdStr).
+     */
+    public UserData copyPublicOnly() {
+        UserData copy = getDefaultUserDataView();
+        copy.groupId = this.groupId; // visible for all players
+        copy.avatarId = this.avatarId; // visible for all players
+        copy.flagName = this.flagName; // visible for all players
+        copy.matchHistory = this.matchHistory; // visible for all players
+        copy.matchQuitRatio = this.matchQuitRatio; // visible for all players
+        copy.tourneyHistory = this.tourneyHistory; // visible for all players
+        copy.tourneyQuitRatio = this.tourneyQuitRatio; // visible for all players
+        copy.generalRating = this.generalRating; // visible for all players
+        copy.constructedRating = this.constructedRating; // visible for all players
+        copy.limitedRating = this.limitedRating; // visible for all players
+        return copy;
+    }
+
+    /**
+     * Returns a copy containing public profile fields plus personal gameplay settings visible only
+     * to the controlled player (never server-only fields such as userIdStr or requestedHandPlayersList).
+     */
+    public UserData copyPublicAndMeOnly() {
+        UserData copy = copyPublicOnly();
+        copy.allowRequestShowHandCards = this.allowRequestShowHandCards; // visible for controlled player only
+        copy.confirmEmptyManaPool = this.confirmEmptyManaPool; // visible for controlled player only
+        copy.userSkipPrioritySteps = this.userSkipPrioritySteps != null
+                ? this.userSkipPrioritySteps.copy()
+                : new UserSkipPrioritySteps(); // visible for controlled player only
+        copy.askMoveToGraveOrder = this.askMoveToGraveOrder; // visible for controlled player only
+        copy.manaPoolAutomatic = this.manaPoolAutomatic; // visible for controlled player only
+        copy.manaPoolAutomaticRestricted = this.manaPoolAutomaticRestricted; // visible for controlled player only
+        copy.passPriorityCast = this.passPriorityCast; // visible for controlled player only
+        copy.passPriorityActivation = this.passPriorityActivation; // visible for controlled player only
+        copy.autoOrderTrigger = this.autoOrderTrigger; // visible for controlled player only
+        copy.autoTargetLevel = this.autoTargetLevel; // visible for controlled player only
+        copy.useSameSettingsForReplacementEffects = this.useSameSettingsForReplacementEffects; // visible for controlled player only
+        copy.useFirstManaAbility = this.useFirstManaAbility; // visible for controlled player only
+        return copy;
     }
 
     public static UserData getDefaultUserDataView() {

@@ -43,19 +43,19 @@ public class PlayerView implements Serializable {
     private final CardsView helperCards = new CardsView();
     private final Map<UUID, PermanentView> battlefield = new LinkedHashMap<>();
     private final CardView topCard;
-    private final UserData userData;
+    private final UserData userData; // filtered: copyPublicAndMeOnly for controlled player, copyPublicOnly for others
     private final List<CommandObjectView> commandList = new ArrayList<>();
     private final List<UUID> attachments = new ArrayList<>();
-    private final int statesSavedSize;
+    private final int statesSavedSize; // visible for controlled player only
     private final long priorityTimeSavedTimeMs;
     private final int priorityTimeLeftSecs;
     private final int bufferTimeLeft;
-    private final boolean passedTurn; // F4
-    private final boolean passedUntilEndOfTurn; // F5
-    private final boolean passedUntilNextMain; // F6
-    private final boolean passedUntilStackResolved; // F8
-    private final boolean passedAllTurns; // F9
-    private final boolean passedUntilEndStepBeforeMyTurn; // F11
+    private final boolean passedTurn; // F4, visible for controlled player only
+    private final boolean passedUntilEndOfTurn; // F5, visible for controlled player only
+    private final boolean passedUntilNextMain; // F6, visible for controlled player only
+    private final boolean passedUntilStackResolved; // F8, visible for controlled player only
+    private final boolean passedAllTurns; // F9, visible for controlled player only
+    private final boolean passedUntilEndStepBeforeMyTurn; // F11, visible for controlled player only
     private final boolean monarch;
     private final boolean initiative;
     private final List<String> designationNames = new ArrayList<>();
@@ -108,7 +108,10 @@ public class PlayerView implements Serializable {
                 ? player.getLibrary().getFromTop(game) : null;
         this.topCard = cardOnTop != null ? new CardView(cardOnTop, game) : null;
         if (player.getUserData() != null) {
-            this.userData = player.getUserData();
+            // filter UserData for every viewer so server-only fields (userIdStr, requestedHandPlayersList) are never sent in PlayerView
+            this.userData = this.controlled
+                    ? player.getUserData().copyPublicAndMeOnly()
+                    : player.getUserData().copyPublicOnly();
         } else {
             this.userData = UserData.getDefaultUserDataView();
         }
@@ -143,14 +146,23 @@ public class PlayerView implements Serializable {
             attachments.addAll(player.getAttachments());
         }
 
-        this.statesSavedSize = player.getStoredBookmark();
-
-        this.passedTurn = player.getPassedTurn();
-        this.passedUntilEndOfTurn = player.getPassedUntilEndOfTurn();
-        this.passedUntilNextMain = player.getPassedUntilNextMain();
-        this.passedAllTurns = player.getPassedAllTurns();
-        this.passedUntilStackResolved = player.getPassedUntilStackResolved();
-        this.passedUntilEndStepBeforeMyTurn = player.getPassedUntilEndStepBeforeMyTurn();
+        if (this.controlled) {
+            this.statesSavedSize = player.getStoredBookmark();
+            this.passedTurn = player.getPassedTurn();
+            this.passedUntilEndOfTurn = player.getPassedUntilEndOfTurn();
+            this.passedUntilNextMain = player.getPassedUntilNextMain();
+            this.passedAllTurns = player.getPassedAllTurns();
+            this.passedUntilStackResolved = player.getPassedUntilStackResolved();
+            this.passedUntilEndStepBeforeMyTurn = player.getPassedUntilEndStepBeforeMyTurn();
+        } else {
+            this.statesSavedSize = 0;
+            this.passedTurn = false;
+            this.passedUntilEndOfTurn = false;
+            this.passedUntilNextMain = false;
+            this.passedAllTurns = false;
+            this.passedUntilStackResolved = false;
+            this.passedUntilEndStepBeforeMyTurn = false;
+        }
         this.monarch = player.getId().equals(game.getMonarchId());
         this.initiative = player.getId().equals(game.getInitiativeId());
         for (Designation designation : player.getDesignations()) {
