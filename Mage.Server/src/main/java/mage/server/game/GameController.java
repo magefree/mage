@@ -53,6 +53,7 @@ public class GameController implements GameCallback {
 
     private static final int GAME_TIMEOUTS_CHECK_JOINING_STATUS_EVERY_SECS = 10; // checks and inform players about joining status
     private static final int GAME_TIMEOUTS_CANCEL_PLAYER_GAME_JOINING_AFTER_INACTIVE_SECS = 2 * 60; // leave player from game if it don't join and inactive on server
+    static final String MSG_UNABLE_TO_WATCH_GAME = "Unable to watch this game.";
 
     // use fake id for shared logic between player and watcher sessions
     private static final UUID WATCHER_SESSION_FAKE_PLAYER_ID = UUID.nameUUIDFromBytes("fakeWatcher".getBytes(StandardCharsets.UTF_8));
@@ -493,28 +494,36 @@ public class GameController implements GameCallback {
             // You can't watch a game if you already watch it
             return false;
         }
-        if (!isAllowedToWatch(userId)) {
-            // Dont want people on our ignore list to stalk us
-            managerFactory.userManager().getUser(userId).ifPresent(user -> {
-                user.showUserMessage("Not allowed", "You are banned from watching this game");
-                managerFactory.chatManager().broadcast(chatId, user.getName(), " tried to join, but is banned", MessageColor.BLUE, true, game, ChatMessage.MessageType.STATUS, null);
-            });
+        Optional<User> watcherOpt = managerFactory.userManager().getUser(userId);
+        if (!watcherOpt.isPresent()) {
             return false;
         }
-        managerFactory.userManager().getUser(userId).ifPresent(user -> {
-            GameSessionWatcher gameWatcher = new GameSessionWatcher(managerFactory.userManager(), userId, game, false);
-            gameWatcher.startWithGameView(this.defaultGameViews.get(WATCHER_SESSION_FAKE_PLAYER_ID));
-            final Lock w = gameWatchersLock.writeLock();
-            w.lock();
-            try {
-                watchers.put(userId, gameWatcher);
-            } finally {
-                w.unlock();
-            }
-            gameWatcher.init();
-            user.addGameWatchInfo(game.getId());
-            managerFactory.chatManager().broadcast(chatId, user.getName(), " has started watching", MessageColor.BLUE, true, game, ChatMessage.MessageType.STATUS, null);
-        });
+        User watcher = watcherOpt.get();
+        if (!isSpectatorsAllowedForGame()) {
+            logger.info("Watch game rejected (spectators disabled): user=" + watcher.getName()
+                    + " (userId=" + userId + "), gameId=" + game.getId() + ", tableId=" + tableId);
+            watcher.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
+            return false;
+        }
+        if (!isAllowedToWatch(userId)) {
+            // Do not reveal host ignore list to the rejected user or to game chat
+            logger.info("Watch game rejected (banned user): user=" + watcher.getName()
+                    + " (userId=" + userId + "), gameId=" + game.getId() + ", tableId=" + tableId);
+            watcher.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
+            return false;
+        }
+        GameSessionWatcher gameWatcher = new GameSessionWatcher(managerFactory.userManager(), userId, game, false);
+        gameWatcher.startWithGameView(this.defaultGameViews.get(WATCHER_SESSION_FAKE_PLAYER_ID));
+        final Lock w = gameWatchersLock.writeLock();
+        w.lock();
+        try {
+            watchers.put(userId, gameWatcher);
+        } finally {
+            w.unlock();
+        }
+        gameWatcher.init();
+        watcher.addGameWatchInfo(game.getId());
+        managerFactory.chatManager().broadcast(chatId, watcher.getName(), " has started watching", MessageColor.BLUE, true, game, ChatMessage.MessageType.STATUS, null);
         return true;
     }
 
@@ -1308,6 +1317,23 @@ public class GameController implements GameCallback {
             }
         }
         return sb.append(']').toString();
+    }
+
+    private boolean isSpectatorsAllowedForGame() {
+        if (managerFactory.tableManager() == null) {
+            return true;
+        }
+        Table table = managerFactory.tableManager().getTable(tableId);
+        if (table == null) {
+            return true;
+        }
+        if (table.isTournamentSubTable() && table.getTournament() != null) {
+            return table.getTournament().getOptions().isWatchingAllowed();
+        }
+        if (table.getMatch() != null) {
+            return table.getMatch().getOptions().isSpectatorsAllowed();
+        }
+        return true;
     }
 
     public boolean isAllowedToWatch(UUID userId) {

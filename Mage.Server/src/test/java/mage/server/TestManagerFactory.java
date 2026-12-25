@@ -1,20 +1,35 @@
 package mage.server;
 
+import mage.cards.decks.DeckValidatorFactory;
+import mage.interfaces.callback.ClientCallback;
+import mage.interfaces.callback.ClientCallbackMethod;
+import mage.server.game.GameFactory;
+import mage.server.game.GameManagerImpl;
+import mage.server.game.PlayerFactory;
 import mage.server.managers.*;
+import mage.server.tournament.TournamentFactory;
+import mage.server.util.ConfigFactory;
 import mage.server.util.ConfigWrapper;
+import mage.server.util.PluginUtil;
 import mage.server.util.config.Config;
+import mage.server.util.config.GamePlugin;
+import mage.server.util.config.Plugin;
 import mage.server.util.config.Server;
+import mage.view.ChatMessage;
 import mage.view.UserView;
 
 import java.util.*;
 import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * Lightweight ManagerFactory for server unit tests without starting background thread pools.
- * Uses real ChatManagerImpl and ConfigWrapper with in-memory user storage and a no-op executor.
+ * Uses real ChatManagerImpl, TableManagerImpl, GameManagerImpl, and ConfigWrapper
+ * with in-memory user storage and a no-op executor.
  *
  * @author JayDi85
  */
@@ -23,6 +38,8 @@ public class TestManagerFactory implements ManagerFactory {
     private final Map<UUID, User> users = new HashMap<>();
     private final ConfigSettings configSettings;
     private final ChatManager chatManager;
+    private final GameManager gameManager;
+    private final TableManager tableManager;
     private final UserManager userManager;
     private final ThreadExecutor threadExecutor;
 
@@ -32,15 +49,96 @@ public class TestManagerFactory implements ManagerFactory {
         server.setSaveGameActivated(false);
         config.setServer(server);
         this.configSettings = new ConfigWrapper(config);
-        this.chatManager = new ChatManagerImpl(this);
-        this.userManager = new InMemoryUserManager(users);
         this.threadExecutor = new NoOpThreadExecutor();
+        this.chatManager = new ChatManagerImpl(this);
+        this.gameManager = new GameManagerImpl(this);
+        this.tableManager = new TableManagerImpl(this);
+        this.userManager = new InMemoryUserManager(users);
+    }
+
+    public static synchronized void ensurePluginsLoaded() {
+        if (!GameFactory.instance.getGameTypes().isEmpty()) {
+            return;
+        }
+        ConfigSettings config = new ConfigWrapper(ConfigFactory.loadFromFile("config/config.xml"));
+        for (GamePlugin plugin : config.getGameTypes()) {
+            GameFactory.instance.addGameType(plugin.getName(), PluginUtil.loadGameType(plugin), PluginUtil.loadPlugin(plugin, plugin.getClassName()));
+        }
+        for (GamePlugin plugin : config.getTournamentTypes()) {
+            TournamentFactory.instance.addTournamentType(plugin.getName(), PluginUtil.loadTournamentType(plugin), PluginUtil.loadPlugin(plugin, plugin.getClassName()));
+        }
+        for (Plugin plugin : config.getPlayerTypes()) {
+            PlayerFactory.instance.addPlayerType(plugin.getName(), PluginUtil.loadPlugin(plugin, plugin.getClassName()));
+        }
+        for (Plugin plugin : config.getDeckTypes()) {
+            DeckValidatorFactory.instance.addDeckType(plugin.getName(), PluginUtil.loadPlugin(plugin, plugin.getClassName()));
+        }
     }
 
     public User addUser(String name) {
-        User user = new User(this, name, "127.0.0.1", null);
+        return addRecordingUser(name);
+    }
+
+    public RecordingUser addRecordingUser(String name) {
+        RecordingUser user = new RecordingUser(this, name);
         users.put(user.getId(), user);
         return user;
+    }
+
+    public static final class RecordingUser extends User {
+
+        private final List<ClientCallback> callbacks = new CopyOnWriteArrayList<>();
+
+        private RecordingUser(ManagerFactory managerFactory, String userName) {
+            super(managerFactory, userName, "127.0.0.1", null);
+        }
+
+        @Override
+        public void fireCallback(ClientCallback call) {
+            call.decompressData();
+            callbacks.add(call);
+        }
+
+        @Override
+        public void addCallback(ClientCallback call) {
+            call.decompressData();
+            callbacks.add(call);
+        }
+
+        @Override
+        public void flushCallbacksQueue() {
+            // callbacks already recorded directly
+        }
+
+        public List<ClientCallback> getCallbacks() {
+            return callbacks;
+        }
+
+        public void clearCallbacks() {
+            callbacks.clear();
+        }
+
+        @SuppressWarnings("unchecked")
+        public List<String> getUserMessages() {
+            return callbacks.stream()
+                    .filter(c -> c.getMethod() == ClientCallbackMethod.SHOW_USERMESSAGE)
+                    .map(c -> {
+                        List<String> data = (List<String>) c.getData();
+                        return data.get(0) + ": " + data.get(1);
+                    })
+                    .collect(Collectors.toList());
+        }
+
+        public List<ChatMessage> getChatMessages() {
+            return callbacks.stream()
+                    .filter(c -> c.getMethod() == ClientCallbackMethod.CHATMESSAGE)
+                    .map(c -> (ChatMessage) c.getData())
+                    .collect(Collectors.toList());
+        }
+
+        public boolean hasCallback(ClientCallbackMethod method) {
+            return callbacks.stream().anyMatch(c -> c.getMethod() == method);
+        }
     }
 
     @Override
@@ -55,7 +153,7 @@ public class TestManagerFactory implements ManagerFactory {
 
     @Override
     public GameManager gameManager() {
-        return null;
+        return gameManager;
     }
 
     @Override
@@ -85,7 +183,7 @@ public class TestManagerFactory implements ManagerFactory {
 
     @Override
     public TableManager tableManager() {
-        return null;
+        return tableManager;
     }
 
     @Override
