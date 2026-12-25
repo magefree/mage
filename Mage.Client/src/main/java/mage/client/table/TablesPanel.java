@@ -13,6 +13,7 @@ import mage.client.util.MageTableRowSorter;
 import mage.client.util.URLHandler;
 import mage.client.util.gui.GuiDisplayUtil;
 import mage.client.util.gui.TableUtil;
+import mage.client.util.gui.UserListUiHelper;
 import mage.components.table.MageTable;
 import mage.components.table.TableInfo;
 import mage.components.table.TimeAgoTableCellRenderer;
@@ -59,12 +60,11 @@ import static mage.client.dialog.PreferencesDialog.*;
 /**
  * GUI: lobby's main component
  *
- * @author BetaSteward_at_googlemail.com
+ * @author BetaSteward_at_googlemail.com, JayDi85
  */
 public class TablesPanel extends javax.swing.JPanel {
 
     private static final Logger LOGGER = Logger.getLogger(TablesPanel.class);
-    private static final int[] DEFAULT_COLUMNS_WIDTH = {35, 150, 100, 50, 120, 180, 80, 120, 80, 60, 40, 40, 60};
 
     // ping timeout (warning, must be less than UserManagerImpl.USER_CONNECTION_TIMEOUTS_CHECK_SECS)
     public static final int PING_SERVER_SECS = 20;
@@ -76,25 +76,26 @@ public class TablesPanel extends javax.swing.JPanel {
     public static final double REFRESH_TIMEOUTS_INCREASE_FACTOR = 0.8; // can increase timeouts by 80% (0.8)
 
     private final TablesTableModel tableModel;
-    
-    private static final TableInfo tableInfo = new TableInfo() // currently only the hint texts are used from this object
-            .addColumn(0, 35, Icon.class, "M/T", 
+    private float appliedGuiScale = 0f;
+
+    private static final TableInfo tableInfo = new TableInfo()
+            .addColumn(0, "type_icon", 44, Icon.class, "M/T",
                     "<b>Basic table type</b><br>"
                             + "A symbol for match or a tournament table")
-            .addColumn(1, 150, String.class, "Deck Type", null)
-            .addColumn(2, 100, String.class, "Name", 
+            .addColumn(1, "deck_type", 215, String.class, "Deck Type", null)
+            .addColumn(2, "name", 215, String.class, "Name",
                     "<b>Table name</b><br>"
                             + "A name for the table the table creator has set")
-            .addColumn(3, 50, String.class, "Seats", 
+            .addColumn(3, "seats", 68, String.class, "Seats",
                     "<b>Seats of the table</b>"
                             + "<br>Occupied Seats / Total number of seats ")
-            .addColumn(4, 120, String.class, "Owner / Players",
+            .addColumn(4, "owner_players", 170, String.class, "Owner / Players",
                     "<b>Joined players</b><br>"
                             + "Owner = First name is the creator of the table<br>"
                             + "Players = Names of the other players joint to the table")
-            
-            .addColumn(5, 180, String.class, "Game Type",null)
-            .addColumn(6, 80, String.class, "Info",
+
+            .addColumn(5, "game_type", 180, String.class, "Game Type", null)
+            .addColumn(6, "info", 285, String.class, "Info",
                     "<b>Match / Tournament settings</b>"
                             + "<br>Wins = Number of games you need to wins to win a match"
                             + "<br>Time = Time limit per player"
@@ -104,34 +105,34 @@ public class TablesPanel extends javax.swing.JPanel {
                             + "<br>Rng: Range of visibility for multiplayer matches"
                             + "<br>Custom options: Nonstandard options, hover for details"
             )
-            .addColumn(7, 120, String.class, "Status",
+            .addColumn(7, "status", 152, String.class, "Status",
                     "<b>Table status</b><br>"
                             + "Information about the progress of the match or tournament")
-            .addColumn(8, 80, String.class, "Password",
-                    "<b>Password set</b><br>" 
+            .addColumn(8, "password", 78, String.class, "Password",
+                    "<b>Password set</b><br>"
                             + "Yes = You need the password of this table<br>"
                             + "to join the table")
-            .addColumn(9, 60, Date.class, "Created / Started", 
+            .addColumn(9, "created", 140, Date.class, "Created / Started",
                     "<b>Creation and starting time</b><br>"
                             + "When was the table created<br>"
                             + "when started the match or tournament")
-            .addColumn(10, 40, SkillLevel.class, "Skill Level", 
+            .addColumn(10, "skill_level", 82, SkillLevel.class, "Skill Level",
                     "<b>Defined skill level</b><br>"
                             + "Expectations of the table creator<br>"
                             + "on the level of experience of the joining players")
-            .addColumn(11, 40, String.class, "Rated", 
+            .addColumn(11, "rated", 56, String.class, "Rated",
                     "<b>Rating status</b><br>"
                             + "Yes = The matches of this table are rated")
-            .addColumn(12, 60, String.class, "Quit %", 
+            .addColumn(12, "quit_ratio", 64, String.class, "Quit %",
                     "<b>Needed maximal quit ratio</b><br>"
                             + "Your calculated quit ratio of your past games"
                             + "<br>needs to be below or equal to the given value"
                             + "<br>to be able to join to the table")
-            .addColumn(13, 40, String.class, "Min Rating", 
+            .addColumn(13, "min_rating", 84, String.class, "Min Rating",
                     "<b>Rating restriction</b><br>"
                             + "You need at least this rating"
                             + "<br> to be able to join the table")
-            .addColumn(14, 80, String.class, "Action", 
+            .addColumn(14, "action", 84, String.class, "Action",
                     "<b>Actions related to this table</b><br>"
                             + "Depending on the state of the table<br>"
                             + "the possible actions you can take<br>"
@@ -159,6 +160,7 @@ public class TablesPanel extends javax.swing.JPanel {
     private final Map<JTable, String> tablesLastSelection = new HashMap<>();
 
     final JToggleButton[] filterButtons;
+    private final JToggleButton btnFriendsOnly;
 
     // time formatter
     private final PrettyTime timeFormatter = new PrettyTime(Locale.ENGLISH);
@@ -237,25 +239,46 @@ public class TablesPanel extends javax.swing.JPanel {
     TableCellRenderer seatsCellRenderer = new DefaultTableCellRenderer() {
 
         final JLabel greenLabel = new JLabel();
+        final JLabel relationLabel = new JLabel();
 
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             JLabel defaultLabel = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
             defaultLabel.setHorizontalAlignment(JLabel.CENTER);
+
+            int modelRow = MageTable.getModelRowFromView(table, row);
+            UserListUiHelper.UserRelation relation = getActiveTableRelation(modelRow).getRelation();
+            Color highlightBg = null;
+            Color highlightFg = null;
+            if (relation != UserListUiHelper.UserRelation.NONE) {
+                boolean darkSurface = UserListUiHelper.isDarkThemeTableSurface();
+                highlightBg = UserListUiHelper.getHighlightBackground(relation, darkSurface, isSelected, table.getSelectionBackground());
+                highlightFg = UserListUiHelper.getHighlightForeground(relation, darkSurface, isSelected, highlightBg);
+            }
+
             // colors
             String val = (String) value;
             int[] seats = parseSeatsInfo(val);
             if (seats[0] != seats[1]) {
                 // green draw
-                Color defaultBack = defaultLabel.getBackground();
+                Color borderColor = highlightBg != null ? highlightBg : defaultLabel.getBackground();
                 greenLabel.setText(val);
                 greenLabel.setHorizontalAlignment(JLabel.CENTER);
                 greenLabel.setFont(defaultLabel.getFont());
                 greenLabel.setForeground(Color.black);
                 greenLabel.setOpaque(true);
                 greenLabel.setBackground(new Color(156, 240, 146));
-                greenLabel.setBorder(new LineBorder(defaultBack, 1));
+                greenLabel.setBorder(new LineBorder(borderColor, 1));
                 return greenLabel;
+            } else if (highlightBg != null) {
+                relationLabel.setText(val);
+                relationLabel.setHorizontalAlignment(JLabel.CENTER);
+                relationLabel.setFont(defaultLabel.getFont());
+                relationLabel.setForeground(highlightFg);
+                relationLabel.setOpaque(true);
+                relationLabel.setBackground(highlightBg);
+                relationLabel.setBorder(null);
+                return relationLabel;
             } else {
                 // default draw
                 return defaultLabel;
@@ -288,7 +311,10 @@ public class TablesPanel extends javax.swing.JPanel {
      */
     public TablesPanel() {
 
-        tableModel = new TablesTableModel();        
+        tableModel = new TablesTableModel();
+        tableModel.setTableRelationProvider(table -> UserListUiHelper.getTableRelation(
+                table, getActiveServerAddress(), getActiveUserName()
+        ));
         matchesModel = new MatchesTableModel();
         gameChooser = new GameChooser();
 
@@ -324,9 +350,22 @@ public class TablesPanel extends javax.swing.JPanel {
             }
         };
         tableTables.setRowSorter(activeTablesSorter);
+        UserListUiHelper.installTableContextMenu(tableTables, this::createTableContextMenuForModelRow);
+
+        // friends / ignore row highlights (wrap String/Icon/Created renderers; skillCellRenderer inherits String renderer)
+        UserListUiHelper.RowRelationProvider activeTableRelationProvider = (table, modelRow) ->
+                getActiveTableRelation(modelRow).getRelation();
+        tableTables.setDefaultRenderer(String.class, UserListUiHelper.createHighlightRenderer(
+                tableTables.getDefaultRenderer(String.class), activeTableRelationProvider, false));
+        // Install icon renderer on the column directly so Nimbus updateUI() cannot overwrite Icon.class defaults
+        TableCellRenderer tableIconRenderer = UserListUiHelper.createHighlightRenderer(
+                tableTables.getDefaultRenderer(Icon.class), activeTableRelationProvider, false);
+        tableTables.getColumnModel().getColumn(TablesTableModel.COLUMN_ICON).setCellRenderer(tableIconRenderer);
+        tableTables.setDefaultRenderer(Icon.class, tableIconRenderer);
 
         // time ago
-        tableTables.getColumnModel().getColumn(TablesTableModel.COLUMN_CREATED).setCellRenderer(TimeAgoTableCellRenderer.getInstance());
+        tableTables.getColumnModel().getColumn(TablesTableModel.COLUMN_CREATED).setCellRenderer(
+                UserListUiHelper.createHighlightRenderer(TimeAgoTableCellRenderer.getInstance(), activeTableRelationProvider, false));
         // skill level
         tableTables.getColumnModel().getColumn(TablesTableModel.COLUMN_SKILL).setCellRenderer(skillCellRenderer);
         // seats
@@ -366,7 +405,8 @@ public class TablesPanel extends javax.swing.JPanel {
         list.add(new RowSorter.SortKey(TablesTableModel.COLUMN_CREATED, SortOrder.DESCENDING));
         activeTablesSorter.setSortKeys(list);
 
-        TableUtil.setColumnWidthAndOrder(tableTables, DEFAULT_COLUMNS_WIDTH, KEY_TABLES_COLUMNS_WIDTH, KEY_TABLES_COLUMNS_ORDER);
+        TableUtil.setColumnLayout(tableTables, tableInfo, KEY_TABLES_COLUMNS_LAYOUT);
+        appliedGuiScale = GUISizeHelper.dialogGuiScale > 0f ? GUISizeHelper.dialogGuiScale : 1.0f;
 
         // 2. TABLE COMPLETED
         completedTablesSorter = new MageTableRowSorter(matchesModel);
@@ -388,10 +428,24 @@ public class TablesPanel extends javax.swing.JPanel {
         chatPanelMain.getUserChatPanel().setChatType(ChatPanelBasic.ChatType.TABLES);
 
         // 4. BUTTONS (add new buttons to the end of the list -- if not then users lost their filter settings)
+        btnFriendsOnly = new JToggleButton();
+        btnFriendsOnly.setSelected(false);
+        btnFriendsOnly.setText("Friends");
+        btnFriendsOnly.setToolTipText("Shows only tables with players from your friends list.");
+        btnFriendsOnly.setFocusPainted(false);
+        btnFriendsOnly.setFocusable(false);
+        btnFriendsOnly.setHorizontalTextPosition(SwingConstants.CENTER);
+        btnFriendsOnly.setRequestFocusEnabled(false);
+        btnFriendsOnly.setVerifyInputWhenFocusTarget(false);
+        btnFriendsOnly.setVerticalTextPosition(SwingConstants.BOTTOM);
+        btnFriendsOnly.addActionListener(this::btnFilterActionPerformed);
+        filterBar1.add(new JToolBar.Separator());
+        filterBar1.add(btnFriendsOnly);
+
         filterButtons = new JToggleButton[]{btnStateWaiting, btnStateActive, btnStateFinished,
                 btnTypeMatch, btnTypeTourneyConstructed, btnTypeTourneyLimited,
                 btnFormatBlock, btnFormatStandard, btnFormatModern, btnFormatLegacy, btnFormatVintage, btnFormatPremodern, btnFormatCommander, btnFormatTinyLeader, btnFormatLimited, btnFormatOther,
-                btnSkillBeginner, btnSkillCasual, btnSkillSerious, btnRated, btnUnrated, btnOpen, btnPassword, btnFormatOathbreaker, btnFormatPioneer};
+                btnSkillBeginner, btnSkillCasual, btnSkillSerious, btnRated, btnUnrated, btnOpen, btnPassword, btnFormatOathbreaker, btnFormatPioneer, btnFriendsOnly};
 
         JComponent[] components = new JComponent[]{chatPanelMain, jSplitPane1, jScrollPaneTablesActive, jScrollPaneTablesFinished, jPanelTop, jPanelTables};
         for (JComponent component : components) {
@@ -602,6 +656,11 @@ public class TablesPanel extends javax.swing.JPanel {
         tableTables.getTableHeader().setFont(GUISizeHelper.tableFont);
         tableTables.setFont(GUISizeHelper.tableFont);
         tableTables.setRowHeight(GUISizeHelper.tableRowHeight);
+        float newScale = GUISizeHelper.dialogGuiScale;
+        if (appliedGuiScale > 0f && newScale > 0f && Float.compare(newScale, appliedGuiScale) != 0) {
+            TableUtil.rescaleColumns(tableTables, newScale / appliedGuiScale);
+            appliedGuiScale = newScale;
+        }
 
         tableCompleted.getTableHeader().setFont(GUISizeHelper.tableFont);
         tableCompleted.setFont(GUISizeHelper.tableFont);
@@ -679,13 +738,13 @@ public class TablesPanel extends javax.swing.JPanel {
     }
 
     private void restoreFilters() {
-        TableUtil.setActiveFilters(KEY_TABLES_FILTER_SETTINGS, filterButtons);
+        TableUtil.setActiveFilters(KEY_TABLES_FILTER_SETTINGS, filterButtons, btnFriendsOnly);
         setTableFilter();
     }
 
     private void saveGuiSettings() {
         TableUtil.saveActiveFiltersToPrefs(KEY_TABLES_FILTER_SETTINGS, filterButtons);
-        TableUtil.saveColumnWidthAndOrderToPrefs(tableTables, KEY_TABLES_COLUMNS_WIDTH, KEY_TABLES_COLUMNS_ORDER);
+        TableUtil.saveColumnLayoutToPrefs(tableTables, tableInfo, KEY_TABLES_COLUMNS_LAYOUT);
     }
 
     public Map<String, JComponent> getUIComponents() {
@@ -841,6 +900,63 @@ public class TablesPanel extends javax.swing.JPanel {
         return chatPanelMain.getUserChatPanel();
     }
 
+    public Set<String> getOnlinePlayers() {
+        return chatPanelMain != null ? chatPanelMain.getOnlinePlayers() : Collections.emptySet();
+    }
+
+    public void onUserListsChanged() {
+        if (btnFriendsOnly.isSelected()) {
+            setTableFilter();
+        }
+        tableTables.repaint();
+        if (chatPanelMain != null) {
+            chatPanelMain.onUserListsChanged();
+        }
+    }
+
+    String getActiveServerAddress() {
+        return UserListUiHelper.getCurrentServerAddress();
+    }
+
+    String getActiveUserName() {
+        return UserListUiHelper.getCurrentUserName();
+    }
+
+    void openUserListsDialog() {
+        UserListUiHelper.openUserListsDialog();
+    }
+
+    JPopupMenu createTableContextMenuForModelRow(int modelRow) {
+        return UserListUiHelper.createPlayersGroupContextMenu(
+                this,
+                getActiveServerAddress(),
+                getActiveUserName(),
+                UserListUiHelper.getTableHumanPlayerNames(tableModel.getTable(modelRow)),
+                this::onUserListsChanged,
+                this::openUserListsDialog
+        );
+    }
+
+    private UserListUiHelper.TableUsersRelation getActiveTableRelation(int modelRow) {
+        return UserListUiHelper.getTableRelation(
+                tableModel.getTable(modelRow),
+                getActiveServerAddress(),
+                getActiveUserName()
+        );
+    }
+
+    JTable getActiveTablesTable() {
+        return tableTables;
+    }
+
+    TablesTableModel getActiveTablesModel() {
+        return tableModel;
+    }
+
+    JToggleButton getFriendsFilterButton() {
+        return btnFriendsOnly;
+    }
+
     public void setTableFilter() {
         // state
         java.util.List<RowFilter<Object, Object>> stateFilterList = new ArrayList<>();
@@ -937,16 +1053,22 @@ public class TablesPanel extends javax.swing.JPanel {
             passwordFilterList.add(RowFilter.regexFilter("^((?!" + passwordMark + ").)*$", TablesTableModel.COLUMN_PASSWORD));
         }
 
-        // Hide games of ignored players
-        java.util.List<RowFilter<Object, Object>> ignoreListFilterList = new ArrayList<>();
-        String serverAddress = SessionHandler.getSession().getServerHost();
-        final Set<String> ignoreListCopy = IgnoreList.getIgnoredUsers(serverAddress);
-        if (!ignoreListCopy.isEmpty()) {
-            ignoreListFilterList.add(new RowFilter<Object, Object>() {
+        // Friends only
+        java.util.List<RowFilter<Object, Object>> friendsFilterList = new ArrayList<>();
+        if (btnFriendsOnly.isSelected()) {
+            friendsFilterList.add(new RowFilter<Object, Object>() {
                 @Override
                 public boolean include(Entry<? extends Object, ? extends Object> entry) {
-                    final String owner = entry.getStringValue(TablesTableModel.COLUMN_OWNER);
-                    return !ignoreListCopy.contains(owner);
+                    Object id = entry.getIdentifier();
+                    if (id instanceof Integer) {
+                        TableView table = tableModel.getTable((Integer) id);
+                        if (table != null) {
+                            return !UserListUiHelper.getTableRelation(
+                                    table, getActiveServerAddress(), getActiveUserName()
+                            ).getFriends().isEmpty();
+                        }
+                    }
+                    return false;
                 }
             });
         }
@@ -994,10 +1116,8 @@ public class TablesPanel extends javax.swing.JPanel {
                 filterList.addAll(passwordFilterList);
             }
 
-            if (ignoreListFilterList.size() > 1) {
-                filterList.add(RowFilter.orFilter(ignoreListFilterList));
-            } else if (ignoreListFilterList.size() == 1) {
-                filterList.addAll(ignoreListFilterList);
+            if (!friendsFilterList.isEmpty()) {
+                filterList.addAll(friendsFilterList);
             }
 
             if (filterList.size() == 1) {

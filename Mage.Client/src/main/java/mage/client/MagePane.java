@@ -27,6 +27,9 @@
      public void changeGUISize() {
      }
 
+     public void onUserListsChanged() {
+     }
+
      public void setTitle(String title) {
          this.title = title;
      }

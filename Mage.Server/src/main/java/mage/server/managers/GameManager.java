@@ -4,7 +4,6 @@ import mage.cards.decks.DeckCardLists;
 import mage.constants.ManaType;
 import mage.constants.PlayerAction;
 import mage.game.Game;
-import mage.game.GameOptions;
 import mage.server.game.GameController;
 import mage.view.GameView;
 
@@ -14,7 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public interface GameManager {
-    UUID createGameSession(Game game, ConcurrentHashMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId, GameOptions gameOptions);
+    UUID createGameSession(Game game, ConcurrentHashMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId);
 
     void joinGame(UUID gameId, UUID userId);
 

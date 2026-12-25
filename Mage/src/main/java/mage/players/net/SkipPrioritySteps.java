@@ -10,6 +10,8 @@ import mage.constants.PhaseStep;
  */
 public class SkipPrioritySteps implements Serializable {
 
+    private static final long serialVersionUID = 1L;
+
     boolean upkeep = false;
     boolean draw = false;
     boolean main1 = true;
@@ -17,6 +19,23 @@ public class SkipPrioritySteps implements Serializable {
     boolean endOfCombat = false;
     boolean main2 = true;
     boolean endOfTurn = false;
+
+    public SkipPrioritySteps() {
+    }
+
+    protected SkipPrioritySteps(final SkipPrioritySteps steps) {
+        this.upkeep = steps.upkeep;
+        this.draw = steps.draw;
+        this.main1 = steps.main1;
+        this.beforeCombat = steps.beforeCombat;
+        this.endOfCombat = steps.endOfCombat;
+        this.main2 = steps.main2;
+        this.endOfTurn = steps.endOfTurn;
+    }
+
+    public SkipPrioritySteps copy() {
+        return new SkipPrioritySteps(this);
+    }
 
     public boolean isUpkeep() {
         return upkeep;

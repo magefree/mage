@@ -4,7 +4,6 @@ import mage.cards.decks.DeckCardLists;
 import mage.constants.ManaType;
 import mage.constants.PlayerAction;
 import mage.game.Game;
-import mage.game.GameOptions;
 import mage.server.managers.GameManager;
 import mage.server.managers.ManagerFactory;
 import mage.view.GameView;
@@ -33,8 +32,8 @@ public class GameManagerImpl implements GameManager {
     }
 
     @Override
-    public UUID createGameSession(Game game, ConcurrentHashMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId, GameOptions gameOptions) {
-        GameController gameController = new GameController(managerFactory, game, userPlayerMap, tableId, choosingPlayerId, gameOptions);
+    public UUID createGameSession(Game game, ConcurrentHashMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId) {
+        GameController gameController = new GameController(managerFactory, game, userPlayerMap, tableId, choosingPlayerId);
         final Lock w = gameControllersLock.writeLock();
         w.lock();
         try {

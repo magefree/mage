@@ -43,7 +43,7 @@ import java.util.*;
 import java.util.concurrent.ExecutorService;
 
 /**
- * @author BetaSteward_at_googlemail.com, noxx
+ * @author BetaSteward_at_googlemail.com, noxx, JayDi85
  */
 public class MageServerImpl implements MageServer {
 
@@ -222,6 +222,10 @@ public class MageServerImpl implements MageServer {
                         logger.error("User for session not found. session = " + sessionId);
                         return null;
                     }
+                    if (options == null || options.getMatchOptions() == null) {
+                        logger.error("Tournament options missing for session = " + sessionId);
+                        return null;
+                    }
                     User user = _user.get();
 
                     // check if user can create another table
@@ -230,6 +234,15 @@ public class MageServerImpl implements MageServer {
                         user.showUserMessage("Create table", "You have already " + notStartedTables + " not started tables. You can't create another.");
                         throw new MageException("Error, user already has not started table");
                     }
+
+                    // validate and sanitize bannedUsers list before storing on table/sub-tables
+                    Set<String> sanitizedBannedUsers = validateAndSanitizeBannedUsers(
+                            user, options.getMatchOptions().getBannedUsers(), "Create tournament"
+                    );
+                    if (sanitizedBannedUsers == null) {
+                        return null;
+                    }
+                    options.getMatchOptions().setBannedUsers(sanitizedBannedUsers);
 
                     // limit number of workable AI opponents (draft bots are unlimited)
                     String maxAiOpponents = managerFactory.configSettings().getMaxAiOpponents();
@@ -1261,6 +1274,39 @@ public class MageServerImpl implements MageServer {
         }
     }
 
+    private Set<String> validateAndSanitizeBannedUsers(User user, Set<String> rawBannedUsers, String dialogTitle) {
+        if (rawBannedUsers == null || rawBannedUsers.isEmpty()) {
+            return Collections.emptySet();
+        }
+        if (rawBannedUsers.size() > Constants.MAX_USER_LIST_SIZE) {
+            String message = "Your ignore list is too big (" + rawBannedUsers.size()
+                    + " entries, max " + Constants.MAX_USER_LIST_SIZE
+                    + "). Remove some entries before creating a table.";
+            user.showUserMessage(dialogTitle, message);
+            logger.warn("Rejected " + dialogTitle.toLowerCase(Locale.ROOT) + " for user " + user.getName()
+                    + ": bannedUsers size " + rawBannedUsers.size() + " exceeds max " + Constants.MAX_USER_LIST_SIZE);
+            return null;
+        }
+
+        Set<String> sanitized = new HashSet<>();
+        int droppedInvalid = 0;
+        for (String entry : rawBannedUsers) {
+            if (entry == null
+                    || entry.isEmpty()
+                    || entry.indexOf('\0') >= 0
+                    || entry.length() > Constants.MAX_USER_LIST_NAME_LENGTH) {
+                droppedInvalid++;
+                continue;
+            }
+            sanitized.add(entry.toLowerCase(Locale.ROOT));
+        }
+        if (droppedInvalid > 0) {
+            logger.warn("Sanitized bannedUsers on " + dialogTitle.toLowerCase(Locale.ROOT)
+                    + " for user " + user.getName() + ": dropped " + droppedInvalid + " invalid entries");
+        }
+        return sanitized.isEmpty() ? Collections.emptySet() : Collections.unmodifiableSet(sanitized);
+    }
+
     private class CreateTableAction extends ActionWithTableViewResult {
 
         private final String sessionId;
@@ -1281,7 +1327,7 @@ public class MageServerImpl implements MageServer {
             }
             UUID userId = session.getUserId();
             User user = managerFactory.userManager().getUser(userId).orElse(null);
-            if (user == null) {
+            if (user == null || options == null) {
                 return null;
             }
 
@@ -1291,6 +1337,13 @@ public class MageServerImpl implements MageServer {
                 user.showUserMessage("Create table", "You have already " + notStartedTables + " not started tables. You can't create another.");
                 throw new MageException("User " + user.getName() + " can't create table: too much started");
             }
+
+            // validate and sanitize bannedUsers list before storing on table/games
+            Set<String> sanitizedBannedUsers = validateAndSanitizeBannedUsers(user, options.getBannedUsers(), "Create table");
+            if (sanitizedBannedUsers == null) {
+                return null;
+            }
+            options.setBannedUsers(sanitizedBannedUsers);
 
             // check if the user itself satisfies the quitRatio requirement.
             int quitRatio = options.getQuitRatio();

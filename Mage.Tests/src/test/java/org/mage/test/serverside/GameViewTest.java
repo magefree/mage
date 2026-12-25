@@ -1,5 +1,6 @@
 package org.mage.test.serverside;
 
+import mage.cards.decks.DeckCardInfo;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
 import mage.game.Game;
@@ -29,14 +30,15 @@ public class GameViewTest extends CardTestPlayerBase {
         UUID userWatcher = UUID.randomUUID();
 
         // game copy test
-        Assert.assertEquals(0, currentGame.getOptions().bannedUsers.size());
+        Assert.assertEquals(0, currentGame.getOptions().perPlayerEmblemCards.size());
         Game copiedGame = currentGame.copy();
-        Assert.assertEquals(0, copiedGame.getOptions().bannedUsers.size());
+        Assert.assertEquals(0, copiedGame.getOptions().perPlayerEmblemCards.size());
         //
-        currentGame.getOptions().bannedUsers.add("123");
-        Assert.assertEquals(1, currentGame.getOptions().bannedUsers.size());
+        currentGame.getOptions().perPlayerEmblemCards.add(new DeckCardInfo("Forest", "1", "M21"));
+        Assert.assertEquals(1, currentGame.getOptions().perPlayerEmblemCards.size());
+        Assert.assertEquals(0, copiedGame.getOptions().perPlayerEmblemCards.size());
         copiedGame = currentGame.copy();
-        Assert.assertEquals(1, copiedGame.getOptions().bannedUsers.size());
+        Assert.assertEquals(1, copiedGame.getOptions().perPlayerEmblemCards.size());
 
         // normal hand
         GameView gameView = getGameView(playerA, userA);

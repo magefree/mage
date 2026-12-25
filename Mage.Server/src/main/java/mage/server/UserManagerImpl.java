@@ -141,8 +141,10 @@ public class UserManagerImpl implements UserManager {
     @Override
     public boolean isAdmin(UUID userId) {
         return getUser(userId)
-                .filter(u -> u.getName().equals(User.ADMIN_NAME))
-                .isPresent();
+                .map(User::getSessionId)
+                .filter(sessionId -> !sessionId.isEmpty())
+                .map(sessionId -> managerFactory.sessionManager().isAdmin(sessionId))
+                .orElse(false);
     }
 
     @Override

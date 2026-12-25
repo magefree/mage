@@ -1,5 +1,7 @@
 package mage.client.table;
 
+import java.util.Collections;
+import java.util.Set;
 import java.util.UUID;
 import javax.swing.JComponent;
 
@@ -123,6 +125,17 @@ public class TablesPane extends MagePane {
         if (tablesPanel != null) {
             tablesPanel.setTableFilter();
         }
+    }
+
+    @Override
+    public void onUserListsChanged() {
+        if (tablesPanel != null) {
+            tablesPanel.onUserListsChanged();
+        }
+    }
+
+    public Set<String> getOnlinePlayers() {
+        return tablesPanel != null ? tablesPanel.getOnlinePlayers() : Collections.emptySet();
     }
 
     @Override
