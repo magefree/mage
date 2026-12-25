@@ -4,7 +4,6 @@ import mage.abilities.Ability;
 import mage.abilities.condition.Condition;
 import mage.abilities.costs.AlternativeSourceCostsImpl;
 import mage.abilities.costs.Cost;
-import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.abilities.hint.ConditionHint;
 import mage.abilities.hint.Hint;
@@ -29,6 +28,10 @@ public class FreerunningAbility extends AlternativeSourceCostsImpl {
     private static final String FREERUNNING_KEYWORD = "Freerunning";
     private static final String FREERUNNING_REMINDER = "You may cast this spell for its freerunning cost " +
             "if you dealt combat damage to a player this turn with an Assassin or commander";
+
+    public static Watcher createWatcher() {
+        return new FreerunningWatcher();
+    }
 
     public FreerunningAbility(String manaString) {
         this(new ManaCostsImpl<>(manaString));

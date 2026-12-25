@@ -11,6 +11,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.filter.StaticFilters;
+import mage.watchers.common.NumberOfTimesPermanentTargetedATurnWatcher;
 
 import java.util.UUID;
 
@@ -37,7 +38,8 @@ public final class KiraGreatGlassSpinner extends CardImpl {
                 StaticFilters.FILTER_SPELL_OR_ABILITY_A, SetTargetPointer.SPELL, false
         ).setTriggerPhrase("Whenever this creature becomes the target of a spell or ability for the first time each turn, ");
         this.addAbility(new SimpleStaticAbility(new GainAbilityControlledEffect(
-                gainedAbility, Duration.WhileOnBattlefield, StaticFilters.FILTER_PERMANENT_CREATURES)));
+                gainedAbility, Duration.WhileOnBattlefield, StaticFilters.FILTER_PERMANENT_CREATURES)),
+                new NumberOfTimesPermanentTargetedATurnWatcher());
 
     }
 

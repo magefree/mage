@@ -24,6 +24,10 @@ public class GainLifeFirstTimeTriggeredAbility extends TriggeredAbilityImpl {
     private static final Hint hint = new ConditionHint(GainLifeCondition.instance);
     private final boolean when;
 
+    public static Watcher createWatcher() {
+        return new GainLifeFirstTimeWatcher();
+    }
+
     public GainLifeFirstTimeTriggeredAbility(Effect effect) {
         this(Zone.BATTLEFIELD, effect, false, false);
     }

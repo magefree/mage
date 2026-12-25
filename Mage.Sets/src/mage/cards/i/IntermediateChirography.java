@@ -15,6 +15,7 @@ import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.token.InklingToken;
 import mage.target.common.TargetControlledCreaturePermanent;
 import mage.watchers.Watcher;
+import mage.watchers.common.LifeLostThisTurnWatcher;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.common.LoseLifeFirstTimeEachTurnTriggeredAbility;
@@ -55,7 +56,8 @@ public final class IntermediateChirography extends CardImpl {
         // Whenever you lose life for the first time each turn, put a +1/+1 counter on target creature you control.
         Ability ability = new LoseLifeFirstTimeEachTurnTriggeredAbility(new AddCountersTargetEffect(CounterType.P1P1.createInstance()));
         ability.addTarget(new TargetControlledCreaturePermanent());
-        this.addAbility(new SimpleStaticAbility(new GainClassAbilitySourceEffect(ability, 2)));
+        this.addAbility(new SimpleStaticAbility(new GainClassAbilitySourceEffect(ability, 2)),
+                new LifeLostThisTurnWatcher());
 
         // {2}{B}: Level 3
         this.addAbility(new ClassLevelAbility(3, "{2}{B}"));

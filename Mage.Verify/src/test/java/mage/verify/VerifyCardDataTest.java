@@ -77,6 +77,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 /**
  * @author JayDi85
@@ -107,6 +108,7 @@ public class VerifyCardDataTest {
     private static final boolean AUTO_FIX_SAMPLE_DECKS = false; // debug only: auto-fix sample decks by test_checkSampleDecks test run
 
     private static final Set<String> checkedNames = new HashSet<>(); // skip already checked cards
+    private final Set<Class<?>> checkedWatchers = new HashSet<>();
     private static final HashMap<String, Set<String>> skipCheckLists = new HashMap<>();
     private static final Set<String> subtypesToIgnore = new HashSet<>();
     private static final String SKIP_LIST_PT = "PT";
@@ -1986,8 +1988,69 @@ public class VerifyCardDataTest {
             if (CHECK_COPYABLE_FIELDS) {
                 checkCardCanBeCopied(card);
             }
+            checkWatchers(card);
         }
         checkWrongAbilitiesText(card, ref, cardIndex, false);
+    }
+
+    private Stream<Watcher> recursiveWatcherCheck(Object object, Set<Object> visited) {
+        if (object == null || !visited.add(object)) {
+            return Stream.empty();
+        }
+        if (object instanceof Watcher) {
+            return Stream.of((Watcher) object);
+        }
+        if (object instanceof Map) {
+            return ((Map<?, ?>) object).values().stream()
+                    .flatMap(value -> this.recursiveWatcherCheck(value, visited));
+        }
+        if (object instanceof Iterable) {
+            return StreamSupport.stream(((Iterable<?>) object).spliterator(), false)
+                    .flatMap(item -> this.recursiveWatcherCheck(item, visited));
+        }
+        if (object instanceof Card || object instanceof Enum
+                || !object.getClass().getName().startsWith("mage.")) {
+            return Stream.empty();
+        }
+        return declaredFieldsIncludingSuperclasses(object.getClass())
+                .filter(field -> isCheckableField(field, true))
+                .map(field -> {
+                    try {
+                        field.setAccessible(true);
+                        return field.get(object);
+                    } catch (ReflectiveOperationException ignored) {
+                        return null;
+                    }
+                })
+                .flatMap(value -> this.recursiveWatcherCheck(value, visited));
+    }
+
+    private void checkWatchers(Card card) {
+        if (!this.checkedWatchers.add(card.getMainCard().getClass())) {
+            return;
+        }
+        List<Ability> initAbilities = CardUtil.getObjectPartsAsObjects(card).stream()
+                .filter(Card.class::isInstance)
+                .map(Card.class::cast)
+                .map(Card::getInitAbilities)
+                .flatMap(List::stream)
+                .flatMap(ability -> Stream.concat(Stream.of(ability), ability.getSubAbilities().stream()))
+                .collect(Collectors.toList());
+        Set<Class<?>> initWatchers = initAbilities.stream()
+                .map(Ability::getWatchers)
+                .flatMap(List::stream)
+                .map(Watcher::getClass)
+                .collect(Collectors.toSet());
+        Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        initAbilities.stream()
+                .flatMap(ability -> this.recursiveWatcherCheck(ability, visited))
+                .map(Watcher::getClass)
+                .distinct()
+                .filter(watcherClass -> !initWatchers.contains(watcherClass))
+                .forEach(watcherClass -> fail(card, "watchers",
+                        "watcher " + watcherClass.getSimpleName()
+                                + " is only attached to a granted/nested ability and isn't registered on card init: "
+                                + watcherClass.getName()));
     }
 
     private void checkColors(Card card, MtgJsonCard ref) {

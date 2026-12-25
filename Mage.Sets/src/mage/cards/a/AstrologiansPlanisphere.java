@@ -45,7 +45,7 @@ public final class AstrologiansPlanisphere extends CardImpl {
                 new DrawNthCardTriggeredAbility(null, false, 3)
         ), AttachmentType.EQUIPMENT).setText("and has \"Whenever you cast a noncreature spell " +
                 "and whenever you draw your third card each turn, put a +1/+1 counter on this creature.\""));
-        this.addAbility(ability);
+        this.addAbility(ability, DrawNthCardTriggeredAbility.createWatcher());
 
         // Diana -- Equip {2}
         this.addAbility(new EquipAbility(2, false).withFlavorWord("Diana"));
