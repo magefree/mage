@@ -500,6 +500,7 @@ public class ScryfallImageSource implements CardImageSource {
         // 500k reprints in diff languages
         // jsonl format: one json object per line, no root array wrapping
         Set<String> usedCards = new HashSet<>();
+        Map<String, ScryfallApiCard> notAvailableCards = new LinkedHashMap<>(); // name/set/number
         Gson gson = new Gson();
         try (TFileInputStream inputStream = new TFileInputStream(textBulkPath.toFile());
              InputStreamReader inputReader = new InputStreamReader(inputStream, StandardCharsets.UTF_8);
@@ -535,6 +536,16 @@ public class ScryfallImageSource implements CardImageSource {
                     continue;
                 }
 
+                // ignore not available localized images (scryfall shows "Localized image not available" instead),
+                // so english or first available non-english image will be used
+                // example: https://scryfall.com/card/sok/144/pt
+                // it can be in any place of bulk data, so keep it for the last resort only (see below)
+                if (!card.lang.equals(CardLanguage.ENGLISH.getCode())
+                        && ("placeholder".equals(card.image_status) || "missing".equals(card.image_status))) {
+                    notAvailableCards.putIfAbsent(key, card);
+                    continue;
+                }
+
                 // workaround for duplicated lines in bulk data, see https://github.com/magefree/mage/issues/12817
                 if (usedCards.contains(card.id)) {
                     logger.warn("WARNING, must report to scryfall about duplicated lines for bulk data: " + key + ", id " + card.id);
@@ -547,6 +558,14 @@ public class ScryfallImageSource implements CardImageSource {
                 bulkCardsDatabaseAll.add(card);
             }
             bufferedReader.close();
+
+            // not available localized images - use it only for cards without any other images
+            notAvailableCards.forEach((key, card) -> {
+                if (!bulkCardsDatabaseDefault.containsKey(key)) {
+                    bulkCardsDatabaseDefault.put(key, card);
+                    bulkCardsDatabaseAll.add(card);
+                }
+            });
 
             return bulkCardsDatabaseAll.size() > 0;
         } catch (Exception e) {
