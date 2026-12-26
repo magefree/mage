@@ -14,11 +14,17 @@ import static com.google.common.cache.CacheBuilder.newBuilder;
 
 public class SoftValuesLoadingCache<K, V> extends ForwardingLoadingCache<K, Optional<V>> {
 
-    private final LoadingCache<K, Optional<V>> cache;
+    private final CacheLoader<K, Optional<V>> loader;
+    private volatile LoadingCache<K, Optional<V>> cache;
     private static final Logger logger = Logger.getLogger(SoftValuesLoadingCache.class);
 
     public SoftValuesLoadingCache(CacheLoader<K, Optional<V>> loader) {
-        cache = newBuilder()
+        this.loader = loader;
+        this.cache = createCache(loader);
+    }
+
+    private static <K, V> LoadingCache<K, Optional<V>> createCache(CacheLoader<K, Optional<V>> loader) {
+        return newBuilder()
                 .maximumSize(3000)
                 .expireAfterAccess(60, TimeUnit.MINUTES)
                 .softValues()
@@ -28,6 +34,15 @@ public class SoftValuesLoadingCache<K, V> extends ForwardingLoadingCache<K, Opti
     @Override
     protected LoadingCache<K, Optional<V>> delegate() {
         return cache;
+    }
+
+    @Override
+    public void invalidateAll() {
+        // Swap to a fresh LoadingCache so any in-flight loader finishes into the discarded instance
+        // instead of keeping a stale LoadingValueReference or re-inserting stale data after clear().
+        LoadingCache<K, Optional<V>> oldCache = this.cache;
+        this.cache = createCache(loader);
+        oldCache.invalidateAll();
     }
 
     public V getOrThrow(K key) {

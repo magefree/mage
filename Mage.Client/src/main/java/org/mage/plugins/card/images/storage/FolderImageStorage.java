@@ -46,9 +46,9 @@ public class FolderImageStorage implements ImageStorage {
     private static final Logger LOGGER = Logger.getLogger(FolderImageStorage.class);
 
     private final Path rootPath;
-    private final ConcurrentHashMap<String, DirIndex> dirIndexCache = new ConcurrentHashMap<>();
+    private volatile ConcurrentHashMap<String, DirIndex> dirIndexCache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ReentrantReadWriteLock> dirLocks = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<Path, ChildDirMap> childDirCache = new ConcurrentHashMap<>();
+    private volatile ConcurrentHashMap<Path, ChildDirMap> childDirCache = new ConcurrentHashMap<>();
 
     public FolderImageStorage(Path rootPath) {
         if (rootPath == null) {
@@ -519,8 +519,8 @@ public class FolderImageStorage implements ImageStorage {
 
     @Override
     public void invalidateIndex() {
-        dirIndexCache.clear();
-        childDirCache.clear();
+        dirIndexCache = new ConcurrentHashMap<>();
+        childDirCache = new ConcurrentHashMap<>();
     }
 
     @Override
@@ -532,7 +532,7 @@ public class FolderImageStorage implements ImageStorage {
         if (TOKENS_CONTAINER_KEY.equals(upper)) {
             String tokenPrefix = TOKENS_CONTAINER_KEY + File.separator;
             dirIndexCache.keySet().removeIf(key -> key.startsWith(tokenPrefix));
-            childDirCache.clear();
+            childDirCache = new ConcurrentHashMap<>();
         } else {
             dirIndexCache.remove(upper);
             childDirCache.remove(rootPath);
@@ -603,8 +603,9 @@ public class FolderImageStorage implements ImageStorage {
     }
 
     private DirIndex getOrLoadDirIndex(CardDownloadData card) {
+        ConcurrentHashMap<String, DirIndex> indexCache = this.dirIndexCache;
         String dirKey = getDirCacheKey(card);
-        DirIndex cached = dirIndexCache.get(dirKey);
+        DirIndex cached = indexCache.get(dirKey);
 
         Path parentDir = card.isToken() ? resolveTokenParentDir(false) : rootPath;
         if (cached != null) {
@@ -621,16 +622,16 @@ public class FolderImageStorage implements ImageStorage {
             }
         }
 
+        FileTime parentMtimeBeforeProbe = parentDir != null ? getLastModifiedQuietly(parentDir) : null;
         Path actualDir = resolveActualSetDir(card, false);
         if (actualDir == null || !Files.isDirectory(actualDir)) {
-            FileTime parentMtime = parentDir != null ? getLastModifiedQuietly(parentDir) : null;
-            DirIndex missing = DirIndex.missing(parentMtime);
-            dirIndexCache.put(dirKey, missing);
+            DirIndex missing = DirIndex.missing(parentMtimeBeforeProbe);
+            indexCache.put(dirKey, missing);
             return missing;
         }
 
         DirIndex loaded = buildDirIndex(actualDir);
-        dirIndexCache.put(dirKey, loaded);
+        indexCache.put(dirKey, loaded);
         return loaded;
     }
 
@@ -708,8 +709,9 @@ public class FolderImageStorage implements ImageStorage {
         if (parent == null || !Files.isDirectory(parent)) {
             return null;
         }
+        ConcurrentHashMap<Path, ChildDirMap> cache = this.childDirCache;
         FileTime mtime = getLastModifiedQuietly(parent);
-        ChildDirMap cached = childDirCache.get(parent);
+        ChildDirMap cached = cache.get(parent);
         if (cached == null || !Objects.equals(cached.parentMtime, mtime)) {
             Map<String, Path> children = new HashMap<>();
             try (DirectoryStream<Path> stream = Files.newDirectoryStream(parent)) {
@@ -722,7 +724,7 @@ public class FolderImageStorage implements ImageStorage {
                 return null;
             }
             cached = new ChildDirMap(mtime, children);
-            childDirCache.put(parent, cached);
+            cache.put(parent, cached);
         }
         return cached.byLowerName.get(name.toLowerCase(Locale.ENGLISH));
     }

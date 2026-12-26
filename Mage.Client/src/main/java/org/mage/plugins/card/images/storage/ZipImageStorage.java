@@ -62,7 +62,7 @@ public class ZipImageStorage implements ImageStorage {
 
     private final Path rootPath;
     private final String instanceId = UUID.randomUUID().toString().substring(0, 8);
-    private final ConcurrentHashMap<String, ArchiveIndex> archiveIndexCache = new ConcurrentHashMap<>();
+    private volatile ConcurrentHashMap<String, ArchiveIndex> archiveIndexCache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, PendingContainerState> pendingByContainer = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ReentrantLock> containerWriteLocks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ReentrantReadWriteLock> archiveSwapLocks = new ConcurrentHashMap<>();
@@ -591,7 +591,7 @@ public class ZipImageStorage implements ImageStorage {
 
     @Override
     public void invalidateIndex() {
-        archiveIndexCache.clear();
+        archiveIndexCache = new ConcurrentHashMap<>();
         rootZipMapCache = null;
     }
 
@@ -892,7 +892,8 @@ public class ZipImageStorage implements ImageStorage {
     }
 
     private ArchiveIndex getOrLoadArchiveIndex(String containerKey) {
-        ArchiveIndex cached = archiveIndexCache.get(containerKey);
+        ConcurrentHashMap<String, ArchiveIndex> indexCache = this.archiveIndexCache;
+        ArchiveIndex cached = indexCache.get(containerKey);
         if (cached != null) {
             if (cached.exists) {
                 FileTime mtime = getLastModifiedQuietly(cached.archivePath);
@@ -908,16 +909,17 @@ public class ZipImageStorage implements ImageStorage {
             }
         }
 
+        FileTime rootMtimeBeforeProbe = getLastModifiedQuietly(rootPath);
         Path archivePath = resolveArchivePath(containerKey, false);
         if (archivePath == null || !Files.isRegularFile(archivePath)) {
-            ArchiveIndex missing = ArchiveIndex.missing(getLastModifiedQuietly(rootPath));
-            archiveIndexCache.put(containerKey, missing);
+            ArchiveIndex missing = ArchiveIndex.missing(rootMtimeBeforeProbe);
+            indexCache.put(containerKey, missing);
             return missing;
         }
 
         ArchiveIndex loaded = buildArchiveIndex(archivePath);
         if (loaded.lastModified != null) {
-            archiveIndexCache.put(containerKey, loaded);
+            indexCache.put(containerKey, loaded);
         }
         return loaded;
     }

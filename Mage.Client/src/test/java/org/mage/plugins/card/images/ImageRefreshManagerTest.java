@@ -7,6 +7,7 @@ import mage.client.dialog.PreferencesDialog;
 import mage.client.util.CardRenderMode;
 import mage.client.util.GUISizeHelper;
 import mage.client.util.ImageCaches;
+import mage.client.util.SoftValuesLoadingCache;
 import mage.constants.CardType;
 import mage.constants.Rarity;
 import mage.view.CardView;
@@ -40,6 +41,9 @@ import java.util.Comparator;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -506,6 +510,75 @@ public class ImageRefreshManagerTest {
         } finally {
             ImageRefreshManager.unregister(edtCheckListener);
         }
+    }
+
+    @Test
+    public void test_SoftValuesLoadingCache_InvalidateAllDuringInFlightLoadDoesNotPoisonCache() throws Exception {
+        // Reproduces the race where a background card loader is still inside SoftValuesLoadingCache when
+        // ImageCaches.clearAll() -> invalidateAll() runs (both when the cache segment is empty and when populated).
+        // The stale in-flight load must never be joined by post-invalidation readers or re-inserted into the fresh cache.
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            // 1. Empty cache segment (count == 0): post-invalidation read must not join stale in-flight loader
+            verifyInvalidateAllIsolatesInFlightLoader(executor, false, true);
+
+            // 2. Populated cache segment (count > 0): stale loader finishing after clear() must not re-insert stale entry
+            verifyInvalidateAllIsolatesInFlightLoader(executor, true, false);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private static void verifyInvalidateAllIsolatesInFlightLoader(ExecutorService executor,
+                                                                  boolean prePopulate,
+                                                                  boolean readBeforeStaleCompletes) throws Exception {
+        CountDownLatch staleLoadEntered = new CountDownLatch(1);
+        CountDownLatch releaseStaleLoad = new CountDownLatch(1);
+        AtomicInteger targetCalls = new AtomicInteger(0);
+
+        SoftValuesLoadingCache<String, String> cache = SoftValuesLoadingCache.from(key -> {
+            if ("target".equals(key)) {
+                int call = targetCalls.incrementAndGet();
+                if (call == 1) {
+                    staleLoadEntered.countDown();
+                    try {
+                        releaseStaleLoad.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return "stale-missing";
+                }
+                return "fresh-downloaded";
+            }
+            return "other-value";
+        });
+
+        if (prePopulate) {
+            for (int i = 0; i < 32; i++) {
+                Assert.assertEquals("other-value", cache.getOrNull("other-" + i));
+            }
+        }
+
+        Future<String> staleFuture = executor.submit(() -> cache.getOrNull("target"));
+        Assert.assertTrue("Stale loader must enter cache loader", staleLoadEntered.await(5, TimeUnit.SECONDS));
+
+        // Clear cache while the stale load is still in flight
+        cache.invalidateAll();
+
+        if (readBeforeStaleCompletes) {
+            // A post-invalidation read while the stale loader is still blocked must load fresh immediately
+            Assert.assertEquals("Post-invalidation lookup must load fresh value immediately",
+                    "fresh-downloaded", cache.getOrNull("target"));
+            releaseStaleLoad.countDown();
+            Assert.assertEquals("stale-missing", staleFuture.get(5, TimeUnit.SECONDS));
+        } else {
+            // Even if the stale loader finishes after invalidateAll() and before the next read, it must not poison the cache
+            releaseStaleLoad.countDown();
+            Assert.assertEquals("stale-missing", staleFuture.get(5, TimeUnit.SECONDS));
+        }
+
+        Assert.assertEquals("Completed stale loader must not poison the cleared cache",
+                "fresh-downloaded", cache.getOrNull("target"));
     }
 
     private static WeakReference<CardImageRefreshListener> registerEphemeralListener() {
