@@ -5,6 +5,7 @@ import java.util.UUID;
 import mage.abilities.Ability;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
@@ -25,7 +26,8 @@ public final class WoundReflection extends CardImpl {
 
 
         // At the beginning of each end step, each opponent loses life equal to the life they lost this turn.
-        this.addAbility(new BeginningOfEndStepTriggeredAbility(TargetController.ANY, new WoundReflectionEffect(), false));
+        this.addAbility(new BeginningOfEndStepTriggeredAbility(TargetController.ANY, new WoundReflectionEffect(), false)
+                .addHint(PlayersLostLifeHint.instance));
     }
 
     private WoundReflection(final WoundReflection card) {

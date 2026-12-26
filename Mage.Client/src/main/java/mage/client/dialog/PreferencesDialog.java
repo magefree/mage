@@ -154,8 +154,8 @@ public class PreferencesDialog extends javax.swing.JDialog {
 
     // pref settings of table settings and filtering
     public static final String KEY_TABLES_FILTER_SETTINGS = "tablePanelFilterSettings";
-    public static final String KEY_TABLES_COLUMNS_WIDTH = "tablePanelColumnWidth";
-    public static final String KEY_TABLES_COLUMNS_ORDER = "tablePanelColumnSort";
+    // reserved legacy keys (do not reuse): "tablePanelColumnWidth", "tablePanelColumnSort"
+    public static final String KEY_TABLES_COLUMNS_LAYOUT = "tablePanelColumnsLayout";
 
     // last sort settings used in deck editor
     public static final String KEY_DECK_EDITOR_LAST_SORT = "deckEditorLastSort";
@@ -178,23 +178,24 @@ public class PreferencesDialog extends javax.swing.JDialog {
     public static final String KEY_EDITOR_DECKAREA_SETTINGS = "editorDeckAreaSettings";
 
     // user list
-    public static final String KEY_USERS_COLUMNS_WIDTH = "userPanelColumnWidth";
-    public static final String KEY_USERS_COLUMNS_ORDER = "userPanelColumnSort";
+    // reserved legacy keys (do not reuse): "userPanelColumnWidth", "userPanelColumnSort"
+    public static final String KEY_USERS_COLUMNS_LAYOUT = "userPanelColumnsLayout";
     // table waiting dialog
     public static final String KEY_TABLE_WAITING_WIDTH = "tableWaitingPanelWidth";
     public static final String KEY_TABLE_WAITING_HEIGHT = "tableWaitingPanelHeight";
-    public static final String KEY_TABLE_WAITING_COLUMNS_WIDTH = "tableWaitingPanelColumnWidth";
-    public static final String KEY_TABLE_WAITING_COLUMNS_ORDER = "tableWaitingPanelColumnSort";
+    // reserved legacy keys (do not reuse): "tableWaitingPanelColumnWidth", "tableWaitingPanelColumnSort"
+    public static final String KEY_TABLE_WAITING_COLUMNS_LAYOUT = "tableWaitingPanelColumnsLayout";
+    public static final String KEY_TABLE_WAITING_DIVIDER_LOCATION = "tableWaitingPanelDividerLocation";
 
     public static final String KEY_GAMEPANEL_DIVIDER_LOCATIONS_GAME_AND_BIG_CARD = "gamepanelDividerLocationsGameAndBigCard";
     public static final String KEY_GAMEPANEL_DIVIDER_LOCATIONS_BATTLEFIELD_AND_CHATS = "gamepanelDividerLocationsBattlefieldAndChats";
     public static final String KEY_GAMEPANEL_DIVIDER_LOCATIONS_HAND_STACK = "gamepanelDividerLocationsHandStack";
     public static final String KEY_GAMEPANEL_DIVIDER_LOCATIONS_CHAT_AND_LOGS = "gamepanelDividerLocationsChatAndLogs";
 
-    public static final String KEY_TOURNAMENT_PLAYER_COLUMNS_WIDTH = "tournamentPlayerPanelColumnWidth";
-    public static final String KEY_TOURNAMENT_PLAYER_COLUMNS_ORDER = "tournamentPlayerPanelColumnSort";
-    public static final String KEY_TOURNAMENT_MATCH_COLUMNS_WIDTH = "tournamentMatchPanelColumnWidth";
-    public static final String KEY_TOURNAMENT_MATCH_COLUMNS_ORDER = "tournamentMatchPanelColumnSort";
+    // reserved legacy keys (do not reuse): "tournamentPlayerPanelColumnWidth", "tournamentPlayerPanelColumnSort",
+    // "tournamentMatchPanelColumnWidth", "tournamentMatchPanelColumnSort"
+    public static final String KEY_TOURNAMENT_PLAYER_COLUMNS_LAYOUT = "tournamentPlayerPanelColumnsLayout";
+    public static final String KEY_TOURNAMENT_MATCH_COLUMNS_LAYOUT = "tournamentMatchPanelColumnsLayout";
     public static final String KEY_TOURNAMENT_DIVIDER_LOCATION_1 = "tournamentPanelDividerLocation1";
     public static final String KEY_TOURNAMENT_DIVIDER_LOCATION_2 = "tournamentPanelDividerLocation2";
 
@@ -3743,7 +3744,8 @@ public class PreferencesDialog extends javax.swing.JDialog {
         r.lock();
         try {
             if (CACHE.containsKey(key)) {
-                return CACHE.get(key);
+                String value = CACHE.get(key);
+                return value != null ? value : def;
             }
         } finally {
             r.unlock();
@@ -3752,12 +3754,9 @@ public class PreferencesDialog extends javax.swing.JDialog {
         final Lock w = cacheLock.writeLock();
         w.lock();
         try {
-            String value = MageFrame.getPreferences().get(key, def);
-            if (value == null) {
-                value = def;
-            }
+            String value = MageFrame.getPreferences().get(key, null);
             CACHE.put(key, value);
-            return value;
+            return value != null ? value : def;
         } finally {
             w.unlock();
         }
@@ -3843,7 +3842,13 @@ public class PreferencesDialog extends javax.swing.JDialog {
     }
 
     private static void updateCache(String key, String value) {
-        CACHE.put(key, value);
+        final Lock w = cacheLock.writeLock();
+        w.lock();
+        try {
+            CACHE.put(key, value);
+        } finally {
+            w.unlock();
+        }
     }
 
     public static void saveValue(String key, String value) {
@@ -3855,6 +3860,23 @@ public class PreferencesDialog extends javax.swing.JDialog {
             logger.error("Can't save preferences " + key + " due " + e, e);
         }
         updateCache(key, value);
+    }
+
+    public static void removeValue(String key) {
+        final Lock w = cacheLock.writeLock();
+        w.lock();
+        try {
+            Preferences prefs = MageFrame.getPreferences();
+            prefs.remove(key);
+            try {
+                prefs.flush();
+            } catch (BackingStoreException e) {
+                logger.error("Can't remove preferences " + key + " due " + e, e);
+            }
+            CACHE.remove(key);
+        } finally {
+            w.unlock();
+        }
     }
 
     private void addAvatars() {

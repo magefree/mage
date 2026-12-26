@@ -6,9 +6,7 @@ import mage.util.Copyable;
 
 import java.io.Serializable;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashSet;
-import java.util.Set;
 
 /**
  * Game options for Mage game. Mainly used in tests to configure
@@ -51,11 +49,6 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
     public boolean rollbackTurnsAllowed = true;
 
     /**
-     * Names of users banned from participating in the game
-     */
-    public Set<String> bannedUsers = new HashSet<>();
-
-    /**
      * Cards to be given to each player as emblems
      */
     public Collection<DeckCardInfo> perPlayerEmblemCards = new HashSet<>();
@@ -83,7 +76,6 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
         this.stopAtStep = options.stopAtStep;
         this.skipInitShuffling = options.skipInitShuffling;
         this.rollbackTurnsAllowed = options.rollbackTurnsAllowed;
-        this.bannedUsers.addAll(options.bannedUsers);
         this.planeChase = options.planeChase;
         this.perPlayerEmblemCards = new HashSet<>(options.perPlayerEmblemCards);
         this.globalEmblemCards = new HashSet<>(options.globalEmblemCards);

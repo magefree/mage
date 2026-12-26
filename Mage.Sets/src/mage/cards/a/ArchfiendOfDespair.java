@@ -8,6 +8,7 @@ import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.continuous.CantGainLifeAllEffect;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.constants.SubType;
 import mage.abilities.keyword.FlyingAbility;
 import mage.cards.CardImpl;
@@ -46,7 +47,8 @@ public final class ArchfiendOfDespair extends CardImpl {
         ));
 
         // At the beginning of each end step, each opponent loses life equal to the life that player lost this turn. (Damage causes loss of life.)
-        this.addAbility(new BeginningOfEndStepTriggeredAbility(TargetController.ANY, new ArchfiendOfDespairEffect(), false));
+        this.addAbility(new BeginningOfEndStepTriggeredAbility(TargetController.ANY, new ArchfiendOfDespairEffect(), false)
+                .addHint(PlayersLostLifeHint.instance));
     }
 
     private ArchfiendOfDespair(final ArchfiendOfDespair card) {

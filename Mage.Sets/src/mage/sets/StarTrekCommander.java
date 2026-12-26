@@ -233,6 +233,8 @@ public final class StarTrekCommander extends ExpansionSet {
         cards.add(new SetCardInfo("Irrigated Farmland", 538, Rarity.RARE, mage.cards.i.IrrigatedFarmland.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Isolated Chapel", 389, Rarity.RARE, mage.cards.i.IsolatedChapel.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Isolated Chapel", 539, Rarity.RARE, mage.cards.i.IsolatedChapel.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Janice Rand, Essential Aide", 79, Rarity.RARE, mage.cards.j.JaniceRandEssentialAide.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Janice Rand, Essential Aide", 304, Rarity.RARE, mage.cards.j.JaniceRandEssentialAide.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Jean-Luc Picard, Luminary", 3, Rarity.MYTHIC, mage.cards.j.JeanLucPicardLuminary.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Jean-Luc Picard, Luminary", 7, Rarity.MYTHIC, mage.cards.j.JeanLucPicardLuminary.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Jean-Luc, Mon Capitaine", 190, Rarity.RARE, mage.cards.j.JeanLucMonCapitaine.class));
@@ -381,6 +383,7 @@ public final class StarTrekCommander extends ExpansionSet {
         cards.add(new SetCardInfo("Spire of Industry", 405, Rarity.RARE, mage.cards.s.SpireOfIndustry.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Spire of Industry", 562, Rarity.RARE, mage.cards.s.SpireOfIndustry.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Spock, Logical Choice", 194, Rarity.MYTHIC, mage.cards.s.SpockLogicalChoice.class));
+        cards.add(new SetCardInfo("Spock, Voice of Reason", 181, Rarity.RARE, mage.cards.s.SpockVoiceOfReason.class));
         cards.add(new SetCardInfo("Spot, Felis catus", 237, Rarity.RARE, mage.cards.s.SpotFelisCatus.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Spot, Felis catus", 29, Rarity.RARE, mage.cards.s.SpotFelisCatus.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Starfleet Communicator", 121, Rarity.RARE, mage.cards.s.StarfleetCommunicator.class, NON_FULL_USE_VARIOUS));

@@ -7,6 +7,8 @@ import java.io.Serializable;
  */
 public class UserSkipPrioritySteps implements Serializable {
 
+    private static final long serialVersionUID = 1L;
+
     final SkipPrioritySteps yourTurn;
     final SkipPrioritySteps opponentTurn;
 
@@ -20,6 +22,21 @@ public class UserSkipPrioritySteps implements Serializable {
     public UserSkipPrioritySteps() {
         yourTurn = new SkipPrioritySteps();
         opponentTurn = new SkipPrioritySteps();
+    }
+
+    protected UserSkipPrioritySteps(final UserSkipPrioritySteps steps) {
+        this.yourTurn = steps.yourTurn != null ? steps.yourTurn.copy() : new SkipPrioritySteps();
+        this.opponentTurn = steps.opponentTurn != null ? steps.opponentTurn.copy() : new SkipPrioritySteps();
+        this.stopOnDeclareAttackers = steps.stopOnDeclareAttackers;
+        this.stopOnDeclareBlockersWithZeroPermanents = steps.stopOnDeclareBlockersWithZeroPermanents;
+        this.stopOnDeclareBlockersWithAnyPermanents = steps.stopOnDeclareBlockersWithAnyPermanents;
+        this.stopOnAllMainPhases = steps.stopOnAllMainPhases;
+        this.stopOnAllEndPhases = steps.stopOnAllEndPhases;
+        this.stopOnStackNewObjects = steps.stopOnStackNewObjects;
+    }
+
+    public UserSkipPrioritySteps copy() {
+        return new UserSkipPrioritySteps(this);
     }
 
     public SkipPrioritySteps getYourTurn() {

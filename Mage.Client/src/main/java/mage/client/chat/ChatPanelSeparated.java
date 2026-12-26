@@ -1,6 +1,5 @@
 package mage.client.chat;
 
-import mage.client.SessionHandler;
 import mage.client.components.ColorPane;
 import mage.client.util.GUISizeHelper;
 import mage.view.ChatMessage;
@@ -8,6 +7,7 @@ import org.mage.card.arcane.ManaSymbols;
 
 import java.awt.*;
 import java.util.Date;
+import java.util.Objects;
 
 /**
  * @author LevelX2
@@ -55,7 +55,7 @@ public class ChatPanelSeparated extends ChatPanelBasic {
                 break;
             default:
             case GAME:
-                userColor = SessionHandler.getUserName().equals(username) ? MY_COLOR : OPPONENT_COLOR;
+                userColor = Objects.equals(getActiveUserName(), username) ? MY_COLOR : OPPONENT_COLOR;
                 textColor = MESSAGE_COLOR;
                 userSeparator = ": ";
                 break;
@@ -71,9 +71,7 @@ public class ChatPanelSeparated extends ChatPanelBasic {
         if (color == ChatMessage.MessageColor.YELLOW) {
             textColor = "Yellow";
         }
-        if (username != null && !username.isEmpty()) {
-            text.append(getColoredText(userColor, username + userSeparator));
-        }
+        text.append(formatChatUsername(username, "", userColor, userSeparator, messageType));
         text.append(getColoredText(textColor, ManaSymbols.replaceSymbolsWithHTML(message, ManaSymbols.Type.CHAT)));
         this.systemMessagesPane.append(text.toString());
     }

@@ -15,6 +15,7 @@ import mage.abilities.effects.common.continuous.BecomesCreatureSourceEffect;
 import mage.abilities.effects.common.counter.AddCountersTargetEffect;
 import mage.abilities.effects.keyword.SurveilEffect;
 import mage.abilities.hint.common.MyTurnHint;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.abilities.keyword.HexproofAbility;
 import mage.abilities.keyword.NinjutsuAbility;
 import mage.cards.CardImpl;
@@ -64,6 +65,7 @@ public final class KaitoBaneOfNightmares extends CardImpl {
         // 0: Surveil 2. Then draw a card for each opponent who lost life this turn.
         Ability ability = new LoyaltyAbility(new SurveilEffect(2), 0);
         ability.addEffect(new DrawCardSourceControllerEffect(KaitoBaneOfNightmaresCount.instance).concatBy("Then"));
+        ability.addHint(PlayersLostLifeHint.instance);
         this.addAbility(ability);
 
         // -2: Tap target creature. Put two stun counters on it.

@@ -44,6 +44,8 @@ public final class Constants {
     public static final int DEFAULT_AVATAR_ID = 10;
 
     public static final int MAX_CHAT_MESSAGE_SIZE = 500; // ignore too big messages
+    public static final int MAX_USER_LIST_SIZE = 999; // max ignore/friends list and table banned users count (client and server)
+    public static final int MAX_USER_LIST_NAME_LENGTH = 80; // max single username length in user lists (matches Preferences.MAX_KEY_LENGTH)
 
     /**
      * Time each player has during the game to play using his\her priority.

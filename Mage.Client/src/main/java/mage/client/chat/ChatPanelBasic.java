@@ -5,6 +5,7 @@ import mage.client.SessionHandler;
 import mage.client.cards.BigCard;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.util.GUISizeHelper;
+import mage.client.util.gui.UserListUiHelper;
 import mage.constants.Constants;
 import mage.view.ChatMessage.MessageColor;
 import mage.view.ChatMessage.MessageType;
@@ -16,12 +17,13 @@ import java.awt.event.KeyEvent;
 import java.text.DateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * @author BetaSteward_at_googlemail.com, nantuko
+ * @author BetaSteward_at_googlemail.com, nantuko, JayDi85
  */
 public class ChatPanelBasic extends javax.swing.JPanel {
 
@@ -219,6 +221,8 @@ public class ChatPanelBasic extends javax.swing.JPanel {
         if (time != null) {
             text.append(getColoredText(TIMESTAMP_COLOR, timeFormatter.format(time) + getTurnInfoPart(turnInfo) + ": "));
         }
+        String rawUsername = username;
+        String currentUserName = getActiveUserName();
         String userColor;
         String textColor;
         String userSeparator = " ";
@@ -232,7 +236,7 @@ public class ChatPanelBasic extends javax.swing.JPanel {
                 userColor = USER_INFO_COLOR;
                 break;
             default:
-                userColor = SessionHandler.getUserName().equals(username) ? MY_COLOR : OPPONENT_COLOR;
+                userColor = Objects.equals(currentUserName, rawUsername) ? MY_COLOR : OPPONENT_COLOR;
                 textColor = MESSAGE_COLOR;
                 userSeparator = ": ";
         }
@@ -242,8 +246,9 @@ public class ChatPanelBasic extends javax.swing.JPanel {
         if (color == MessageColor.YELLOW) {
             textColor = "Yellow";
         }
+        String whisperPrefix = "";
         if (messageType == MessageType.WHISPER_FROM) {
-            if (username.equalsIgnoreCase(SessionHandler.getUserName())) {
+            if (rawUsername != null && rawUsername.equalsIgnoreCase(currentUserName)) {
                 if (message.toLowerCase(Locale.ENGLISH).startsWith("profanity 0")) {
                     PreferencesDialog.saveValue(PreferencesDialog.KEY_GAME_USE_PROFANITY_FILTER, "0");
                 } else if (message.toLowerCase(Locale.ENGLISH).startsWith("profanity 1")) {
@@ -252,10 +257,10 @@ public class ChatPanelBasic extends javax.swing.JPanel {
                     PreferencesDialog.saveValue(PreferencesDialog.KEY_GAME_USE_PROFANITY_FILTER, "2");
                 }
             }
-            username = "Whisper from " + username;
+            whisperPrefix = "Whisper from ";
         }
         if (messageType == MessageType.WHISPER_TO) {
-            username = "Whisper to " + username;
+            whisperPrefix = "Whisper to ";
         }
 
         Matcher matchPattern = cardNamePattern.matcher(message);
@@ -268,21 +273,60 @@ public class ChatPanelBasic extends javax.swing.JPanel {
         boolean isContainsSwearing = containsSwearing(messageToTest, cachedProfanityFilterValue);
         boolean isUserInfoOrGameOrStatus = messageType == MessageType.USER_INFO || messageType == MessageType.GAME || messageType == MessageType.STATUS;
         if (isUserInfoOrGameOrStatus || cachedProfanityFilterValue.equals("0") || (!cachedProfanityFilterValue.equals("0") && !isContainsSwearing)) {
-            if (username != null && !username.isEmpty()) {
-                text.append(getColoredText(userColor, username + userSeparator));
-            }
+            text.append(formatChatUsername(rawUsername, whisperPrefix, userColor, userSeparator, messageType));
             text.append(getColoredText(textColor, ManaSymbols.replaceSymbolsWithHTML(message, ManaSymbols.Type.CHAT)));
             this.txtConversation.append(text.toString());
         } else if (cachedProfanityFilterValue.equals("1")) {
-            if (username != null && !username.isEmpty()) {
-                text.append(getColoredText("black", username + userSeparator));
-            }
-            text.append(getColoredText(textColor, ManaSymbols.replaceSymbolsWithHTML("<font color=black size=-2>" + message + "</font> <font size=-2>Profanity detected.  Type: <font color=green>/w " + SessionHandler.getUserName() + " profanity 0</font>' to turn the filter off</font></font>", ManaSymbols.Type.CHAT)));
+            text.append(formatChatUsername(rawUsername, whisperPrefix, "black", userSeparator, messageType));
+            text.append(getColoredText(textColor, ManaSymbols.replaceSymbolsWithHTML("<font color=black size=-2>" + message + "</font> <font size=-2>Profanity detected.  Type: <font color=green>/w " + (currentUserName == null ? "" : currentUserName) + " profanity 0</font>' to turn the filter off</font></font>", ManaSymbols.Type.CHAT)));
             this.txtConversation.append(text.toString());
         } else if (cachedProfanityFilterValue.equals("2")) {
-            text.append(getColoredText(textColor, ManaSymbols.replaceSymbolsWithHTML("<font color=black size=-2>" + username + ": Profanity detected.  To make it less strict, type: </font> <font color=green size=-2>/w " + SessionHandler.getUserName() + " profanity 1</font>", ManaSymbols.Type.CHAT)));
+            String displayUsername = whisperPrefix + (rawUsername == null ? "" : rawUsername);
+            text.append(getColoredText(textColor, ManaSymbols.replaceSymbolsWithHTML("<font color=black size=-2>" + displayUsername + ": Profanity detected.  To make it less strict, type: </font> <font color=green size=-2>/w " + (currentUserName == null ? "" : currentUserName) + " profanity 1</font>", ManaSymbols.Type.CHAT)));
             this.txtConversation.append(text.toString());
         }
+    }
+
+    String getActiveServerAddress() {
+        return UserListUiHelper.getCurrentServerAddress();
+    }
+
+    String getActiveUserName() {
+        return UserListUiHelper.getCurrentUserName();
+    }
+
+    protected Font getChatFont() {
+        return txtConversation != null ? txtConversation.getFont() : GUISizeHelper.chatFont;
+    }
+
+    protected boolean shouldShowUserIndicator(MessageType messageType) {
+        return messageType == MessageType.TALK
+                || messageType == MessageType.WHISPER_FROM
+                || messageType == MessageType.WHISPER_TO
+                || messageType == MessageType.STATUS;
+    }
+
+    protected String formatChatUsername(String rawUsername,
+                                        String whisperPrefix,
+                                        String userColor,
+                                        String userSeparator,
+                                        MessageType messageType) {
+        boolean hasUser = rawUsername != null && !rawUsername.isEmpty();
+        boolean hasPrefix = whisperPrefix != null && !whisperPrefix.isEmpty();
+        if (!hasUser && !hasPrefix) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        if (hasPrefix) {
+            sb.append(getColoredText(userColor, whisperPrefix));
+        }
+        if (hasUser && shouldShowUserIndicator(messageType)) {
+            UserListUiHelper.UserRelation relation = UserListUiHelper.getRelation(
+                    getActiveServerAddress(), getActiveUserName(), rawUsername);
+            sb.append(UserListUiHelper.formatChatUserIndicator(relation, getChatFont()));
+        }
+        sb.append(getColoredText(userColor, (hasUser ? rawUsername : "") + userSeparator));
+        return sb.toString();
     }
 
     String getTurnInfoPart(String turnInfo) {

@@ -9,6 +9,7 @@ import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.abilities.effects.common.GainLifeEffect;
 import mage.abilities.hint.ConditionHint;
 import mage.abilities.hint.Hint;
+import mage.abilities.hint.common.PlayersLostLifeHint;
 import mage.abilities.keyword.VigilanceAbility;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.cards.CardImpl;
@@ -50,7 +51,7 @@ public final class YshtolaNightsBlessed extends CardImpl {
         this.addAbility(new BeginningOfEndStepTriggeredAbility(
                 TargetController.ANY, new DrawCardSourceControllerEffect(1, true),
                 false, YshtolaNightsBlessedCondition.instance
-        ).addHint(YshtolaNightsBlessedCondition.getHint()));
+        ).addHint(YshtolaNightsBlessedCondition.getHint()).addHint(PlayersLostLifeHint.instance));
 
         // Whenever you cast a noncreature spell with mana value 3 or greater, Y'shtola deals 2 damage to each opponent and you gain 2 life.
         Ability ability = new SpellCastControllerTriggeredAbility(

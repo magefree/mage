@@ -16,6 +16,7 @@ import org.apache.log4j.Logger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -586,6 +587,11 @@ public class CardInfo {
         return (this.name.equals(other.name)
                 && this.setCode.equals(other.setCode)
                 && this.cardNumber.equals(other.cardNumber));
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(name, setCode, cardNumber);
     }
 
     @Override

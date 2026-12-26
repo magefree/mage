@@ -1,13 +1,17 @@
 package mage.cards.k;
 
 import mage.MageInt;
+import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.DelayedTriggeredAbility;
-import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.abilities.condition.Condition;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.SacrificeTargetEffect;
+import mage.abilities.hint.ConditionHint;
+import mage.abilities.hint.Hint;
+import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
+import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
@@ -16,17 +20,21 @@ import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
-import mage.target.targetpointer.FixedTarget;
+import mage.target.targetpointer.FixedTargets;
+import mage.util.CardUtil;
 import mage.watchers.Watcher;
 
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 /**
- * @author jeffwadsworth
+ * @author jeffwadsworth, JayDi85
  */
 public final class KrovikanVampire extends CardImpl {
+
+    private static final Hint hint = new ConditionHint(
+            KrovikanVampireCondition.instance,
+            "A creature dealt damage by this creature this turn died"
+    );
 
     public KrovikanVampire(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.CREATURE}, "{3}{B}{B}");
@@ -35,13 +43,13 @@ public final class KrovikanVampire extends CardImpl {
         this.power = new MageInt(3);
         this.toughness = new MageInt(3);
 
-        // At the beginning of each end step, if a creature dealt damage by Krovikan Vampire this turn died, put that card onto the battlefield under your control. Sacrifice it when you lose control of Krovikan Vampire.
+        // At the beginning of each end step, if a creature dealt damage by this creature this turn died, put that card onto the battlefield under your control. Sacrifice it when you lose control of this creature.
         Ability ability = new BeginningOfEndStepTriggeredAbility(
                 TargetController.ANY, new KrovikanVampireEffect(),
-                false, new KrovikanVampireInterveningIfCondition()
+                false, KrovikanVampireCondition.instance
         );
-        ability.addWatcher(new KrovikanVampireCreaturesDamagedWatcher());
-        ability.addWatcher(new KrovikanVampireCreaturesDiedWatcher());
+        ability.addHint(hint);
+        ability.addWatcher(new KrovikanVampireWatcher());
         this.addAbility(ability);
     }
 
@@ -55,73 +63,13 @@ public final class KrovikanVampire extends CardImpl {
     }
 }
 
-class KrovikanVampireEffect extends OneShotEffect {
-
-    Set<UUID> creaturesAffected = new HashSet<>();
-
-    KrovikanVampireEffect() {
-        super(Outcome.Neutral);
-        staticText = "put that card onto the battlefield under your control. Sacrifice it when you lose control of {this}";
-    }
-
-    private KrovikanVampireEffect(final KrovikanVampireEffect effect) {
-        super(effect);
-    }
+enum KrovikanVampireCondition implements Condition {
+    instance;
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Player controller = game.getPlayer(source.getControllerId());
-        Permanent krovikanVampire = game.getPermanent(source.getSourceId());
-        creaturesAffected = (Set<UUID>) game.getState().getValue(source.getSourceId() + "creatureToGainControl");
-        if (creaturesAffected != null
-                && controller != null
-                && krovikanVampire != null) {
-            creaturesAffected.stream().map((creatureId) -> {
-                controller.moveCards(game.getCard(creatureId), Zone.BATTLEFIELD, source, game, false, false, false, null);
-                return creatureId;
-            }).map((creatureId) -> {
-                OneShotEffect effect = new SacrificeTargetEffect();
-                effect.setText("Sacrifice this if Krovikan Vampire leaves the battlefield or its current controller loses control of it.");
-                effect.setTargetPointer(new FixedTarget(creatureId, game));
-                return effect;
-            }).map((effect) -> new KrovikanVampireDelayedTriggeredAbility(effect, krovikanVampire.getId())).forEachOrdered((dTA) -> {
-                game.addDelayedTriggeredAbility(dTA, source);
-            });
-            creaturesAffected.clear();
-            return true;
-        }
-        return false;
-    }
-
-    @Override
-    public KrovikanVampireEffect copy() {
-        return new KrovikanVampireEffect(this);
-    }
-}
-
-class KrovikanVampireInterveningIfCondition implements Condition {
-
-    Set<UUID> creaturesAffected = new HashSet<>();
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        KrovikanVampireCreaturesDiedWatcher watcherDied = game.getState().getWatcher(KrovikanVampireCreaturesDiedWatcher.class);
-        KrovikanVampireCreaturesDamagedWatcher watcherDamaged = game.getState().getWatcher(KrovikanVampireCreaturesDamagedWatcher.class);
-        if (watcherDied != null) {
-            Set<UUID> creaturesThatDiedThisTurn = watcherDied.getDiedThisTurn();
-            creaturesThatDiedThisTurn.stream().filter((mor) -> (watcherDamaged != null)).forEachOrdered((mor) -> {
-                watcherDamaged.getDamagedBySource().stream().filter((mor2) -> (mor2 != null
-                        && mor == mor2)).forEachOrdered((_item) -> {
-                    creaturesAffected.add(mor);
-                });
-            });
-            if (creaturesAffected != null
-                    && creaturesAffected.size() > 0) {
-                game.getState().setValue(source.getSourceId() + "creatureToGainControl", creaturesAffected);
-                return true;
-            }
-        }
-        return false;
+        KrovikanVampireWatcher watcher = game.getState().getWatcher(KrovikanVampireWatcher.class);
+        return watcher != null && watcher.hasCreatureDied(game, source);
     }
 
     @Override
@@ -130,79 +78,147 @@ class KrovikanVampireInterveningIfCondition implements Condition {
     }
 }
 
-class KrovikanVampireCreaturesDamagedWatcher extends Watcher {
+class KrovikanVampireEffect extends OneShotEffect {
 
-    private final Set<UUID> damagedBySource = new HashSet<>();
+    KrovikanVampireEffect() {
+        super(Outcome.PutCreatureInPlay);
+        staticText = "put that card onto the battlefield under your control. Sacrifice it when you lose control of {this}";
+    }
 
-    public KrovikanVampireCreaturesDamagedWatcher() {
-        super(WatcherScope.GAME);
+    private KrovikanVampireEffect(final KrovikanVampireEffect effect) {
+        super(effect);
     }
 
     @Override
-    public void watch(GameEvent event, Game game) {
-        if (event.getType() != GameEvent.EventType.DAMAGED_PERMANENT
-                || !sourceId.equals(event.getSourceId())) {
-            return;
-        }
-        Permanent permanent = game.getPermanent(event.getTargetId());
-        if (permanent == null || !permanent.isCreature(game)) {
-            return;
-        }
-        damagedBySource.add(event.getTargetId());
-    }
-
-    public Set<UUID> getDamagedBySource() {
-        return this.damagedBySource;
+    public KrovikanVampireEffect copy() {
+        return new KrovikanVampireEffect(this);
     }
 
     @Override
-    public void reset() {
-        damagedBySource.clear();
+    public boolean apply(Game game, Ability source) {
+        Player controller = game.getPlayer(source.getControllerId());
+        KrovikanVampireWatcher watcher = game.getState().getWatcher(KrovikanVampireWatcher.class);
+        if (controller == null || watcher == null) {
+            return false;
+        }
+        Set<Card> cardsToReturn = watcher.getCardsToReturn(game, source);
+        if (cardsToReturn.isEmpty()) {
+            return false;
+        }
+        controller.moveCards(cardsToReturn, Zone.BATTLEFIELD, source, game);
+        List<Permanent> returnedPermanents = new ArrayList<>();
+        for (Card card : cardsToReturn) {
+            Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(card, game);
+            if (permanent != null) {
+                returnedPermanents.add(permanent);
+            }
+        }
+        if (!returnedPermanents.isEmpty()) {
+            SacrificeTargetEffect sacrificeEffect = new SacrificeTargetEffect("sacrifice it", controller.getId());
+            sacrificeEffect.setTargetPointer(new FixedTargets(returnedPermanents, game));
+            MageObjectReference sourceMor = KrovikanVampireWatcher.getSourceReference(game, source);
+            game.addDelayedTriggeredAbility(new KrovikanVampireDelayedTriggeredAbility(sacrificeEffect, sourceMor), source);
+        }
+        return true;
     }
 }
 
-class KrovikanVampireCreaturesDiedWatcher extends Watcher {
+class KrovikanVampireWatcher extends Watcher {
 
-    private final Set<UUID> diedThisTurn = new HashSet<>();
+    private final Map<MageObjectReference, Set<MageObjectReference>> creaturesDiedBySource = new LinkedHashMap<>();
+    private final Set<MageObjectReference> sourcesWithDiedCreature = new LinkedHashSet<>();
 
-    public KrovikanVampireCreaturesDiedWatcher() {
+    KrovikanVampireWatcher() {
         super(WatcherScope.GAME);
     }
 
     @Override
     public void watch(GameEvent event, Game game) {
-        if (event.getType() == GameEvent.EventType.ZONE_CHANGE) {
-            ZoneChangeEvent zEvent = (ZoneChangeEvent) event;
-            if (zEvent.isDiesEvent()
-                    && zEvent.isPermanentMoved()
-                    && zEvent.getTarget().isCreature(game)) {
-                diedThisTurn.add(zEvent.getTargetId());
+        if (event.getType() != GameEvent.EventType.ZONE_CHANGE) {
+            return;
+        }
+        ZoneChangeEvent zEvent = (ZoneChangeEvent) event;
+        if (!zEvent.isDiesEvent() || !zEvent.isPermanentMoved()) {
+            return;
+        }
+        Permanent diedPermanent = zEvent.getTarget();
+        if (diedPermanent == null || !diedPermanent.isCreature(game)) {
+            return;
+        }
+        Set<MageObjectReference> damageSources = diedPermanent.getDealtDamageByThisTurn();
+        if (damageSources.isEmpty()) {
+            return;
+        }
+        Set<MageObjectReference> diedCardMors = new LinkedHashSet<>();
+        for (Card card : CardUtil.getAllCardsFromPermanentLeftBattlefield(diedPermanent, game)) {
+            Card realCard = game.getCard(card.getId());
+            if (realCard != null && game.getState().getZone(realCard.getMainCard().getId()) == Zone.GRAVEYARD) {
+                diedCardMors.add(new MageObjectReference(realCard.getMainCard(), game));
+            }
+        }
+        for (MageObjectReference sourceMor : damageSources) {
+            sourcesWithDiedCreature.add(sourceMor);
+            if (!diedCardMors.isEmpty()) {
+                creaturesDiedBySource
+                        .computeIfAbsent(sourceMor, k -> new LinkedHashSet<>())
+                        .addAll(diedCardMors);
             }
         }
     }
 
     @Override
     public void reset() {
-        diedThisTurn.clear();
+        super.reset();
+        creaturesDiedBySource.clear();
+        sourcesWithDiedCreature.clear();
     }
 
-    public Set<UUID> getDiedThisTurn() {
-        return this.diedThisTurn;
+    static MageObjectReference getSourceReference(Game game, Ability source) {
+        int zcc = source.getStackMomentSourceZCC();
+        if (zcc == 0) {
+            zcc = game.getState().getZoneChangeCounter(source.getSourceId());
+        }
+        return new MageObjectReference(source.getSourceId(), zcc, game);
+    }
+
+    boolean hasCreatureDied(Game game, Ability source) {
+        return sourcesWithDiedCreature.contains(getSourceReference(game, source));
+    }
+
+    Set<Card> getCardsToReturn(Game game, Ability source) {
+        Set<MageObjectReference> diedCards = creaturesDiedBySource.get(getSourceReference(game, source));
+        if (diedCards == null || diedCards.isEmpty()) {
+            return Collections.emptySet();
+        }
+        Set<Card> cards = new LinkedHashSet<>();
+        for (MageObjectReference mor : diedCards) {
+            Card card = mor.getCard(game);
+            if (card != null && game.getState().getZone(card.getId()) == Zone.GRAVEYARD) {
+                cards.add(card);
+            }
+        }
+        return cards;
     }
 }
 
 class KrovikanVampireDelayedTriggeredAbility extends DelayedTriggeredAbility {
 
-    UUID krovikanVampire;
+    private final MageObjectReference krovikanVampire;
 
-    KrovikanVampireDelayedTriggeredAbility(Effect effect, UUID krovikanVampire) {
-        super(effect, Duration.EndOfGame, true);
+    KrovikanVampireDelayedTriggeredAbility(Effect effect, MageObjectReference krovikanVampire) {
+        super(effect, Duration.EndOfGame, true, false);
         this.krovikanVampire = krovikanVampire;
+        setTriggerPhrase("When you lose control of {this}, ");
     }
 
     private KrovikanVampireDelayedTriggeredAbility(final KrovikanVampireDelayedTriggeredAbility ability) {
         super(ability);
         this.krovikanVampire = ability.krovikanVampire;
+    }
+
+    @Override
+    public KrovikanVampireDelayedTriggeredAbility copy() {
+        return new KrovikanVampireDelayedTriggeredAbility(this);
     }
 
     @Override
@@ -213,24 +229,17 @@ class KrovikanVampireDelayedTriggeredAbility extends DelayedTriggeredAbility {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (event.getType() == GameEvent.EventType.LOST_CONTROL
-                && event.getTargetId().equals(krovikanVampire)) {
-            return true;
+        if (event.getType() == GameEvent.EventType.LOST_CONTROL) {
+            return krovikanVampire.refersTo(event.getTargetId(), game)
+                    && isControlledBy(event.getPlayerId());
         }
-        if (event.getType() == GameEvent.EventType.ZONE_CHANGE
-                && event.getTargetId().equals(krovikanVampire)) {
-            return true;
+        if (event.getType() == GameEvent.EventType.ZONE_CHANGE) {
+            ZoneChangeEvent zEvent = (ZoneChangeEvent) event;
+            return zEvent.getFromZone() == Zone.BATTLEFIELD
+                    && zEvent.getTarget() != null
+                    && krovikanVampire.refersTo(zEvent.getTarget(), game)
+                    && zEvent.getTarget().isControlledBy(getControllerId());
         }
         return false;
-    }
-
-    @Override
-    public KrovikanVampireDelayedTriggeredAbility copy() {
-        return new KrovikanVampireDelayedTriggeredAbility(this);
-    }
-
-    @Override
-    public String getRule() {
-        return "Control of Krovikan Vampire lost";
     }
 }

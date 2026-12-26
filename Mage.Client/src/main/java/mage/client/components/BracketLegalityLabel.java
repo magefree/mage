@@ -194,6 +194,9 @@ public class BracketLegalityLabel extends LegalityLabel {
             case GROUP_GAME_CHANGERS:
                 currentAmount = this.foundGameChangers.size();
                 break;
+            case GROUP_FAST_MANA_GAME_CHANGERS:
+                currentAmount = this.foundFastManaGameChangers.size();
+                break;
             case GROUP_INFINITE_COMBOS:
                 currentAmount = this.foundInfiniteCombos.size();
                 break;

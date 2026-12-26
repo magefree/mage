@@ -43,6 +43,8 @@ import java.util.concurrent.TimeUnit;
 public class TableController {
 
     private static final Logger logger = Logger.getLogger(TableController.class);
+    static final String MSG_UNABLE_TO_JOIN_TABLE = "Unable to join the table.";
+    static final String MSG_UNABLE_TO_WATCH_GAME = "Unable to watch this game.";
 
     private final ManagerFactory managerFactory;
     private final UUID userId; // table owner/creator (null in tourney's table)
@@ -72,7 +74,7 @@ public class TableController {
             this.controllerName = "System";
         }
         this.table = new Table(roomId, options.getGameType(), options.getName(), controllerName, DeckValidatorFactory.instance.createDeckValidator(options.getDeckType()),
-                options.getPlayerTypes(), new TableRecorderImpl(managerFactory.userManager()), match, options.getBannedUsers(), options.isPlaneChase());
+                options.getPlayerTypes(), new TableRecorderImpl(managerFactory.userManager()), match, options.isPlaneChase());
         this.chatId = managerFactory.chatManager().createTableChatSession(table);
         init();
     }
@@ -94,7 +96,7 @@ public class TableController {
             controllerName = "System";
         }
         table = new Table(roomId, options.getTournamentType(), options.getName(), controllerName, DeckValidatorFactory.instance.createDeckValidator(options.getMatchOptions().getDeckType()),
-                options.getPlayerTypes(), new TableRecorderImpl(managerFactory.userManager()), tournament, options.getMatchOptions().getBannedUsers(), options.isPlaneChase());
+                options.getPlayerTypes(), new TableRecorderImpl(managerFactory.userManager()), tournament, options.isPlaneChase());
         chatId = managerFactory.chatManager().createTableChatSession(table);
     }
 
@@ -138,6 +140,9 @@ public class TableController {
         }
         if (userPlayerMap.containsKey(userId) && playerType == PlayerType.HUMAN) {
             user.showUserMessage("Join Table", "You can join a table only one time.");
+            return false;
+        }
+        if (isJoinBlockedByBan(user, name, playerType, "Join tournament")) {
             return false;
         }
         Deck deck = null;
@@ -191,7 +196,13 @@ public class TableController {
         if (playerOptional.isPresent()) {
             Player player = playerOptional.get();
             if (!player.canJoinTable(table)) {
-                user.showUserMessage("Join Table", new StringBuilder("A ").append(seat.getPlayerType()).append(" player can't join this table.").toString());
+                if (player.isHuman()) {
+                    logger.info("Join tournament rejected (canJoinTable): user=" + user.getName()
+                            + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
+                    user.showUserMessage("Join Table", MSG_UNABLE_TO_JOIN_TABLE);
+                } else {
+                    user.showUserMessage("Join Table", "A " + seat.getPlayerType() + " player can't join this table.");
+                }
                 return false;
             }
             tournament.addPlayer(player, seat.getPlayerType());
@@ -285,6 +296,11 @@ public class TableController {
         Seat seat = table.getNextAvailableSeat(playerType);
         if (seat == null) {
             user.showUserMessage("Join Table", "No available seats.");
+            return false;
+        }
+
+        // user - restrict by host ignore list using authenticated session username (prevents name-spoofing bypass)
+        if (isJoinBlockedByBan(user, name, playerType, "Join table")) {
             return false;
         }
 
@@ -393,7 +409,13 @@ public class TableController {
         // player - restrict by player type, e.g. draft bot can join to tourney only
         Player player = playerOpt.get();
         if (!player.canJoinTable(table)) {
-            user.showUserMessage("Join Table", "A " + seat.getPlayerType() + " player can't join this table.");
+            if (player.isHuman()) {
+                logger.info("Join table rejected (canJoinTable): user=" + user.getName()
+                        + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
+                user.showUserMessage("Join Table", MSG_UNABLE_TO_JOIN_TABLE);
+            } else {
+                user.showUserMessage("Join Table", "A " + seat.getPlayerType() + " player can't join this table.");
+            }
             return false;
         }
 
@@ -535,14 +557,42 @@ public class TableController {
         }
     }
 
+    private boolean isJoinBlockedByBan(User user, String requestedName, PlayerType playerType, String actionName) {
+        if (playerType != PlayerType.HUMAN) {
+            return false;
+        }
+        boolean sessionBanned = table.userIsBanned(user.getName());
+        boolean requestedNameBanned = requestedName != null && table.userIsBanned(requestedName);
+        if (!sessionBanned && !requestedNameBanned) {
+            return false;
+        }
+        String nameDetail = (requestedName != null && !requestedName.equals(user.getName()))
+                ? ", requestedName=" + requestedName
+                : "";
+        logger.info(actionName + " rejected (banned user): user=" + user.getName()
+                + " (userId=" + user.getId() + ")" + nameDetail
+                + ", tableId=" + table.getId() + ", host=" + controllerName);
+        user.showUserMessage("Join Table", MSG_UNABLE_TO_JOIN_TABLE);
+        return true;
+    }
+
     public boolean watchTable(UUID userId) {
+        Optional<User> _user = managerFactory.userManager().getUser(userId);
+        if (!_user.isPresent()) {
+            return false;
+        }
+        User user = _user.get();
+        boolean isAdmin = managerFactory.userManager().isAdmin(userId);
         if (table.isTournament()) {
-            managerFactory.userManager().getUser(userId).ifPresent(user -> user.ccShowTournament(table.getId(), table.getTournament().getId()));
-            return true;
-        } else {
-            if (table.isTournamentSubTable() && !table.getTournament().getOptions().isWatchingAllowed()) {
+            if (!isAdmin && !userPlayerMap.containsKey(userId) && table.userIsBanned(user.getName())) {
+                logger.info("Watch tournament rejected (banned user): user=" + user.getName()
+                        + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
+                user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
                 return false;
             }
+            user.ccShowTournament(table.getId(), table.getTournament().getId());
+            return true;
+        } else {
             if (table.getState() != TableState.DUELING) {
                 return false;
             }
@@ -550,11 +600,27 @@ public class TableController {
             if (userPlayerMap.get(userId) != null) {
                 return false;
             }
-            Optional<User> _user = managerFactory.userManager().getUser(userId);
-            if (!_user.isPresent()) {
-                return false;
+            if (!isAdmin) {
+                if (table.isTournamentSubTable() && !table.getTournament().getOptions().isWatchingAllowed()) {
+                    logger.info("Watch table rejected (spectators disabled): user=" + user.getName()
+                            + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
+                    user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
+                    return false;
+                }
+                if (!table.isTournamentSubTable() && table.getMatch() != null && !table.getMatch().getOptions().isSpectatorsAllowed()) {
+                    logger.info("Watch table rejected (spectators disabled): user=" + user.getName()
+                            + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
+                    user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
+                    return false;
+                }
+                if (table.userIsBanned(user.getName())) {
+                    logger.info("Watch table rejected (banned user): user=" + user.getName()
+                            + " (userId=" + userId + "), tableId=" + table.getId() + ", host=" + controllerName);
+                    user.showUserMessage("Watch Game", MSG_UNABLE_TO_WATCH_GAME);
+                    return false;
+                }
             }
-            return _user.get().ccWatchGame(table.getId(), table.getParentTableId(), match.getGame().getId());
+            return user.ccWatchGame(table.getId(), table.getParentTableId(), match.getGame().getId());
         }
     }
 
@@ -690,12 +756,11 @@ public class TableController {
             table.initGame();
             GameOptions gameOptions = new GameOptions();
             gameOptions.rollbackTurnsAllowed = match.getOptions().isRollbackTurnsAllowed();
-            gameOptions.bannedUsers = match.getOptions().getBannedUsers();
             gameOptions.planeChase = match.getOptions().isPlaneChase();
             gameOptions.perPlayerEmblemCards = match.getOptions().getPerPlayerEmblemCards();
             gameOptions.globalEmblemCards = match.getOptions().getGlobalEmblemCards();
             match.getGame().setGameOptions(gameOptions);
-            managerFactory.gameManager().createGameSession(match.getGame(), userPlayerMap, table.getId(), choosingPlayerId, gameOptions);
+            managerFactory.gameManager().createGameSession(match.getGame(), userPlayerMap, table.getId(), choosingPlayerId);
             String creator = null;
             StringBuilder opponent = new StringBuilder();
             for (Entry<UUID, UUID> entry : userPlayerMap.entrySet()) { // do only for no AI players

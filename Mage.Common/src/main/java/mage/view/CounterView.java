@@ -3,6 +3,7 @@ package mage.view;
 import mage.counters.Counter;
 
 import java.io.Serializable;
+import java.util.Objects;
 
 /**
  * @author BetaSteward_at_googlemail.com
@@ -46,5 +47,10 @@ public class CounterView implements Serializable {
         return
                 (count == oth.count) &&
                         (name.equals(oth.name));
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(name, count);
     }
 }
