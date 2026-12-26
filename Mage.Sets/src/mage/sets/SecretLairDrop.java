@@ -582,9 +582,9 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Deadly Dispute", 1985, Rarity.RARE, mage.cards.d.DeadlyDispute.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Deadly Dispute", 2091, Rarity.RARE, mage.cards.d.DeadlyDispute.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Deadly Rollick", 1754, Rarity.RARE, mage.cards.d.DeadlyRollick.class));
-        //cards.add(new SetCardInfo("Deadpool, Trading Card", 1753, Rarity.MYTHIC, mage.cards.d.DeadpoolTradingCard.class, NON_FULL_USE_VARIOUS));
-        //cards.add(new SetCardInfo("Deadpool, Trading Card", 7127, Rarity.MYTHIC, mage.cards.d.DeadpoolTradingCard.class, RETRO_ART_USE_VARIOUS));
-        //cards.add(new SetCardInfo("Deadpool, Trading Card", 7129, Rarity.MYTHIC, mage.cards.d.DeadpoolTradingCard.class, RETRO_ART_USE_VARIOUS));
+        cards.add(new SetCardInfo("Deadpool, Trading Card", 1753, Rarity.MYTHIC, mage.cards.d.DeadpoolTradingCard.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Deadpool, Trading Card", 7127, Rarity.MYTHIC, mage.cards.d.DeadpoolTradingCard.class, RETRO_ART_USE_VARIOUS));
+        cards.add(new SetCardInfo("Deadpool, Trading Card", 7129, Rarity.MYTHIC, mage.cards.d.DeadpoolTradingCard.class, RETRO_ART_USE_VARIOUS));
         cards.add(new SetCardInfo("Deafening Silence", 1219, Rarity.RARE, mage.cards.d.DeafeningSilence.class));
         cards.add(new SetCardInfo("Death Baron", "1458b", Rarity.RARE, mage.cards.d.DeathBaron.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Death Baron", 1458, Rarity.RARE, mage.cards.d.DeathBaron.class, NON_FULL_USE_VARIOUS));
