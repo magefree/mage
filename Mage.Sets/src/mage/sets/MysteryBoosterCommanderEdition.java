@@ -33,6 +33,7 @@ public final class MysteryBoosterCommanderEdition extends ExpansionSet {
         cards.add(new SetCardInfo("Chief Magistrate of Mercadia", 35, Rarity.RARE, mage.cards.c.ChiefMagistrateOfMercadia.class));
         cards.add(new SetCardInfo("Chromatic Lantern", 73, Rarity.RARE, mage.cards.c.ChromaticLantern.class, FUTURE_ART));
         cards.add(new SetCardInfo("Davvol, Evincar of Rath", 36, Rarity.RARE, mage.cards.d.DavvolEvincarOfRath.class));
+        cards.add(new SetCardInfo("Dragon's Smile", 22, Rarity.RARE, mage.cards.d.DragonsSmile.class));
         cards.add(new SetCardInfo("Dust to Dust", 71, Rarity.UNCOMMON, mage.cards.d.DustToDust.class, FUTURE_ART));
         cards.add(new SetCardInfo("Dyfed, the Guiding Hand", 7, Rarity.RARE, mage.cards.d.DyfedTheGuidingHand.class));
         cards.add(new SetCardInfo("Ekthi, Contaminator Priest", 1, Rarity.RARE, mage.cards.e.EkthiContaminatorPriest.class));
