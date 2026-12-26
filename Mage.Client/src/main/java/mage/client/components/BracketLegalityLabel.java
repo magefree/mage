@@ -97,7 +97,7 @@ public class BracketLegalityLabel extends LegalityLabel {
     private final List<String> foundMassLandDestruction = new ArrayList<>();
     private final List<String> foundExtraTurn = new ArrayList<>();
 
-    private final List<String> badCards = new ArrayList<>();
+    private final Set<String> badCards = new LinkedHashSet<>();
     private final List<String> fullGameChangers = new ArrayList<>();
     private final List<String> fastManaGameChangers = new ArrayList<>();
     private final Set<String> fullInfiniteCombos = new HashSet<>(); // card1@card2, sorted by names, name must be xmage compatible
@@ -230,6 +230,7 @@ public class BracketLegalityLabel extends LegalityLabel {
 
     private void collectGameChangers(Deck deck) {
         this.foundGameChangers.clear();
+        this.foundFastManaGameChangers.clear();
 
         if (fullGameChangers.isEmpty()) {
             // https://mtg.wiki/page/Game_Changers
