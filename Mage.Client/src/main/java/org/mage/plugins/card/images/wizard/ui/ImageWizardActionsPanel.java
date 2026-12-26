@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images.wizard.ui;
 
+import mage.client.themes.ThemeStyle;
 import org.mage.plugins.card.images.wizard.actions.ImageWizardAction;
 import org.mage.plugins.card.images.wizard.actions.ImageWizardActionEvaluation;
 import org.mage.plugins.card.images.wizard.actions.ImageWizardActionRegistry;
@@ -47,7 +48,7 @@ import java.util.function.Consumer;
  */
 public final class ImageWizardActionsPanel extends JPanel {
 
-    private final ImageWizardTheme theme;
+    private final ThemeStyle theme;
     private final ImageWizardActionRegistry registry;
     private final Consumer<ImageWizardAction> onActionChosen;
     private final Consumer<Boolean> onExpertModeChanged;
@@ -64,7 +65,7 @@ public final class ImageWizardActionsPanel extends JPanel {
     private ImageDiagnosticsReport currentQuickReport;
     private boolean busy;
 
-    public ImageWizardActionsPanel(ImageWizardTheme theme,
+    public ImageWizardActionsPanel(ThemeStyle theme,
                                    ImageWizardActionRegistry registry,
                                    Consumer<ImageWizardAction> onActionChosen,
                                    Consumer<Boolean> onExpertModeChanged,
@@ -84,7 +85,7 @@ public final class ImageWizardActionsPanel extends JPanel {
         this.sectionsContainer.setOpaque(false);
         this.sectionsContainer.setLayout(new BoxLayout(sectionsContainer, BoxLayout.Y_AXIS));
 
-        JPanel scrollWrapper = new ImageWizardTheme.WidthTrackingPanel(new BorderLayout());
+        JPanel scrollWrapper = new ThemeStyle.WidthTrackingPanel(new BorderLayout());
         scrollWrapper.setOpaque(true);
         scrollWrapper.setBackground(theme.getPanelBg());
         scrollWrapper.add(sectionsContainer, BorderLayout.NORTH);

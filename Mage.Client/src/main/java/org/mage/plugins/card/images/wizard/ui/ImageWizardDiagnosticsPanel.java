@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images.wizard.ui;
 
+import mage.client.themes.ThemeStyle;
 import mage.client.MageFrame;
 import mage.client.dialog.MageDialog;
 import mage.client.util.GUISizeHelper;
@@ -86,7 +87,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
     public static final int COL_IMPACT = 5;
     public static final int COL_PLANNED_TASK = 6;
 
-    private final ImageWizardTheme theme;
+    private final ThemeStyle theme;
     private final Consumer<ImageDiagnosticsMode> onRescanRequested;
     private final Runnable onCancelScanRequested;
     private final BiConsumer<ImageDiagnosticsReport, List<ImageHealthIssue>> onContinueToReview;
@@ -121,7 +122,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
     private JDialog openWindowDetailsDialog;
     private ImageHealthIssue lastOpenedDetailsIssue;
 
-    public ImageWizardDiagnosticsPanel(ImageWizardTheme theme,
+    public ImageWizardDiagnosticsPanel(ThemeStyle theme,
                                        Consumer<ImageDiagnosticsMode> onRescanRequested,
                                        Runnable onCancelScanRequested,
                                        BiConsumer<ImageDiagnosticsReport, List<ImageHealthIssue>> onContinueToReview,
@@ -806,12 +807,12 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
 
     private static final class IssuesTableModel extends AbstractTableModel implements TableModelWithTooltip {
         private static final String[] COLUMNS = {"Fix", "Sev", "Category", "Details", "", "Impact", "Planned Local Task"};
-        private final ImageWizardTheme theme;
+        private final ThemeStyle theme;
         private final Runnable onSelectionChanged;
         private final List<ImageHealthIssue> issues = new ArrayList<>();
         private final List<Boolean> selected = new ArrayList<>();
 
-        IssuesTableModel(ImageWizardTheme theme, Runnable onSelectionChanged) {
+        IssuesTableModel(ThemeStyle theme, Runnable onSelectionChanged) {
             this.theme = theme;
             this.onSelectionChanged = onSelectionChanged;
         }
@@ -993,9 +994,9 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
     }
 
     private static final class SeverityCellRenderer extends DefaultTableCellRenderer {
-        private final ImageWizardTheme theme;
+        private final ThemeStyle theme;
 
-        SeverityCellRenderer(ImageWizardTheme theme) {
+        SeverityCellRenderer(ThemeStyle theme) {
             this.theme = theme;
             setHorizontalAlignment(SwingConstants.CENTER);
         }
@@ -1036,7 +1037,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
         private final JButton editButton;
         private int editingModelRow = -1;
 
-        ViewDetailsButtonColumn(JTable table, ImageWizardTheme theme, Consumer<Integer> onModelRowClicked) {
+        ViewDetailsButtonColumn(JTable table, ThemeStyle theme, Consumer<Integer> onModelRowClicked) {
             this.table = table;
             this.onModelRowClicked = onModelRowClicked;
             this.renderButton = createCompactButton(theme);
@@ -1044,7 +1045,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
             this.editButton.addActionListener(this);
         }
 
-        private static JButton createCompactButton(ImageWizardTheme theme) {
+        private static JButton createCompactButton(ThemeStyle theme) {
             JButton btn = new JButton("...");
             btn.setFont(theme.smallBoldFont());
             btn.setMargin(new Insets(0, 4, 0, 4));
@@ -1052,7 +1053,7 @@ public final class ImageWizardDiagnosticsPanel extends JPanel {
             return btn;
         }
 
-        void updateFonts(ImageWizardTheme theme) {
+        void updateFonts(ThemeStyle theme) {
             renderButton.setFont(theme.smallBoldFont());
             editButton.setFont(theme.smallBoldFont());
         }

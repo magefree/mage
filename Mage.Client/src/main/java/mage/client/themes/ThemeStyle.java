@@ -1,13 +1,15 @@
-package org.mage.plugins.card.images.wizard.ui;
+package mage.client.themes;
 
 import mage.client.dialog.PreferencesDialog;
-import mage.client.themes.ThemeType;
 import mage.client.util.GUISizeHelper;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.Painter;
@@ -27,17 +29,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Images: adaptive luminance-aware color palette and font helpers for ImagesStorageWizardDialog
- * <p>
- * Derives readable card, badge, warning, error, and status colors from the active XMage ThemeType
- * (Default, Carbon Fiber, Island, Coffee, and other dark/light themes) and scales typography via GUISizeHelper.
+ * Shared client theme helper providing luminance-aware dark/light detection, color math,
+ * semantic status and table-row highlight palettes, Nimbus dark-theme workarounds,
+ * HTML tooltip escaping, and Hi-DPI / live GUI-size Swing helpers derived from ThemeType.
  *
  * @author JayDi85
  */
-public final class ImageWizardTheme {
+public final class ThemeStyle {
 
-    private static final String CLIENT_PROP_FONT_DELTA = "xmage.wizard.fontDelta";
-    private static final String CLIENT_PROP_LAST_BASE_FONT_SIZE = "xmage.wizard.lastBaseFontSize";
+    private static final String CLIENT_PROP_FONT_DELTA = "xmage.theme.fontDelta";
+    private static final String CLIENT_PROP_LAST_BASE_FONT_SIZE = "xmage.theme.lastBaseFontSize";
+
+    // Semantic table-row highlight colors (light surfaces, softer than open-seats badge #9CF092)
+    public static final Color LIGHT_ROW_POSITIVE_BG = new Color(210, 244, 204);
+    public static final Color LIGHT_ROW_NEGATIVE_BG = new Color(252, 210, 210);
+    public static final Color LIGHT_ROW_POSITIVE_SELECTED_TINT = new Color(102, 198, 108);
+    public static final Color LIGHT_ROW_NEGATIVE_SELECTED_TINT = new Color(224, 96, 102);
+
+    // Semantic table-row highlight colors (dark surfaces such as Carbon Fiber and dark translucent panels)
+    public static final Color DARK_ROW_POSITIVE_BG = new Color(38, 96, 50);
+    public static final Color DARK_ROW_NEGATIVE_BG = new Color(122, 42, 44);
+    public static final Color DARK_ROW_POSITIVE_SELECTED_TINT = new Color(56, 140, 72);
+    public static final Color DARK_ROW_NEGATIVE_SELECTED_TINT = new Color(168, 58, 60);
+    public static final Color DARK_ROW_POSITIVE_FG = new Color(240, 248, 240);
+    public static final Color DARK_ROW_NEGATIVE_FG = new Color(252, 240, 240);
 
     private final boolean dark;
     private final float initialBaseFontSize;
@@ -62,14 +77,13 @@ public final class ImageWizardTheme {
     private final Color infoBorder;
     private final Color infoText;
 
-    private ImageWizardTheme(ThemeType theme) {
+    private ThemeStyle(ThemeType theme) {
         ThemeType effective = theme != null ? theme : ThemeType.DEFAULT;
         Color ctrl = effective.getControl() != null ? effective.getControl() : new Color(214, 217, 223);
         Color primaryText = effective.getTextColor() != null ? effective.getTextColor() : Color.BLACK;
         Color lightBg = effective.getNimbusLightBackground() != null ? effective.getNimbusLightBackground() : Color.WHITE;
 
-        double lum = (0.299 * ctrl.getRed() + 0.587 * ctrl.getGreen() + 0.114 * ctrl.getBlue()) / 255.0;
-        this.dark = lum < 0.5;
+        this.dark = isDarkSurface(ctrl);
         this.initialBaseFontSize = baseFont().getSize2D();
         this.panelBg = ctrl;
         this.textPrimary = primaryText;
@@ -115,14 +129,106 @@ public final class ImageWizardTheme {
         }
     }
 
-    public static ImageWizardTheme fromCurrentTheme() {
-        ThemeType current = null;
+    public static ThemeStyle fromCurrentTheme() {
+        return fromTheme(resolveCurrentTheme());
+    }
+
+    public static ThemeStyle fromTheme(ThemeType theme) {
+        return new ThemeStyle(theme);
+    }
+
+    public static ThemeType resolveCurrentTheme() {
         try {
-            current = PreferencesDialog.getCurrentTheme();
+            ThemeType current = PreferencesDialog.getCurrentTheme();
+            return current != null ? current : ThemeType.DEFAULT;
         } catch (Throwable ignored) {
-            // fallback in isolated unit tests
+            return ThemeType.DEFAULT;
         }
-        return new ImageWizardTheme(current);
+    }
+
+    /**
+     * Check whether a surface color is dark using Rec. 601 perceived luminance.
+     */
+    public static boolean isDarkSurface(Color color) {
+        if (color == null) {
+            return false;
+        }
+        double luminance = 0.299 * color.getRed() + 0.587 * color.getGreen() + 0.114 * color.getBlue();
+        return luminance < 128.0;
+    }
+
+    public static boolean isCurrentThemeDark() {
+        return resolveCurrentTheme().isDark();
+    }
+
+    public static boolean isCurrentThemeDarkTableSurface() {
+        return resolveCurrentTheme().isDarkTableSurface();
+    }
+
+    /**
+     * Compute a readable background color for a highlighted semantic table row (positive/green or negative/red),
+     * blending smoothly with the table's selection background when selected.
+     */
+    public static Color getRowHighlightBackground(boolean positive,
+                                                  boolean darkSurface,
+                                                  boolean isSelected,
+                                                  Color selectionBackground) {
+        Color base = darkSurface
+                ? (positive ? DARK_ROW_POSITIVE_BG : DARK_ROW_NEGATIVE_BG)
+                : (positive ? LIGHT_ROW_POSITIVE_BG : LIGHT_ROW_NEGATIVE_BG);
+        if (!isSelected) {
+            return base;
+        }
+        Color tint = darkSurface
+                ? (positive ? DARK_ROW_POSITIVE_SELECTED_TINT : DARK_ROW_NEGATIVE_SELECTED_TINT)
+                : (positive ? LIGHT_ROW_POSITIVE_SELECTED_TINT : LIGHT_ROW_NEGATIVE_SELECTED_TINT);
+        if (selectionBackground == null) {
+            return tint;
+        }
+        return blend(selectionBackground, tint, 0.50f);
+    }
+
+    /**
+     * Compute a readable foreground color paired with getRowHighlightBackground(...).
+     */
+    public static Color getRowHighlightForeground(boolean positive,
+                                                  boolean darkSurface,
+                                                  boolean isSelected,
+                                                  Color highlightBackground) {
+        if (isSelected && highlightBackground != null) {
+            return isDarkSurface(highlightBackground) ? Color.WHITE : Color.BLACK;
+        }
+        if (darkSurface) {
+            return positive ? DARK_ROW_POSITIVE_FG : DARK_ROW_NEGATIVE_FG;
+        }
+        return Color.BLACK;
+    }
+
+    /**
+     * Apply the active theme's readable text foreground to enabled items inside a JPopupMenu and its submenus.
+     * Works around Nimbus hardcoding MenuItem[Enabled].textForeground to dark charcoal even on Carbon Fiber.
+     */
+    public static void applyPopupMenuTheme(JPopupMenu menu) {
+        if (menu == null) {
+            return;
+        }
+        ThemeType theme = resolveCurrentTheme();
+        Color textColor = theme.getTextColor();
+        if (textColor == null) {
+            return;
+        }
+        applyMenuTextForeground(menu, textColor);
+    }
+
+    private static void applyMenuTextForeground(JPopupMenu menu, Color textColor) {
+        for (Component comp : menu.getComponents()) {
+            if (comp instanceof JMenuItem && comp.isEnabled()) {
+                comp.setForeground(textColor);
+                if (comp instanceof JMenu) {
+                    applyMenuTextForeground(((JMenu) comp).getPopupMenu(), textColor);
+                }
+            }
+        }
     }
 
     public boolean isDark() {
@@ -267,7 +373,7 @@ public final class ImageWizardTheme {
 
     /**
      * Record the current base dialog font size on a secondary container root (such as a pop-out memo dialog)
-     * created after this theme was instantiated, so future live GUI size changes scale it accurately.
+     * created after this style was instantiated, so future live GUI size changes scale it accurately.
      */
     public void markGuiSizeRoot(JComponent root) {
         if (root != null) {
@@ -395,7 +501,7 @@ public final class ImageWizardTheme {
     }
 
     /**
-     * Images: JPanel implementing Scrollable to lock width to JScrollPane viewport (no horizontal overflow)
+     * JPanel implementing Scrollable to lock width to JScrollPane viewport (no horizontal overflow).
      */
     public static final class WidthTrackingPanel extends JPanel implements Scrollable {
         public WidthTrackingPanel() {
@@ -506,7 +612,10 @@ public final class ImageWizardTheme {
                 .replace(">", "&gt;");
     }
 
-    private static Color shift(Color c, int delta) {
+    public static Color shift(Color c, int delta) {
+        if (c == null) {
+            return Color.BLACK;
+        }
         return new Color(
                 clamp(c.getRed() + delta),
                 clamp(c.getGreen() + delta),
@@ -514,7 +623,13 @@ public final class ImageWizardTheme {
         );
     }
 
-    private static Color blend(Color a, Color b, float weightB) {
+    public static Color blend(Color a, Color b, float weightB) {
+        if (a == null) {
+            return b;
+        }
+        if (b == null) {
+            return a;
+        }
         float w = Math.max(0f, Math.min(1f, weightB));
         float inv = 1f - w;
         return new Color(

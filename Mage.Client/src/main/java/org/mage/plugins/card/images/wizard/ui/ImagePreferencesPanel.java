@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images.wizard.ui;
 
+import mage.client.themes.ThemeStyle;
 import mage.client.util.CardLanguage;
 import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormatPolicy;
@@ -55,7 +56,7 @@ public class ImagePreferencesPanel extends JPanel {
     private final Runnable onOpenWizard;
     private final Runnable onOpenDiagnostics;
 
-    private ImageWizardTheme theme;
+    private ThemeStyle theme;
 
     private final JCheckBox cbUseDefaultImageFolder;
     private final JTextField txtImageFolderPath;
@@ -102,7 +103,7 @@ public class ImagePreferencesPanel extends JPanel {
         this.directoryChooser = directoryChooser;
         this.onOpenWizard = onOpenWizard;
         this.onOpenDiagnostics = onOpenDiagnostics;
-        this.theme = ImageWizardTheme.fromCurrentTheme();
+        this.theme = ThemeStyle.fromCurrentTheme();
 
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(theme.scale(4), theme.scale(6), theme.scale(6), theme.scale(6)));
@@ -276,7 +277,7 @@ public class ImagePreferencesPanel extends JPanel {
                                boolean saveToZip,
                                ImageFormatPolicy formatPolicy,
                                String languageCode) {
-        this.theme = ImageWizardTheme.fromCurrentTheme();
+        this.theme = ThemeStyle.fromCurrentTheme();
         this.storedCustomPath = customPath == null ? "" : customPath;
 
         cbUseDefaultImageFolder.setSelected(useDefault);

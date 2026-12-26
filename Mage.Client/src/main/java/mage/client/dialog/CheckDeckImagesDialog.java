@@ -17,7 +17,7 @@ import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.images.wizard.diag.DeckImageCheckEntry;
 import org.mage.plugins.card.images.wizard.diag.DeckImageCheckReport;
 import org.mage.plugins.card.images.wizard.diag.DeckImagesChecker;
-import org.mage.plugins.card.images.wizard.ui.ImageWizardTheme;
+import mage.client.themes.ThemeStyle;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -80,7 +80,7 @@ import java.util.function.Supplier;
  * Images: standalone reusable dialog checking one or more decks against CardRepository and active ImageStorage
  * <p>
  * Architecture:
- * - pure Java MageDialog (no NetBeans .form), scaled via GUISizeHelper and styled via ImageWizardTheme
+ * - pure Java MageDialog (no NetBeans .form), scaled via GUISizeHelper and styled via ThemeStyle
  * - accepts all Deck Editor deck formats (.dck, .dck_info, .txt, .dec, .mwdeck, .dek, .cod, .o8d, .json, .draft, .mtga)
  *   or an in-memory Deck (e.g. from Deck Editor), displaying unrecognized deck files as table rows
  * - checks mainboard, sideboard, DFC back faces, flip faces, and meld results on a daemon background thread
@@ -158,7 +158,7 @@ public class CheckDeckImagesDialog extends MageDialog {
     }
 
     private final Environment env;
-    private final ImageWizardTheme theme;
+    private final ThemeStyle theme;
     private final XmageThreadFactory scanThreadFactory = new XmageThreadFactory(ThreadUtils.THREAD_PREFIX_CLIENT_IMAGES_SCAN, true);
 
     private final Set<Path> loadedDeckFiles = new LinkedHashSet<>();
@@ -211,7 +211,7 @@ public class CheckDeckImagesDialog extends MageDialog {
     public CheckDeckImagesDialog(Environment env) {
         super();
         this.env = env != null ? env : Environment.createProduction();
-        this.theme = ImageWizardTheme.fromCurrentTheme();
+        this.theme = ThemeStyle.fromCurrentTheme();
 
         setTitle("Check Decks & Missing Card Images");
         setClosable(true);
@@ -1182,12 +1182,12 @@ public class CheckDeckImagesDialog extends MageDialog {
 
     private static final class DeckEntriesTableModel extends AbstractTableModel implements TableModelWithTooltip {
         private static final String[] COLUMNS = {"Download", "Status", "Card", "Set / #", "Face", "Deck(s)"};
-        private final ImageWizardTheme theme;
+        private final ThemeStyle theme;
         private final Runnable onSelectionChanged;
         private final List<DeckImageCheckEntry> entries = new ArrayList<>();
         private final List<Boolean> selected = new ArrayList<>();
 
-        DeckEntriesTableModel(ImageWizardTheme theme, Runnable onSelectionChanged) {
+        DeckEntriesTableModel(ThemeStyle theme, Runnable onSelectionChanged) {
             this.theme = theme;
             this.onSelectionChanged = onSelectionChanged;
         }
@@ -1373,9 +1373,9 @@ public class CheckDeckImagesDialog extends MageDialog {
     }
 
     private static final class StatusBadgeRenderer extends DefaultTableCellRenderer {
-        private final ImageWizardTheme theme;
+        private final ThemeStyle theme;
 
-        StatusBadgeRenderer(ImageWizardTheme theme) {
+        StatusBadgeRenderer(ThemeStyle theme) {
             this.theme = theme;
             setHorizontalAlignment(SwingConstants.CENTER);
         }
@@ -1411,9 +1411,9 @@ public class CheckDeckImagesDialog extends MageDialog {
 
     private static final class PlaceholderTextField extends JTextField {
         private final String placeholder;
-        private final ImageWizardTheme theme;
+        private final ThemeStyle theme;
 
-        PlaceholderTextField(String placeholder, ImageWizardTheme theme) {
+        PlaceholderTextField(String placeholder, ThemeStyle theme) {
             super();
             this.placeholder = placeholder;
             this.theme = theme;

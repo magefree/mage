@@ -28,6 +28,7 @@ import mage.client.preference.MagePreferences;
 import mage.client.remote.CallbackClientImpl;
 import mage.client.table.TablesPane;
 import mage.client.table.TablesPanel;
+import mage.client.themes.ThemeStyle;
 import mage.client.tournament.TournamentPane;
 import mage.client.util.*;
 import mage.client.util.audio.MusicPlayer;
@@ -1272,6 +1273,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         if (!SwingUtilities.isLeftMouseButton(evt)) {
             return;
         }
+        ThemeStyle.applyPopupMenuTheme(popupDebug);
         popupDebug.show(evt.getComponent(), 0, evt.getComponent().getHeight());
     }//GEN-LAST:event_btnDebugMouseClicked
 
@@ -1285,6 +1287,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
             return;
         }
         updateDownloadUsedImagesMenu(UsedMissingImagesTracker.getMissingCount());
+        ThemeStyle.applyPopupMenuTheme(popupDownload);
         popupDownload.show(evt.getComponent(), 0, evt.getComponent().getHeight());
     }//GEN-LAST:event_btnDownloadMouseClicked
 
@@ -2119,6 +2122,8 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         menuDebugTestModalDialog.setFont(font);
         menuDebugTestCardRenderModesDialog.setFont(font);
         menuDebugTestCustomCode.setFont(font);
+        ThemeStyle.applyPopupMenuTheme(popupDownload);
+        ThemeStyle.applyPopupMenuTheme(popupDebug);
 
         mageToolbar.getParent().setBackground(PreferencesDialog.getCurrentTheme().getMageToolbar());
 

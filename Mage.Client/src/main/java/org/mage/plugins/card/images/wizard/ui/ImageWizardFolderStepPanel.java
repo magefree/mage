@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images.wizard.ui;
 
+import mage.client.themes.ThemeStyle;
 import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageStorageConfig;
 import org.mage.plugins.card.images.storage.ImageStorageType;
@@ -45,7 +46,7 @@ import java.util.function.Function;
  */
 public final class ImageWizardFolderStepPanel extends JPanel {
 
-    private final ImageWizardTheme theme;
+    private final ThemeStyle theme;
     private final Function<Path, Path> directoryChooser;
     private final Consumer<ImageWizardActionInput> onContinue;
     private final Runnable onBack;
@@ -80,7 +81,7 @@ public final class ImageWizardFolderStepPanel extends JPanel {
     private Path lastProbedMixedSourcePath;
     private boolean updatingMixedCombo;
 
-    public ImageWizardFolderStepPanel(ImageWizardTheme theme,
+    public ImageWizardFolderStepPanel(ThemeStyle theme,
                                       Function<Path, Path> directoryChooser,
                                       Consumer<ImageWizardActionInput> onContinue,
                                       Runnable onBack,

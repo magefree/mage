@@ -37,7 +37,7 @@ import org.mage.plugins.card.images.wizard.ui.ImageWizardDiagnosticsPanel;
 import org.mage.plugins.card.images.wizard.ui.ImageWizardFinalPanel;
 import org.mage.plugins.card.images.wizard.ui.ImageWizardFolderStepPanel;
 import org.mage.plugins.card.images.wizard.ui.ImageWizardHeaderPanel;
-import org.mage.plugins.card.images.wizard.ui.ImageWizardTheme;
+import mage.client.themes.ThemeStyle;
 import org.mage.plugins.card.utils.CardImageUtils;
 
 import javax.swing.BorderFactory;
@@ -70,7 +70,7 @@ import java.util.function.Supplier;
  * Images: 100% offline Swing wizard for managing, checking, moving, merging, and converting the image collection
  * <p>
  * Architecture:
- * - pure Java MageDialog (no NetBeans .form), scaled via GUISizeHelper and styled via ImageWizardTheme
+ * - pure Java MageDialog (no NetBeans .form), scaled via GUISizeHelper and styled via ThemeStyle
  * - Step 1 dynamically renders modular ImageWizardAction cards from ImageWizardActionRegistry
  * - Step 2 displays either Collection Diagnostics JTable (Style B) or Move/Copy/Merge folder picker
  * - Final Screen executes any ImagePlan offline on a non-daemon XmageThreadFactory worker with safe Stop support
@@ -242,7 +242,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
     }
 
     private final WizardEnvironment env;
-    private final ImageWizardTheme theme;
+    private final ThemeStyle theme;
     private final XmageThreadFactory scanThreadFactory = new XmageThreadFactory(ThreadUtils.THREAD_PREFIX_CLIENT_IMAGES_SCAN, true);
     private final XmageThreadFactory planThreadFactory = new XmageThreadFactory(ThreadUtils.THREAD_PREFIX_CLIENT_IMAGES_WIZARD, false);
 
@@ -279,7 +279,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
     public ImagesStorageWizardDialog(WizardEnvironment environment) {
         super();
         this.env = environment != null ? environment : WizardEnvironment.createProduction(null);
-        this.theme = ImageWizardTheme.fromCurrentTheme();
+        this.theme = ThemeStyle.fromCurrentTheme();
 
         setTitle("Image Collection Storage & Diagnostics");
         setResizable(true);

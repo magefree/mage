@@ -31,7 +31,7 @@ import org.mage.plugins.card.images.wizard.diag.ImageHealthSeverity;
 import org.mage.plugins.card.images.wizard.plans.ConvertStoragePlanTask;
 import org.mage.plugins.card.images.wizard.plans.SwitchStorageConfigPlanTask;
 import org.mage.plugins.card.images.wizard.ui.ImageWizardDiagnosticsPanel;
-import org.mage.plugins.card.images.wizard.ui.ImageWizardTheme;
+import mage.client.themes.ThemeStyle;
 
 import javax.imageio.ImageIO;
 import javax.swing.JDesktopPane;
@@ -1146,8 +1146,8 @@ public class ImagesStorageWizardDialogTest {
                 float downloadBtnFont14 = downloadDialog.getStartButton().getFont().getSize2D();
                 float usedOnlyBtnFont14 = downloadDialog.getDownloadUsedOnlyButton().getFont().getSize2D();
 
-                ImageWizardTheme sharedTheme = ImageWizardTheme.fromCurrentTheme();
-                // Also build a memo panel at 14pt to verify shared ImageWizardTheme scales secondary roots independently
+                ThemeStyle sharedTheme = ThemeStyle.fromCurrentTheme();
+                // Also build a memo panel at 14pt to verify shared ThemeStyle scales secondary roots independently
                 ImageHealthIssue sampleIssue = ImageHealthIssue.builder(
                                 "foreign-files", "Foreign & Obsolete Files", ImageHealthSeverity.WARNING, "Found 1 foreign item(s)")
                         .affectedItems(Collections.singletonList("symbols.zip"))

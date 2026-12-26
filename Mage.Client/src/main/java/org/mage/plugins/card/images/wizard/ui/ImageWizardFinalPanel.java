@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images.wizard.ui;
 
+import mage.client.themes.ThemeStyle;
 import org.mage.plugins.card.images.ImageCollectionPathGuard;
 import org.mage.plugins.card.images.ImageFormatPolicy;
 import org.mage.plugins.card.images.storage.ImageStorageType;
@@ -57,7 +58,7 @@ import java.util.function.Function;
  */
 public final class ImageWizardFinalPanel extends JPanel {
 
-    private final ImageWizardTheme theme;
+    private final ThemeStyle theme;
     private final Function<Path, Path> directoryChooser;
     private final Function<ImagePlan, List<String>> planValidator;
     private final Consumer<ImagePlan> onStartPlan;
@@ -132,7 +133,7 @@ public final class ImageWizardFinalPanel extends JPanel {
     private boolean running;
     private boolean finished;
 
-    public ImageWizardFinalPanel(ImageWizardTheme theme,
+    public ImageWizardFinalPanel(ThemeStyle theme,
                                  Function<Path, Path> directoryChooser,
                                  Function<ImagePlan, List<String>> planValidator,
                                  Consumer<ImagePlan> onStartPlan,
@@ -154,7 +155,7 @@ public final class ImageWizardFinalPanel extends JPanel {
 
         setOpaque(false);
 
-        JPanel content = new ImageWizardTheme.WidthTrackingPanel();
+        JPanel content = new ThemeStyle.WidthTrackingPanel();
         content.setOpaque(true);
         content.setBackground(theme.getPanelBg());
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));

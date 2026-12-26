@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images.wizard.ui;
 
+import mage.client.themes.ThemeStyle;
 import org.mage.plugins.card.images.storage.ImageStorageScanResult;
 import org.mage.plugins.card.images.wizard.diag.ImageCollectionSnapshot;
 import org.mage.plugins.card.images.wizard.diag.ImageDiagnosticsReport;
@@ -27,14 +28,14 @@ import java.awt.FlowLayout;
  */
 public final class ImageWizardHeaderPanel extends JPanel {
 
-    private final ImageWizardTheme theme;
+    private final ThemeStyle theme;
     private final JLabel titleLabel;
     private final JLabel pathLabel;
     private final JLabel statsLabel;
     private final JLabel statusBadge;
     private final JButton changeFolderButton;
 
-    public ImageWizardHeaderPanel(ImageWizardTheme theme, Runnable onChangeFolder) {
+    public ImageWizardHeaderPanel(ThemeStyle theme, Runnable onChangeFolder) {
         super(new BorderLayout(theme.scale(10), theme.scale(4)));
         this.theme = theme;
         setOpaque(true);

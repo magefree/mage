@@ -3,7 +3,7 @@ package mage.client.dialog;
 import mage.client.MageFrame;
 import mage.client.util.GUISizeHelper;
 import mage.client.util.gui.FastSearchUtil;
-import org.mage.plugins.card.images.wizard.ui.ImageWizardTheme;
+import mage.client.themes.ThemeStyle;
 
 import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
@@ -42,7 +42,7 @@ import java.util.Map;
  * Images: tabless control dialog for card images downloader service with storage status strip and quick navigation
  * <p>
  * Layout:
- * - pure Java MageDialog (no NetBeans .form), scaled via GUISizeHelper and styled via ImageWizardTheme
+ * - pure Java MageDialog (no NetBeans .form), scaled via GUISizeHelper and styled via ThemeStyle
  * - top Storage Status Strip showing active collection path, storage mode, size/count, format policy,
  *   and quick buttons [Check / Fix...], [Storage / Migrate...], and [Check decks...]
  * - conditional amber warning banner shown only when quick diagnostics finds collection issues
@@ -55,7 +55,7 @@ public class DownloadImagesDialog extends MageDialog {
     private static final Dimension BASE_SIZE_MESSAGE_AND_CONTROLS = new Dimension(820, 420);
     private static final Dimension BASE_SIZE_MESSAGE_ONLY = new Dimension(460, 125);
 
-    private final ImageWizardTheme theme;
+    private final ThemeStyle theme;
     private Dimension sizeModeMessageOnly;
     private Dimension sizeModeMessageAndControls;
     private final Map<Component, Boolean> actionsControlStates = new HashMap<>();
@@ -101,7 +101,7 @@ public class DownloadImagesDialog extends MageDialog {
 
     public DownloadImagesDialog() {
         super();
-        this.theme = ImageWizardTheme.fromCurrentTheme();
+        this.theme = ThemeStyle.fromCurrentTheme();
 
         setTitle("Downloading images");
         setModal(true);
