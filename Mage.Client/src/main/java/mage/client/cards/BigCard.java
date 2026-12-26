@@ -6,6 +6,7 @@ import java.awt.Image;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import javax.swing.JComponent;
 import static mage.client.constants.Constants.CONTENT_MAX_XOFFSET;
@@ -16,18 +17,23 @@ import static mage.client.constants.Constants.TEXT_MAX_WIDTH;
 import static mage.client.constants.Constants.TEXT_MAX_YOFFSET;
 import mage.client.plugins.impl.Plugins;
 import mage.client.util.ImageHelper;
-import mage.constants.EnlargeMode;
-import org.jdesktop.swingx.JXPanel;
 import mage.client.util.TransformedImageCache;
+import mage.client.util.gui.GuiDisplayUtil;
+import mage.constants.EnlargeMode;
+import mage.view.CardView;
+import org.jdesktop.swingx.JXPanel;
 import org.mage.card.arcane.ManaSymbols;
 import org.mage.card.arcane.UI;
+import org.mage.plugins.card.images.CardImageRefreshListener;
+import org.mage.plugins.card.images.ImageCache;
+import org.mage.plugins.card.images.ImageRefreshManager;
 
 /**
  * Class for displaying big image of the card
  *
- * @author BetaSteward_at_googlemail.com, nantuko
+ * @author BetaSteward_at_googlemail.com, nantuko, JayDi85
  */
-public class BigCard extends JComponent {
+public class BigCard extends JComponent implements CardImageRefreshListener {
 
     protected Image bigImage;
     protected BufferedImage source;
@@ -40,6 +46,8 @@ public class BigCard extends JComponent {
     protected float hue = 0.005f;
     protected float dh = 0.005f;
     protected EnlargeMode enlargeMode;
+    private CardView displayedCard;
+    private boolean displayedShowAbilityOverlay;
 
     public BigCard() {
         this(false);
@@ -57,6 +65,7 @@ public class BigCard extends JComponent {
         
         UI.setHTMLEditorKit(text);
         text.setEditable(false);
+        ImageRefreshManager.register(this);
     }
 
     private void initBounds(boolean rotated) {
@@ -70,7 +79,51 @@ public class BigCard extends JComponent {
     }
 
     public void clearUp() {
+        ImageRefreshManager.unregister(this);
+        displayedCard = null;
+    }
 
+    public void showCard(CardView card, Image image) {
+        showCard(card, EnlargeMode.NORMAL, image, false);
+    }
+
+    public void showCard(CardView card, EnlargeMode mode, Image image, boolean showAbilityOverlay) {
+        this.displayedCard = card;
+        this.displayedShowAbilityOverlay = showAbilityOverlay;
+        if (card == null) {
+            return;
+        }
+        EnlargeMode effectiveMode = mode != null ? mode : EnlargeMode.NORMAL;
+        if (image instanceof BufferedImage) {
+            setCard(card.getId(), effectiveMode, image, card.getRules(), card.isToRotate());
+            if (showAbilityOverlay && card.isAbility() && effectiveMode == EnlargeMode.NORMAL) {
+                showTextComponent();
+            } else {
+                hideTextComponent();
+            }
+        } else {
+            JXPanel descPanel = GuiDisplayUtil.getDescription(card, getWidth(), getHeight());
+            descPanel.setVisible(true);
+            hideTextComponent();
+            addJXPanel(card.getId(), descPanel);
+            this.enlargeMode = effectiveMode;
+        }
+    }
+
+    @Override
+    public void onCardImagesUpdated(Set<String> updatedCardKeys) {
+        if (updatedCardKeys != null && !updatedCardKeys.isEmpty()
+                && !ImageRefreshManager.matchesCard(displayedCard, updatedCardKeys)) {
+            return;
+        }
+        resetCardId();
+        if (displayedCard == null || getWidth() <= 0 || getHeight() <= 0) {
+            return;
+        }
+        Image image = ImageCache.getCardImageOriginal(displayedCard).getImage();
+        showCard(displayedCard, enlargeMode, image, displayedShowAbilityOverlay);
+        revalidate();
+        repaint();
     }
     
     public void setCard(UUID cardId, EnlargeMode enlargeMode, Image image, List<String> strings, boolean rotate) {
@@ -83,6 +136,7 @@ public class BigCard extends JComponent {
         if (this.cardId == null || enlargeMode != this.enlargeMode || !this.cardId.equals(cardId)) {
             if (this.panel != null) {
                 remove(this.panel);
+                this.panel = null;
             }
             this.cardId = cardId;
             this.enlargeMode = enlargeMode;
@@ -172,6 +226,10 @@ public class BigCard extends JComponent {
         scrollPane.setBounds(20, 220, 210, 130);
         scrollPane.setBounds(new Rectangle(CONTENT_MAX_XOFFSET, TEXT_MAX_YOFFSET, TEXT_MAX_WIDTH, TEXT_MAX_HEIGHT));
     }// </editor-fold>//GEN-END:initComponents
+
+    public Image getBigImage() {
+        return bigImage;
+    }
 
     public void setDefaultImage() {
         bigImage = ImageHelper.getImageFromResources("/empty.png");

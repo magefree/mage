@@ -175,6 +175,14 @@ public class ScryfallApiCard {
         return res;
     }
 
+    public static boolean isImageStatusNotAvailable(String imageStatus) {
+        return "missing".equals(imageStatus) || "placeholder".equals(imageStatus);
+    }
+
+    public boolean isImageNotAvailable() {
+        return isImageStatusNotAvailable(this.image_status);
+    }
+
     public String findImage(String imageSize) {
         // api possible values:
         // - webp: thumb, grid, display, art, crop

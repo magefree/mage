@@ -9,7 +9,6 @@ import mage.constants.*;
 import mage.view.CardView;
 import mage.view.CounterView;
 import mage.view.PermanentView;
-import net.java.truevfs.access.TFile;
 import org.apache.log4j.Logger;
 import org.jdesktop.swingx.JXPanel;
 import org.mage.card.arcane.ManaSymbols;
@@ -416,11 +415,10 @@ public final class GuiDisplayUtil {
         }
 
         // missing image info in card popup
-        boolean displayFullImagePath = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SHOW_FULL_IMAGE_PATH, "false").equals("true");
-        if (displayFullImagePath) {
-            String imageFile = CardImageUtils.buildImagePathToCardView(card);
-            if (imageFile.startsWith("ERROR") || !(new TFile(imageFile).exists())) {
-                buffer.append("<p style='margin: 2px'><b>Missing image:</b> ").append(imageFile).append("</p>");
+        if (PreferencesDialog.CARD_SHOW_FULL_IMAGE_PATH) {
+            String missingImage = CardImageUtils.findMissingImagePathForCardView(card);
+            if (missingImage != null) {
+                buffer.append("<p style='margin: 2px'><b>Missing image:</b> ").append(missingImage).append("</p>");
             }
         }
 

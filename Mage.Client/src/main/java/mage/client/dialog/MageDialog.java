@@ -32,6 +32,7 @@ public class MageDialog extends javax.swing.JInternalFrame {
     private static final Logger LOGGER = Logger.getLogger(MageDialog.class);
 
     private boolean modal = false; // warning, app can work in non-modal mode, so make sure result processing on callback
+    private boolean removing = false; // guards against re-entrant setClosed(true) -> internalFrameClosing -> removeDialog() recursion
 
     // GUI performance and bugs issues:
     // TODO: swing components should override paintComponent() instead paint()
@@ -257,16 +258,26 @@ public class MageDialog extends javax.swing.JInternalFrame {
     }
 
     public void removeDialog() {
-        // avoid memory leak of javax.swing.plaf.nimbus.NimbusStyle$CacheKey
-        KeyboardFocusManager.getCurrentKeyboardFocusManager().clearGlobalFocusOwner();
-        //this.setVisible(false);
-        // important to set close before removing the JInternalFrame to avoid memory leaks (http://bugs.java.com/view_bug.do?bug_id=7163808)
-        try {
-            this.setClosed(true);
-        } catch (PropertyVetoException ex) {
-            LOGGER.error("setClosed(false) failed", ex);
+        if (removing) {
+            return;
         }
-        MageFrame.getDesktop().remove(this);
+        removing = true;
+        try {
+            // avoid memory leak of javax.swing.plaf.nimbus.NimbusStyle$CacheKey
+            KeyboardFocusManager.getCurrentKeyboardFocusManager().clearGlobalFocusOwner();
+            //this.setVisible(false);
+            // important to set close before removing the JInternalFrame to avoid memory leaks (http://bugs.java.com/view_bug.do?bug_id=7163808)
+            try {
+                this.setClosed(true);
+            } catch (PropertyVetoException ex) {
+                LOGGER.error("setClosed(false) failed", ex);
+            }
+            if (MageFrame.getDesktop() != null) {
+                MageFrame.getDesktop().remove(this);
+            }
+        } finally {
+            removing = false;
+        }
     }
 
     public void makeWindowCentered() {

@@ -8,16 +8,15 @@ import mage.cards.MeldCard;
 import mage.cards.ModalDoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.cards.repository.CardInfo;
+import mage.client.dialog.DownloadImagesDialog;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.remote.XmageURLConnection;
 import mage.client.util.GUISizeHelper;
+import mage.client.util.ImageCaches;
 import mage.constants.CardType;
 import mage.constants.Rarity;
 import mage.constants.SubType;
-import net.java.truevfs.access.TFile;
-import net.java.truevfs.access.TFileInputStream;
-import net.java.truevfs.access.TFileOutputStream;
-import net.java.truevfs.access.TVFS;
+import mage.view.CardView;
 import org.apache.log4j.AppenderSkeleton;
 import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
@@ -29,9 +28,14 @@ import org.junit.Test;
 import org.mage.plugins.card.dl.DownloadServiceInfo;
 import org.mage.plugins.card.dl.sources.CardImageSource;
 import org.mage.plugins.card.dl.sources.CardImageUrls;
+import org.mage.plugins.card.dl.sources.DirectLinksForDownload;
+import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.utils.CardImageUtils;
 
+import javax.imageio.ImageIO;
 import javax.swing.*;
+import java.awt.event.ActionEvent;
+import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeListener;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -46,10 +50,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -97,9 +103,36 @@ public class DownloadPicturesServiceTest {
 
     private static final Logger logger = Logger.getLogger(DownloadPicturesServiceTest.class);
 
-    private static final int IMAGE_SIZE_BYTES = 10 * 1024; // must be bigger than a broken image size limit
+    private static final byte[] VALID_TEST_JPG = createValidLargeJpg();
+    private static final byte[] VALID_TEST_WEBP = ImageFormatTest.decodeBase64(ImageFormatTest.WEBP_VP8_LOSSY_RGB_B64);
+    private static final int IMAGE_SIZE_BYTES = VALID_TEST_JPG.length; // valid JPEG > 5 KB
     private static final String[] SET_CODES = {"TS1", "TS2", "TS3", "TS4", "TS5"};
     private static final int DOWNLOAD_THREADS = 10;
+
+    private static byte[] createValidLargeJpg() {
+        try {
+            BufferedImage img = new BufferedImage(160, 160, BufferedImage.TYPE_INT_RGB);
+            for (int y = 0; y < 160; y++) {
+                for (int x = 0; x < 160; x++) {
+                    int r = (x * 7 + y * 13) & 0xFF;
+                    int g = (x * 11 ^ y * 5) & 0xFF;
+                    int b = ((x * y) + x + y) & 0xFF;
+                    img.setRGB(x, y, (r << 16) | (g << 8) | b);
+                }
+            }
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            if (!ImageIO.write(img, "jpg", baos)) {
+                throw new IllegalStateException("No JPEG writer available");
+            }
+            byte[] bytes = baos.toByteArray();
+            if (bytes.length < 5 * 1024) {
+                throw new IllegalStateException("Test JPEG too small: " + bytes.length);
+            }
+            return bytes;
+        } catch (IOException e) {
+            throw new IllegalStateException("Can't build test JPEG", e);
+        }
+    }
 
     private File imagesDir;
     private final Map<String, String> oldSettings = new HashMap<>();
@@ -112,16 +145,106 @@ public class DownloadPicturesServiceTest {
         setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_USE_DEFAULT, "false");
         setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_PATH, imagesDir.getAbsolutePath());
         setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "true");
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_FORMAT_POLICY, ImageFormatPolicy.AUTO.getCode());
     }
 
     @After
     public void tearDown() throws Exception {
-        TVFS.umount();
+        ImageStorageManager.closeActiveStorage();
         for (Map.Entry<String, String> entry : oldSettings.entrySet()) {
             setCachedSetting(entry.getKey(), entry.getValue());
         }
         GUISizeHelper.calculateGUISizes(); // restore fonts
         deleteFolder(imagesDir);
+    }
+
+    @Test
+    public void test_DefaultSource_MatchesDialogSelection() {
+        TestDownloadService service = new TestDownloadService(0);
+
+        Assert.assertEquals("default source in dialog must be scryfall normal",
+                DownloadPicturesService.DownloadSources.SCRYFALL_NORM,
+                service.getSelectedSourceInDialogForTests());
+        Assert.assertSame("default selected source must match dialog combobox",
+                DownloadPicturesService.DownloadSources.SCRYFALL_NORM.getSource(),
+                service.getSelectedSourceForTests());
+    }
+
+    @Test
+    public void test_MissingInfoLabel_ShowsFutureSourceNoteOnlyWhenMissingImagesExist() {
+        List<CardDownloadData> missingCards = cards(2);
+        TestDownloadService serviceWithMissing = new TestDownloadService(missingCards.size());
+        serviceWithMissing.prepareDownloadForTests(new TestImageSource(), missingCards, 1);
+        String missingText = serviceWithMissing.getCurrentInfoForTests();
+        Assert.assertTrue("missing info must show counts: " + missingText,
+                missingText.startsWith("Missing: " + missingCards.size() + " card images / 0 token images"));
+        Assert.assertTrue("missing info must mention images may be added later: " + missingText,
+                missingText.contains("added to Scryfall or other sources later"));
+
+        TestDownloadService serviceComplete = new TestDownloadService(0);
+        serviceComplete.prepareDownloadForTests(new TestImageSource(), Collections.emptyList(), 1);
+        Assert.assertEquals("complete collection must not show the missing note",
+                "Missing: 0 card images / 0 token images",
+                serviceComplete.getCurrentInfoForTests());
+    }
+
+    @Test
+    public void test_ImageCache_TokenUsesTokenImageOrCardback() throws Exception {
+        try {
+            // 1. Folder mode
+            setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "false");
+            ImageCaches.clearAll();
+
+            // normal token loads from TOK folder
+            CardDownloadData soldierToken = new CardDownloadData("Soldier", "AKH", "0", false, 0);
+            soldierToken.setToken(true);
+            String soldierTokenPath = writeValidJpgImage(soldierToken);
+
+            ImageCacheData soldierData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Soldier", "AKH", "0")));
+            Assert.assertEquals("normal token image must load from TOK folder", soldierTokenPath, soldierData.getPath());
+            Assert.assertNotNull("normal token image must load", soldierData.getImage());
+
+            // missing token without cardNumber falls back directly to cardback (does not search card folders)
+            CardDownloadData sacredCatCard = new CardDownloadData("Sacred Cat", "AKH", "27", false, 0);
+            String sacredCatCardPath = writeValidJpgImage(sacredCatCard);
+
+            ImageCacheData missingTokenData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Sacred Cat", "AKH", "0")));
+            Assert.assertEquals("missing token image must fall back to default cardback",
+                    CardImageUtils.buildImagePathToDefault(DirectLinksForDownload.cardbackFilename),
+                    missingTokenData.getPath());
+
+            // card-based token (e.g. Embalm / Offspring copy) carries cardNumber and loads from card folder
+            ImageCacheData cardCopyData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Sacred Cat", "AKH", "27")));
+            Assert.assertEquals("object with cardNumber must load from card folder", sacredCatCardPath, cardCopyData.getPath());
+            Assert.assertNotNull("card image must load", cardCopyData.getImage());
+
+            // 2. Zip mode
+            setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "true");
+            ImageCaches.clearAll();
+
+            CardDownloadData zipCatCard = new CardDownloadData("Sacred Cat", "AKH", "27", false, 0);
+            String zipCatCardPath = writeValidJpgImage(zipCatCard);
+
+            ImageCacheData zipMissingTokenData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Sacred Cat", "AKH", "0")));
+            Assert.assertEquals("missing token in zip mode must fall back to default cardback",
+                    CardImageUtils.buildImagePathToDefault(DirectLinksForDownload.cardbackFilename),
+                    zipMissingTokenData.getPath());
+
+            ImageCacheData zipCardCopyData = ImageCache.getCardImageOriginal(new CardView(new TestCard("Sacred Cat", "AKH", "27")));
+            Assert.assertEquals("object with cardNumber in zip mode must load from set zip",
+                    zipCatCardPath, zipCardCopyData.getPath());
+            Assert.assertNotNull("card image in zip mode must load", zipCardCopyData.getImage());
+        } finally {
+            ImageCaches.clearAll();
+        }
+    }
+
+    private String writeValidJpgImage(CardDownloadData data) throws IOException {
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        byte[] jpgBytes = ImageFormatTest.createJpgBytes(16, 16);
+        storage.write(data, jpgBytes, ImageFormat.JPG);
+        storage.flush();
+        return storage.resolveCardPath(data, ImageFormat.JPG);
     }
 
     @Test
@@ -132,8 +255,7 @@ public class DownloadPicturesServiceTest {
         // a game reads images while download runs (old image from a previous download, new images, missing images):
         // must work without errors and must find saved images
         writeImageFile("OLD", "Old card", IMAGE_SIZE_BYTES);
-        File zipFile = new File(imagesDir, "TS1.zip");
-        long zipSizeBefore = zipFile.length();
+        long zipSizeBefore = totalSetArchivesLength();
         List<String> readErrors = Collections.synchronizedList(new ArrayList<>());
         AtomicInteger foundNewImages = new AtomicInteger();
         AtomicInteger zipSaves = new AtomicInteger();
@@ -148,14 +270,19 @@ public class DownloadPicturesServiceTest {
                     if (readImageFile("TS1", "Card 5") == IMAGE_SIZE_BYTES) {
                         foundNewImages.incrementAndGet();
                     }
-                    if (zipFile.length() != lastSize) {
-                        lastSize = zipFile.length();
+                    long currentSize = totalSetArchivesLength();
+                    if (currentSize != lastSize) {
+                        lastSize = currentSize;
                         zipSaves.incrementAndGet();
                     }
                     sleep(200);
                 } catch (Throwable e) {
                     readErrors.add(e.toString());
                 }
+            }
+            // Check once more after download finishes (fast indexed stats can finish before the 200 ms poll wakes up)
+            if (totalSetArchivesLength() != lastSize) {
+                zipSaves.incrementAndGet();
             }
         }, "test-images-reader");
         reader.start();
@@ -225,8 +352,8 @@ public class DownloadPicturesServiceTest {
 
     @Test
     public void test_ArchiveRewrittenByAnotherProgramWhileDownload() throws Exception {
-        // another program rewrote the file in place (same file, other bytes) while download runs:
-        // archive can't be saved (broken), so it must be deleted and the next download restores the set
+        // another program overwrote TS1.zip with corrupted bytes in place while download runs:
+        // ZipImageStorage recovers cleanly on flushSet by rebuilding a valid TS1.zip with all newly downloaded cards
         int imagesPerSet = 10;
         runDownload(cards(imagesPerSet), 10);
         File zipFile = new File(imagesDir, "TS1.zip");
@@ -235,13 +362,9 @@ public class DownloadPicturesServiceTest {
         TestDownloadService service = new TestDownloadService(10);
         service.onDownload = card -> {
             if (card.getCollectorId().equals("15")) {
-                sleep(500); // other download threads must save their images into the mounted archive first
-                try {
-                    File other = writeOtherZip();
-                    try (OutputStream out = new java.io.FileOutputStream(zipFile, false)) { // same file, new bytes
-                        Files.copy(other.toPath(), out);
-                    }
-                    Files.delete(other.toPath());
+                sleep(200);
+                try (OutputStream out = new java.io.FileOutputStream(zipFile, false)) {
+                    out.write("corrupted by external program".getBytes(StandardCharsets.UTF_8));
                 } catch (IOException e) {
                     throw new IllegalStateException(e);
                 }
@@ -251,10 +374,11 @@ public class DownloadPicturesServiceTest {
         service.run();
 
         Assert.assertEquals(moreCards.size(), service.finishedDownloads.get());
-        Assert.assertFalse("broken archive must be deleted", zipFile.exists());
-        assertLogContains(service, "PROBLEM: deleted broken archive");
+        Assert.assertTrue("rebuilt archive must exist and contain all newly downloaded cards",
+                countZipEntries(zipFile, "TS1/") >= imagesPerSet);
         assertNoTempFiles();
 
+        // next download restores any missing old cards cleanly
         TestDownloadService restore = runDownload(cards("TS1", 0, imagesPerSet * 2), 10);
         Assert.assertEquals(imagesPerSet * 2, countZipEntries(zipFile, "TS1/"));
         assertMissing(restore, 0);
@@ -419,6 +543,259 @@ public class DownloadPicturesServiceTest {
         SwingUtilities.invokeAndWait(() -> {
             Assert.assertTrue("dialog's start button must be enabled after finish errors", service.isStartButtonEnabledForTests());
             Assert.assertTrue("next dialog open must load lists at once", service.prepareDialogOpen());
+        });
+    }
+
+    @Test
+    public void test_StopDuringRedownloadToggle_StaysOpenRevertsCheckboxAndClosesOnSecondClick() throws Exception {
+        // User scenario: a player has Download Images open with controls visible (button says "Close"),
+        // checks [x] Re-download all selected images (button switches to "Stop" while recalculating in background),
+        // then clicks "Stop" before the scan finishes.
+        // Step 1: button disables as "Stopping..." while waiting for worker exit; when worker stops, the dialog stays
+        // open, restores controls, reverts the Re-download checkbox, and switches the button back to "Close".
+        // Step 2: clicking "Close" when idle closes the dialog cleanly.
+        CountDownLatch recalcStarted = new CountDownLatch(1);
+        CountDownLatch allowExit = new CountDownLatch(1);
+
+        TestDownloadService service = new TestDownloadService(0);
+        service.prepareDownloadForTests(new TestImageSource(), cards(2), DOWNLOAD_THREADS);
+        service.setCardsAllForTests(Collections.singletonList(new CardInfo(new TestCard("Card 1", "TS1", "1"))));
+        service.onMissingCardsScan = () -> {
+            recalcStarted.countDown();
+            try {
+                allowExit.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        SwingUtilities.invokeAndWait(() -> {
+            service.getDialogForTests().showDownloadControls(true);
+            service.getDialogForTests().setVisible(true);
+            Assert.assertEquals("Idle button must say Close", "Close", service.getDialogForTests().getCancelButton().getText());
+            service.getDialogForTests().getRedownloadCheckbox().doClick();
+        });
+
+        Assert.assertTrue("Background recalculation must start promptly", recalcStarted.await(5, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertFalse("Controls must disable while recalculating missing cards",
+                    service.isStartButtonEnabledForTests());
+            Assert.assertTrue("Stop button must stay enabled while recalculating",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Button must say Stop while recalculating",
+                    "Stop", service.getDialogForTests().getCancelButton().getText());
+
+            // Step 1: User clicks Stop while recalculation is running -> enters guaranteed-stop state
+            service.getDialogForTests().getCancelButton().doClick();
+            Assert.assertTrue("Dialog must stay visible while stopping",
+                    service.getDialogForTests().isVisible());
+            Assert.assertFalse("Stop button must disable while stopping",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Stopping...", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertFalse("Start button must stay locked until worker exits",
+                    service.isStartButtonEnabledForTests());
+            Assert.assertTrue("Global message must show Stopping status: " + service.getGlobalMessageForTests(),
+                    service.getGlobalMessageForTests().contains("Stopping"));
+        });
+
+        allowExit.countDown();
+        Assert.assertTrue("Recalculation worker must exit promptly", service.awaitActiveLoadForTests(5000));
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertFalse("Loading flag must clear after worker exits", service.isLoadingMissingForTests());
+            Assert.assertTrue("Dialog must stay open after stopping in-dialog recalculation",
+                    service.getDialogForTests().isVisible());
+            Assert.assertFalse("Cancelled Re-download toggle must revert checkbox to previous state",
+                    service.getDialogForTests().getRedownloadCheckbox().isSelected());
+            Assert.assertTrue("Start button must be restored after worker exits",
+                    service.isStartButtonEnabledForTests());
+            Assert.assertTrue("Close button must be enabled after worker exits",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Close", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertTrue("Source combo must be restored after worker exits",
+                    service.getDialogForTests().getSourcesCombo().isEnabled());
+
+            // Step 2: Clicking Close while idle closes the dialog
+            service.getDialogForTests().getCancelButton().doClick();
+            Assert.assertFalse("Clicking Close when idle must hide the dialog",
+                    service.getDialogForTests().isVisible());
+            Assert.assertTrue("Next open must prepare cleanly with enabled controls",
+                    service.prepareDialogOpen());
+            Assert.assertTrue(service.isStartButtonEnabledForTests());
+            Assert.assertTrue(service.getDialogForTests().getRedownloadCheckbox().isEnabled());
+        });
+    }
+
+    @Test
+    public void test_TwoStepStopAndClose_ButtonAndEscDuringActiveDownload() throws Exception {
+        // User scenario: a player starts downloading images; while downloading, the button changes from "Close"
+        // to "Stop". Pressing Stop or Esc once stops the download WITHOUT closing the dialog, shows "Stopping..."
+        // while saving archives and recalculating missing stats, keeps the dialog open with updated stats and
+        // switches the button back to "Close". Pressing Close or Esc when idle then closes the dialog.
+        int imagesPerSet = 8; // 40 images total
+        int totalCards = imagesPerSet * SET_CODES.length;
+        TestDownloadService service = new TestDownloadService(200);
+        service.prepareDownloadForTests(new TestImageSource(), cards(imagesPerSet), 2);
+
+        SwingUtilities.invokeAndWait(() -> {
+            service.getDialogForTests().showDownloadControls(true);
+            service.getDialogForTests().setVisible(true);
+            Assert.assertEquals("Close", service.getDialogForTests().getCancelButton().getText());
+            service.getDialogForTests().getStartButton().doClick();
+        });
+
+        // Wait until at least 2 images have completed downloading
+        long startDeadline = System.currentTimeMillis() + 5000L;
+        while (System.currentTimeMillis() < startDeadline && service.finishedDownloads.get() < 2) {
+            sleep(25);
+        }
+        Assert.assertTrue("At least 2 images must finish downloading before stop", service.finishedDownloads.get() >= 2);
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertFalse("Start button must be disabled while downloading",
+                    service.isStartButtonEnabledForTests());
+            Assert.assertTrue("Stop button must be enabled while downloading",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Stop", service.getDialogForTests().getCancelButton().getText());
+
+            // Step 1 via Esc: must stop download without closing the dialog
+            Action escAction = service.getDialogForTests().getRootPane().getActionMap().get("cancel");
+            Assert.assertNotNull("Esc cancel action must be registered", escAction);
+            escAction.actionPerformed(new ActionEvent(service.getDialogForTests(), 0, "cancel"));
+
+            Assert.assertTrue("First Esc during active download must NOT close the dialog",
+                    service.getDialogForTests().isVisible());
+            Assert.assertFalse("Stop button must disable as Stopping... while finishing",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Stopping...", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertTrue("Global status must indicate stopping: " + service.getGlobalMessageForTests(),
+                    service.getGlobalMessageForTests().contains("Stopping download"));
+
+            // Second Esc while still stopping must also keep the dialog open until finish
+            escAction.actionPerformed(new ActionEvent(service.getDialogForTests(), 0, "cancel"));
+            Assert.assertTrue("Repeated Esc while Stopping... must NOT close the dialog prematurely",
+                    service.getDialogForTests().isVisible());
+        });
+
+        // Wait until download finishes flushing and recalculating stats on EDT
+        long deadline = System.currentTimeMillis() + 15000L;
+        boolean finishedOnEdt = false;
+        while (System.currentTimeMillis() < deadline) {
+            AtomicBoolean ready = new AtomicBoolean(false);
+            SwingUtilities.invokeAndWait(() -> ready.set(service.isStartButtonEnabledForTests()));
+            if (ready.get()) {
+                finishedOnEdt = true;
+                break;
+            }
+            sleep(50);
+        }
+        Assert.assertTrue("Download must finish stopping and re-enable controls promptly", finishedOnEdt);
+
+        final int[] savedAfterFirstStop = new int[1];
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertTrue("Dialog must remain open after stopping so player sees refreshed stats",
+                    service.getDialogForTests().isVisible());
+            Assert.assertEquals("Button must switch back to Close once idle",
+                    "Close", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertTrue("Close button must be enabled once idle",
+                    service.getDialogForTests().getCancelButton().isEnabled());
+            Assert.assertEquals("Temporary stopping message must clear after finish",
+                    "", service.getGlobalMessageForTests());
+            Assert.assertTrue("Some images must have been saved before stop", service.finishedDownloads.get() > 0);
+            Assert.assertTrue("Download must stop before finishing entire queue",
+                    service.finishedDownloads.get() < totalCards);
+            savedAfterFirstStop[0] = totalCards - service.getCardsMissingForTests().size();
+            Assert.assertTrue("Recalculated missing count must reflect saved images", savedAfterFirstStop[0] > 0);
+            Assert.assertEquals("Download queue must match recalculated missing count",
+                    service.getCardsMissingForTests().size(), service.getDownloadQueueForTests().size());
+            String progressText = service.getDialogForTests().getProgressBar().getString();
+            Assert.assertTrue("Progress bar must show STOPPED status instead of downloading: " + progressText,
+                    progressText.contains("STOPPED"));
+            Assert.assertFalse("Progress bar must not claim image downloading after stop: " + progressText,
+                    progressText.contains("image downloading"));
+
+            // Also verify restarting and stopping via Stop button click works in the same open dialog
+            service.getDialogForTests().getStartButton().doClick();
+            Assert.assertEquals("Stop", service.getDialogForTests().getCancelButton().getText());
+            service.getDialogForTests().getCancelButton().doClick();
+            Assert.assertTrue("Clicking Stop button must NOT close the dialog",
+                    service.getDialogForTests().isVisible());
+            Assert.assertEquals("Stopping...", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertFalse(service.getDialogForTests().getCancelButton().isEnabled());
+        });
+
+        long secondDeadline = System.currentTimeMillis() + 15000L;
+        boolean secondFinished = false;
+        while (System.currentTimeMillis() < secondDeadline) {
+            AtomicBoolean ready = new AtomicBoolean(false);
+            SwingUtilities.invokeAndWait(() -> ready.set(service.isStartButtonEnabledForTests()));
+            if (ready.get()) {
+                secondFinished = true;
+                break;
+            }
+            sleep(50);
+        }
+        Assert.assertTrue("Second stop must finish cleanly", secondFinished);
+
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertTrue("Dialog must stay open after button Stop", service.getDialogForTests().isVisible());
+            Assert.assertEquals("Close", service.getDialogForTests().getCancelButton().getText());
+            Assert.assertTrue(service.getDialogForTests().getCancelButton().isEnabled());
+
+            // Step 2 via Esc when idle: closes the dialog cleanly
+            Action escAction = service.getDialogForTests().getRootPane().getActionMap().get("cancel");
+            escAction.actionPerformed(new ActionEvent(service.getDialogForTests(), 0, "cancel"));
+            Assert.assertFalse("Esc when idle (Close state) must close the dialog",
+                    service.getDialogForTests().isVisible());
+        });
+    }
+
+    @Test
+    public void test_StopDuringInitialLoading_ClosesWhenWorkerExits() throws Exception {
+        // User scenario: a player opens Download Images and clicks Stop while the initial loading screen
+        // (before main controls have appeared) is still scanning. Button disables as "Stopping..." and the
+        // dialog closes automatically once the background scan worker exits.
+        CountDownLatch scanStarted = new CountDownLatch(1);
+        CountDownLatch allowExit = new CountDownLatch(1);
+
+        TestDownloadService service = new TestDownloadService(0) {
+            @Override
+            void loadMissingCardsInBackground() {
+                super.loadMissingCardsInBackground();
+            }
+        };
+        service.setCardsAllForTests(Collections.singletonList(new CardInfo(new TestCard("Card 1", "TS1", "1"))));
+        service.onMissingCardsScan = () -> {
+            scanStarted.countDown();
+            try {
+                allowExit.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        SwingUtilities.invokeAndWait(() -> {
+            service.getDialogForTests().showDownloadControls(false);
+            service.getDialogForTests().setVisible(true);
+            // Trigger background scan while dialog is still in loading-only mode (!showingControls)
+            service.getDialogForTests().getRedownloadCheckbox().doClick();
+        });
+
+        Assert.assertTrue("Initial background scan must start promptly", scanStarted.await(5, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertEquals("Stop", service.getDialogForTests().getStopButton().getText());
+            service.getDialogForTests().getStopButton().doClick();
+            Assert.assertTrue("Dialog must stay visible until initial scan exits",
+                    service.getDialogForTests().isVisible());
+            Assert.assertEquals("Stopping...", service.getDialogForTests().getStopButton().getText());
+            Assert.assertFalse(service.getDialogForTests().getStopButton().isEnabled());
+        });
+
+        allowExit.countDown();
+        Assert.assertTrue("Initial scan worker must exit promptly", service.awaitActiveLoadForTests(5000));
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertFalse("Dialog must hide cleanly after initial loading is stopped",
+                    service.getDialogForTests().isVisible());
+            Assert.assertEquals("Close", service.getDialogForTests().getCancelButton().getText());
         });
     }
 
@@ -588,22 +965,20 @@ public class DownloadPicturesServiceTest {
         // and the re-download is useless (old image is webp, test source saves jpg images)
         writeImageFile("TS1", "Card 0", IMAGE_SIZE_BYTES);
         CardDownloadData card = new CardDownloadData("Card 0", "TS1", "1", false, 0);
-        String webpPath = CardImageUtils.buildImagePathToCardOrToken(card, ".webp");
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
         String jpgPath = CardImageUtils.buildImagePathToCardOrToken(card, ".jpg");
-        Assert.assertTrue("wrong test: old webp image must exist", new TFile(webpPath).exists());
+        Assert.assertNotNull("wrong test: old webp image must exist", storage.resolveExistingPath(card, ImageFormat.WEBP));
 
         TestDownloadService service = runDownload(cards("TS1", 0, 2), 10);
 
-        Assert.assertFalse("old image in other format must be deleted", new TFile(webpPath).exists());
-        Assert.assertTrue("new image must be saved", new TFile(jpgPath).exists());
+        Assert.assertNull("old image in other format must be deleted", storage.resolveExistingPath(card, ImageFormat.WEBP));
+        Assert.assertNotNull("new image must be saved", storage.resolveExistingPath(card, ImageFormat.JPG));
         Assert.assertEquals("new image must be loaded", jpgPath, CardImageUtils.findImagePathToCardOrToken(card));
         assertLogContains(service, "REPLACED: ");
         assertNoTempFiles();
         assertMissing(service, 0);
 
         if (zipMode) {
-            // real archive's data (not a mounted archive's state)
-            TVFS.umount();
             File zipFile = new File(imagesDir, "TS1.zip");
             Assert.assertEquals("old image must be deleted from archive", 0, countZipEntries(zipFile, "TS1/Card 0.full.webp"));
             Assert.assertEquals("new image must be saved in archive", 1, countZipEntries(zipFile, "TS1/Card 0.full.jpg"));
@@ -909,28 +1284,290 @@ public class DownloadPicturesServiceTest {
 
     @Test
     public void test_BrokenArchive_DeletedOnSaveFail() throws Exception {
-        // archive with a broken image entry: zip structure is readable, but any save of new images fails
+        // archive with one broken image entry: zip central directory is readable, while Card 5's local header is damaged.
+        // ZipImageStorage skips the damaged entry during flush, preserving all healthy old entries plus new ones.
         int imagesPerSet = 10;
         runDownload(cards(imagesPerSet), 10);
         File zipFile = new File(imagesDir, "TS1.zip");
         damageZipEntry(zipFile, "TS1/Card 5.full.jpg");
         Assert.assertEquals("damaged archive must be readable", imagesPerSet, countZipEntries(zipFile, "TS1/"));
 
-        // new download to the damaged archive
+        // new download to the archive with 1 damaged entry
         List<CardDownloadData> moreCards = new ArrayList<>();
         for (int i = imagesPerSet; i < imagesPerSet * 2; i++) {
             moreCards.add(new CardDownloadData("Card " + i, "TS1", String.valueOf(i + 1), false, 0));
         }
-        TestDownloadService service = runDownload(moreCards, 10);
+        runDownload(moreCards, 10);
 
-        Assert.assertFalse("broken archive must be deleted on save fail", zipFile.exists());
+        Assert.assertTrue("rebuilt healthy archive must exist", zipFile.exists());
+        Assert.assertEquals("all 9 healthy old entries + 10 new entries must survive",
+                imagesPerSet * 2 - 1, countZipEntries(zipFile, "TS1/"));
         assertNoTempFiles();
-        assertLogContains(service, "PROBLEM: deleted broken archive");
 
-        // next download restores the whole set to a new archive
+        // next download restores the 1 skipped damaged entry
         List<CardDownloadData> allCards = cards(imagesPerSet * 2).stream().filter(card -> card.getSet().equals("TS1")).collect(Collectors.toList());
         runDownload(allCards, 10);
         Assert.assertEquals(imagesPerSet * 2, countZipEntries(zipFile, "TS1/"));
+    }
+
+    @Test
+    public void test_RealFormatDetection_JpegBytesSavedAsJpgEvenUnderWebpSource() throws Exception {
+        // Source claims .webp (like Scryfall), but server returns real JPEG bytes (like Wikimedia tokens):
+        // must save under .jpg so file extension always matches real content
+        TestImageSource webpClaimingSource = new TestImageSource() {
+            @Override
+            public String getImageExtension() {
+                return ".webp";
+            }
+        };
+        List<CardDownloadData> cards = cards("TS1", 0, 2);
+        TestDownloadService service = new TestDownloadService(5);
+        service.payloadProvider = card -> VALID_TEST_JPG;
+        service.prepareDownloadForTests(webpClaimingSource, cards, 2);
+        service.run();
+
+        File zipFile = new File(imagesDir, "TS1.zip");
+        Assert.assertEquals(2, countZipEntries(zipFile, "TS1/"));
+        Assert.assertEquals("Real JPEG bytes must be saved with .jpg extension", 1, countZipEntries(zipFile, "TS1/Card 0.full.jpg"));
+        Assert.assertEquals("Must not save JPEG bytes under .webp extension", 0, countZipEntries(zipFile, "TS1/Card 0.full.webp"));
+        assertMissing(service, 0);
+    }
+
+    @Test
+    public void test_CorruptHttp200Payload_RejectedWithoutDestroyingExistingJpg() throws Exception {
+        // Existing valid .jpg must survive when re-download receives HTTP 200 HTML error page
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "false");
+        CardDownloadData card = new CardDownloadData("Card 0", "TS1", "1", false, 0);
+        ImageStorageManager.getActiveStorage().write(card, VALID_TEST_JPG, ImageFormat.JPG);
+
+        TestDownloadService service = new TestDownloadService(5);
+        service.payloadProvider = c -> "<html><body>502 Bad Gateway</body></html>".getBytes(StandardCharsets.UTF_8);
+        service.prepareDownloadForTests(new TestImageSource(), Collections.singletonList(card), 1);
+        service.run();
+
+        Assert.assertEquals("Existing valid JPG must remain intact after corrupt HTTP 200 response",
+                ImageFormat.JPG, ImageStorageManager.getActiveStorage().findExistingFormat(card));
+        Assert.assertArrayEquals(VALID_TEST_JPG, ImageStorageManager.getActiveStorage().readBytes(card));
+        assertLogContains(service, "ERROR: TS1 - Card 0");
+        assertNoTempFiles();
+    }
+
+    @Test
+    public void test_FormatPolicyJpg_ConvertsDownloadedWebpToJpg() throws Exception {
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_FORMAT_POLICY, ImageFormatPolicy.JPG.getCode());
+        List<CardDownloadData> cards = cards("TS1", 0, 2);
+
+        TestDownloadService service = new TestDownloadService(5);
+        service.payloadProvider = card -> VALID_TEST_WEBP;
+        service.prepareDownloadForTests(new TestImageSource(), cards, 2);
+        service.run();
+
+        File zipFile = new File(imagesDir, "TS1.zip");
+        Assert.assertEquals(2, countZipEntries(zipFile, "TS1/"));
+        Assert.assertEquals("JPG policy must convert WebP to .jpg", 1, countZipEntries(zipFile, "TS1/Card 0.full.jpg"));
+        Assert.assertEquals(0, countZipEntries(zipFile, "TS1/Card 0.full.webp"));
+        Assert.assertEquals(ImageFormat.JPG, ImageFormat.detect(ImageStorageManager.getActiveStorage().readBytes(cards.get(0))));
+        assertMissing(service, 0);
+    }
+
+    @Test
+    public void test_BusyWriteLock_SkipsDownloadWithClearMessage() throws Exception {
+        List<CardDownloadData> cards = cards("TS1", 0, 2);
+        java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        Thread otherWriter = new Thread(() -> {
+            try (ImageStorageManager.WriteLockGuard guard = ImageStorageManager.tryLockForWrite("Storage Migration")) {
+                Assert.assertNotNull(guard);
+                locked.countDown();
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        otherWriter.start();
+        Assert.assertTrue(locked.await(5, TimeUnit.SECONDS));
+        try {
+            TestDownloadService service = new TestDownloadService(5);
+            service.prepareDownloadForTests(new TestImageSource(), cards, 2);
+            service.run();
+
+            Assert.assertEquals(0, service.finishedDownloads.get());
+            Assert.assertTrue("User must see busy storage message: " + service.getGlobalMessageForTests(),
+                    service.getGlobalMessageForTests().contains("Storage Migration"));
+        } finally {
+            release.countDown();
+            otherWriter.join(5000);
+        }
+    }
+
+    @Test
+    public void test_LockedZipArchiveDuringDownload_KeepsArchiveIntactAndOtherSetsSaved() throws Exception {
+        // User scenario: the user starts downloading images for multiple sets (TS1, TS2) while keeping TS1.zip
+        // open/locked in an external archive viewer (e.g. 7-Zip or Explorer on Windows). TS2.zip must still save
+        // normally, TS1.zip must NOT be deleted or wiped by checkAndFixImageFiles, TS1 cards must remain in Missing
+        // with a clear user warning, and closing the viewer lets the next download succeed cleanly without restart.
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "true");
+        CardDownloadData oldCard = new CardDownloadData("Old Card", "TS1", "90", false, 0);
+        ImageStorage initialStorage = ImageStorageManager.getActiveStorage();
+        initialStorage.write(oldCard, VALID_TEST_JPG, ImageFormat.JPG);
+        initialStorage.flushSet("TS1");
+
+        File ts1Zip = new File(imagesDir, "TS1.zip");
+        Assert.assertTrue("Initial TS1.zip must exist", ts1Zip.isFile());
+
+        List<CardDownloadData> toDownload = new ArrayList<>();
+        toDownload.addAll(cards("TS1", 0, 2));
+        toDownload.addAll(cards("TS2", 0, 2));
+
+        boolean locked = ts1Zip.setReadable(false, false);
+        org.junit.Assume.assumeTrue("OS/user must enforce unreadable file permissions for lock simulation",
+                locked && !java.nio.file.Files.isReadable(ts1Zip.toPath()));
+        try {
+            TestDownloadService service = new TestDownloadService(5);
+            service.payloadProvider = card -> VALID_TEST_WEBP;
+            service.prepareDownloadForTests(new TestImageSource(), toDownload, 2);
+            service.run();
+
+            // Unlocked TS2.zip must save normally with both downloaded cards
+            File ts2Zip = new File(imagesDir, "TS2.zip");
+            Assert.assertTrue("Unlocked TS2.zip must be saved", ts2Zip.isFile());
+            Assert.assertEquals(2, countZipEntries(ts2Zip, "TS2/"));
+
+            // Locked TS1.zip must NOT be deleted by checkAndFixImageFiles
+            Assert.assertTrue("Locked TS1.zip must NOT be deleted as a broken archive", ts1Zip.isFile());
+
+            // User must see a clear warning mentioning TS1 and another program, and TS1 cards must stay missing
+            Assert.assertTrue("Global message must warn about locked TS1 archive: " + service.getGlobalMessageForTests(),
+                    service.getGlobalMessageForTests().contains("TS1")
+                            && service.getGlobalMessageForTests().contains("another program"));
+            assertMissing(service, 2);
+            for (CardDownloadData remaining : service.getCardsMissingForTests()) {
+                Assert.assertEquals("Only locked TS1 cards should remain missing", "TS1", remaining.getSet());
+            }
+            assertNoTempFiles();
+        } finally {
+            Assert.assertTrue(ts1Zip.setReadable(true, false));
+        }
+
+        // User closes external viewer: Old Card in TS1.zip must still be intact, and re-running finishes TS1 cleanly
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        Assert.assertTrue("Old Card inside TS1.zip must survive untouched", storage.exists(oldCard));
+        Assert.assertArrayEquals(VALID_TEST_JPG, storage.readBytes(oldCard));
+
+        TestDownloadService retryService = new TestDownloadService(5);
+        retryService.payloadProvider = card -> VALID_TEST_WEBP;
+        retryService.prepareDownloadForTests(new TestImageSource(), cards("TS1", 0, 2), 2);
+        retryService.run();
+
+        Assert.assertEquals("TS1.zip must now hold Old Card plus 2 new cards", 3, countZipEntries(ts1Zip, "TS1/"));
+        assertMissing(retryService, 0);
+        assertNoTempFiles();
+    }
+
+    @Test
+    public void test_FolderMode_LockedSetFolderDuringDownload_PreservesOpenFileAndDownloadsOthers() throws Exception {
+        // User scenario: in folder mode, the user has card images open/locked in an external viewer or editor
+        // inside one set folder (TS1) while downloading multiple sets (TS1, TS2). The existing open file in TS1
+        // must stay intact with no stray temp files, while all cards in TS2 finish downloading normally.
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "false");
+        CardDownloadData lockedCard = new CardDownloadData("Card 0", "TS1", "1", false, 0);
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        storage.write(lockedCard, VALID_TEST_JPG, ImageFormat.JPG);
+
+        File ts1Dir = new File(imagesDir, "TS1");
+        Assert.assertTrue(ts1Dir.isDirectory());
+
+        List<CardDownloadData> toDownload = new ArrayList<>();
+        toDownload.add(lockedCard);
+        toDownload.addAll(cards("TS2", 0, 2));
+
+        boolean locked = ts1Dir.setWritable(false, false);
+        org.junit.Assume.assumeTrue("OS/user must enforce read-only folder permissions for lock simulation",
+                locked && !java.nio.file.Files.isWritable(ts1Dir.toPath()));
+        try {
+            TestDownloadService service = new TestDownloadService(5);
+            service.payloadProvider = card -> VALID_TEST_WEBP;
+            service.prepareDownloadForTests(new TestImageSource(), toDownload, 2);
+            service.run();
+
+            // TS2 cards must download normally despite TS1 being locked
+            for (CardDownloadData ts2Card : cards("TS2", 0, 2)) {
+                Assert.assertTrue("Unlocked TS2 card must save cleanly: " + ts2Card, storage.exists(ts2Card));
+            }
+            // Existing open TS1 card must remain completely intact
+            Assert.assertEquals(ImageFormat.JPG, storage.findExistingFormat(lockedCard));
+            Assert.assertArrayEquals(VALID_TEST_JPG, storage.readBytes(lockedCard));
+            assertNoTempFiles();
+        } finally {
+            Assert.assertTrue(ts1Dir.setWritable(true, false));
+        }
+    }
+
+    @Test
+    public void test_CustomDeckDownload_QueuesAndDownloadsOnlySelectedDeckCards() throws Exception {
+        // User scenario: a player checks a deck in CheckDeckImagesDialog and clicks Download for 2 missing cards.
+        // DownloadPicturesService must queue ONLY those 2 selected cards (not the full catalog), display the deck
+        // title hint in currentInfo, save both into active storage, and clear missing count on finish.
+        CardDownloadData cardA = new CardDownloadData("Card 0", SET_CODES[0], "1", false, 0);
+        CardDownloadData cardB = new CardDownloadData("Card 1", SET_CODES[1], "2", false, 0);
+        List<CardDownloadData> selected = Arrays.asList(cardA, cardB, new CardDownloadData(cardA)); // duplicate ignored
+
+        TestDownloadService service = new TestDownloadService(0);
+        service.prepareCustomDownloadForTests(new TestImageSource(), selected, "Modern Burn.dck", 2);
+
+        Assert.assertEquals("Only deduplicated selected deck cards must be queued", 2, service.getDownloadQueueForTests().size());
+        Assert.assertTrue("Current info must identify deck check title: " + service.getCurrentInfoForTests(),
+                service.getCurrentInfoForTests().contains("Modern Burn.dck"));
+
+        service.run();
+        SwingUtilities.invokeAndWait(() -> {
+            // drain finishDownloadInSwingThread
+        });
+
+        Assert.assertEquals(2, service.finishedDownloads.get());
+        Assert.assertEquals(0, service.getCardsMissingForTests().size());
+        Assert.assertTrue(ImageStorageManager.getActiveStorage().getEntrySize(cardA) > 0);
+        Assert.assertTrue(ImageStorageManager.getActiveStorage().getEntrySize(cardB) > 0);
+    }
+
+    @Test
+    public void test_FindMissingCards_PopulatesWhenActiveAndSkipsWhenCancelled() throws Exception {
+        // User scenario: opening Download Images in deck-check mode loads the queued missing cards and refreshes
+        // the Storage Status Strip in the same worker; if cancelled before completion, it leaves queued data
+        // untouched and unlocks controls cleanly without leaving a lingering background scan.
+        CardDownloadData cardA = new CardDownloadData("Card 0", SET_CODES[0], "1", false, 0);
+        CardDownloadData cardB = new CardDownloadData("Card 1", SET_CODES[1], "2", false, 0);
+
+        TestDownloadService service = new TestDownloadService(0);
+        service.prepareCustomDownloadForTests(new TestImageSource(), Arrays.asList(cardA, cardB), "Deck Check Queue", 2);
+
+        // Positive case: active findMissingCards populates cardsMissing, updates storage strip, and clears loading message
+        service.getCardsMissingForTests().clear();
+        service.setNeedCancel(false);
+        service.findMissingCards();
+        SwingUtilities.invokeAndWait(() -> {
+            // drain EDT update from findMissingCards
+        });
+        Assert.assertFalse("Loading flag must clear after findMissingCards completes", service.isLoadingMissingForTests());
+        Assert.assertEquals("Active load must populate custom cardsMissing list", 2, service.getCardsMissingForTests().size());
+        Assert.assertTrue("Active load must clear loading message on finish", service.getGlobalMessageForTests().isEmpty());
+        Assert.assertTrue("Storage status strip must be populated directly by the same worker: "
+                        + service.getDialogForTests().getStorageSummaryLabel().getText(),
+                service.getDialogForTests().getStorageSummaryLabel().getText().contains("ZIP"));
+
+        // Negative case: cancelled load must not repopulate cardsMissing or overwrite global message
+        service.getCardsMissingForTests().clear();
+        service.setNeedCancel(true);
+        service.updateGlobalMessage("Waiting for new open...");
+        service.findMissingCards();
+        SwingUtilities.invokeAndWait(() -> {
+            // drain EDT queue
+        });
+        Assert.assertFalse("Loading flag must clear after cancelled load", service.isLoadingMissingForTests());
+        Assert.assertEquals("Cancelled load must not repopulate cardsMissing", 0, service.getCardsMissingForTests().size());
+        Assert.assertEquals("Cancelled load must not overwrite global message",
+                "Waiting for new open...", service.getGlobalMessageForTests());
+        Assert.assertTrue("Controls must be unlocked after cancelled load", service.isStartButtonEnabledForTests());
     }
 
     private List<CardDownloadData> cards(String setCode, int from, int to) {
@@ -1062,12 +1699,9 @@ public class DownloadPicturesServiceTest {
 
     private void writeImageFile(String setCode, String cardName, int size) throws IOException {
         CardDownloadData card = new CardDownloadData(cardName, setCode, "1", false, 0);
-        TFile file = new TFile(CardImageUtils.buildImagePathToCardOrToken(card));
-        file.getParentFile().mkdirs();
-        try (OutputStream out = new TFileOutputStream(file)) {
-            out.write(new byte[size]);
-        }
-        TVFS.umount();
+        byte[] content = (size == IMAGE_SIZE_BYTES) ? VALID_TEST_JPG : new byte[size];
+        ImageStorageManager.getActiveStorage().write(card, content, ImageFormat.WEBP);
+        ImageStorageManager.getActiveStorage().flush();
     }
 
     /**
@@ -1087,25 +1721,21 @@ public class DownloadPicturesServiceTest {
         return other;
     }
 
+    private long totalSetArchivesLength() {
+        long total = 0;
+        for (String setCode : SET_CODES) {
+            total += new File(imagesDir, setCode + ".zip").length();
+        }
+        return total;
+    }
+
     /**
      * @return image size or -1 on missing
      */
     private int readImageFile(String setCode, String cardName) throws IOException {
         CardDownloadData card = new CardDownloadData(cardName, setCode, "1", false, 0);
-        // a game searches all supported image formats, same as ImageCache (test source saves jpg images)
-        TFile file = new TFile(CardImageUtils.findImagePathToCardOrToken(card));
-        if (!file.exists()) {
-            return -1;
-        }
-        int total = 0;
-        try (InputStream in = new TFileInputStream(file)) {
-            byte[] buf = new byte[4096];
-            int len;
-            while ((len = in.read(buf)) != -1) {
-                total += len;
-            }
-        }
-        return total;
+        byte[] bytes = ImageStorageManager.getActiveStorage().readBytes(card);
+        return bytes == null ? -1 : bytes.length;
     }
 
     /**
@@ -1179,12 +1809,24 @@ public class DownloadPicturesServiceTest {
         Function<CardDownloadData, Boolean> failFilter = card -> false;
         java.util.function.Consumer<CardDownloadData> onDownload = card -> {
         }; // e.g. a storage change by another program
+        Function<CardDownloadData, byte[]> payloadProvider = card -> VALID_TEST_JPG;
         Function<String, Integer> httpCodes = null; // fake http mode: response code by url (null - fake images stream only)
         final List<String> httpRequests = Collections.synchronizedList(new ArrayList<>()); // urls in requests order
         final AtomicInteger loadMissingCalls = new AtomicInteger(); // dialog's lists reload (no cards database in tests)
+        Runnable onMissingCardsScan = null;
 
         TestDownloadService(int imageDownloadMillis) {
             this.imageDownloadMillis = imageDownloadMillis;
+        }
+
+        @Override
+        DownloadImagesDialog createDialog() {
+            return new DownloadImagesDialog() {
+                @Override
+                public void makeWindowCentered() {
+                    // headless tests have no display screen
+                }
+            };
         }
 
         @Override
@@ -1208,12 +1850,20 @@ public class DownloadPicturesServiceTest {
             }
 
             onDownload.accept(card);
-            return createImageStream();
+            return createImageStream(payloadProvider.apply(card));
         }
 
         @Override
         void loadMissingCardsInBackground() {
             loadMissingCalls.incrementAndGet();
+        }
+
+        @Override
+        List<CardDownloadData> computeMissingCardsForService(List<CardInfo> allCards, boolean redownloadMode, BooleanSupplier cancelCheck) {
+            if (onMissingCardsScan != null) {
+                onMissingCardsScan.run();
+            }
+            return super.computeMissingCardsForService(allCards, redownloadMode, cancelCheck);
         }
 
         @Override
@@ -1261,14 +1911,12 @@ public class DownloadPicturesServiceTest {
 
                 @Override
                 public InputStream getGoodResponseAsStream() {
-                    return createImageStream();
+                    return createImageStream(VALID_TEST_JPG);
                 }
             };
         }
 
-        private InputStream createImageStream() {
-            byte[] data = new byte[IMAGE_SIZE_BYTES];
-            ThreadLocalRandom.current().nextBytes(data);
+        private InputStream createImageStream(byte[] data) {
             activeDownloads.incrementAndGet();
             return new ByteArrayInputStream(data) {
                 boolean started = false;
@@ -1325,16 +1973,6 @@ public class DownloadPicturesServiceTest {
         }
 
         @Override
-        public String getNextHttpImageUrl() {
-            return null;
-        }
-
-        @Override
-        public String getFileForHttpImage(String httpImageUrl) {
-            return null;
-        }
-
-        @Override
         public String getSourceName() {
             return "test source";
         }
@@ -1342,11 +1980,6 @@ public class DownloadPicturesServiceTest {
         @Override
         public float getAverageSizeKb() {
             return IMAGE_SIZE_BYTES / 1024f;
-        }
-
-        @Override
-        public int getTotalImages() {
-            return -1;
         }
 
         @Override

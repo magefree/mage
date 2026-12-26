@@ -2,7 +2,7 @@ package mage.client.util.gui;
 
 import mage.client.MageFrame;
 import mage.client.SessionHandler;
-import mage.client.dialog.PreferencesDialog;
+import mage.client.themes.ThemeStyle;
 import mage.client.util.FriendsList;
 import mage.client.util.GUISizeHelper;
 import mage.client.util.IgnoreList;
@@ -91,11 +91,9 @@ public final class UserListUiHelper {
         }
     }
 
-    // Light-surface table highlight colors (softer than open-seats badge #9CF092)
-    public static final Color LIGHT_FRIEND_BG = new Color(210, 244, 204);
-    public static final Color LIGHT_IGNORED_BG = new Color(252, 210, 210);
-    private static final Color LIGHT_FRIEND_SELECTED_TINT = new Color(102, 198, 108);
-    private static final Color LIGHT_IGNORED_SELECTED_TINT = new Color(224, 96, 102);
+    // Light-surface table highlight colors (shared semantic palette from ThemeStyle)
+    public static final Color LIGHT_FRIEND_BG = ThemeStyle.LIGHT_ROW_POSITIVE_BG;
+    public static final Color LIGHT_IGNORED_BG = ThemeStyle.LIGHT_ROW_NEGATIVE_BG;
 
     // Chat Unicode prefix indicators (extensible for future role markers like admin/moderator)
     public static final char CHAT_FRIEND_SYMBOL = '\u2605';
@@ -117,13 +115,9 @@ public final class UserListUiHelper {
     private static final Map<String, String> CHAT_SYMBOL_FONT_CACHE = new ConcurrentHashMap<>();
     private static volatile Set<String> availableFontFamilies;
 
-    // Dark-surface table highlight colors (Carbon Fiber theme and dark translucent PlayersChatPanel)
-    public static final Color DARK_FRIEND_BG = new Color(38, 96, 50);
-    public static final Color DARK_IGNORED_BG = new Color(122, 42, 44);
-    private static final Color DARK_FRIEND_SELECTED_TINT = new Color(56, 140, 72);
-    private static final Color DARK_IGNORED_SELECTED_TINT = new Color(168, 58, 60);
-    private static final Color DARK_FRIEND_FG = new Color(240, 248, 240);
-    private static final Color DARK_IGNORED_FG = new Color(252, 240, 240);
+    // Dark-surface table highlight colors (shared semantic palette from ThemeStyle)
+    public static final Color DARK_FRIEND_BG = ThemeStyle.DARK_ROW_POSITIVE_BG;
+    public static final Color DARK_IGNORED_BG = ThemeStyle.DARK_ROW_NEGATIVE_BG;
 
     private static final Border CELL_PADDING_BORDER = new EmptyBorder(0, 4, 0, 4);
 
@@ -402,15 +396,11 @@ public final class UserListUiHelper {
     }
 
     public static boolean isDarkThemeTableSurface() {
-        return isDarkSurface(PreferencesDialog.getCurrentTheme().getNimbusLightBackground());
+        return ThemeStyle.isCurrentThemeDarkTableSurface();
     }
 
     public static boolean isDarkSurface(Color color) {
-        if (color == null) {
-            return false;
-        }
-        double luminance = 0.299 * color.getRed() + 0.587 * color.getGreen() + 0.114 * color.getBlue();
-        return luminance < 128.0;
+        return ThemeStyle.isDarkSurface(color);
     }
 
     public static Color getHighlightBackground(UserRelation relation,
@@ -420,19 +410,9 @@ public final class UserListUiHelper {
         if (relation == null || relation == UserRelation.NONE) {
             return null;
         }
-        Color base = darkSurface
-                ? (relation == UserRelation.IGNORED ? DARK_IGNORED_BG : DARK_FRIEND_BG)
-                : (relation == UserRelation.IGNORED ? LIGHT_IGNORED_BG : LIGHT_FRIEND_BG);
-        if (!isSelected) {
-            return base;
-        }
-        Color tint = darkSurface
-                ? (relation == UserRelation.IGNORED ? DARK_IGNORED_SELECTED_TINT : DARK_FRIEND_SELECTED_TINT)
-                : (relation == UserRelation.IGNORED ? LIGHT_IGNORED_SELECTED_TINT : LIGHT_FRIEND_SELECTED_TINT);
-        if (selectionBackground == null) {
-            return tint;
-        }
-        return blendColors(selectionBackground, tint, 0.50f);
+        return ThemeStyle.getRowHighlightBackground(
+                relation == UserRelation.FRIEND, darkSurface, isSelected, selectionBackground
+        );
     }
 
     public static Color getHighlightForeground(UserRelation relation,
@@ -442,25 +422,13 @@ public final class UserListUiHelper {
         if (relation == null || relation == UserRelation.NONE) {
             return null;
         }
-        if (isSelected && highlightBackground != null) {
-            return isDarkSurface(highlightBackground) ? Color.WHITE : Color.BLACK;
-        }
-        if (darkSurface) {
-            return relation == UserRelation.IGNORED ? DARK_IGNORED_FG : DARK_FRIEND_FG;
-        }
-        return Color.BLACK;
-    }
-
-    private static Color blendColors(Color c1, Color c2, float ratioC2) {
-        float ratioC1 = 1.0f - ratioC2;
-        int r = Math.min(255, Math.max(0, Math.round(c1.getRed() * ratioC1 + c2.getRed() * ratioC2)));
-        int g = Math.min(255, Math.max(0, Math.round(c1.getGreen() * ratioC1 + c2.getGreen() * ratioC2)));
-        int b = Math.min(255, Math.max(0, Math.round(c1.getBlue() * ratioC1 + c2.getBlue() * ratioC2)));
-        return new Color(r, g, b);
+        return ThemeStyle.getRowHighlightForeground(
+                relation == UserRelation.FRIEND, darkSurface, isSelected, highlightBackground
+        );
     }
 
     public static String formatUserTooltip(String baseText, UserRelation relation) {
-        String safeBase = baseText == null ? "" : escapeHtml(baseText);
+        String safeBase = ThemeStyle.escapeHtml(baseText);
         if (relation == UserRelation.FRIEND) {
             return safeBase.isEmpty() ? "Friend" : safeBase + " (Friend)";
         }
@@ -492,12 +460,12 @@ public final class UserListUiHelper {
         Font effectiveFont = chatFont != null ? chatFont : GUISizeHelper.chatFont;
         String fontFace = resolveChatSymbolFontFace(symbol, effectiveFont);
         if (SYMBOL_FONT_ASCII_FALLBACK.equals(fontFace)) {
-            return "<font color='" + colorHex + "'>" + escapeHtml(fallbackAscii) + "</font> ";
+            return "<font color='" + colorHex + "'>" + ThemeStyle.escapeHtml(fallbackAscii) + "</font> ";
         }
         if (fontFace.isEmpty()) {
             return "<font color='" + colorHex + "'>" + htmlEntity + "</font> ";
         }
-        return "<font face='" + escapeHtml(fontFace) + "' color='" + colorHex + "'>" + htmlEntity + "</font> ";
+        return "<font face='" + ThemeStyle.escapeHtml(fontFace) + "' color='" + colorHex + "'>" + htmlEntity + "</font> ";
     }
 
     static String resolveChatSymbolFontFace(char symbol, Font preferredFont) {
@@ -548,7 +516,7 @@ public final class UserListUiHelper {
     }
 
     public static String formatTablePlayersTooltip(String baseText, TableUsersRelation tableRelation) {
-        String safeBase = baseText == null ? "" : escapeHtml(baseText);
+        String safeBase = ThemeStyle.escapeHtml(baseText);
         if (tableRelation == null
                 || (tableRelation.getFriends().isEmpty() && tableRelation.getIgnored().isEmpty())) {
             return safeBase;
@@ -569,16 +537,9 @@ public final class UserListUiHelper {
             if (i > 0) {
                 sb.append(", ");
             }
-            sb.append(escapeHtml(names.get(i)));
+            sb.append(ThemeStyle.escapeHtml(names.get(i)));
         }
         return sb.toString();
-    }
-
-    private static String escapeHtml(String text) {
-        return text
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;");
     }
 
     public static void openUserListsDialog() {
@@ -818,24 +779,7 @@ public final class UserListUiHelper {
         if (headerItem != null && GUISizeHelper.dialogFont != null) {
             headerItem.setFont(GUISizeHelper.dialogFont.deriveFont(Font.BOLD));
         }
-        // Nimbus hardcodes MenuItem[Enabled].textForeground to dark charcoal even on Carbon Fiber dark theme
-        if (isDarkThemeTableSurface() && PreferencesDialog.getCurrentTheme() != null) {
-            Color textColor = PreferencesDialog.getCurrentTheme().getTextColor();
-            if (textColor != null) {
-                applyMenuTextForeground(menu, textColor);
-            }
-        }
-    }
-
-    private static void applyMenuTextForeground(JPopupMenu menu, Color textColor) {
-        for (Component comp : menu.getComponents()) {
-            if (comp instanceof JMenuItem && comp.isEnabled()) {
-                comp.setForeground(textColor);
-                if (comp instanceof JMenu) {
-                    applyMenuTextForeground(((JMenu) comp).getPopupMenu(), textColor);
-                }
-            }
-        }
+        ThemeStyle.applyPopupMenuTheme(menu);
     }
 
     /**

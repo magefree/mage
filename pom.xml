@@ -392,12 +392,6 @@
                 <version>1.1.6.RELEASE</version>
             </dependency>
             <dependency>
-                <!-- zip files support -->
-                <groupId>net.java.truevfs</groupId>
-                <artifactId>truevfs-profile-base</artifactId>
-                <version>0.14.0</version>
-            </dependency>
-            <dependency>
                 <!-- lib with useful code and utils -->
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-lang3</artifactId>

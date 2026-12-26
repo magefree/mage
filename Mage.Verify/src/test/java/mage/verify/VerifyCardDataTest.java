@@ -55,7 +55,6 @@ import mage.verify.mtgjson.MtgJsonService;
 import mage.verify.mtgjson.MtgJsonSet;
 import mage.verify.mtgjson.SpellBookCardsPage;
 import mage.watchers.Watcher;
-import net.java.truevfs.access.TFile;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.log4j.Logger;
 import org.junit.Assert;
@@ -3940,7 +3939,7 @@ public class VerifyCardDataTest {
         }
 
         // save results (run from Mage.Verify)
-        File destFile = new TFile("..\\Mage\\src\\main\\resources\\brackets\\infinite-combos.txt");
+        File destFile = new File("..\\Mage\\src\\main\\resources\\brackets\\infinite-combos.txt");
         if (!destFile.exists()) {
             System.out.println("Can't find dest file " + destFile);
             return;

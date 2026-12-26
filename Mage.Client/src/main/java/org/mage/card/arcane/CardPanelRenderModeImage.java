@@ -77,9 +77,6 @@ public class CardPanelRenderModeImage extends CardPanel {
 
     private boolean hasImage = false;
 
-    private boolean displayTitleAnyway;
-    private final boolean displayFullImagePath;
-
     private int updateArtImageStamp;
 
     private static class Key {
@@ -298,9 +295,6 @@ public class CardPanelRenderModeImage extends CardPanel {
         if (this.getGameCard().isToken()) {
             setTypeIcon(ImageManagerImpl.instance.getTokenIconImage(), "Token Permanent");
         }
-
-        displayTitleAnyway = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SHOW_CARD_NAMES, "true").equals("true");
-        displayFullImagePath = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_SHOW_FULL_IMAGE_PATH, "false").equals("true");
 
         // Title Text
         titleText = new GlowText();
@@ -592,7 +586,6 @@ public class CardPanelRenderModeImage extends CardPanel {
 
     @Override
     public void showCardTitle() {
-        displayTitleAnyway = true;
         setTitle(getGameCard());
     }
 
@@ -635,27 +628,43 @@ public class CardPanelRenderModeImage extends CardPanel {
     }
 
     @Override
+    protected void refreshCardAppearance(boolean globalRefresh) {
+        if (isLoadImage()) {
+            updateArtImage();
+        }
+        repaint();
+    }
+
+    @Override
     public void updateArtImage() {
         setTappedAngle(isTapped() ? CardPanel.TAPPED_ANGLE : 0);
         setFlippedAngle(isFlipped() ? CardPanel.FLIPPED_ANGLE : 0);
 
+        final int width = getCardWidth();
+        final int height = getCardHeight();
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+
+        final CardView card = getGameCard();
         final int stamp = ++updateArtImageStamp;
 
         Util.threadPool.submit(() -> {
             try {
-                ImageCacheData data = ImageCache.getCardImage(getGameCard(), getCardWidth(), getCardHeight());
-
-                // save missing image
-                if (data.getImage() == null) {
-                    setFullPath(data.getPath());
-                }
+                ImageCacheData data = ImageCache.getCardImage(card, width, height);
 
                 UI.invokeLater(() -> {
-                    if (stamp == updateArtImageStamp) {
-                        hasImage = data.getImage() != null;
-                        setTitle(getGameCard());
-                        setImage(data.getImage());
+                    if (isCleanedUp() || stamp != updateArtImageStamp) {
+                        return;
                     }
+                    hasImage = data.getImage() != null;
+                    if (data.getImage() == null) {
+                        setFullPath(data.getPath());
+                    } else {
+                        clearFullPath();
+                    }
+                    setTitle(getGameCard());
+                    setImage(data.getImage());
                 });
             } catch (Exception | Error e) {
                 e.printStackTrace();
@@ -685,12 +694,21 @@ public class CardPanelRenderModeImage extends CardPanel {
     }
 
     private void setFullPath(String fullImagePath) {
+        if (!PreferencesDialog.CARD_SHOW_FULL_IMAGE_PATH || fullImagePath == null) {
+            clearFullPath();
+            return;
+        }
         this.fullImagePath = fullImagePath;
         this.fullImagePath = this.fullImagePath.replaceAll("\\\\", "\\\\<br>");
         this.fullImagePath = this.fullImagePath.replaceAll("/", "/<br>");
         this.fullImagePath = "<html>" + this.fullImagePath + "</html>";
-        fullImageText.setText(!displayFullImagePath ? "" : this.fullImagePath);
+        fullImageText.setText(this.fullImagePath);
         doLayout();
+    }
+
+    private void clearFullPath() {
+        this.fullImagePath = null;
+        fullImageText.setText("");
     }
 
     private void setImage(BufferedImage srcImage) {
@@ -706,7 +724,7 @@ public class CardPanelRenderModeImage extends CardPanel {
     }
 
     private void setTitle(CardView card) {
-        titleText.setText(!displayTitleAnyway && hasImage ? "" : card.getDisplayName());
+        titleText.setText(!PreferencesDialog.CARD_SHOW_NAMES && hasImage ? "" : card.getDisplayName());
     }
 
     private void setTypeIcon(BufferedImage bufferedImage, String toolTipText) {

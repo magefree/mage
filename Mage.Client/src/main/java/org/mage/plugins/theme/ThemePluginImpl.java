@@ -48,9 +48,8 @@ public class ThemePluginImpl implements ThemePlugin {
             return false;
         }
         for (File f : filelist) {
-            String filename = f.getName().toLowerCase(Locale.ENGLISH);
-            if (filename != null && (filename.endsWith(".png") || filename.endsWith(".jpg")
-                    || filename.endsWith(".bmp"))) {
+            String filename = f.getName();
+            if (isSupportedBackgroundImageName(filename)) {
                 flist.add(filename);
             }
         }
@@ -58,6 +57,15 @@ public class ThemePluginImpl implements ThemePlugin {
             return false;
         }
         return true;
+    }
+
+    public static boolean isSupportedBackgroundImageName(String fileName) {
+        if (fileName == null || fileName.isEmpty()) {
+            return false;
+        }
+        String lower = fileName.toLowerCase(Locale.ENGLISH);
+        return lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+                || lower.endsWith(".bmp") || lower.endsWith(".webp");
     }
 
     @Override

@@ -6,10 +6,9 @@ import mage.client.util.ImageCaches;
 import mage.client.util.SoftValuesLoadingCache;
 import mage.client.util.TransformedImageCache;
 import mage.view.CardView;
-import net.java.truevfs.access.TFile;
-import net.java.truevfs.access.TFileInputStream;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.dl.sources.DirectLinksForDownload;
+import org.mage.plugins.card.images.storage.ImageStorage;
 import org.mage.plugins.card.utils.CardImageUtils;
 import org.mage.plugins.card.utils.impl.ImageManagerImpl;
 
@@ -17,6 +16,12 @@ import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -64,46 +69,29 @@ public final class ImageCache {
             }
 
             CardDownloadData info = new CardDownloadData(name, setCode, collectorId, usesVariousArt, imageNumber);
-
-            String path;
-            if (collectorId.isEmpty() || "0".equals(collectorId)) {
-                // TOKEN
-                // can be a normal token or a token from card (see embalm ability)
+            boolean isToken = collectorId.isEmpty() || "0".equals(collectorId);
+            if (isToken) {
+                // TOKEN (tokens copied from cards keep cardNumber and use the CARD branch below)
                 info.setToken(true);
-                TFile tokenFile;
-
-                // try normal token
-                path = CardImageUtils.findImagePathToCardOrToken(info);
-                tokenFile = getTFile(path);
-
-                // try token from card
-                // TODO: unused code?
-                // TODO: return image from another set on empty image?
-                if (tokenFile == null || !tokenFile.exists()) {
-                    CardDownloadData tempInfo = new CardDownloadData(info);
-                    tempInfo.setToken(false);
-                    path = CardImageUtils.findImagePathToCardOrToken(info);
-                    tokenFile = getTFile(path);
-                }
-
-                // try unknown token image
-                if (tokenFile == null || !tokenFile.exists()) {
-                    // TODO: replace empty token by other default card, not cardback
-                    path = CardImageUtils.buildImagePathToDefault(DirectLinksForDownload.cardbackFilename);
-                }
-            } else {
-                // CARD
-                path = CardImageUtils.findImagePathToCardOrToken(info);
             }
 
-            TFile file = getTFile(path);
-            if (file == null) {
-                return new ImageCacheData(path, null);
+            ImageStorage storage = ImageStorageManager.getActiveStorage();
+            ImageStorage.LoadedImage loaded = storage.readImage(info);
+            if (loaded != null) {
+                return new ImageCacheData(loaded.getResolvedPath(), getRoundCorner(loaded.getImage()));
             }
 
-            BufferedImage image = loadImage(file);
-            image = getRoundCorner(image);
-            return new ImageCacheData(path, image);
+            UsedMissingImagesTracker.recordMissing(info);
+
+            if (isToken) {
+                // try unknown token image (default cardback)
+                String fallbackPath = CardImageUtils.buildImagePathToDefault(storage.getRootPath(), DirectLinksForDownload.cardbackFilename);
+                BufferedImage fallbackImage = loadImage(Paths.get(fallbackPath));
+                return new ImageCacheData(fallbackPath, getRoundCorner(fallbackImage));
+            }
+
+            String missingPath = storage.resolveCardPath(info, ImageFormat.WEBP);
+            return new ImageCacheData(missingPath, null);
         } else {
             throw new IllegalArgumentException("Unknown card image's key format: " + key);
         }
@@ -218,6 +206,44 @@ public final class ImageCache {
     }
 
     /**
+     * Invalidate all cached size variants for a single card or token.
+     */
+    public static void invalidateCard(CardDownloadData card) {
+        if (card == null) {
+            return;
+        }
+        String targetKey = ImageRefreshManager.buildCardKey(card);
+        List<String> keysToInvalidate = new ArrayList<>();
+        for (String cacheKey : SHARED_CARD_IMAGES_CACHE.asMap().keySet()) {
+            if (matchesCacheKey(cacheKey, targetKey)) {
+                keysToInvalidate.add(cacheKey);
+            }
+        }
+        if (!keysToInvalidate.isEmpty()) {
+            SHARED_CARD_IMAGES_CACHE.invalidateAll(keysToInvalidate);
+        }
+    }
+
+    private static boolean matchesCacheKey(String cacheKey, String targetCanonicalKey) {
+        if (cacheKey == null || targetCanonicalKey == null) {
+            return false;
+        }
+        String normalizedKey = cacheKey.replace("#usesVariousArt", "");
+        Matcher m = CARD_IMAGE_KEY_PATTERN.matcher(normalizedKey);
+        if (!m.matches()) {
+            return false;
+        }
+        int imageNumber;
+        try {
+            imageNumber = Integer.parseInt(m.group(3));
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        String entryKey = ImageRefreshManager.buildCardKey(m.group(1), m.group(2), m.group(4), imageNumber);
+        return targetCanonicalKey.equals(entryKey);
+    }
+
+    /**
      * Returns the Image corresponding to the key only if it already exists in
      * the cache.
      */
@@ -260,19 +286,19 @@ public final class ImageCache {
      * Load image from file
      *
      * @param file file to load image from
-     * @return {@link BufferedImage}
+     * @return BufferedImage or null
      */
-    public static BufferedImage loadImage(TFile file) {
+    public static BufferedImage loadImage(Path file) {
         if (file == null) {
             return null;
         }
-        if (!file.exists()) {
-            LOGGER.debug("File does not exist: " + file.toString());
+        if (!Files.exists(file)) {
+            LOGGER.debug("File does not exist: " + file);
             return null;
         }
         BufferedImage image = null;
         try {
-            try (TFileInputStream inputStream = new TFileInputStream(file)) {
+            try (InputStream inputStream = Files.newInputStream(file)) {
                 image = ImageIO.read(inputStream);
             }
             if (image == null) {
@@ -363,17 +389,5 @@ public final class ImageCache {
         BufferedImage newImage = TransformedImageCache.getResizedImage(data.getImage(), (int) (data.getImage().getWidth() * scale), (int) (data.getImage().getHeight() * scale));
         data.setImage(newImage);
         return data;
-    }
-
-    public static TFile getTFile(String path) {
-        try {
-            if (path != null) {
-                return new TFile(path);
-            }
-        } catch (NullPointerException ex) {
-            // TODO: raise error on path == null -- is it actual?!
-            LOGGER.warn("Imagefile does not exist: " + path);
-        }
-        return null;
     }
 }

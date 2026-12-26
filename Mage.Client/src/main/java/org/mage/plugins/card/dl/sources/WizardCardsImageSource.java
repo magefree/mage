@@ -13,13 +13,9 @@ import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.mage.plugins.card.dl.DownloadServiceInfo;
 import org.mage.plugins.card.images.CardDownloadData;
-import org.mage.plugins.card.utils.CardImageUtils;
 
 import java.io.IOException;
 import java.util.*;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 /**
  * @author North
@@ -439,16 +435,6 @@ public enum WizardCardsImageSource implements CardImageSource {
     }
 
     @Override
-    public String getNextHttpImageUrl() {
-        return null;
-    }
-
-    @Override
-    public String getFileForHttpImage(String httpImageUrl) {
-        return null;
-    }
-
-    @Override
     public boolean prepareDownloadList(DownloadServiceInfo downloadServiceInfo, List<CardDownloadData> downloadList) {
         return true;
     }
@@ -671,11 +657,6 @@ public enum WizardCardsImageSource implements CardImageSource {
     @Override
     public float getAverageSizeKb() {
         return 60.0f;
-    }
-
-    @Override
-    public int getTotalImages() {
-        return -1;
     }
 
     @Override

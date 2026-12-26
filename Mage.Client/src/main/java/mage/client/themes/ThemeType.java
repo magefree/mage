@@ -288,6 +288,14 @@ public enum ThemeType {
         return textColor;
     }
 
+    public boolean isDark() {
+        return ThemeStyle.isDarkSurface(control);
+    }
+
+    public boolean isDarkTableSurface() {
+        return ThemeStyle.isDarkSurface(nimbusLightBackground);
+    }
+
     public Color getPlayerPanel_inactiveBackgroundColor() {
         return playerPanel_inactiveBackgroundColor;
     }
