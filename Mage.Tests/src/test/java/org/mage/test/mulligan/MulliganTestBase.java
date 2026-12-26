@@ -5,11 +5,14 @@ import static com.google.common.base.Preconditions.checkState;
 import static com.google.common.collect.Iterables.getOnlyElement;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Collections.unmodifiableSet;
+import mage.abilities.Ability;
+import mage.cards.Card;
 import mage.cards.CardSetInfo;
 import mage.cards.basiclands.Forest;
 import mage.cards.decks.Deck;
 import mage.cards.s.Squire;
 import static mage.constants.MultiplayerAttackOption.LEFT;
+import mage.constants.Outcome;
 import mage.constants.RangeOfInfluence;
 import static mage.constants.RangeOfInfluence.ONE;
 import static mage.constants.Rarity.LAND;
@@ -23,11 +26,17 @@ import org.apache.log4j.Logger;
 import static org.junit.Assert.*;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * @author hitch17, JayDi85
+ */
 public class MulliganTestBase {
 
     protected static Logger logger = Logger.getLogger(MulliganTestBase.class);
@@ -37,12 +46,25 @@ public class MulliganTestBase {
         private final MulliganType mulliganType;
         private final int freeMulligans;
         private final List<Step> steps = new ArrayList<>();
+        private final List<Step> player2Steps = new ArrayList<>();
+        private Function<UUID, Deck> deck1Factory = null;
+        private Function<UUID, Deck> deck2Factory = null;
 
+        private Game game;
         private MulliganStubPlayer player1;
+        private MulliganStubPlayer player2;
 
         public MulliganScenarioTest(MulliganType mulliganType, int freeMulligans) {
             this.mulliganType = mulliganType;
             this.freeMulligans = freeMulligans;
+        }
+
+        public void setDeck(Function<UUID, Deck> deckFactory) {
+            this.deck1Factory = deckFactory;
+        }
+
+        public void setPlayer2Deck(Function<UUID, Deck> deckFactory) {
+            this.deck2Factory = deckFactory;
         }
 
         public void mulligan(MulliganStep step) {
@@ -57,9 +79,25 @@ public class MulliganTestBase {
             steps.add(step);
         }
 
+        public void use(UseStep step) {
+            steps.add(step);
+        }
+
+        public void mulliganPlayer2(MulliganStep step) {
+            player2Steps.add(step);
+        }
+
+        public void discardBottomPlayer2(DiscardBottomStep step) {
+            player2Steps.add(step);
+        }
+
+        public void usePlayer2(UseStep step) {
+            player2Steps.add(step);
+        }
+
         public void run(Runnable callback) {
             Mulligan mulligan = mulliganType.getMulligan(freeMulligans);
-            Game game = new TwoPlayerDuel(LEFT, ONE, mulligan, 60, 20, 7) {
+            this.game = new TwoPlayerDuel(LEFT, ONE, mulligan, 60, 20, 7) {
                 @Override
                 public void fireStatusEvent(String message, boolean withTime, boolean withTurnInfo) {
                     super.fireStatusEvent(message, withTime, withTurnInfo);
@@ -75,18 +113,34 @@ public class MulliganTestBase {
 
             this.player1 = new MulliganStubPlayer("p1", ONE);
             player1.setSteps(steps);
-            Deck deck1 = generateDeck(player1.getId(), 40);
+            Deck deck1 = deck1Factory != null ? deck1Factory.apply(player1.getId()) : generateDeck(player1.getId(), 40);
             game.loadCards(deck1.getCards(), player1.getId());
             game.addPlayer(player1, deck1);
+            if (deck1Factory != null) {
+                // Preserve exact top-to-bottom insertion order of deck1.getCards()
+                // (Deck.getMaindeckCards() collects into an unordered HashSet).
+                player1.getLibrary().clear();
+                player1.getLibrary().addAll(deck1.getCards(), game);
+            }
 
-            MulliganStubPlayer player2 = new MulliganStubPlayer("p2", ONE);
-            Deck deck2 = generateDeck(player2.getId(), 40);
+            this.player2 = new MulliganStubPlayer("p2", ONE);
+            if (!player2Steps.isEmpty()) {
+                player2.setSteps(player2Steps);
+            }
+            Deck deck2 = deck2Factory != null ? deck2Factory.apply(player2.getId()) : generateDeck(player2.getId(), 40);
             game.loadCards(deck2.getCards(), player2.getId());
             game.addPlayer(player2, deck2);
+            if (deck2Factory != null) {
+                player2.getLibrary().clear();
+                player2.getLibrary().addAll(deck2.getCards(), game);
+            }
 
             game.start(player1.getId());
 
             player1.assertStepsComplete();
+            if (!player2Steps.isEmpty()) {
+                player2.assertStepsComplete();
+            }
             callback.run();
         }
 
@@ -95,9 +149,43 @@ public class MulliganTestBase {
             return unmodifiableSet(player1.getHand());
         }
 
+        public Set<UUID> getPlayer2Hand() {
+            checkState(player2 != null);
+            return unmodifiableSet(player2.getHand());
+        }
+
         public List<UUID> getLibrary() {
             checkState(player1 != null);
             return unmodifiableList(player1.getLibrary().getCardList());
+        }
+
+        public List<UUID> getPlayer2Library() {
+            checkState(player2 != null);
+            return unmodifiableList(player2.getLibrary().getCardList());
+        }
+
+        public Set<UUID> getExile() {
+            checkState(game != null);
+            Set<UUID> exiled = new LinkedHashSet<>();
+            for (Card card : game.getExile().getAllCards(game)) {
+                exiled.add(card.getId());
+            }
+            return unmodifiableSet(exiled);
+        }
+
+        public Card getCard(UUID cardId) {
+            checkState(game != null);
+            return game.getCard(cardId);
+        }
+
+        public List<UUID> getHandCardsByName(String cardName) {
+            checkState(game != null && player1 != null);
+            return player1.getHand().stream()
+                    .filter(id -> {
+                        Card card = game.getCard(id);
+                        return card != null && cardName.equals(card.getName());
+                    })
+                    .collect(Collectors.toList());
         }
 
         public List<UUID> getNTopOfLibrary(int n) {
@@ -136,6 +224,11 @@ public class MulliganTestBase {
             assertEquals("library size", librarySize, getLibrary().size());
         }
 
+        public void assertSizes(int handSize, int librarySize, int exileSize) {
+            assertSizes(handSize, librarySize);
+            assertEquals("exile size", exileSize, getExile().size());
+        }
+
     }
 
     public static Deck generateDeck(UUID playerId, int count) {
@@ -162,6 +255,10 @@ public class MulliganTestBase {
 
     interface DiscardBottomStep extends Step {
         List<UUID> discardBottom(int count);
+    }
+
+    interface UseStep extends Step {
+        boolean use(String message);
     }
 
     static class MulliganStubPlayer extends StubPlayer {
@@ -213,6 +310,20 @@ public class MulliganTestBase {
             assertTrue("Expected discard bottom step.",
                     DiscardBottomStep.class.isAssignableFrom(step.getClass()));
             return ((DiscardBottomStep) step).discardBottom(count);
+        }
+
+        @Override
+        public boolean chooseUse(Outcome outcome, String message, Ability source, Game game) {
+            if (steps == null) {
+                return super.chooseUse(outcome, message, source, game);
+            }
+            if (current >= steps.size()) {
+                fail("Tried to chooseUse without a test step: " + message);
+            }
+            Step step = steps.get(current++);
+            assertTrue("Expected use step, got " + step.getClass().getSimpleName() + " for: " + message,
+                    UseStep.class.isAssignableFrom(step.getClass()));
+            return ((UseStep) step).use(message);
         }
 
         public void setSteps(List<Step> steps) {
