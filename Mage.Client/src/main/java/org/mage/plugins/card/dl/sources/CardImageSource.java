@@ -4,6 +4,7 @@ import mage.client.util.CardLanguage;
 import org.mage.plugins.card.dl.DownloadServiceInfo;
 import org.mage.plugins.card.images.CardDownloadData;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,19 +21,9 @@ public interface CardImageSource {
 
     boolean prepareDownloadList(DownloadServiceInfo downloadServiceInfo, List<CardDownloadData> downloadList);
 
-    String getNextHttpImageUrl();
-
-    String getFileForHttpImage(String httpImageUrl);
-
     String getSourceName();
 
     float getAverageSizeKb();
-
-    int getTotalImages();
-
-    default int getTokenImages() {
-        return 0;
-    }
 
     boolean isCardSource();
 
@@ -80,6 +71,29 @@ public interface CardImageSource {
 
     default boolean isTokenImageProvided(String setCode, String cardName, Integer tokenNumber) {
         return false;
+    }
+
+    /**
+     * True when this source can fetch a single missing card on demand during gameplay (e.g. Scryfall).
+     */
+    default boolean isOnlineSingleCardFetchSupported() {
+        return false;
+    }
+
+    /**
+     * True when this source reads directly from a local ImageStorage instead of HTTP URLs (e.g. StorageImageSource).
+     */
+    default boolean isLocalStorageSource() {
+        return false;
+    }
+
+    /**
+     * Read raw image bytes directly from a local source without HTTP requests.
+     *
+     * @return raw image bytes, or null if not supported or missing
+     */
+    default byte[] readDirectImageBytes(CardDownloadData card) throws IOException {
+        return null;
     }
 
     default void onFinished() {

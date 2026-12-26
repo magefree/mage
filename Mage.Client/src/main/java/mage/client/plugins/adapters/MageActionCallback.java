@@ -27,13 +27,11 @@ import mage.util.ThreadUtils;
 import mage.view.CardView;
 import mage.view.PermanentView;
 import org.apache.log4j.Logger;
-import org.jdesktop.swingx.JXPanel;
 import org.mage.plugins.card.images.ImageCache;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseEvent;
-import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.*;
 import java.util.concurrent.Executors;
@@ -793,23 +791,7 @@ public class MageActionCallback implements ActionCallback {
     }
 
     private void displayCardInfo(CardView card, Image image, BigCard bigCard) {
-        if (image instanceof BufferedImage) {
-            // IMAGE MODE
-            // XXX: scaled to fit width
-            bigCard.setCard(card.getId(), enlargeMode, image, card.getRules(), card.isToRotate());
-            // if it's an ability, show only the ability text as overlay
-            if (card.isAbility() && enlargeMode == EnlargeMode.NORMAL && isAbilityTextOverlayEnabled()) {
-                bigCard.showTextComponent();
-            } else {
-                bigCard.hideTextComponent();
-            }
-        } else {
-            // TEXT MODE
-            JXPanel panel = GuiDisplayUtil.getDescription(card, bigCard.getWidth(), bigCard.getHeight());
-            panel.setVisible(true);
-            bigCard.hideTextComponent();
-            bigCard.addJXPanel(card.getId(), panel);
-        }
+        bigCard.showCard(card, enlargeMode, image, isAbilityTextOverlayEnabled());
         enlargeredViewOpened = new Date();
     }
 

@@ -15,6 +15,12 @@ import mage.remote.Connection;
 import mage.remote.Connection.ProxyType;
 import mage.view.UserRequestMessage;
 import org.apache.log4j.Logger;
+import org.mage.card.arcane.ManaSymbols;
+import org.mage.plugins.card.images.ImageFormatPolicy;
+import org.mage.plugins.card.images.ImageStorageConfig;
+import org.mage.plugins.card.images.ImageStorageManager;
+import org.mage.plugins.card.images.wizard.ui.ImagePreferencesPanel;
+import org.mage.plugins.card.utils.CardImageUtils;
 
 import javax.swing.*;
 import javax.swing.border.Border;
@@ -52,11 +58,11 @@ public class PreferencesDialog extends javax.swing.JDialog {
     private static PreferencesDialog instance; // shared dialog instance
 
     public static final boolean NETWORK_ENABLE_PROXY_SUPPORT = false; // TODO: delete proxy at all after few releases, 2025-02-09
+    public static final boolean CARD_SHOW_NAMES = true; // always show card names on card panel
+    public static final boolean CARD_SHOW_FULL_IMAGE_PATH = false; // debug only: show expected path for missing images
 
     // WARNING, do not change const values - it must be same for compatibility with user's saved settings
     public static final String KEY_SHOW_TOOLTIPS_DELAY = "showTooltipsDelay";
-    public static final String KEY_SHOW_CARD_NAMES = "showCardNames";
-    public static final String KEY_SHOW_FULL_IMAGE_PATH = "showFullImagePath";
     public static final String KEY_PERMANENTS_IN_ONE_PILE = "nonLandPermanentsInOnePile";
     public static final String KEY_SHOW_PLAYER_NAMES_PERMANENTLY = "showPlayerNamesPermanently";
     public static final String KEY_DISPLAY_LIVE_ON_AVATAR = "displayLiveOnAvatar";
@@ -83,6 +89,7 @@ public class PreferencesDialog extends javax.swing.JDialog {
     public static final String KEY_CARD_IMAGES_USE_DEFAULT = "cardImagesUseDefault";
     public static final String KEY_CARD_IMAGES_PATH = "cardImagesPath";
     public static final String KEY_CARD_IMAGES_SAVE_TO_ZIP = "cardImagesSaveToZip";
+    public static final String KEY_CARD_IMAGES_FORMAT_POLICY = "cardImagesFormatPolicy";
     public static final String KEY_CARD_IMAGES_PREF_LANGUAGE = "cardImagesPreferredImageLaguage";
 
     public static final String KEY_CARD_RENDERING_IMAGE_MODE = "cardRenderingMode";
@@ -646,6 +653,8 @@ public class PreferencesDialog extends javax.swing.JDialog {
         }
     }
 
+    private final ImagePreferencesPanel cardImagesPreferencesPanel;
+
     private final JFileChooser fc = new JFileChooser();
 
     {
@@ -663,7 +672,7 @@ public class PreferencesDialog extends javax.swing.JDialog {
         return CardLanguage.valueByCode(getCachedValue(PreferencesDialog.KEY_CARD_IMAGES_PREF_LANGUAGE, CardLanguage.ENGLISH.getCode()));
     }
 
-    private static class ImageFileFilter extends FileFilter {
+    public static class ImageFileFilter extends FileFilter {
 
         @Override
         public boolean accept(File f) {
@@ -672,15 +681,17 @@ public class PreferencesDialog extends javax.swing.JDialog {
                 return true;
             }
             if (filename != null) {
-                return filename.endsWith(".jpg") || filename.endsWith(".jpeg")
-                        || filename.endsWith(".png") || filename.endsWith(".bmp");
+                String lower = filename.toLowerCase(Locale.ENGLISH);
+                return lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+                        || lower.endsWith(".png") || lower.endsWith(".bmp")
+                        || lower.endsWith(".webp");
             }
             return false;
         }
 
         @Override
         public String getDescription() {
-            return "*.png | *.bmp |*.jpg | *.jpeg";
+            return "*.png | *.bmp | *.jpg | *.jpeg | *.webp";
         }
     }
 
@@ -689,7 +700,12 @@ public class PreferencesDialog extends javax.swing.JDialog {
         initComponents();
         setResizable(false);
 
-        txtImageFolderPath.setEditable(false);
+        this.cardImagesPreferencesPanel = new ImagePreferencesPanel(
+                this::openImagesWizardFromPreferences,
+                this::openImagesDiagnosticsFromPreferences
+        );
+        panelCardImages.add(this.cardImagesPreferencesPanel, BorderLayout.CENTER);
+
         cbProxyType.setModel(new DefaultComboBoxModel<>(Connection.ProxyType.values()));
         cbTheme.setModel(new DefaultComboBoxModel<>(ThemeType.values()));
         addAvatars();
@@ -758,8 +774,18 @@ public class PreferencesDialog extends javax.swing.JDialog {
             }
         }
 
-        cbPreferredImageLanguage.setModel(new DefaultComboBoxModel<>(CardLanguage.toList()));
         cbCardRenderImageFallback.setModel(new DefaultComboBoxModel<>(CardRenderMode.toList()));
+    }
+
+    private void openImagesWizardFromPreferences() {
+        // Hide modal PreferencesDialog first so desktop wizard (or ImagesToolsLock message) is immediately interactive
+        setVisible(false);
+        ImagesStorageWizardDialog.showWizardDialog();
+    }
+
+    private void openImagesDiagnosticsFromPreferences() {
+        setVisible(false);
+        ImagesStorageWizardDialog.showDiagnosticsDialog();
     }
 
     private void createSizeSetting(Integer position, String key, Integer defaultValue, boolean useExample, String name, String hint) {
@@ -818,10 +844,8 @@ public class PreferencesDialog extends javax.swing.JDialog {
         cbLimitedDeckAutoSave = new javax.swing.JCheckBox();
         cbGameJsonLogAutoSave = new javax.swing.JCheckBox();
         main_card = new javax.swing.JPanel();
-        showCardName = new javax.swing.JCheckBox();
         tooltipDelayLabel = new javax.swing.JLabel();
         tooltipDelay = new javax.swing.JSlider();
-        showFullImagePath = new javax.swing.JCheckBox();
         main_game = new javax.swing.JPanel();
         nonLandPermanentsInOnePile = new javax.swing.JCheckBox();
         showPlayerNamesPermanently = new javax.swing.JCheckBox();
@@ -954,12 +978,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
         cbUseRandomBattleImage = new javax.swing.JCheckBox();
         tabGuiImages = new javax.swing.JPanel();
         panelCardImages = new javax.swing.JPanel();
-        cbUseDefaultImageFolder = new javax.swing.JCheckBox();
-        txtImageFolderPath = new javax.swing.JTextField();
-        btnBrowseImageLocation = new javax.swing.JButton();
-        cbSaveToZipFiles = new javax.swing.JCheckBox();
-        cbPreferredImageLanguage = new javax.swing.JComboBox<>();
-        labelPreferredImageLanguage = new javax.swing.JLabel();
         panelCardStyles = new javax.swing.JPanel();
         cbCardRenderIconsForAbilities = new javax.swing.JCheckBox();
         cbCardRenderIconsForPlayable = new javax.swing.JCheckBox();
@@ -1089,17 +1107,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
 
         main_card.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createEtchedBorder(), "Card"));
 
-        showCardName.setSelected(true);
-        showCardName.setText("Show card name on card panel");
-        showCardName.setToolTipText("Write the card's name on the card to make the card name more recognizable.");
-        showCardName.setActionCommand("");
-        showCardName.setCursor(new java.awt.Cursor(java.awt.Cursor.DEFAULT_CURSOR));
-        showCardName.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                showCardNameActionPerformed(evt);
-            }
-        });
-
         tooltipDelayLabel.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         tooltipDelayLabel.setText("Delay in milliseconds for showing the card tooltip text (0 value will disable tooltip)");
         tooltipDelayLabel.setToolTipText("<HTML>The time the appearance of the tooltip window for a card is delayed.<br>\nIf set to zero, the tooltip window won't be shown at all.");
@@ -1113,16 +1120,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
         tooltipDelay.setToolTipText("<HTML>The time the appearance of the tooltip window for a card is delayed.<br>\nIf set to zero, the tooltip window won't be shown at all.");
         tooltipDelay.setValue(300);
 
-        showFullImagePath.setSelected(true);
-        showFullImagePath.setToolTipText("Show the path Xmage is expecting for this card's image (only displays if missing)");
-        showFullImagePath.setCursor(new java.awt.Cursor(java.awt.Cursor.DEFAULT_CURSOR));
-        showFullImagePath.setLabel("Display image path for missing images");
-        showFullImagePath.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                showFullImagePathActionPerformed(evt);
-            }
-        });
-
         org.jdesktop.layout.GroupLayout main_cardLayout = new org.jdesktop.layout.GroupLayout(main_card);
         main_card.setLayout(main_cardLayout);
         main_cardLayout.setHorizontalGroup(
@@ -1132,21 +1129,12 @@ public class PreferencesDialog extends javax.swing.JDialog {
                 .add(tooltipDelayLabel)
                 .addContainerGap(383, Short.MAX_VALUE))
             .add(main_cardLayout.createSequentialGroup()
-                .add(main_cardLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(main_cardLayout.createSequentialGroup()
-                        .add(showCardName)
-                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.UNRELATED)
-                        .add(showFullImagePath))
-                    .add(tooltipDelay, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 522, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
+                .add(tooltipDelay, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 522, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                 .add(0, 0, Short.MAX_VALUE))
         );
         main_cardLayout.setVerticalGroup(
             main_cardLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
             .add(main_cardLayout.createSequentialGroup()
-                .add(main_cardLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
-                    .add(showCardName)
-                    .add(showFullImagePath))
-                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(tooltipDelayLabel)
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(tooltipDelay, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
@@ -2256,71 +2244,7 @@ public class PreferencesDialog extends javax.swing.JDialog {
         tabsPanel.addTab("GUI Theme", tabGuiTheme);
 
         panelCardImages.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createEtchedBorder(), "Card images"));
-
-        cbUseDefaultImageFolder.setText("Use default location to save card images");
-        cbUseDefaultImageFolder.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                cbUseDefaultImageFolderActionPerformed(evt);
-            }
-        });
-
-        btnBrowseImageLocation.setText("Browse...");
-        btnBrowseImageLocation.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnBrowseImageLocationActionPerformed(evt);
-            }
-        });
-
-        cbSaveToZipFiles.setText("Store images in zip files");
-        cbSaveToZipFiles.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                cbSaveToZipFilesActionPerformed(evt);
-            }
-        });
-
-        cbPreferredImageLanguage.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
-
-        labelPreferredImageLanguage.setText("Default images language:");
-        labelPreferredImageLanguage.setFocusable(false);
-
-        org.jdesktop.layout.GroupLayout panelCardImagesLayout = new org.jdesktop.layout.GroupLayout(panelCardImages);
-        panelCardImages.setLayout(panelCardImagesLayout);
-        panelCardImagesLayout.setHorizontalGroup(
-            panelCardImagesLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-            .add(panelCardImagesLayout.createSequentialGroup()
-                .add(panelCardImagesLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(panelCardImagesLayout.createSequentialGroup()
-                        .add(cbUseDefaultImageFolder)
-                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(txtImageFolderPath)
-                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(btnBrowseImageLocation))
-                    .add(panelCardImagesLayout.createSequentialGroup()
-                        .add(panelCardImagesLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                            .add(cbSaveToZipFiles)
-                            .add(panelCardImagesLayout.createSequentialGroup()
-                                .add(6, 6, 6)
-                                .add(labelPreferredImageLanguage)
-                                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                                .add(cbPreferredImageLanguage, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 153, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)))
-                        .add(0, 0, Short.MAX_VALUE)))
-                .addContainerGap())
-        );
-        panelCardImagesLayout.setVerticalGroup(
-            panelCardImagesLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-            .add(panelCardImagesLayout.createSequentialGroup()
-                .add(panelCardImagesLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
-                    .add(cbUseDefaultImageFolder)
-                    .add(txtImageFolderPath, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(btnBrowseImageLocation))
-                .addPreferredGap(org.jdesktop.layout.LayoutStyle.UNRELATED)
-                .add(cbSaveToZipFiles)
-                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                .add(panelCardImagesLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
-                    .add(labelPreferredImageLanguage)
-                    .add(cbPreferredImageLanguage, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
-                .addContainerGap())
-        );
+        panelCardImages.setLayout(new java.awt.BorderLayout());
 
         panelCardStyles.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createEtchedBorder(), "Card styles (restart xmage to apply new settings)"));
 
@@ -3004,8 +2928,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
 
         // main
         save(prefs, dialog.tooltipDelay, KEY_SHOW_TOOLTIPS_DELAY);
-        save(prefs, dialog.showCardName, KEY_SHOW_CARD_NAMES, "true", "false");
-        save(prefs, dialog.showFullImagePath, KEY_SHOW_FULL_IMAGE_PATH, "true", "false");
         save(prefs, dialog.nonLandPermanentsInOnePile, KEY_PERMANENTS_IN_ONE_PILE, "true", "false");
         save(prefs, dialog.showPlayerNamesPermanently, KEY_SHOW_PLAYER_NAMES_PERMANENTLY, "true", "false");
         save(prefs, dialog.displayLifeOnAvatar, KEY_DISPLAY_LIVE_ON_AVATAR, "true", "false");
@@ -3056,17 +2978,39 @@ public class PreferencesDialog extends javax.swing.JDialog {
         save(prefs, dialog.cbUseSameSettingsForReplacementEffect, KEY_USE_SAME_SETTINGS_FOR_SAME_REPLACEMENT_EFFECTS, "true", "false");
 
         // images
-        save(prefs, dialog.cbUseDefaultImageFolder, KEY_CARD_IMAGES_USE_DEFAULT, "true", "false");
+        String previousImagesDir = CardImageUtils.getImagesDir();
+        if (dialog.cardImagesPreferencesPanel.isStorageSettingsEditable()) {
+            String useDefaultVal = dialog.cardImagesPreferencesPanel.isUseDefaultImageFolder() ? "true" : "false";
+            prefs.put(KEY_CARD_IMAGES_USE_DEFAULT, useDefaultVal);
+            updateCache(KEY_CARD_IMAGES_USE_DEFAULT, useDefaultVal);
+            if (!dialog.cardImagesPreferencesPanel.isUseDefaultImageFolder()) {
+                String path = dialog.cardImagesPreferencesPanel.getCustomImagesPath();
+                prefs.put(KEY_CARD_IMAGES_PATH, path);
+                updateCache(KEY_CARD_IMAGES_PATH, path);
+            }
+            String saveToZipVal = dialog.cardImagesPreferencesPanel.isSaveToZipFiles() ? "true" : "false";
+            prefs.put(KEY_CARD_IMAGES_SAVE_TO_ZIP, saveToZipVal);
+            updateCache(KEY_CARD_IMAGES_SAVE_TO_ZIP, saveToZipVal);
+        }
+        if (dialog.cardImagesPreferencesPanel.isFormatPolicyEditable()) {
+            String policyCode = dialog.cardImagesPreferencesPanel.getSelectedFormatPolicy().getCode();
+            prefs.put(KEY_CARD_IMAGES_FORMAT_POLICY, policyCode);
+            updateCache(KEY_CARD_IMAGES_FORMAT_POLICY, policyCode);
+        }
+        String languageCode = dialog.cardImagesPreferencesPanel.getSelectedLanguageCode();
+        prefs.put(KEY_CARD_IMAGES_PREF_LANGUAGE, languageCode);
+        updateCache(KEY_CARD_IMAGES_PREF_LANGUAGE, languageCode);
         saveImagesPath(prefs);
-        save(prefs, dialog.cbSaveToZipFiles, KEY_CARD_IMAGES_SAVE_TO_ZIP, "true", "false");
-        save(prefs, dialog.cbPreferredImageLanguage, KEY_CARD_IMAGES_PREF_LANGUAGE);
+        boolean imagesDirChanged = !Objects.equals(previousImagesDir, CardImageUtils.getImagesDir());
 
         save(prefs, dialog.cbUseDefaultBackground, KEY_BACKGROUND_IMAGE_DEFAULT, "true", "false");
         save(prefs, dialog.cbUseDefaultBattleImage, KEY_BATTLEFIELD_IMAGE_DEFAULT, "true", "false");
         save(prefs, dialog.cbUseRandomBattleImage, KEY_BATTLEFIELD_IMAGE_RANDOM, "true", "false");
 
         // rendering
+        int previousRenderMode = getRenderMode();
         save(prefs, dialog.cbCardRenderImageFallback, KEY_CARD_RENDERING_IMAGE_MODE);
+        boolean renderModeRestartRequired = requiresRestartForRenderModeChange(previousRenderMode, getRenderMode());
         save(prefs, dialog.cbCardRenderIconsForAbilities, KEY_CARD_RENDERING_ICONS_FOR_ABILITIES, "true", "false");
         save(prefs, dialog.cbCardRenderIconsForPlayable, KEY_CARD_RENDERING_ICONS_FOR_PLAYABLE, "true", "false");
         save(prefs, dialog.cbCardRenderHideSetSymbol, KEY_CARD_RENDERING_SET_SYMBOL, "true", "false");
@@ -3122,13 +3066,18 @@ public class PreferencesDialog extends javax.swing.JDialog {
         prefs.put(KEY_AVATAR, String.valueOf(selectedAvatarId));
         updateCache(KEY_AVATAR, String.valueOf(selectedAvatarId));
 
-        // refresh full GUI
+        // refresh full GUI (invalidate image storage index first so changed path/zip mode takes effect immediately)
+        ImageStorageManager.invalidateActiveIndex();
+        if (imagesDirChanged) {
+            ManaSymbols.loadImages();
+        }
         GUISizeHelper.refreshGUIAndCards(true);
 
         // send server side settings
         try {
             SessionHandler.updatePreferencesForServer(getUserData());
             prefs.flush();
+            ImageStorageConfig.syncMirrorFromPreferences();
         } catch (BackingStoreException ex) {
             logger.error("Error: couldn't save preferences", ex);
             UserRequestMessage message = new UserRequestMessage("Error", "Error: couldn't save preferences. Please try once again.");
@@ -3137,6 +3086,15 @@ public class PreferencesDialog extends javax.swing.JDialog {
         }
 
         dialog.setVisible(false);
+
+        if (renderModeRestartRequired && MageFrame.getInstance() != null) {
+            UserRequestMessage message = new UserRequestMessage(
+                    "Restart required",
+                    "Switching between Image and MTGO/Forced card render modes requires restarting XMage to apply cleanly to already open windows."
+            );
+            message.setButton1("OK", null);
+            MageFrame.getInstance().showUserRequestDialog(message);
+        }
     }//GEN-LAST:event_saveButtonActionPerformed
 
     private void saveTheme(boolean refreshTheme) {
@@ -3164,19 +3122,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
     private void exitButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_exitButtonActionPerformed
         setVisible(false);
     }//GEN-LAST:event_exitButtonActionPerformed
-
-    private void useDefaultPath() {
-        txtImageFolderPath.setText("./plugins/images/");
-        txtImageFolderPath.setEnabled(false);
-        btnBrowseImageLocation.setEnabled(false);
-    }
-
-    private void useConfigurablePath() {
-        String path = CACHE.get(KEY_CARD_IMAGES_PATH);
-        txtImageFolderPath.setText(path);
-        txtImageFolderPath.setEnabled(true);
-        btnBrowseImageLocation.setEnabled(true);
-    }
 
     private void cbProxyTypeActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cbProxyTypeActionPerformed
         this.showProxySettings();
@@ -3292,10 +3237,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
         }
     }//GEN-LAST:event_btnBattlefieldBGMBrowseActionPerformed
 
-    private void showCardNameActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_showCardNameActionPerformed
-
-    }//GEN-LAST:event_showCardNameActionPerformed
-
     private void bttnResetControlsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_bttnResetControlsActionPerformed
         getKeybindButtons().forEach((bttn) -> {
             String id = bttn.getKey();
@@ -3305,31 +3246,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
             bttn.setModifierCode(modCode);
         });
     }//GEN-LAST:event_bttnResetControlsActionPerformed
-
-    private void showFullImagePathActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_showFullImagePathActionPerformed
-    }//GEN-LAST:event_showFullImagePathActionPerformed
-
-    private void cbSaveToZipFilesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cbSaveToZipFilesActionPerformed
-    }//GEN-LAST:event_cbSaveToZipFilesActionPerformed
-
-    private void btnBrowseImageLocationActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBrowseImageLocationActionPerformed
-        int returnVal = fc.showOpenDialog(PreferencesDialog.this);
-
-        if (returnVal == JFileChooser.APPROVE_OPTION) {
-            File file = fc.getSelectedFile();
-            if (file != null) {
-                txtImageFolderPath.setText(file.getAbsolutePath());
-            }
-        }
-    }//GEN-LAST:event_btnBrowseImageLocationActionPerformed
-
-    private void cbUseDefaultImageFolderActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cbUseDefaultImageFolderActionPerformed
-        if (cbUseDefaultImageFolder.isSelected()) {
-            useDefaultPath();
-        } else {
-            useConfigurablePath();
-        }
-    }//GEN-LAST:event_cbUseDefaultImageFolderActionPerformed
 
     private void cbThemeActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cbThemeActionPerformed
         if (!isLoadingTheme) {
@@ -3445,8 +3361,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
     private static void loadPhases(Preferences prefs) {
         PreferencesDialog dialog = PreferencesDialog.getInstance();
         load(prefs, dialog.tooltipDelay, KEY_SHOW_TOOLTIPS_DELAY, "300");
-        load(prefs, dialog.showCardName, KEY_SHOW_CARD_NAMES, "true");
-        load(prefs, dialog.showFullImagePath, KEY_SHOW_FULL_IMAGE_PATH, "true");
         load(prefs, dialog.nonLandPermanentsInOnePile, KEY_PERMANENTS_IN_ONE_PILE, "true");
         load(prefs, dialog.showPlayerNamesPermanently, KEY_SHOW_PLAYER_NAMES_PERMANENTLY, "true");
         load(prefs, dialog.displayLifeOnAvatar, KEY_DISPLAY_LIVE_ON_AVATAR, "true");
@@ -3511,19 +3425,25 @@ public class PreferencesDialog extends javax.swing.JDialog {
 
     private static void loadImagesSettings(Preferences prefs) {
         PreferencesDialog dialog = PreferencesDialog.getInstance();
-        String prop = prefs.get(KEY_CARD_IMAGES_USE_DEFAULT, "true");
-        if (prop.equals("true")) {
-            dialog.cbUseDefaultImageFolder.setSelected(true);
-            dialog.useDefaultPath();
-        } else {
-            dialog.cbUseDefaultImageFolder.setSelected(false);
-            dialog.useConfigurablePath();
-            String path = prefs.get(KEY_CARD_IMAGES_PATH, "");
-            dialog.txtImageFolderPath.setText(path);
-            updateCache(KEY_CARD_IMAGES_PATH, path);
-        }
-        load(prefs, dialog.cbSaveToZipFiles, KEY_CARD_IMAGES_SAVE_TO_ZIP, "true", "false");
-        dialog.cbPreferredImageLanguage.setSelectedItem(MageFrame.getPreferences().get(KEY_CARD_IMAGES_PREF_LANGUAGE, CardLanguage.ENGLISH.getCode()));
+        String useDefaultProp = prefs.get(KEY_CARD_IMAGES_USE_DEFAULT, "true");
+        boolean useDefault = useDefaultProp.equals("true");
+        updateCache(KEY_CARD_IMAGES_USE_DEFAULT, useDefaultProp);
+
+        String customPath = prefs.get(KEY_CARD_IMAGES_PATH, "");
+        updateCache(KEY_CARD_IMAGES_PATH, customPath);
+
+        String saveToZipProp = prefs.get(KEY_CARD_IMAGES_SAVE_TO_ZIP, "false");
+        boolean saveToZip = saveToZipProp.equals("true");
+        updateCache(KEY_CARD_IMAGES_SAVE_TO_ZIP, saveToZipProp);
+
+        String formatPolicyProp = prefs.get(KEY_CARD_IMAGES_FORMAT_POLICY, ImageFormatPolicy.AUTO.getCode());
+        ImageFormatPolicy formatPolicy = ImageFormatPolicy.fromCode(formatPolicyProp);
+        updateCache(KEY_CARD_IMAGES_FORMAT_POLICY, formatPolicy.getCode());
+
+        String langCode = prefs.get(KEY_CARD_IMAGES_PREF_LANGUAGE, CardLanguage.ENGLISH.getCode());
+        updateCache(KEY_CARD_IMAGES_PREF_LANGUAGE, langCode);
+
+        dialog.cardImagesPreferencesPanel.loadFromValues(useDefault, customPath, saveToZip, formatPolicy, langCode);
 
         // rendering settings
         dialog.cbCardRenderImageFallback.setSelectedItem(MageFrame.getPreferences().get(KEY_CARD_RENDERING_IMAGE_MODE, CardRenderMode.MTGO.toString()));
@@ -3534,7 +3454,7 @@ public class PreferencesDialog extends javax.swing.JDialog {
         load(prefs, dialog.cbCardRenderShowAbilityTextOverlay, KEY_CARD_RENDERING_ABILITY_TEXT_OVERLAY, "true");
 
         //add background load precedure
-        prop = prefs.get(KEY_BACKGROUND_IMAGE_DEFAULT, "true");
+        String prop = prefs.get(KEY_BACKGROUND_IMAGE_DEFAULT, "true");
         if (prop.equals("true")) {
             dialog.cbUseDefaultBackground.setSelected(true);
             dialog.useDefaultBackgroundImage();
@@ -3687,11 +3607,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
 
     private static void saveImagesPath(Preferences prefs) {
         PreferencesDialog dialog = PreferencesDialog.getInstance();
-        if (!dialog.cbUseDefaultImageFolder.isSelected()) {
-            String path = dialog.txtImageFolderPath.getText();
-            prefs.put(KEY_CARD_IMAGES_PATH, path);
-            updateCache(KEY_CARD_IMAGES_PATH, path);
-        }
         // background path save precedure
         if (!dialog.cbUseDefaultBackground.isSelected()) {
             String path = dialog.txtBackgroundImagePath.getText();
@@ -3849,6 +3764,12 @@ public class PreferencesDialog extends javax.swing.JDialog {
 
     public static int getRenderMode() {
         return CardRenderMode.fromString(getCachedValue(PreferencesDialog.KEY_CARD_RENDERING_IMAGE_MODE, CardRenderMode.MTGO.toString())).getId();
+    }
+
+    public static boolean requiresRestartForRenderModeChange(int previousRenderMode, int newRenderMode) {
+        boolean previousIsImage = CardRenderMode.fromId(previousRenderMode) == CardRenderMode.IMAGE;
+        boolean newIsImage = CardRenderMode.fromId(newRenderMode) == CardRenderMode.IMAGE;
+        return previousIsImage != newIsImage;
     }
 
     public static boolean getRenderIconsForAbilities() {
@@ -4087,7 +4008,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
     private javax.swing.JButton btnBattlefieldBGMBrowse;
     private javax.swing.JButton btnBrowseBackgroundImage;
     private javax.swing.JButton btnBrowseBattlefieldImage;
-    private javax.swing.JButton btnBrowseImageLocation;
     private javax.swing.JButton bttnResetControls;
     private javax.swing.JButton buttonSizeDefault1;
     private javax.swing.JButton buttonSizeDefault2;
@@ -4116,9 +4036,7 @@ public class PreferencesDialog extends javax.swing.JDialog {
     private javax.swing.JCheckBox cbLimitedDeckAutoSave;
     private javax.swing.JCheckBox cbPassPriorityActivation;
     private javax.swing.JCheckBox cbPassPriorityCast;
-    private javax.swing.JComboBox<String> cbPreferredImageLanguage;
     private javax.swing.JComboBox<ProxyType> cbProxyType;
-    private javax.swing.JCheckBox cbSaveToZipFiles;
     private javax.swing.JCheckBox cbStopAttack;
     private javax.swing.JCheckBox cbStopBlockWithAny;
     private javax.swing.JCheckBox cbStopBlockWithZero;
@@ -4129,7 +4047,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
     private javax.swing.JComboBox<ThemeType> cbTheme;
     private javax.swing.JCheckBox cbUseDefaultBackground;
     private javax.swing.JCheckBox cbUseDefaultBattleImage;
-    private javax.swing.JCheckBox cbUseDefaultImageFolder;
     private javax.swing.JCheckBox cbUseRandomBattleImage;
     private javax.swing.JCheckBox cbUseSameSettingsForReplacementEffect;
     private javax.swing.JCheckBox checkBoxBeforeCOthers;
@@ -4231,7 +4148,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
     private javax.swing.JLabel labelEndStep;
     private javax.swing.JLabel labelMainStep;
     private javax.swing.JLabel labelNextTurn;
-    private javax.swing.JLabel labelPreferredImageLanguage;
     private javax.swing.JLabel labelPriorEnd;
     private javax.swing.JLabel labelRenderMode;
     private javax.swing.JLabel labelSizeGroup1;
@@ -4289,8 +4205,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
     private javax.swing.JButton sampleSize8;
     private javax.swing.JButton sampleSize9;
     private javax.swing.JButton saveButton;
-    private javax.swing.JCheckBox showCardName;
-    private javax.swing.JCheckBox showFullImagePath;
     private javax.swing.JCheckBox showPlayerNamesPermanently;
     private javax.swing.JSlider sliderSize1;
     private javax.swing.JSlider sliderSize10;
@@ -4324,7 +4238,6 @@ public class PreferencesDialog extends javax.swing.JDialog {
     private javax.swing.JTextField txtBackgroundImagePath;
     private javax.swing.JTextField txtBattlefieldIBGMPath;
     private javax.swing.JTextField txtBattlefieldImagePath;
-    private javax.swing.JTextField txtImageFolderPath;
     private javax.swing.JPasswordField txtPasswordField;
     private javax.swing.JTextField txtProxyPort;
     private javax.swing.JTextField txtProxyServer;

@@ -6,6 +6,7 @@ import mage.client.util.gui.GuiDisplayUtil;
 import mage.util.ThreadUtils;
 
 import org.mage.card.arcane.CardRenderer;
+import org.mage.plugins.card.images.ImageRefreshManager;
 
 import javax.swing.*;
 import javax.swing.plaf.FontUIResource;
@@ -108,6 +109,8 @@ public final class GUISizeHelper {
         }
         if (MageFrame.getInstance() != null) {
             MageFrame.getInstance().refreshGUIAndCards();
+        } else {
+            ImageRefreshManager.notifyAllImagesUpdated();
         }
     }
 

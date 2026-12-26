@@ -137,11 +137,20 @@ public class ScryfallTokensBulkDataTest {
         Assert.assertEquals(expectedImage(links.get(tokenFront), "en", "display", "front"), source.generateTokenUrl(tokens.get(tokenFront)).getBaseUrl());
         Assert.assertEquals(expectedImage(links.get(tokenStar), "en", "display", "front"), source.generateTokenUrl(tokens.get(tokenStar)).getBaseUrl());
         Assert.assertEquals(expectedImage(links.get(tokenJapanOnly), "ja", "display", "front"), source.generateTokenUrl(tokens.get(tokenJapanOnly)).getBaseUrl());
-        // not found in bulk data - api link as before
-        Assert.assertEquals(links.get(tokenMissing), source.generateTokenUrl(tokens.get(tokenMissing)).getBaseUrl());
+        // not found in bulk data - api link with image quality version
+        Assert.assertEquals(links.get(tokenMissing).replace("format=image", "format=image&version=display"),
+                source.generateTokenUrl(tokens.get(tokenMissing)).getBaseUrl());
         if (tokenNonApi != null) {
             Assert.assertEquals(links.get(tokenNonApi), source.generateTokenUrl(tokens.get(tokenNonApi)).getBaseUrl());
         }
+
+        // grid images (normal)
+        ScryfallImageSource sourceNormal = ScryfallImageSourceNormal.getInstance();
+        Assert.assertTrue(sourceNormal.prepareDownloadList(new TestServiceInfo(), downloadList));
+        Assert.assertEquals(expectedImage(links.get(tokenEn), "en", "grid", "front"), sourceNormal.generateTokenUrl(tokens.get(tokenEn)).getBaseUrl());
+        Assert.assertEquals(expectedImage(links.get(tokenBack), "en", "grid", "back"), sourceNormal.generateTokenUrl(tokens.get(tokenBack)).getBaseUrl());
+        Assert.assertEquals(links.get(tokenMissing).replace("format=image", "format=image&version=grid"),
+                sourceNormal.generateTokenUrl(tokens.get(tokenMissing)).getBaseUrl());
 
         // thumb images (small)
         ScryfallImageSource sourceSmall = ScryfallImageSourceSmall.getInstance();

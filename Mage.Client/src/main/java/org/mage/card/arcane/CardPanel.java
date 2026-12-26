@@ -11,6 +11,8 @@ import mage.client.util.audio.AudioManager;
 import mage.constants.*;
 import mage.view.*;
 import org.apache.log4j.Logger;
+import org.mage.plugins.card.images.CardImageRefreshListener;
+import org.mage.plugins.card.images.ImageRefreshManager;
 import org.mage.plugins.card.utils.impl.ImageManagerImpl;
 
 import javax.swing.*;
@@ -19,6 +21,7 @@ import java.awt.event.*;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.TimerTask;
 import java.util.UUID;
 
@@ -30,7 +33,7 @@ import java.util.UUID;
  * @author arcane, nantuko, noxx, JayDi85
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
-public abstract class CardPanel extends MagePermanent implements ComponentListener, MouseListener, MouseMotionListener, MouseWheelListener {
+public abstract class CardPanel extends MagePermanent implements ComponentListener, MouseListener, MouseMotionListener, MouseWheelListener, CardImageRefreshListener {
 
     private static final long serialVersionUID = -3272134219262184410L;
 
@@ -65,6 +68,9 @@ public abstract class CardPanel extends MagePermanent implements ComponentListen
 
     private boolean displayEnabled = true;
     private boolean isAnimationPanel;
+    private final boolean loadImage;
+    private boolean cleanedUp = false;
+    private boolean followGlobalRenderMode = true;
     private int cardWidth, cardHeight;
     private int symbolWidth;
 
@@ -118,6 +124,7 @@ public abstract class CardPanel extends MagePermanent implements ComponentListen
 
         this.callback = callback;
         this.gameId = gameId;
+        this.loadImage = loadImage;
         this.needFullPermanentRender = needFullPermanentRender;
 
         /*
@@ -233,6 +240,8 @@ public abstract class CardPanel extends MagePermanent implements ComponentListen
         // Animation setup
         setTappedAngle(isTapped() ? CardPanel.TAPPED_ANGLE : 0);
         setFlippedAngle(isFlipped() ? CardPanel.FLIPPED_ANGLE : 0);
+
+        ImageRefreshManager.register(this);
     }
 
     @Override
@@ -272,6 +281,8 @@ public abstract class CardPanel extends MagePermanent implements ComponentListen
     }
 
     public void cleanUp() {
+        this.cleanedUp = true;
+        ImageRefreshManager.unregister(this);
         if (dayNightButton != null) {
             for (ActionListener al : dayNightButton.getActionListeners()) {
                 dayNightButton.removeActionListener(al);
@@ -318,6 +329,42 @@ public abstract class CardPanel extends MagePermanent implements ComponentListen
     public boolean isDisplayEnabled() {
         return displayEnabled;
     }
+
+    public boolean isLoadImage() {
+        return loadImage;
+    }
+
+    protected boolean isCleanedUp() {
+        return cleanedUp;
+    }
+
+    public boolean isFollowGlobalRenderMode() {
+        return followGlobalRenderMode;
+    }
+
+    public void setFollowGlobalRenderMode(boolean followGlobalRenderMode) {
+        this.followGlobalRenderMode = followGlobalRenderMode;
+    }
+
+    @Override
+    public void onCardImagesUpdated(Set<String> updatedCardKeys) {
+        if (cleanedUp) {
+            return;
+        }
+        boolean globalRefresh = updatedCardKeys == null || updatedCardKeys.isEmpty();
+        if (!globalRefresh && !matchesRefreshKeys(updatedCardKeys)) {
+            return;
+        }
+        refreshCardAppearance(globalRefresh);
+    }
+
+    private boolean matchesRefreshKeys(Set<String> updatedCardKeys) {
+        return ImageRefreshManager.matchesCard(getGameCard(), updatedCardKeys)
+                || ImageRefreshManager.matchesCard(cardSideMain, updatedCardKeys)
+                || ImageRefreshManager.matchesCard(cardSideOther, updatedCardKeys);
+    }
+
+    protected abstract void refreshCardAppearance(boolean globalRefresh);
 
     public void setAnimationPanel(boolean isAnimationPanel) {
         this.isAnimationPanel = isAnimationPanel;

@@ -3,6 +3,8 @@ package org.mage.card.arcane;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import mage.cards.action.ActionCallback;
+import mage.client.dialog.PreferencesDialog;
+import mage.client.util.CardRenderMode;
 import mage.client.util.ImageCaches;
 import mage.view.CardView;
 import org.jdesktop.swingx.graphics.GraphicsUtilities;
@@ -16,6 +18,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Render mode: MTGO
+ *
+ * @author JayDi85
  */
 public class CardPanelRenderModeMTGO extends CardPanel {
 
@@ -45,10 +49,11 @@ public class CardPanelRenderModeMTGO extends CardPanel {
     // The rendered card image, with or without the art image loaded yet
     // = null while invalid
     private BufferedImage cardImage;
+    private String lastRenderedCacheKey;
     private CardRenderer cardRenderer;
 
     private int updateArtImageStamp;
-    private final int cardRenderMode;
+    private int cardRenderMode;
 
     /**
      * Cache key for a rendered card image: the view's render signature, then the art it was drawn
@@ -79,6 +84,10 @@ public class CardPanelRenderModeMTGO extends CardPanel {
         initialDraw();
     }
 
+    public int getCardRenderMode() {
+        return cardRenderMode;
+    }
+
     @Override
     public Image getImage() {
         if (artImage == null) {
@@ -98,7 +107,9 @@ public class CardPanelRenderModeMTGO extends CardPanel {
         if (cardImage == null) {
             // Try to get card image from cache based on our card characteristics
             try {
-                cardImage = MTGO_MODE_RENDERED_CACHE.get(imageKey(), this::renderCard);
+                String key = imageKey();
+                lastRenderedCacheKey = key;
+                cardImage = MTGO_MODE_RENDERED_CACHE.get(key, this::renderCard);
             } catch (Exception e) {
                 // TODO: research and replace with logs, message and backface image
                 throw new RuntimeException(e);
@@ -195,50 +206,83 @@ public class CardPanelRenderModeMTGO extends CardPanel {
     }
 
     @Override
-    public void updateArtImage() {
-        // Invalidate
-        artImage = null;
-        artKey = null;
+    protected void refreshCardAppearance(boolean globalRefresh) {
+        if (lastRenderedCacheKey != null) {
+            MTGO_MODE_RENDERED_CACHE.invalidate(lastRenderedCacheKey);
+            lastRenderedCacheKey = null;
+        }
+        if (globalRefresh && isFollowGlobalRenderMode()) {
+            int targetMode = PreferencesDialog.getRenderMode();
+            if (CardRenderMode.fromId(targetMode) != CardRenderMode.IMAGE) {
+                cardRenderMode = targetMode;
+            }
+        }
+        cardRenderer = cardRendererFactory.create(getGameCard(), cardRenderMode);
+        cardRenderer.setArtImage(artImage);
         cardImage = null;
-        cardRenderer.setArtImage(null);
+        repaint();
+
+        if (isLoadImage()) {
+            reloadArtImage(false);
+        }
+    }
+
+    @Override
+    public void updateArtImage() {
+        reloadArtImage(true);
+    }
+
+    private void reloadArtImage(boolean clearCurrentArt) {
+        if (clearCurrentArt) {
+            // Invalidate immediately when switching faces or resetting art
+            artImage = null;
+            artKey = null;
+            cardImage = null;
+            cardRenderer.setArtImage(null);
+        }
 
         // Stop animation
         setTappedAngle(isTapped() ? CardPanel.TAPPED_ANGLE : 0);
         setFlippedAngle(isFlipped() ? CardPanel.FLIPPED_ANGLE : 0);
 
-        // Schedule a repaint
-        repaint();
+        if (clearCurrentArt) {
+            // Schedule a repaint
+            repaint();
+        }
 
-        // See if the image is already loaded
-        //artImage = ImageCache.tryGetImage(gameCard, getCardWidth(), getCardHeight());
-        //this.cardRenderer.setArtImage(artImage);
+        final int width = getCardWidth();
+        final int height = getCardHeight();
+        if (width <= 0 || height <= 0) {
+            return;
+        }
 
         // Submit a task to draw with the card art when it arrives
-        if (artImage == null) {
-            final int stamp = ++updateArtImageStamp;
-            Util.threadPool.submit(() -> {
-                try {
-                    final ImageCacheData srcData = ImageCache.getCardImage(getGameCard(), getCardWidth(), getCardHeight());
-                    final BufferedImage srcImage = srcData.getImage();
-                    final String srcKey = srcImage == null ? null
-                            : srcData.getPath() + '@' + srcImage.getWidth() + 'x' + srcImage.getHeight();
-                    UI.invokeLater(() -> {
-                        if (stamp == updateArtImageStamp) {
-                            artImage = srcImage;
-                            artKey = srcKey;
-                            cardRenderer.setArtImage(srcImage);
-                            if (srcImage != null) {
-                                // Invalidate and repaint
-                                cardImage = null;
-                                repaint();
-                            }
-                        }
-                    });
-                } catch (Exception | Error e) {
-                    e.printStackTrace();
-                }
-            });
-        }
+        final CardView card = getGameCard();
+        final int stamp = ++updateArtImageStamp;
+        Util.threadPool.submit(() -> {
+            try {
+                final ImageCacheData srcData = ImageCache.getCardImage(card, width, height);
+                final BufferedImage srcImage = srcData.getImage();
+                final String srcKey = srcImage == null ? null
+                        : srcData.getPath() + '@' + srcImage.getWidth() + 'x' + srcImage.getHeight();
+                UI.invokeLater(() -> {
+                    if (isCleanedUp() || stamp != updateArtImageStamp) {
+                        return;
+                    }
+                    artImage = srcImage;
+                    artKey = srcKey;
+                    cardRenderer.setArtImage(srcImage);
+                    if (lastRenderedCacheKey != null) {
+                        MTGO_MODE_RENDERED_CACHE.invalidate(lastRenderedCacheKey);
+                        lastRenderedCacheKey = null;
+                    }
+                    cardImage = null;
+                    repaint();
+                });
+            } catch (Exception | Error e) {
+                e.printStackTrace();
+            }
+        });
     }
 
     private CardPanelAttributes getAttributes() {

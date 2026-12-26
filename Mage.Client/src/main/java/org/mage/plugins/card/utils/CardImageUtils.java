@@ -4,36 +4,43 @@ import mage.cards.repository.TokenRepository;
 import mage.client.constants.Constants;
 import mage.client.dialog.PreferencesDialog;
 import mage.view.CardView;
-import net.java.truevfs.access.TFile;
-import net.java.truevfs.access.TVFS;
-import net.java.truevfs.kernel.spec.FsMountPoint;
-import net.java.truevfs.kernel.spec.FsSyncException;
-import net.java.truevfs.kernel.spec.FsSyncOptions;
-import net.java.truevfs.kernel.spec.FsSyncWarningException;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.CardDownloadData;
 import org.mage.plugins.card.images.DownloadLog;
+import org.mage.plugins.card.images.ImageCollectionPathGuard;
+import org.mage.plugins.card.images.ImageFormat;
+import org.mage.plugins.card.images.ImageStorageConfig;
+import org.mage.plugins.card.images.ImageStorageManager;
+import org.mage.plugins.card.images.storage.ImageStorage;
 
 import java.io.File;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
+/**
+ * Images: card/token image path formatting, writability probes, and active collection cleanup helpers
+ *
+ * @author JayDi85
+ */
 public final class CardImageUtils {
 
     private static final Logger LOGGER = Logger.getLogger(CardImageUtils.class);
 
     public static String prepareCardNameForFile(String cardName) {
+        if (cardName == null) {
+            return "";
+        }
         // remove characters that are invalid in Windows file names: \ / : * ? " < > |
         // note: // is used in split card names like "Fire // Ice" and replaced with -
         return cardName
@@ -59,9 +66,9 @@ public final class CardImageUtils {
             path = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_CARD_IMAGES_PATH, null);
         }
 
-        // default path
-        if (path == null) {
-            path = Constants.IO.DEFAULT_IMAGES_DIR;
+        // default path (~/xmage/images)
+        if (path == null || path.trim().isEmpty()) {
+            path = ImageStorageConfig.getDefaultImagesDir().toString();
         }
 
         while (path.endsWith(File.separator)) {
@@ -76,7 +83,17 @@ public final class CardImageUtils {
         return getImagesDir() + Constants.RESOURCE_PATH_DEFAULT_IMAGES + File.separator + defaultFileName;
     }
 
+    public static String buildImagePathToDefault(Path imagesRootPath, String defaultFileName) {
+        if (imagesRootPath == null) {
+            return buildImagePathToDefault(defaultFileName);
+        }
+        return imagesRootPath.toString() + Constants.RESOURCE_PATH_DEFAULT_IMAGES + File.separator + defaultFileName;
+    }
+
     public static String fixSetNameForWindows(String setCode) {
+        if (setCode == null) {
+            return "";
+        }
         // windows can't create con folders
         if (setCode.equals("CON") || setCode.equals("con")) {
             return "COX";
@@ -123,35 +140,37 @@ public final class CardImageUtils {
     }
 
     /**
-     * Default image file extension, used only when there is no image file on disk yet for missing image info text.
+     * Default image format, used only when there is no image file on disk yet for missing image info text.
      */
-    private static final String IMAGE_EXTENSION_DEFAULT = ".webp";
+    private static final ImageFormat IMAGE_FORMAT_DEFAULT = ImageFormat.WEBP;
 
     /**
-     * Supported image file extensions for loading, ordered by preference.
+     * Card or token image file name without extension (e.g., "Burgeoning.full" or "Plains.145star.full").
      */
-    private static final List<String> IMAGE_EXTENSIONS_BY_PREFERENCE = Arrays.asList(".webp", ".jpg");
-
-    /**
-     * Image file path without the extension. E.g., ...\C16\Burgeoning.full
-     */
-    private static String buildImagePathToCardOrTokenWithoutExtension(CardDownloadData card) {
-        String setPath = buildImagePathToSet(card);
-
+    public static String buildCardOrTokenFileNameWithoutExtension(CardDownloadData card) {
         String prefixType = "";
-        if (card.getImageNumber() != 0) {
-            prefixType = " " + card.getImageNumber();
+        Integer imageNumber = card.getImageNumber();
+        if (imageNumber != null && imageNumber != 0) {
+            prefixType = " " + imageNumber;
         }
 
         String cardName = prepareCardNameForFile(card.getName());
 
         if (card.getUsesVariousArt()) {
             // different arts uses name + collector id
-            return setPath + cardName + prefixType + '.' + card.getCollectorIdAsFileName() + ".full";
+            String collectorFile = card.getCollectorId() == null ? "" : card.getCollectorIdAsFileName();
+            return cardName + prefixType + '.' + collectorFile + ".full";
         } else {
             // basic arts uses name
-            return setPath + cardName + prefixType + ".full";
+            return cardName + prefixType + ".full";
         }
+    }
+
+    /**
+     * Image file path without the extension. E.g., ...\C16\Burgeoning.full
+     */
+    private static String buildImagePathToCardOrTokenWithoutExtension(CardDownloadData card) {
+        return buildImagePathToSet(card) + buildCardOrTokenFileNameWithoutExtension(card);
     }
 
     /**
@@ -171,31 +190,23 @@ public final class CardImageUtils {
      * Use findImagePathToCardOrToken to LOAD an image instead.
      */
     public static String buildImagePathToCardOrToken(CardDownloadData card) {
-        return buildImagePathToCardOrToken(card, IMAGE_EXTENSION_DEFAULT);
+        return buildImagePathToCardOrToken(card, IMAGE_FORMAT_DEFAULT.getExtension());
     }
 
     /**
-     * Image path to LOAD a card or token image. Searches all supported extensions so old and new
-     * image collections can be mixed.
+     * Image path to LOAD a card or token image. Searches all supported extensions through the active
+     * indexed ImageStorage so old and new image collections can be mixed cleanly.
      *
      * @return Path to the existing image file or path with the default extension if nothing found
      */
     public static String findImagePathToCardOrToken(CardDownloadData card) {
-        String pathWithoutExtension = buildImagePathToCardOrTokenWithoutExtension(card);
-
-        for (String extension : IMAGE_EXTENSIONS_BY_PREFERENCE) {
-            String possiblePath = pathWithoutExtension + extension;
-            try {
-                if (new TFile(possiblePath).exists()) {
-                    return possiblePath;
-                }
-            } catch (Exception e) {
-                // broken path or archive, try next extension
-            }
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        String existing = storage.resolveExistingPath(card);
+        if (existing != null) {
+            return existing;
         }
-
         // nothing found, so return default path (used for missing images info, nothing else)
-        return pathWithoutExtension + IMAGE_EXTENSION_DEFAULT;
+        return storage.resolveCardPath(card, IMAGE_FORMAT_DEFAULT);
     }
 
     /**
@@ -208,35 +219,29 @@ public final class CardImageUtils {
      */
     public static List<String> findOtherFormatImagePaths(String imagePath) {
         List<String> res = new ArrayList<>();
-        for (String extension : IMAGE_EXTENSIONS_BY_PREFERENCE) {
-            if (imagePath.endsWith(extension)) {
-                String pathWithoutExtension = imagePath.substring(0, imagePath.length() - extension.length());
-                for (String otherExtension : IMAGE_EXTENSIONS_BY_PREFERENCE) {
-                    if (!otherExtension.equals(extension)) {
-                        res.add(pathWithoutExtension + otherExtension);
-                    }
-                }
-                break;
+        ImageFormat currentFormat = ImageFormat.fromExtension(imagePath);
+        if (currentFormat == null) {
+            return res;
+        }
+        String pathWithoutExtension = ImageStorage.stripKnownImageExtension(imagePath);
+        if (pathWithoutExtension == null) {
+            return res;
+        }
+        for (ImageFormat otherFormat : ImageFormat.getLoadPreferenceOrder()) {
+            if (otherFormat != currentFormat) {
+                res.add(pathWithoutExtension + otherFormat.getExtension());
             }
         }
         return res;
     }
 
-    /**
-     * Special version for CardView and direct images info
-     * (real card images uses image cache and key logic, see ImageCache.getKey)
-     *
-     * @return relative image path or "ERROR + reason"
-     */
-    public static String buildImagePathToCardView(CardView card) {
-        String imageFile;
+    private static CardDownloadData buildCardDownloadData(CardView card) {
         String imageFileName = card.getImageFileName();
         if (imageFileName.isEmpty()) {
             imageFileName = card.getName();
         }
-
         if (imageFileName.isEmpty()) {
-            return "ERROR: empty image file name, object type - " + card.getMageObjectType();
+            return null;
         }
 
         boolean isTokenRepository = card.getMageObjectType().isUseTokensRepository()
@@ -255,23 +260,61 @@ public final class CardImageUtils {
                     card.getUsesVariousArt(),
                     card.getImageNumber());
             cardData.setToken(true);
-            imageFile = CardImageUtils.findImagePathToCardOrToken(cardData);
+            return cardData;
         } else {
             // images from cards repository (card + token from cards)
-            CardDownloadData cardData = new CardDownloadData(
+            return new CardDownloadData(
                     imageFileName,
                     card.getExpansionSetCode(),
                     card.getCardNumber(),
-                    card.getUsesVariousArt(), // TODO: need to use usesVariousArt instead card?
-                    card.getImageNumber()
-            );
-            imageFile = CardImageUtils.findImagePathToCardOrToken(cardData);
+                    card.getUsesVariousArt(),
+                    card.getImageNumber());
         }
-        return imageFile;
+    }
+
+    /**
+     * Special version for CardView and direct images info
+     * (real card images uses image cache and key logic, see ImageCache.getKey)
+     *
+     * @return relative image path or "ERROR + reason"
+     */
+    public static String buildImagePathToCardView(CardView card) {
+        CardDownloadData cardData = buildCardDownloadData(card);
+        if (cardData == null) {
+            return "ERROR: empty image file name, object type - " + card.getMageObjectType();
+        }
+        return findImagePathToCardOrToken(cardData);
+    }
+
+    /**
+     * Check via the active indexed ImageStorage whether a CardView's image is missing.
+     *
+     * @return null if image exists on disk, or expected path / "ERROR: ..." text for missing image tooltip
+     */
+    public static String findMissingImagePathForCardView(CardView card) {
+        CardDownloadData cardData = buildCardDownloadData(card);
+        if (cardData == null) {
+            return "ERROR: empty image file name, object type - " + card.getMageObjectType();
+        }
+        ImageStorage storage = ImageStorageManager.getActiveStorage();
+        if (storage.exists(cardData)) {
+            return null;
+        }
+        return storage.resolveCardPath(cardData, IMAGE_FORMAT_DEFAULT);
     }
 
     public static String generateFaceImagePath(String cardName, String setCode) {
-        return getImagesDir() + File.separator + "FACE" + File.separator + fixSetNameForWindows(setCode) + File.separator + prepareCardNameForFile(cardName) + IMAGE_EXTENSION_DEFAULT;
+        Path faceDir = ImageStorageManager.getActiveStorage().getRootPath()
+                .resolve("FACE")
+                .resolve(fixSetNameForWindows(setCode));
+        String baseName = prepareCardNameForFile(cardName);
+        for (ImageFormat format : ImageFormat.getLoadPreferenceOrder()) {
+            Path candidate = faceDir.resolve(baseName + format.getExtension());
+            if (Files.isRegularFile(candidate)) {
+                return candidate.toString();
+            }
+        }
+        return faceDir.resolve(baseName + IMAGE_FORMAT_DEFAULT.getExtension()).toString();
     }
 
     public static final String DOWNLOADING_FOLDER = "downloading"; // temp files of the images download
@@ -283,46 +326,86 @@ public final class CardImageUtils {
      * @return error message or null on fine
      */
     public static String checkImagesFolderWritable() {
-        File tempFolder = new File(getImagesDir() + File.separator + DOWNLOADING_FOLDER);
-        try {
-            if (!tempFolder.exists() && !tempFolder.mkdirs()) {
-                throw new IOException("can't create folder " + tempFolder);
+        return checkImagesFolderWritable(new File(getImagesDir()).toPath());
+    }
+
+    /**
+     * Check whether the given images root folder is writable for temp and image files.
+     *
+     * @return error message or null on fine
+     */
+    public static String checkImagesFolderWritable(Path imagesRootPath) {
+        if (imagesRootPath == null) {
+            return "Images folder is not writable, choose another folder in preferences: null";
+        }
+        Path normRoot = imagesRootPath.toAbsolutePath().normalize();
+        // Probe the nearest existing ancestor so live validation and previews never create partial typed folders
+        // or empty downloading/ directories on disk before the user actually runs an operation.
+        Path probeDir = normRoot;
+        while (probeDir != null && !Files.exists(probeDir)) {
+            probeDir = probeDir.getParent();
+        }
+        if (probeDir == null || !Files.isDirectory(probeDir)) {
+            return "Images folder is not writable, choose another folder in preferences: "
+                    + normRoot + " (path is not a directory)";
+        }
+        if (probeDir.equals(normRoot)) {
+            Path existingDownloading = normRoot.resolve(DOWNLOADING_FOLDER);
+            if (Files.isDirectory(existingDownloading)) {
+                probeDir = existingDownloading;
+            } else if (Files.exists(existingDownloading)) {
+                return "Images folder is not writable, choose another folder in preferences: "
+                        + normRoot + " ('" + DOWNLOADING_FOLDER + "' exists as a file)";
             }
-            Path probe = Files.createTempFile(tempFolder.toPath(), "write-test", ".tmp");
-            Files.write(probe, new byte[]{1});
-            Files.delete(probe);
+        }
+        try {
+            Path probe = Files.createTempFile(probeDir, ".xmage-write-test-", ".tmp");
+            try {
+                Files.write(probe, new byte[]{1});
+            } finally {
+                Files.deleteIfExists(probe);
+            }
             return null;
         } catch (Throwable e) {
-            return "Images folder is not writable, choose another folder in preferences: " + getImagesDir() + " (" + e.getMessage() + ")";
+            return "Images folder is not writable, choose another folder in preferences: "
+                    + normRoot + " (" + e.getMessage() + ")";
         }
     }
 
     /**
      * Search and delete broken, temp or outdated files and broken archives
      * <p>
-     * WARNING: call it only when no one writes images (TrueVFS keeps an output buffer of a mounted zip
-     * as SET.zip.NNN.tmp file next to it, so it will be deleted here as a temp file)
+     * WARNING: call it only when no one writes images (temporary archive and staging .tmp files
+     * are deleted during cleanup)
      *
      * @return list of found problems
      */
     public static List<String> checkAndFixImageFiles() {
         List<String> problems = new ArrayList<>();
 
-        // make sure all archives was closed (e.g. on second call of download dialog)
+        // make sure any pending storage writes are flushed before checking files and archives
+        ImageStorage activeStorage = ImageStorageManager.getActiveStorage();
         try {
-            TVFS.umount();
-        } catch (FsSyncException e) {
-            LOGGER.error("Couldn't unmount zip files on searching broken images " + e, e);
-            problems.addAll(deleteBrokenArchives(e));
+            activeStorage.flush();
+        } catch (IOException e) {
+            LOGGER.error("Couldn't flush image storage on searching broken images " + e, e);
+            problems.add("can't flush image storage: " + e.getMessage());
         }
 
         // real images check is slow, so it used on images download only (not here)
-        Path rootPath = new File(CardImageUtils.getImagesDir()).toPath();
+        Path rootPath = new File(CardImageUtils.getImagesDir()).toPath().toAbsolutePath().normalize();
         if (!Files.exists(rootPath)) {
+            return problems;
+        }
+        String pathSafetyErr = ImageCollectionPathGuard.validateSafeForCleanup(rootPath);
+        if (pathSafetyErr != null) {
+            LOGGER.error("Images check: refusing to scan/clean unsafe images folder " + rootPath + " - " + pathSafetyErr);
+            problems.add("unsafe images folder skipped: " + pathSafetyErr);
             return problems;
         }
 
         Path downloadLogPath = rootPath.resolve(DOWNLOADING_FOLDER).resolve(DownloadLog.LOG_FILE_NAME);
+        Set<String> knownKeys = ImageStorage.loadKnownSetContainerKeys();
         Collection<Path> brokenFilesList = new ArrayList<>();
         Collection<Path> tempFilesList = new ArrayList<>();
         Collection<Path> outdatedFilesList = new ArrayList<>();
@@ -335,15 +418,21 @@ public final class CardImageUtils {
                     if (file.equals(downloadLogPath)) {
                         return FileVisitResult.CONTINUE;
                     }
+                    // 0b. ignore active storage staging files (managed by ImageStorage, never stray leftovers)
+                    if (activeStorage.isActiveStagingPath(file)) {
+                        return FileVisitResult.CONTINUE;
+                    }
+
+                    String lowerName = file.getFileName().toString().toLowerCase(Locale.ENGLISH);
 
                     // 1. temp files delete without warning
-                    if (file.toString().endsWith(".tmp")) {
+                    if (lowerName.endsWith(".tmp")) {
                         tempFilesList.add(file);
                         return FileVisitResult.CONTINUE;
                     }
 
                     // 2. outdated files delete without warning
-                    if (file.toString().endsWith(".thumb.zip")) {
+                    if (lowerName.endsWith(".thumb.zip")) {
                         outdatedFilesList.add(file);
                         return FileVisitResult.CONTINUE;
                     }
@@ -354,8 +443,9 @@ public final class CardImageUtils {
                         return FileVisitResult.CONTINUE;
                     }
 
-                    // 4. archives must be readable (checks later)
-                    if (file.toString().endsWith(".zip") && file.getParent().equals(rootPath)) {
+                    // 4. card archives must be readable (checks later; ignore non-set/utility archives such as symbols.zip)
+                    if (rootPath.equals(file.getParent())
+                            && ImageStorage.isCardContainerZipFileName(file.getFileName().toString(), knownKeys)) {
                         archivesList.add(file);
                     }
 
@@ -408,7 +498,7 @@ public final class CardImageUtils {
         for (Path archive : archivesList) {
             try (ZipFile zip = new ZipFile(archive.toFile())) {
                 zip.stream().count(); // read all entries info
-            } catch (Throwable e) {
+            } catch (ZipException e) {
                 LOGGER.error("Images check: found broken archive, deleting it (re-run images download to restore): " + archive + " - " + e.getMessage());
                 try {
                     Files.delete(archive);
@@ -417,54 +507,18 @@ public final class CardImageUtils {
                     LOGGER.error("Images check: ERROR, can't delete broken archive: " + archive.toAbsolutePath(), e2);
                     problems.add("can't delete broken archive: " + archive + " - " + e2.getMessage());
                 }
+            } catch (IOException e) {
+                // Do NOT delete a healthy archive that is currently locked/open in another program (e.g. 7-Zip or Explorer on Windows)
+                LOGGER.warn("Images check: archive is locked or unreadable (may be open in another program), skipping: "
+                        + archive.toAbsolutePath() + " - " + e.getMessage());
+                problems.add("locked or unreadable archive (close other programs and retry): " + archive + " - " + e.getMessage());
+            } catch (Throwable e) {
+                LOGGER.error("Images check: ERROR verifying archive: " + archive.toAbsolutePath() + " - " + e.getMessage(), e);
+                problems.add("can't verify archive: " + archive + " - " + e.getMessage());
             }
         }
 
-        return problems;
-    }
-
-    /**
-     * Delete archives that can't be saved anymore (e.g. a broken zip file - any save will fail again and again,
-     * so a user must re-download the whole set to a new file)
-     *
-     * @param e error from TVFS.umount
-     * @return list of deleted archives
-     */
-    public static List<String> deleteBrokenArchives(FsSyncException e) {
-        List<String> problems = new ArrayList<>();
-        List<Throwable> errors = new ArrayList<>();
-        errors.add(e);
-        errors.addAll(Arrays.asList(e.getSuppressed()));
-        for (Throwable error : errors) {
-            if (!(error instanceof FsSyncException) || error instanceof FsSyncWarningException) {
-                // warning is a success with some notes (e.g. still opened streams)
-                continue;
-            }
-
-            // exception knows a mount point of the failed archive, but keep it in message only
-            File archive;
-            try {
-                FsMountPoint mountPoint = FsMountPoint.create(URI.create(error.getMessage()));
-                archive = new File(mountPoint.getPath().getUri());
-            } catch (Exception e2) {
-                LOGGER.error("Images: can't find broken archive by error message: " + error.getMessage(), e2);
-                continue;
-            }
-
-            LOGGER.error("Images: can't save archive, deleting it (re-run images download to restore): " + archive + " - " + error.getCause());
-            try {
-                // reset archive's state (unsaved data will be lost anyway)
-                TVFS.sync(new TFile(archive), FsSyncOptions.RESET);
-            } catch (Throwable e2) {
-                LOGGER.error("Images: can't reset broken archive: " + archive, e2);
-            }
-            if (archive.delete()) {
-                problems.add("deleted broken archive: " + archive + " - " + error.getCause());
-            } else {
-                LOGGER.error("Images: ERROR, can't delete broken archive: " + archive);
-                problems.add("can't delete broken archive: " + archive);
-            }
-        }
+        ImageStorageManager.invalidateActiveIndex();
         return problems;
     }
 }

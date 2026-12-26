@@ -860,7 +860,23 @@ public class ScryfallImageSupportCards {
     }
 
     public static boolean isApiLink(String link) {
-        return !link.endsWith(".jpg") && !link.endsWith(".png") && !link.endsWith(".webp") && !link.contains("format=image");
+        if (link == null || link.contains("format=image")) {
+            return false;
+        }
+        String path = link;
+        int queryIdx = path.indexOf('?');
+        if (queryIdx >= 0) {
+            path = path.substring(0, queryIdx);
+        }
+        int hashIdx = path.indexOf('#');
+        if (hashIdx >= 0) {
+            path = path.substring(0, hashIdx);
+        }
+        String lowerPath = path.toLowerCase(Locale.ENGLISH);
+        return !lowerPath.endsWith(".jpg")
+                && !lowerPath.endsWith(".jpeg")
+                && !lowerPath.endsWith(".png")
+                && !lowerPath.endsWith(".webp");
     }
 
     public static Map<String, String> getDirectDownloadLinks() {

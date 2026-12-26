@@ -13,6 +13,7 @@ import mage.client.util.Listener;
 import mage.util.DebugUtil;
 import mage.view.*;
 import org.apache.log4j.Logger;
+import org.mage.card.arcane.CardPanel;
 
 import javax.swing.*;
 import java.awt.*;
@@ -217,6 +218,9 @@ public class CardArea extends JPanel implements CardEventProducer {
 
         MageCard cardPanel = Plugins.instance.getMageCard(card, bigCard, currentIconsRender, cardDimension, gameId, true, true,
                 customRenderMode != -1 ? customRenderMode : PreferencesDialog.getRenderMode(), customNeedFullPermanentRender);
+        if (customRenderMode >= 0 && cardPanel.getMainPanel() instanceof CardPanel) {
+            ((CardPanel) cardPanel.getMainPanel()).setFollowGlobalRenderMode(false);
+        }
         cardPanel.setCardContainerRef(this);
         cardPanel.update(card);
         cardPanel.setCardBounds(rectangle.x, rectangle.y, cardDimension.width, cardDimension.height);
