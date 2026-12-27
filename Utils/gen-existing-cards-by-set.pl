@@ -162,8 +162,9 @@ sub getRarity
 
 # Generate the cards
 
+my $setFilePath = "../Mage.Sets/src/mage/sets/$knownSets{$setName}.java";
 print ("Reading in existing cards in set\n");
-open (SET_FILE, "../../mage/Mage.Sets/src/mage/sets/$knownSets{$setName}.java") || die "can't open $dataFile";
+open (SET_FILE, $setFilePath) || die "can't open $setFilePath";
 my %alreadyIn;
 while (<SET_FILE>) {
     my $line = $_;
@@ -203,7 +204,7 @@ foreach $name_collectorid (sort @setCards)
             $setId =~ s/^(.).*/$1/;
             my $googleSetName = $setName;
             $googleSetName =~ s/ /+/img;
-            my $fn = "..\\Mage.Sets\\src\\mage\\cards\\$setId\\$className.java";
+            my $fn = "../Mage.Sets/src/mage/cards/$setId/$className.java";
             my $str = "        cards.add(new SetCardInfo(\"$cardName\", $cardNr, Rarity." . getRarity ($cards{$cardName}{$setName}[3], $cardName) . ", mage.cards.$setId.$className.class));\n";
 
             my $plus_cardName = $cardName;
@@ -260,7 +261,7 @@ print "\n\n\nUnimplemented cards:\n";
 print (join ("", sort keys (%unimplemented)));
 print "\n\n\nGithub Task:\n";
 print (join ("", sort keys (%githubTask)));
-print ("\nData from reading: ../../mage/Mage.Sets/src/mage/sets/$knownSets{$setName}.java\n");
+print ("\nData from reading: $setFilePath\n");
 
 print "\n\nYou are done.  Press the enter key to exit.";
 $setName = <STDIN>;

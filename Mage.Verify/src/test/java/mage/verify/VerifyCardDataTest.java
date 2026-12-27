@@ -63,7 +63,6 @@ import org.junit.Test;
 import org.mage.plugins.card.dl.sources.ScryfallImageSupportCards;
 import org.reflections.Reflections;
 
-import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.*;
 import java.nio.charset.StandardCharsets;
@@ -3907,6 +3906,16 @@ public class VerifyCardDataTest {
     @Ignore
     @Test
     public void downloadAndPrepareCommanderBracketsData() {
+        // workaround to run verify test from IDE or from maven's project root folder
+        Path destPath = Paths.get("Mage", "src", "main", "resources", "brackets", "infinite-combos.txt");
+        if (!Files.exists(destPath)) {
+            destPath = Paths.get("..", "Mage", "src", "main", "resources", "brackets", "infinite-combos.txt");
+        }
+        if (!Files.exists(destPath)) {
+            System.out.println("Can't find dest file " + destPath.toAbsolutePath().normalize());
+            return;
+        }
+
         // download data
         // load data by pages, max limit = 100, no needs to setup it, ~2000 combos or 20 pages
         String nextUrl = "https://backend.commanderspellbook.com/variants?format=json&group_by_combo=true&ordering=created&q=cards%3D2+result%3Ainfinite";
@@ -3938,18 +3947,11 @@ public class VerifyCardDataTest {
             nextUrl = page.next;
         }
 
-        // save results (run from Mage.Verify)
-        File destFile = new File("..\\Mage\\src\\main\\resources\\brackets\\infinite-combos.txt");
-        if (!destFile.exists()) {
-            System.out.println("Can't find dest file " + destFile);
-            return;
-        }
-
         List<String> infiniteCombosRes;
         try {
-            infiniteCombosRes = Files.readAllLines(destFile.toPath(), StandardCharsets.UTF_8);
+            infiniteCombosRes = Files.readAllLines(destPath, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            System.out.println("Can't read file " + destFile + " " + e);
+            System.out.println("Can't read file " + destPath.toAbsolutePath().normalize() + " " + e);
             return;
         }
 
@@ -3965,9 +3967,9 @@ public class VerifyCardDataTest {
         infiniteCombosRes.addAll(allCombos); // do not sort, all new combos will be added to the end due spell book default order
 
         try {
-            Files.write(destFile.toPath(), infiniteCombosRes, StandardCharsets.UTF_8);
+            Files.write(destPath, (String.join("\n", infiniteCombosRes) + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            System.out.println("Can't write file " + destFile + " " + e);
+            System.out.println("Can't write file " + destPath.toAbsolutePath().normalize() + " " + e);
             return;
         }
 

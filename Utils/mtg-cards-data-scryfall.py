@@ -126,7 +126,9 @@ def parse_set_codes(argv):
     return set_codes
 
 # Loop through each set
-data_dir = os.path.join(os.path.dirname(__file__), "data")
+utils_dir = os.path.dirname(os.path.abspath(__file__))
+data_dir = os.path.join(utils_dir, "data")
+os.makedirs(data_dir, exist_ok=True)
 sets_data = parse_set_codes(sys.argv)
 for set_code in sets_data:
     file_path = os.path.join(data_dir, set_code.upper() + "-scryfall.json")
@@ -166,7 +168,7 @@ for set_code in sets_data:
             output += create_card_line(card['set_name'], card['collector_number'], rarity, card)
 
     # Replace in place: remove existing lines for this set, then append new ones
-    data_file_path = 'mtg-cards-data.txt'
+    data_file_path = os.path.join(utils_dir, 'mtg-cards-data.txt')
     set_name = cards_data[0]['set_name'] if cards_data else None
 
     if set_name:
