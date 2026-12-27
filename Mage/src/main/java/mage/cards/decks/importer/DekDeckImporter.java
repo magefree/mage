@@ -58,4 +58,21 @@ public class DekDeckImporter extends PlainTextDeckImporter {
         return line.substring(startDelim, startDelim + endDelim);
     }
 
+    public static boolean isDek(String data) {
+        // for mtgo xml: <Cards CatID="99353" Quantity="1" Sideboard="false" Name="Aerial Extortionist" Annotation="0"/>
+        if (data == null || data.isEmpty()) {
+            return false;
+        }
+        for (String rawLine : data.split("\\R")) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("//") || line.startsWith("#")) {
+                continue;
+            }
+            if (line.contains("<Cards ") && line.contains("Name=\"") && line.contains("Quantity=\"")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
 }

@@ -38,19 +38,31 @@ public class MtgaImporter extends PlainTextDeckImporter {
     @Override
     protected void readLine(String line, DeckCardLists deckList, FixedInfo fixedInfo) {
 
-        // moxfield support - remove foil status
-        line = line.replace(" *F*", "");
+        // for moxfield: 2 Emrakul, the Exigent Doom (FRA) 403 *F*
+        line = line.replace(" *F*", "").trim();
 
-        line = line.trim();
-        String lowerLine = line.toLowerCase(Locale.ENGLISH);
+        // for deckstats: //Commander, //Main, //Sideboard, //Maybeboard
+        boolean isComment = line.startsWith("//");
+        String sectionLine = isComment ? line.substring(2).trim() : line;
+        String lowerLine = sectionLine.toLowerCase(Locale.ENGLISH);
 
-        // mainboard to support decks from archidekt.com
-        if (lowerLine.startsWith("deck") || lowerLine.startsWith("mainboard")) {
+        // for mtga / archidekt / deckstats: Deck, Mainboard, //Main
+        if (lowerLine.matches("(deck|main|mainboard)(:.*)?")) {
             sideboard = false;
             return;
         }
 
-        if (lowerLine.startsWith("sideboard") || lowerLine.startsWith("commander") || lowerLine.startsWith("maybeboard") || lowerLine.equals("")) {
+        // for mtga / moxfield / archidekt / deckstats: Commander, Sideboard, SIDEBOARD:, Maybeboard, //Commander
+        if (lowerLine.matches("(sideboard|commander|maybeboard)(:.*)?")) {
+            sideboard = true;
+            return;
+        }
+
+        if (isComment) {
+            return;
+        }
+
+        if (lowerLine.isEmpty()) {
             sideboard = true;
             return;
         }
@@ -95,23 +107,34 @@ public class MtgaImporter extends PlainTextDeckImporter {
         // Sideboard - extra mark for archidekt.com
         // Maybeboard - extra mark for archidekt.com
 
-        String firstLine = data.split("\\R", 2)[0];
-        String firstLineLower = firstLine.toLowerCase(Locale.ENGLISH);
-
-        // by deck marks
-        if (firstLineLower.startsWith("deck")
-                || firstLineLower.startsWith("mainboard")
-                || firstLineLower.startsWith("sideboard")
-                || firstLineLower.startsWith("commander")
-                || firstLineLower.startsWith("maybeboard")) {
-            return true;
+        if (data == null || data.isEmpty()) {
+            return false;
         }
-
-        // by card marks
-        Matcher pattern = MtgaImporter.MTGA_PATTERN.matcher(CardNameUtil.normalizeCardName(firstLine));
-        return pattern.matches()
-                && pattern.groupCount() >= 3
-                && pattern.group(3) != null;
+        boolean checkedHeader = false;
+        for (String rawLine : data.split("\\R")) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("//")) {
+                continue;
+            }
+            if (!checkedHeader) {
+                checkedHeader = true;
+                String firstLineLower = line.toLowerCase(Locale.ENGLISH);
+                // for mtga / archidekt / moxfield: Deck, Commander, Mainboard, Sideboard, SIDEBOARD:, Maybeboard
+                // (exact section word so card names like "Commander's Sphere" stay plain text)
+                if (firstLineLower.matches("(deck|mainboard|sideboard|commander|maybeboard)(:.*)?")) {
+                    return true;
+                }
+            }
+            // for moxfield / mtga: 2 Emrakul, the Exigent Doom (FRA) 403 *F*
+            String normalizedLine = CardNameUtil.normalizeCardName(line.replace(" *F*", "").trim());
+            Matcher pattern = MtgaImporter.MTGA_PATTERN.matcher(normalizedLine);
+            if (pattern.matches()
+                    && pattern.groupCount() >= 3
+                    && pattern.group(3) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
 }

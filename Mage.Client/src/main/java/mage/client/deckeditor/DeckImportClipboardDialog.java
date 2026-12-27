@@ -1,6 +1,6 @@
 package mage.client.deckeditor;
 
-import mage.cards.decks.importer.MtgaImporter;
+import mage.cards.decks.importer.DeckImporter;
 import mage.client.MageFrame;
 import mage.client.dialog.MageDialog;
 import mage.util.DeckUtil;
@@ -20,8 +20,12 @@ import java.util.Optional;
  */
 public class DeckImportClipboardDialog extends MageDialog {
 
-    private static final String FORMAT_TEXT =
-            "// MTGO format example:\n" +
+    static final String FORMAT_TEXT =
+            "// XMage format example:\n" +
+                    "// 1 [ELD:331] Arcane Signet\n" +
+                    "// SB: 1 [THS:213] Burnished Hart\n" +
+                    "//\n" +
+                    "// MTGO format example:\n" +
                     "// 1 Library of Congress\n" +
                     "// 3 Cryptic Gateway\n" +
                     "//\n" +
@@ -75,19 +79,24 @@ public class DeckImportClipboardDialog extends MageDialog {
         return Optional.empty();
     }
 
-    private void onOK() {
-        String importData = editData.getText();
-        importData = importData.replace(FORMAT_TEXT, "").trim();
-
-        // find possible data format
-        String tempDeckPath;
-        if (MtgaImporter.isMTGA(importData)) {
-            // MTGA or Moxfield
-            tempDeckPath = DeckUtil.writeTextToTempFile("cbimportdeck", ".mtga", importData);
-        } else {
-            // text
-            tempDeckPath = DeckUtil.writeTextToTempFile(importData);
+    static String prepareImportData(String editorText) {
+        if (editorText == null) {
+            return "";
         }
+        // Swing JEditorPane turns the whole document into CRLF on Windows when clipboard text contains CRLF,
+        // so normalize line endings before stripping FORMAT_TEXT (which uses LF)
+        String normalized = editorText.replace("\r\n", "\n").replace("\r", "\n");
+        return normalized.replace(FORMAT_TEXT, "").trim();
+    }
+
+    static String writeClipboardDeckToTempFile(String editorText) {
+        String importData = prepareImportData(editorText);
+        String fileExt = DeckImporter.detectDeckFileExt(importData);
+        return DeckUtil.writeTextToTempFile("cbimportdeck", fileExt, importData);
+    }
+
+    private void onOK() {
+        String tempDeckPath = writeClipboardDeckToTempFile(editData.getText());
 
         if (this.callback != null) {
             callback.onImportDone(tempDeckPath);

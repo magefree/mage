@@ -10,6 +10,8 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Deck import: text deck, compatible with MTGO and many other apps/services
@@ -23,6 +25,12 @@ public class TxtDeckImporter extends PlainTextDeckImporter {
     private static final Set<String> IGNORE_NAMES = new HashSet<>(Arrays.asList(SET_VALUES));
     private static final String[] DOUBLE_SLASH_NAMES = new String[]{"SP//dr, Piloted by Peni"};
     private static final Set<String> PROBLEM_NAMES = new HashSet<>(Arrays.asList(DOUBLE_SLASH_NAMES));
+    // optional set code before or after card name:
+    // for deckstats / mws: 1 [NCC] Aerial Extortionist
+    // for mtggoldfish: 1 Aerial Extortionist [NCC]
+    // for plain text: 1 Aerial Extortionist (NCC)
+    private static final Pattern LEADING_SET_PATTERN = Pattern.compile("^[\\[(]([A-Za-z0-9]{2,6})[\\])]\\s+(.+)$");
+    private static final Pattern TRAILING_SET_PATTERN = Pattern.compile("^(.+?)\\s+[\\[(]([A-Za-z0-9]{2,6})[\\])]$");
 
     private boolean sideboard = false;
     private boolean switchSideboardByEmptyLine = true; // all cards after first empty line will be sideboard (like mtgo format)
@@ -130,7 +138,31 @@ public class TxtDeckImporter extends PlainTextDeckImporter {
 
         wasCardLines = true;
 
-        CardInfo cardInfo = CardRepository.instance.findPreferredCoreExpansionCard(lineName);
+        // for mtggoldfish: 1 Angel of Destiny <planeswalker stamp> [ZNR] (F)
+        // for mtggoldfish: 1 Avengers Hangar <019ea7c9-5e5c-7f2e-8697-154442124907> [MSH]
+        lineName = lineName.replaceAll("\\s*<[^>]+>", "").trim();
+
+        // for mtggoldfish / moxfield: 1 Adventurer's Inn [FIN] (F), 1 Arcane Signet *F*
+        lineName = lineName.replaceAll("\\s+(\\([FEfe]\\)|\\*[FEfe]\\*)$", "").trim();
+
+        // for mtggoldfish / deckstats / mws:
+        // 1 [NCC] Aerial Extortionist
+        // 1 Aerial Extortionist [NCC]
+        // 1 Aerial Extortionist (NCC)
+        String setCode = "";
+        Matcher setMatcher = LEADING_SET_PATTERN.matcher(lineName);
+        if (setMatcher.matches()) {
+            setCode = setMatcher.group(1).toUpperCase(Locale.ENGLISH);
+            lineName = setMatcher.group(2).trim();
+        } else {
+            setMatcher = TRAILING_SET_PATTERN.matcher(lineName);
+            if (setMatcher.matches()) {
+                lineName = setMatcher.group(1).trim();
+                setCode = setMatcher.group(2).toUpperCase(Locale.ENGLISH);
+            }
+        }
+
+        CardInfo cardInfo = CardRepository.instance.findPreferredCoreExpansionCard(lineName, setCode);
         if (cardInfo == null) {
             sbMessage.append("Could not find card: '").append(lineName).append("' at line ").append(lineCount).append('\n');
         } else {

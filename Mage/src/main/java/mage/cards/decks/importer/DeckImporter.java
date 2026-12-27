@@ -47,6 +47,24 @@ public abstract class DeckImporter {
 
     private static final String[] SIDEBOARD_MARKS = new String[]{"//sideboard", "sb: "};
 
+    public static String detectDeckFileExt(String data) {
+        // check strict formats before falling back to plain text:
+        // .dck  -> for xmage: 1 [ELD:331] Arcane Signet
+        // .dek  -> for mtgo xml: <Cards CatID="99353" Quantity="1" Sideboard="false" Name="Aerial Extortionist" Annotation="0"/>
+        // .mtga -> for mtga / moxfield / deckstats: Deck / 2 Emrakul, the Exigent Doom (FRA) 403 *F*
+        // .txt  -> for mtgo / mtggoldfish / plain text: 1 Arcane Signet / 1 Adventurer's Inn [FIN] (F)
+        if (DckDeckImporter.isDck(data)) {
+            return ".dck";
+        }
+        if (DekDeckImporter.isDek(data)) {
+            return ".dek";
+        }
+        if (MtgaImporter.isMTGA(data)) {
+            return ".mtga";
+        }
+        return ".txt";
+    }
+
     public static DeckImporter getDeckImporter(String file) {
         if (file == null) {
             return null;

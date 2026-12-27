@@ -36,7 +36,7 @@ public class DckDeckImporter extends PlainTextDeckImporter {
     @Override
     protected void readLine(String line, DeckCardLists deckList, FixedInfo fixedInfo) {
 
-        if (line.isEmpty() || line.startsWith("#")) {
+        if (line.isEmpty() || line.startsWith("#") || line.startsWith("//")) {
             return;
         }
 
@@ -199,5 +199,24 @@ public class DckDeckImporter extends PlainTextDeckImporter {
                 sbMessage.append("Malformed layout line");
             }
         }
+    }
+
+    public static boolean isDck(String data) {
+        // for xmage: 1 [ELD:331] Arcane Signet
+        // for xmage: SB: 1 [THS:213] Burnished Hart
+        if (data == null || data.isEmpty()) {
+            return false;
+        }
+        for (String rawLine : data.split("\\R")) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("//") || line.startsWith("#")) {
+                continue;
+            }
+            Matcher m = pattern.matcher(line);
+            if (m.matches() && !m.group(2).isEmpty() && !m.group(5).trim().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 }
