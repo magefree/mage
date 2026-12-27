@@ -3934,7 +3934,7 @@ public class VerifyCardDataTest {
      * <p>
      * How-to use: run it before each main release and upload updated files to github
      */
-    //@Ignore
+    @Ignore
     @Test
     public void downloadAndPrepareCommanderBracketsData() {
         // workaround to run verify test from IDE or from maven's project root folder
