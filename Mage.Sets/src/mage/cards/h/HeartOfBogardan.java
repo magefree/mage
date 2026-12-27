@@ -101,7 +101,7 @@ class HeartOfBogardanEffect extends OneShotEffect {
         if (player != null && sourcePermanent != null) {
             int damage = sourcePermanent.getCounters(game).getCount(CounterType.AGE) * 2 - 2;
             if (damage > 0) {
-                player.damage(damage, source.getSourceId(), source, game);
+                game.damagePlayerOrPermanent(source.getFirstTarget(), damage, source.getSourceId(), source, game, false, true);
                 for (Permanent perm : game.getBattlefield().getAllActivePermanents(new FilterCreaturePermanent(), player.getId(), game)) {
                     perm.damage(damage, source.getSourceId(), source, game, false, true);
                 }

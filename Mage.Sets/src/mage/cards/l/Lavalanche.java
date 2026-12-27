@@ -68,7 +68,7 @@ class LavalancheEffect extends OneShotEffect {
         if (targetPlayer == null) {
             return false;
         }
-        targetPlayer.damage(amount.calculate(game, source, this), source.getSourceId(), source, game);
+        game.damagePlayerOrPermanent(source.getFirstTarget(), amount.calculate(game, source, this), source.getSourceId(), source, game, false, true);
         FilterPermanent filter = new FilterPermanent("and each creature that player or that planeswalker's controller controls");
         filter.add(CardType.CREATURE.getPredicate());
         filter.add(new ControllerIdPredicate(targetPlayer.getId()));
