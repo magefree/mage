@@ -237,4 +237,15 @@ public class BracketLegalityLabelTest {
         Assert.assertEquals(LegalityLabel.COLOR_LEGAL, b5.getBackground());
         Assert.assertTrue(b5.selectCards().isEmpty());
     }
+
+    @Test
+    public void test_InfiniteCombos_NormalizedCardNamesMatchInDeck() {
+        Deck deck = createDeck("Eomer, Marshal of Rohan", "Blade of Selves");
+
+        BracketLegalityLabel b3 = createLabel(3);
+        b3.validateDeck(deck);
+        Assert.assertEquals(LegalityLabel.COLOR_NOT_LEGAL, b3.getBackground());
+        Assert.assertEquals(Arrays.asList("Blade of Selves", "Eomer, Marshal of Rohan"), b3.selectCards());
+        Assert.assertTrue(b3.getToolTipText().contains("Early-game 2-Card Combos (<span style='color:#BF544A;'>2 of 0</span>)"));
+    }
 }

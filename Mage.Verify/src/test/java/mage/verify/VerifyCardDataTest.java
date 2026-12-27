@@ -3898,12 +3898,43 @@ public class VerifyCardDataTest {
         );
     }
 
+    private static String normalizeCommanderBracketCardName(String rawName) {
+        String normalized = CardNameUtil.normalizeCardName(rawName).trim();
+        CardInfo cardInfo = CardRepository.instance.findCard(normalized, true);
+        return cardInfo != null ? cardInfo.getName() : normalized;
+    }
+
+    @Test
+    public void test_checkCommanderBracketsCardNameNormalize() {
+        CardScanner.scan();
+
+        // unicode names -> ASCII XMage names
+        Assert.assertEquals("Eomer, Marshal of Rohan", normalizeCommanderBracketCardName("\u00c9omer, Marshal of Rohan"));
+        Assert.assertEquals("Oath of Lim-Dul", normalizeCommanderBracketCardName("Oath of Lim-D\u00fbl"));
+        Assert.assertEquals("Gilraen, Dunedain Protector", normalizeCommanderBracketCardName("Gilraen, D\u00fanedain Protector"));
+        Assert.assertEquals("Haldir, Lorien Lieutenant", normalizeCommanderBracketCardName("Haldir, L\u00f3rien Lieutenant"));
+
+        // split and room cards keep full "A // B" name
+        Assert.assertEquals("Beck // Call", normalizeCommanderBracketCardName("Beck // Call"));
+        Assert.assertEquals("Mirror Room // Fractured Realm", normalizeCommanderBracketCardName("Mirror Room // Fractured Realm"));
+
+        // TDFC, MDFC, adventure, prepare, and flip cards resolve to XMage main card name
+        Assert.assertEquals("Growing Rites of Itlimoc", normalizeCommanderBracketCardName("Growing Rites of Itlimoc // Itlimoc, Cradle of the Sun"));
+        Assert.assertEquals("Glasspool Mimic", normalizeCommanderBracketCardName("Glasspool Mimic // Glasspool Shore"));
+        Assert.assertEquals("Virtue of Loyalty", normalizeCommanderBracketCardName("Virtue of Loyalty // Ardenvale Fealty"));
+        Assert.assertEquals("Emeritus of Abundance", normalizeCommanderBracketCardName("Emeritus of Abundance // Regrowth"));
+        Assert.assertEquals("Sasaya, Orochi Ascendant", normalizeCommanderBracketCardName("Sasaya, Orochi Ascendant // Sasaya's Essence"));
+
+        // unimplemented card fallback still normalizes unicode to ASCII
+        Assert.assertEquals("Unknown E Card", normalizeCommanderBracketCardName("Unknown \u00c9 Card"));
+    }
+
     /**
      * Helper test to download infinite combos data and prepare it to use in Commander Brackets score system
      * <p>
      * How-to use: run it before each main release and upload updated files to github
      */
-    @Ignore
+    //@Ignore
     @Test
     public void downloadAndPrepareCommanderBracketsData() {
         // workaround to run verify test from IDE or from maven's project root folder
@@ -3916,12 +3947,15 @@ public class VerifyCardDataTest {
             return;
         }
 
+        CardScanner.scan();
+
         // download data
         // load data by pages, max limit = 100, no needs to setup it, ~2000 combos or 20 pages
         String nextUrl = "https://backend.commanderspellbook.com/variants?format=json&group_by_combo=true&ordering=created&q=cards%3D2+result%3Ainfinite";
         SpellBookCardsPage page;
         int pageNumber = 0;
-        List<String> allCombos = new ArrayList<>();
+        Set<String> uniqueCombos = new HashSet<>();
+        Set<String> nonAsciiErrors = new LinkedHashSet<>();
         while (nextUrl != null && !nextUrl.isEmpty()) {
             pageNumber++;
             System.out.println("downloading page " + pageNumber);
@@ -3937,15 +3971,38 @@ public class VerifyCardDataTest {
                     return;
                 }
                 // Stella Lee, Wild Card - can generate infinite combo by itself, so allow 1 card
-                String card1 = combo.uses.get(0).card.name;
-                String card2 = combo.uses.size() == 1 ? card1 : combo.uses.get(1).card.name;
-                if (card1 != null && card2 != null) {
-                    allCombos.add(String.format("%s@%s", card1, card2));
+                String rawCard1 = combo.uses.get(0).card.name;
+                String rawCard2 = combo.uses.size() == 1 ? rawCard1 : combo.uses.get(1).card.name;
+                if (rawCard1 != null && rawCard2 != null) {
+                    String card1 = normalizeCommanderBracketCardName(rawCard1);
+                    String card2 = normalizeCommanderBracketCardName(rawCard2);
+                    if (!CharMatcher.ascii().matchesAllOf(card1)) {
+                        // how-to fix: add new unicode symbol in CardNameUtil.normalizeCardName
+                        nonAsciiErrors.add("Error: non-ascii combo card name: " + card1 + " (source: " + rawCard1 + ")");
+                    }
+                    if (!CharMatcher.ascii().matchesAllOf(card2)) {
+                        nonAsciiErrors.add("Error: non-ascii combo card name: " + card2 + " (source: " + rawCard2 + ")");
+                    }
+                    if (card1.compareTo(card2) > 0) {
+                        String tmp = card1;
+                        card1 = card2;
+                        card2 = tmp;
+                    }
+                    uniqueCombos.add(String.format("%s@%s", card1, card2));
                 }
             });
 
             nextUrl = page.next;
         }
+
+        if (!nonAsciiErrors.isEmpty()) {
+            printMessages(nonAsciiErrors);
+            Assert.fail("Commander brackets: found " + nonAsciiErrors.size() + " non-ascii card names, update CardNameUtil.normalizeCardName");
+        }
+
+        // sort pairs and list alphabetically with deduplication for stable diffs across updates
+        List<String> allCombos = new ArrayList<>(uniqueCombos);
+        Collections.sort(allCombos);
 
         List<String> infiniteCombosRes;
         try {
@@ -3964,7 +4021,7 @@ public class VerifyCardDataTest {
         infiniteCombosRes.add(String.format("# Source: %s", "https://commanderspellbook.com"));
         infiniteCombosRes.add(String.format("# Updated: %s", LocalDate.now().format(DateTimeFormatter.ISO_DATE)));
         infiniteCombosRes.add(String.format("# Found: %d", allCombos.size()));
-        infiniteCombosRes.addAll(allCombos); // do not sort, all new combos will be added to the end due spell book default order
+        infiniteCombosRes.addAll(allCombos);
 
         try {
             Files.write(destPath, (String.join("\n", infiniteCombosRes) + "\n").getBytes(StandardCharsets.UTF_8));

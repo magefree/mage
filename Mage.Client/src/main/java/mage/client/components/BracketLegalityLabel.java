@@ -2,6 +2,7 @@ package mage.client.components;
 
 import mage.MageObject;
 import mage.cards.Card;
+import mage.cards.decks.CardNameUtil;
 import mage.cards.decks.Deck;
 import mage.client.util.GUISizeHelper;
 import org.apache.log4j.Logger;
@@ -10,6 +11,7 @@ import java.awt.*;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.*;
 import java.util.stream.Stream;
@@ -28,9 +30,9 @@ import java.util.stream.Stream;
  * - [x] find possible bracket level of the deck
  * - [x] find affected cards by checking group
  * - [x] can auto-generate infinite combos list, see verify test downloadAndPrepareCommanderBracketsData
- * - [ ] TODO: tests
+ * - [x] tests
  * - [ ] TODO: table - players brackets level disclose settings
- * - [ ] TODO: generate - convert card name to xmage format and assert on bad names (ascii only)
+ * - [x] generate - convert card name to xmage format and assert on bad names (ascii only)
  *
  * @author JayDi85
  */
@@ -333,16 +335,16 @@ public class BracketLegalityLabel extends LegalityLabel {
             if (in == null) {
                 throw new RuntimeException("Commander brackets: can't load infinite combos list");
             }
-            try (InputStreamReader input = new InputStreamReader(in);
+            try (InputStreamReader input = new InputStreamReader(in, StandardCharsets.UTF_8);
                  BufferedReader reader = new BufferedReader(input)) {
                 String line = reader.readLine();
                 while (line != null) {
                     try {
                         line = line.trim();
-                        if (line.startsWith("#")) {
+                        if (line.isEmpty() || line.startsWith("#")) {
                             continue;
                         }
-                        List<String> cards = Arrays.asList(line.split("@"));
+                        List<String> cards = Arrays.asList(CardNameUtil.normalizeCardName(line).split("@"));
                         if (cards.size() != 2) {
                             logger.warn("wrong line format in commander brackets file: " + line);
                             continue;
