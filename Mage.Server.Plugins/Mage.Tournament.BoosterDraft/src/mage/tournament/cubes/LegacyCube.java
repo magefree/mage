@@ -460,7 +460,7 @@ public class LegacyCube extends DraftCube {
         cubeCards.add(new CardIdentity("Sakura-Tribe Elder", ""));
         cubeCards.add(new CardIdentity("Satyr Wayfinder", ""));
         cubeCards.add(new CardIdentity("Savannah", ""));
-        //cubeCards.add(new CardIdentity("Sawtusk Demolisher", ""));
+        cubeCards.add(new CardIdentity("Sawtusk Demolisher", ""));
         cubeCards.add(new CardIdentity("Scalding Tarn", ""));
         cubeCards.add(new CardIdentity("Scavenging Ooze", ""));
         cubeCards.add(new CardIdentity("Scrubland", ""));
