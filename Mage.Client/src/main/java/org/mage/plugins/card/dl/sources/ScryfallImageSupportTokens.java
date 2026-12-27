@@ -355,7 +355,9 @@ public class ScryfallImageSupportTokens {
             put("ELD/Wolf", "https://api.scryfall.com/cards/teld/14/en?format=image");
 
             // UND
+            put("UND/Dragon", "https://api.scryfall.com/cards/tund/4?format=image");
             put("UND/Goblin", "https://api.scryfall.com/cards/tund/2?format=image");
+            put("UND/Squirrel", "https://api.scryfall.com/cards/tund/3?format=image");
 
             // THB
             put("THB/Elemental", "https://api.scryfall.com/cards/tthb/8/en?format=image");
@@ -828,6 +830,10 @@ public class ScryfallImageSupportTokens {
             put("SLD/Cordyceps Infected/2", "https://api.scryfall.com/cards/sld/2206?format=image");
             put("SLD/Dog", "https://api.scryfall.com/cards/sld/1516?format=image");
             put("SLD/Egg", "https://api.scryfall.com/cards/sld/1398?format=image");
+            put("SLD/Elemental", "https://api.scryfall.com/cards/sld/2906?format=image");
+            put("SLD/Elf Warrior/1", "https://api.scryfall.com/cards/sld/7168?format=image");
+            put("SLD/Elf Warrior/2", "https://api.scryfall.com/cards/sld/7169?format=image");
+            put("SLD/Elf Warrior/3", "https://api.scryfall.com/cards/sld/7170?format=image");
             put("SLD/Faerie Rogue/1", "https://api.scryfall.com/cards/sld/13/en?format=image");
             put("SLD/Faerie Rogue/2", "https://api.scryfall.com/cards/sld/14/en?format=image");
             put("SLD/Faerie Rogue/3", "https://api.scryfall.com/cards/sld/15/en?format=image");
@@ -838,6 +844,15 @@ public class ScryfallImageSupportTokens {
             put("SLD/Food/4", "https://api.scryfall.com/cards/sld/2012?format=image");
             put("SLD/Food/5", "https://api.scryfall.com/cards/sld/2013?format=image");
             put("SLD/Food/6", "https://api.scryfall.com/cards/sld/2064?format=image");
+            put("SLD/Food/7", "https://api.scryfall.com/cards/sld/918?format=image");
+            put("SLD/Food/8", "https://api.scryfall.com/cards/sld/2545?format=image");
+            put("SLD/Food/9", "https://api.scryfall.com/cards/sld/2546?format=image");
+            put("SLD/Food/10", "https://api.scryfall.com/cards/sld/2547?format=image");
+            put("SLD/Food/11", "https://api.scryfall.com/cards/sld/2548?format=image");
+            put("SLD/Food/12", "https://api.scryfall.com/cards/sld/2549?format=image");
+            put("SLD/Food/13", "https://api.scryfall.com/cards/sld/2550?format=image");
+            put("SLD/Food/14", "https://api.scryfall.com/cards/sld/2551?format=image");
+            put("SLD/Food/15", "https://api.scryfall.com/cards/sld/2808?format=image");
             put("SLD/Goblin/1", "https://api.scryfall.com/cards/sld/219?format=image");
             put("SLD/Goblin/2", "https://api.scryfall.com/cards/sld/2421?format=image");
             put("SLD/Hydra", "https://api.scryfall.com/cards/sld/1334?format=image");
@@ -846,6 +861,8 @@ public class ScryfallImageSupportTokens {
             put("SLD/Mechtitan/1", "https://api.scryfall.com/cards/sld/1969?format=image");
             put("SLD/Mechtitan/2", "https://api.scryfall.com/cards/sld/1969/en?format=image&face=back");
             put("SLD/Myr", "https://api.scryfall.com/cards/sld/2101?format=image");
+            put("SLD/Ooze", "https://api.scryfall.com/cards/sld/2819?format=image");
+            put("SLD/Phyrexian Minion", "https://api.scryfall.com/cards/sld/2446?format=image");
             put("SLD/Saproling", "https://api.scryfall.com/cards/sld/1139?format=image");
             put("SLD/Shapeshifter/1", "https://api.scryfall.com/cards/sld/1906?format=image");
             put("SLD/Shapeshifter/2", "https://api.scryfall.com/cards/sld/1907?format=image");
@@ -861,6 +878,8 @@ public class ScryfallImageSupportTokens {
             put("SLD/Treasure/4", "https://api.scryfall.com/cards/sld/153/en?format=image");
             put("SLD/Treasure/5", "https://api.scryfall.com/cards/sld/2065/en?format=image");
             put("SLD/Treasure/6", "https://api.scryfall.com/cards/sld/2094/en?format=image");
+            put("SLD/Treasure/7", "https://api.scryfall.com/cards/sld/2820?format=image");
+            put("SLD/Treasure/8", "https://api.scryfall.com/cards/sld/2931?format=image");
             put("SLD/Walker/1", "https://api.scryfall.com/cards/sld/148/en?format=image");
             put("SLD/Walker/2", "https://api.scryfall.com/cards/sld/149/en?format=image");
             put("SLD/Walker/3", "https://api.scryfall.com/cards/sld/150/en?format=image");
@@ -868,7 +887,8 @@ public class ScryfallImageSupportTokens {
             put("SLD/Walker/5", "https://api.scryfall.com/cards/sld/152/en?format=image");
             put("SLD/Warrior", "https://api.scryfall.com/cards/sld/1752?format=image");
             put("SLD/Wolf", "https://api.scryfall.com/cards/sld/1613?format=image");
-            put("SLD/Wurm", "https://api.scryfall.com/cards/sld/1306?format=image");
+            put("SLD/Wurm/1", "https://api.scryfall.com/cards/sld/1306?format=image");
+            put("SLD/Wurm/2", "https://api.scryfall.com/cards/sld/2925?format=image");
             put("SLD/Zombie", "https://api.scryfall.com/cards/sld/1357?format=image");
 
             // 2XM
@@ -1664,16 +1684,25 @@ public class ScryfallImageSupportTokens {
             put("A25/Wolf", "https://api.scryfall.com/cards/ta25/13/en?format=image");
 
             // GS1
-            put("GS1/Mowu", "https://api.scryfall.com/cards/gs1/T1/en?format=image");
+            put("GS1/Mowu/1", "https://api.scryfall.com/cards/gs1/T1/en?format=image");
+            put("GS1/Mowu/2", "https://api.scryfall.com/cards/gs1/T1/en?format=image&face=back");
 
             // GK1
             put("GK1/Centaur", "https://api.scryfall.com/cards/tgk1/10/en?format=image&face=back");
             put("GK1/Elemental", "https://api.scryfall.com/cards/tgk1/10/en?format=image");
-            put("GK1/Goblin", "https://api.scryfall.com/cards/tgk1/3/en?format=image&face=back");
+            put("GK1/Elf Knight", "https://api.scryfall.com/cards/tgk1/8/en?format=image&face=back");
+            put("GK1/Goblin/1", "https://api.scryfall.com/cards/tgk1/3/en?format=image&face=back");
+            put("GK1/Goblin/2", "https://api.scryfall.com/cards/tgk1/4/en?format=image");
+            put("GK1/Goblin/3", "https://api.scryfall.com/cards/tgk1/6/en?format=image&face=back");
             put("GK1/Horror", "https://api.scryfall.com/cards/tgk1/1/en?format=image&face=back");
+            put("GK1/Insect", "https://api.scryfall.com/cards/tgk1/5/en?format=image&face=back");
             put("GK1/Saproling/1", "https://api.scryfall.com/cards/tgk1/8/en?format=image");
             put("GK1/Saproling/2", "https://api.scryfall.com/cards/tgk1/5/en?format=image");
-            put("GK1/Soldier", "https://api.scryfall.com/cards/tgk1/6/en?format=image");
+            put("GK1/Saproling/3", "https://api.scryfall.com/cards/tgk1/11/en?format=image&face=back");
+            put("GK1/Soldier/1", "https://api.scryfall.com/cards/tgk1/6/en?format=image");
+            put("GK1/Soldier/2", "https://api.scryfall.com/cards/tgk1/2/en?format=image&face=back");
+            put("GK1/Soldier/3", "https://api.scryfall.com/cards/tgk1/2/en?format=image");
+            put("GK1/Soldier/4", "https://api.scryfall.com/cards/tgk1/4/en?format=image&face=back");
             put("GK1/Voja", "https://api.scryfall.com/cards/tgk1/11/en?format=image");
             put("GK1/Weird", "https://api.scryfall.com/cards/tgk1/3/en?format=image");
             put("GK1/Wurm", "https://api.scryfall.com/cards/tgk1/9/en?format=image");
@@ -1864,8 +1893,12 @@ public class ScryfallImageSupportTokens {
             // UNF
             put("UNF/Clown Robot/1", "https://api.scryfall.com/cards/tunf/2?format=image");
             put("UNF/Clown Robot/2", "https://api.scryfall.com/cards/tunf/3?format=image");
+            put("UNF/Food/1", "https://api.scryfall.com/cards/tunf/10?format=image");
+            put("UNF/Food/2", "https://api.scryfall.com/cards/tunf/11?format=image");
             put("UNF/Storm Crow", "https://api.scryfall.com/cards/tunf/5?format=image");
             put("UNF/Squirrel", "https://api.scryfall.com/cards/tunf/8?format=image");
+            put("UNF/Treasure/1", "https://api.scryfall.com/cards/tunf/12?format=image");
+            put("UNF/Treasure/2", "https://api.scryfall.com/cards/tunf/13?format=image");
 
             // BRO
             put("BRO/Bear", "https://api.scryfall.com/cards/tbro/2/en?format=image");
@@ -2225,6 +2258,7 @@ public class ScryfallImageSupportTokens {
             put("WHO/Human Noble", "https://api.scryfall.com/cards/twho/7/en?format=image");
             put("WHO/Mark of the Rani", "https://api.scryfall.com/cards/twho/15?format=image");
             put("WHO/Mutant", "https://api.scryfall.com/cards/twho/18?format=image");
+            put("WHO/Osgood, Operation Double", "https://api.scryfall.com/cards/twho/32?format=image");
             put("WHO/Soldier", "https://api.scryfall.com/cards/twho/8?format=image");
             put("WHO/Treasure/1", "https://api.scryfall.com/cards/twho/28?format=image");
             put("WHO/Treasure/2", "https://api.scryfall.com/cards/twho/29?format=image");
@@ -3166,6 +3200,7 @@ public class ScryfallImageSupportTokens {
             put("UST/Beast", "https://api.scryfall.com/cards/tust/13?format=image");
             put("UST/Brainiac", "https://api.scryfall.com/cards/tust/10?format=image");
             put("UST/Clue", "https://api.scryfall.com/cards/tust/18?format=image");
+            put("UST/Construct", "https://api.scryfall.com/cards/tust/19?format=image");
             put("UST/Dragon", "https://api.scryfall.com/cards/tust/16?format=image");
             put("UST/Elemental/1", "https://api.scryfall.com/cards/tust/11?format=image");
             put("UST/Elemental/2", "https://api.scryfall.com/cards/tust/17?format=image");
@@ -3231,6 +3266,7 @@ public class ScryfallImageSupportTokens {
 
             // PHEL
             put("PHEL/Angel", "https://api.scryfall.com/cards/phel/1★?format=image");
+            put("PHEL/Demon", "https://api.scryfall.com/cards/phel/1%E2%98%85?format=image&face=back");
 
             // PL21
             put("PL21/Minotaur", "https://api.scryfall.com/cards/pl21/2★?format=image");
@@ -3246,6 +3282,10 @@ public class ScryfallImageSupportTokens {
 
             // PL26
             put("PL26/Treasure", "https://api.scryfall.com/cards/pl26/2?format=image");
+
+            // PLG24
+            put("PLG24/Toy", "https://api.scryfall.com/cards/plg24/2J-b?format=image");
+            put("PLG24/Treasure", "https://api.scryfall.com/cards/plg24/5J-b?format=image");
 
             // MDD
             put("MDD/Angel", "https://api.scryfall.com/cards/tmdd/3?format=image");

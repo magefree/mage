@@ -999,6 +999,7 @@
 |TOK:UST|Beast||BeastToken|
 |TOK:UST|Brainiac||BrainiacToken|
 |TOK:UST|Clue||ClueArtifactToken|
+|TOK:UST|Construct||MetallurgicSummoningsConstructToken|
 |TOK:UST|Dragon||DragonGoldToken|
 |TOK:UST|Elemental|1|RedElementalToken|
 |TOK:UST|Elemental|2|VoiceOfResurgenceToken|
@@ -1158,7 +1159,9 @@
 |TOK:ELD|Wolf||GarrukCursedHuntsmanToken|
 
 # UND
+|TOK:UND|Dragon||DragonGoldToken|
 |TOK:UND|Goblin||GoblinToken|
+|TOK:UND|Squirrel||SquirrelToken|
 
 # THB
 |TOK:THB|Elemental||PurphorossInterventionToken|
@@ -1538,6 +1541,10 @@
 |TOK:SLD|Cordyceps Infected|2|CordycepsInfectedToken|
 |TOK:SLD|Dog||WhiteDogToken|
 |TOK:SLD|Egg||AtlaPalaniToken|
+|TOK:SLD|Elemental||RedElementalToken|
+|TOK:SLD|Elf Warrior|1|ElfWarriorToken|
+|TOK:SLD|Elf Warrior|2|ElfWarriorToken|
+|TOK:SLD|Elf Warrior|3|ElfWarriorToken|
 |TOK:SLD|Faerie Rogue|1|FaerieRogueToken|
 |TOK:SLD|Faerie Rogue|2|FaerieRogueToken|
 |TOK:SLD|Faerie Rogue|3|FaerieRogueToken|
@@ -1548,6 +1555,15 @@
 |TOK:SLD|Food|4|FoodToken|
 |TOK:SLD|Food|5|FoodToken|
 |TOK:SLD|Food|6|FoodToken|
+|TOK:SLD|Food|7|FoodToken|
+|TOK:SLD|Food|8|FoodToken|
+|TOK:SLD|Food|9|FoodToken|
+|TOK:SLD|Food|10|FoodToken|
+|TOK:SLD|Food|11|FoodToken|
+|TOK:SLD|Food|12|FoodToken|
+|TOK:SLD|Food|13|FoodToken|
+|TOK:SLD|Food|14|FoodToken|
+|TOK:SLD|Food|15|FoodToken|
 |TOK:SLD|Goblin|1|GoblinToken|
 |TOK:SLD|Goblin|2|GoblinToken|
 |TOK:SLD|Hydra||ZaxaraTheExemplaryHydraToken|
@@ -1556,6 +1572,8 @@
 |TOK:SLD|Mechtitan|1|MechtitanToken|
 |TOK:SLD|Mechtitan|2|MechtitanToken|
 |TOK:SLD|Myr||MyrToken|
+|TOK:SLD|Ooze||MitoticSlimeOozeToken|
+|TOK:SLD|Phyrexian Minion||PhyrexianMinionToken|
 |TOK:SLD|Saproling||SaprolingToken|
 |TOK:SLD|Shapeshifter|1|ShapeshifterBlueToken|
 |TOK:SLD|Shapeshifter|2|ShapeshifterBlueToken|
@@ -1571,6 +1589,8 @@
 |TOK:SLD|Treasure|4|TreasureToken|
 |TOK:SLD|Treasure|5|TreasureToken|
 |TOK:SLD|Treasure|6|TreasureToken|
+|TOK:SLD|Treasure|7|TreasureToken|
+|TOK:SLD|Treasure|8|TreasureToken|
 |TOK:SLD|Walker|1|WalkerToken|
 |TOK:SLD|Walker|2|WalkerToken|
 |TOK:SLD|Walker|3|WalkerToken|
@@ -1578,7 +1598,8 @@
 |TOK:SLD|Walker|5|WalkerToken|
 |TOK:SLD|Warrior||WarriorToken|
 |TOK:SLD|Wolf||WolfToken|
-|TOK:SLD|Wurm||WurmWithTrampleToken|
+|TOK:SLD|Wurm|1|WurmWithTrampleToken|
+|TOK:SLD|Wurm|2|Wurm55Token|
 |TOK:SLD|Zombie||ZombieToken|
 
 # 2XM
@@ -1781,16 +1802,25 @@
 |TOK:A25|Wolf||WolfToken|
 
 # GS1
-|TOK:GS1|Mowu||MowuToken|
+|TOK:GS1|Mowu|1|MowuToken|
+|TOK:GS1|Mowu|2|MowuToken|
 
 # GK1
 |TOK:GK1|Centaur||CentaurToken|
 |TOK:GK1|Elemental||GreenAndWhiteElementalToken|
-|TOK:GK1|Goblin||GoblinToken|
+|TOK:GK1|Elf Knight||ElfKnightToken|
+|TOK:GK1|Goblin|1|GoblinToken|
+|TOK:GK1|Goblin|2|GoblinToken|
+|TOK:GK1|Goblin|3|GoblinToken|
 |TOK:GK1|Horror||NightwingHorrorToken|
+|TOK:GK1|Insect||IzoniInsectToken|
 |TOK:GK1|Saproling|1|SaprolingToken|
 |TOK:GK1|Saproling|2|SaprolingToken|
-|TOK:GK1|Soldier||SoldierHasteToken|
+|TOK:GK1|Saproling|3|SaprolingToken|
+|TOK:GK1|Soldier|1|SoldierHasteToken|
+|TOK:GK1|Soldier|2|SoldierHasteToken|
+|TOK:GK1|Soldier|3|SoldierLifelinkToken|
+|TOK:GK1|Soldier|4|SoldierLifelinkToken|
 |TOK:GK1|Voja||VojaToken|
 |TOK:GK1|Weird||WeirdToken|
 |TOK:GK1|Wurm||WurmWithTrampleToken|
@@ -1960,8 +1990,12 @@
 # UNF
 |TOK:UNF|Clown Robot|1|ClownRobotToken|
 |TOK:UNF|Clown Robot|2|ClownRobotToken|
+|TOK:UNF|Food|1|FoodToken|
+|TOK:UNF|Food|2|FoodToken|
 |TOK:UNF|Storm Crow||StormCrowToken|
 |TOK:UNF|Squirrel||SquirrelToken|
+|TOK:UNF|Treasure|1|TreasureToken|
+|TOK:UNF|Treasure|2|TreasureToken|
 
 # BRO
 |TOK:BRO|Bear||BearToken|
@@ -2295,6 +2329,7 @@
 |TOK:WHO|Human Noble||TheGirlInTheFireplaceHumanNobleToken|
 |TOK:WHO|Mark of the Rani||MarkOfTheRaniToken|
 |TOK:WHO|Mutant||Mutant33DeathtouchToken|
+|TOK:WHO|Osgood, Operation Double||OsgoodOperationDoubleToken|
 |TOK:WHO|Soldier||SoldierToken|
 |TOK:WHO|Treasure|1|TreasureToken|
 |TOK:WHO|Treasure|2|TreasureToken|
@@ -3251,6 +3286,7 @@
 
 # PHEL
 |TOK:PHEL|Angel||AngelToken|
+|TOK:PHEL|Demon||DemonToken|
 
 # PL21
 |TOK:PL21|Minotaur||MinotaurToken|
@@ -3266,6 +3302,10 @@
 
 # PL26
 |TOK:PL26|Treasure||TreasureToken|
+
+# PLG24
+|TOK:PLG24|Toy||ToyToken|
+|TOK:PLG24|Treasure||TreasureToken|
 
 # MDD
 |TOK:MDD|Angel||AngelVigilance33Token|
