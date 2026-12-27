@@ -845,7 +845,6 @@ public class ScryfallImageSupportTokens {
             put("SLD/Marit Lage", "https://api.scryfall.com/cards/sld/1681?format=image");
             put("SLD/Mechtitan/1", "https://api.scryfall.com/cards/sld/1969?format=image");
             put("SLD/Mechtitan/2", "https://api.scryfall.com/cards/sld/1969/en?format=image&face=back");
-            put("SLD/Mechtitan", "https://api.scryfall.com/cards/sld/1969?format=image");
             put("SLD/Myr", "https://api.scryfall.com/cards/sld/2101?format=image");
             put("SLD/Saproling", "https://api.scryfall.com/cards/sld/1139?format=image");
             put("SLD/Shapeshifter/1", "https://api.scryfall.com/cards/sld/1906?format=image");
@@ -1208,8 +1207,8 @@ public class ScryfallImageSupportTokens {
             put("M11/Avatar", "https://api.scryfall.com/cards/tm11/1/en?format=image");
             put("M11/Beast", "https://api.scryfall.com/cards/tm11/4/en?format=image");
             put("M11/Bird", "https://api.scryfall.com/cards/tm11/2/en?format=image");
-            put("M11/Ooze/1", "https://api.scryfall.com/cards/tm11/6/en?format=image");
-            put("M11/Ooze/2", "https://api.scryfall.com/cards/tm11/5/en?format=image");
+            put("M11/Ooze/1", "https://api.scryfall.com/cards/tm11/5/en?format=image");
+            put("M11/Ooze/2", "https://api.scryfall.com/cards/tm11/6/en?format=image");
             put("M11/Zombie", "https://api.scryfall.com/cards/tm11/3/en?format=image");
 
             // M10
@@ -2921,9 +2920,9 @@ public class ScryfallImageSupportTokens {
             put("TMT/Robot", "https://api.scryfall.com/cards/ttmt/10?format=image");
 
             // TMC
-            put("TMT/Clue", "https://api.scryfall.com/cards/ttmc/2?format=image");
-            put("TMT/Ooze", "https://api.scryfall.com/cards/ttmc/1?format=image");
-            put("TMT/Treasure", "https://api.scryfall.com/cards/ttmc/3?format=image");
+            put("TMC/Clue", "https://api.scryfall.com/cards/ttmc/2?format=image");
+            put("TMC/Ooze", "https://api.scryfall.com/cards/ttmc/1?format=image");
+            put("TMC/Treasure", "https://api.scryfall.com/cards/ttmc/3?format=image");
 
             // JVC
             put("JVC/Elemental Shaman", "https://api.scryfall.com/cards/tjvc/4?format=image");
@@ -2991,8 +2990,8 @@ public class ScryfallImageSupportTokens {
             put("SOC/Rogue", "https://api.scryfall.com/cards/tsoc/10?format=image");
             put("SOC/Saproling", "https://api.scryfall.com/cards/tsoc/18?format=image");
             put("SOC/Snake", "https://api.scryfall.com/cards/tsoc/11?format=image");
-            put("SOC/Spirit", "https://api.scryfall.com/cards/tsoc/25?format=image");
-            put("SOC/Spirit", "https://api.scryfall.com/cards/tsoc/6?format=image");
+            put("SOC/Spirit/1", "https://api.scryfall.com/cards/tsoc/25?format=image");
+            put("SOC/Spirit/2", "https://api.scryfall.com/cards/tsoc/6?format=image");
             put("SOC/Thopter", "https://api.scryfall.com/cards/tsoc/28?format=image");
             put("SOC/Worm", "https://api.scryfall.com/cards/tsoc/26?format=image");
             put("SOC/Zombie", "https://api.scryfall.com/cards/tsoc/12?format=image");
@@ -3017,7 +3016,7 @@ public class ScryfallImageSupportTokens {
             put("MSH/Soldier/3", "https://api.scryfall.com/cards/tmsh/23?format=image");
             put("MSH/Squirrel", "https://api.scryfall.com/cards/tmsh/14?format=image");
             put("MSH/Sturdy Shield", "https://api.scryfall.com/cards/tmsh/21?format=image");
-            put("MSH/The Tiger God", "https://api.scryfall.com/cards/tmsh/1?format=image");
+            put("MSH/The Tiger God", "https://api.scryfall.com/cards/tmsh/15?format=image");
             put("MSH/The Void", "https://api.scryfall.com/cards/tmsh/10?format=image");
             put("MSH/Treasure/1", "https://api.scryfall.com/cards/tmsh/22?format=image");
             put("MSH/Treasure/2", "https://api.scryfall.com/cards/tmsh/27?format=image");
@@ -3276,7 +3275,7 @@ public class ScryfallImageSupportTokens {
     /**
      * All tokens links: set/token_name[/N] -> link (for tests)
      */
-    static Map<String, String> getTokenLinks() {
+    public static Map<String, String> getTokenLinks() {
         return Collections.unmodifiableMap(supportedCards);
     }
 

@@ -2316,7 +2316,7 @@
 |TOK:PIP|Soldier|1|SoldierHasteToken|
 |TOK:PIP|Soldier|2|SoldierToken|
 |TOK:PIP|Squirrel||SquirrelToken|
-|TOK:PIP|Thopter||ThopterToken|
+|TOK:PIP|Thopter||ThopterColorlessToken|
 |TOK:PIP|Treasure|1|TreasureToken|
 |TOK:PIP|Treasure|2|TreasureToken|
 |TOK:PIP|Warrior||WarriorToken|
@@ -2753,7 +2753,7 @@
 |TOK:DRC|Golem|2|GolemTrampleToken|
 |TOK:DRC|Golem|3|GolemVigilanceToken|
 |TOK:DRC|Nalaar Aetherjet||NalaarAetherjetToken|
-|TOK:DRC|Shapeshifter||ShapeshifterToken|
+|TOK:DRC|Shapeshifter||ShapeshifterBlueToken|
 |TOK:DRC|Zombie|1|ZombieWhiteToken|
 |TOK:DRC|Zombie|2|ZombieDecayedToken|
 |TOK:DRC|Zombie Army||ZombieArmyToken|
@@ -3025,8 +3025,8 @@
 |TOK:SOC|Rogue||RogueToken|
 |TOK:SOC|Saproling||SaprolingToken|
 |TOK:SOC|Snake||OphiomancerSnakeToken|
-|TOK:SOC|Spirit||Spirit32Token|
-|TOK:SOC|Spirit||SpiritWhiteToken|
+|TOK:SOC|Spirit|1|Spirit32Token|
+|TOK:SOC|Spirit|2|SpiritWhiteToken|
 |TOK:SOC|Thopter||ThopterColorlessToken|
 |TOK:SOC|Worm||BlackGreenWormToken|
 |TOK:SOC|Zombie||ZombieDecayedToken|
@@ -3081,7 +3081,7 @@
 |TOK:MSC|Ox|2|Ox22Token|
 |TOK:MSC|Rhino|1|RhinoToken|
 |TOK:MSC|Rhino|2|RhinoToken|
-|TOK:MSC|Robot Hero||RobotHeroToken|
+|TOK:MSC|Robot Hero||Robot21HeroToken|
 |TOK:MSC|Rogue|1|RogueToken|
 |TOK:MSC|Rogue|2|RogueToken|
 |TOK:MSC|Shapeshifter|1|Shapeshifter32Token|
@@ -3137,7 +3137,7 @@
 |TOK:FRC|Phyrexian||Phyrexian00Token|
 |TOK:FRC|Rogue||RogueToken|
 |TOK:FRC|Shark||SharkToken|
-|TOK:FRC|Solder||SoldierToken|
+|TOK:FRC|Soldier||SoldierToken|
 |TOK:FRC|Spirit||SpiritWhiteToken|
 |TOK:FRC|Warrior||WarriorToken|
 |TOK:FRC|Zombie Army||ZombieArmyToken|

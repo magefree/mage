@@ -61,6 +61,7 @@ import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
 import org.mage.plugins.card.dl.sources.ScryfallImageSupportCards;
+import org.mage.plugins.card.dl.sources.ScryfallImageSupportTokens;
 import org.reflections.Reflections;
 
 import java.io.IOException;
@@ -121,6 +122,7 @@ public class VerifyCardDataTest {
     private static final String SKIP_LIST_DOUBLE_RARE = "DOUBLE_RARE";
     private static final String SKIP_LIST_UNSUPPORTED_SETS = "UNSUPPORTED_SETS";
     private static final String SKIP_LIST_SCRYFALL_DOWNLOAD_SETS = "SCRYFALL_DOWNLOAD_SETS";
+    private static final String SKIP_LIST_SCRYFALL_DOWNLOAD_TOKENS = "SCRYFALL_DOWNLOAD_TOKENS";
     private static final String SKIP_LIST_WRONG_CARD_NUMBERS = "WRONG_CARD_NUMBERS";
     private static final String SKIP_LIST_SAMPLE_DECKS = "SAMPLE_DECKS";
     private static final List<String> evergreenKeywords = Arrays.asList(
@@ -268,6 +270,12 @@ public class VerifyCardDataTest {
 
         // scryfall download sets (missing from scryfall website)
         skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, "SWS"); // Star Wars
+        skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, "ATC"); // Arena Tutorial Cards
+
+        // scryfall download tokens (never printed on scryfall)
+        skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_TOKENS, "SWS"); // Star Wars
+        skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_TOKENS, "DMU", "Emblem Karn"); // #12287, never printed
+        skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_TOKENS, "PH17", "Emblem Inzerva"); // never printed
 
         // sample decks checking - some decks can contains unimplemented cards, so ignore it
         // file name must be related to sample-decks folder
@@ -860,25 +868,8 @@ public class VerifyCardDataTest {
         Collection<String> errorsList = new ArrayList<>();
 
         Collection<ExpansionSet> xmageSets = Sets.getInstance().values();
-        Set<String> scryfallSets = ScryfallImageSupportCards.getSupportedSets();
 
-        // CHECK: missing sets in supported list
-        for (ExpansionSet set : xmageSets) {
-            if (skipListHaveName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, set.getCode())) {
-                continue;
-            }
-
-            if (!scryfallSets.contains(set.getCode())) {
-                errorsList.add("Error: scryfall download missing setting: " + set.getCode() + " - " + set.getName());
-            }
-        }
-
-        // CHECK: unknown sets in supported list
-        for (String scryfallCode : scryfallSets) {
-            if (xmageSets.stream().noneMatch(e -> e.getCode().equals(scryfallCode))) {
-                errorsList.add("Error: scryfall download unknown setting: " + scryfallCode);
-            }
-        }
+        // supported sets, direct download keys, and token links are checked by test_checkScryfallDownloadSettings
 
         // card numbers
         // all cards with non-ascii numbers must be downloaded by direct links (api)
@@ -928,8 +919,7 @@ public class VerifyCardDataTest {
             }
         }
 
-        // CHECK: unknown direct download links
-        // TODO: add same for tokens
+        // CHECK: unknown direct download links (token links are checked by test_checkScryfallDownloadSettings)
         for (Map.Entry<String, String> direct : ScryfallImageSupportCards.getDirectDownloadLinks().entrySet()) {
             // skip custom sets
             String setCode = ScryfallImageSupportCards.extractSetCodeFromDirectKey(direct.getKey());
@@ -952,6 +942,70 @@ public class VerifyCardDataTest {
         printMessages(errorsList);
         if (errorsList.size() > 0) {
             Assert.fail("Found scryfall download errors: " + errorsList.size());
+        }
+    }
+
+    @Test
+    public void test_checkScryfallDownloadSettings() {
+        Collection<String> errorsList = new ArrayList<>();
+
+        Collection<ExpansionSet> xmageSets = Sets.getInstance().values();
+        Set<String> scryfallSets = ScryfallImageSupportCards.getSupportedSets();
+
+        // CHECK: missing card sets in supported list
+        for (ExpansionSet set : xmageSets) {
+            if (skipListHaveName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, set.getCode())) {
+                continue;
+            }
+            if (!scryfallSets.contains(set.getCode())) {
+                errorsList.add("Error: scryfall download missing setting: " + set.getCode() + " - " + set.getName());
+            }
+        }
+
+        // CHECK: unknown card sets in supported list
+        for (String scryfallCode : scryfallSets) {
+            if (xmageSets.stream().noneMatch(e -> e.getCode().equals(scryfallCode))) {
+                errorsList.add("Error: scryfall download unknown setting: " + scryfallCode);
+            }
+        }
+
+        // CHECK: unknown direct card download links (must match a card in XMage sets)
+        Set<String> allSetCardKeys = new LinkedHashSet<>();
+        for (ExpansionSet set : xmageSets) {
+            for (ExpansionSet.SetCardInfo card : set.getSetCardInfo()) {
+                allSetCardKeys.add(set.getCode() + "/" + card.getName() + "/" + card.getCardNumber());
+                allSetCardKeys.add(set.getCode() + "/" + card.getName());
+            }
+        }
+        for (Map.Entry<String, String> direct : ScryfallImageSupportCards.getDirectDownloadLinks().entrySet()) {
+            if (!allSetCardKeys.contains(direct.getKey())) {
+                errorsList.add("Error: scryfall download found unknown direct download link: " + direct.getKey() + " - " + direct.getValue());
+            }
+        }
+
+        // CHECK: missing and orphaned token download links
+        Map<String, String> scryfallTokenLinks = ScryfallImageSupportTokens.getTokenLinks();
+        Set<String> dbTokenKeys = new LinkedHashSet<>();
+        for (TokenInfo token : TokenRepository.instance.getAll()) {
+            String key = token.getSetCode() + "/" + token.getName()
+                    + (token.getImageNumber() != 0 ? "/" + token.getImageNumber() : "");
+            dbTokenKeys.add(key);
+            if (skipListHaveName(SKIP_LIST_SCRYFALL_DOWNLOAD_TOKENS, token.getSetCode(), token.getName())) {
+                continue;
+            }
+            if (!scryfallTokenLinks.containsKey(key)) {
+                errorsList.add("Error: scryfall download missing token link: " + key);
+            }
+        }
+        for (Map.Entry<String, String> entry : scryfallTokenLinks.entrySet()) {
+            if (!dbTokenKeys.contains(entry.getKey())) {
+                errorsList.add("Error: scryfall download found orphaned token link: " + entry.getKey() + " - " + entry.getValue());
+            }
+        }
+
+        printMessages(errorsList);
+        if (!errorsList.isEmpty()) {
+            Assert.fail("Found scryfall download settings errors: " + errorsList.size());
         }
     }
 
@@ -1448,6 +1502,87 @@ public class VerifyCardDataTest {
     }
 
     @Test
+    public void test_checkTokensDatabase() {
+        Collection<String> errorsList = new ArrayList<>();
+
+        Set<String> allSetCodes = Sets.getInstance().values().stream()
+                .map(ExpansionSet::getCode)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        allSetCodes.add(TokenRepository.XMAGE_TOKENS_SET_CODE);
+
+        Set<String> seenKeys = new LinkedHashSet<>();
+        Map<String, Set<String>> namesByClass = new LinkedHashMap<>();
+        Map<String, List<Integer>> imageNumbersBySetAndName = new LinkedHashMap<>();
+
+        for (TokenInfo token : TokenRepository.instance.getAll()) {
+            String key = token.getSetCode() + "/" + token.getName()
+                    + (token.getImageNumber() != 0 ? "/" + token.getImageNumber() : "");
+
+            // CHECK: wrong set codes in tokens-database.txt
+            if (!allSetCodes.contains(token.getSetCode())) {
+                errorsList.add("Error: tokens-database.txt contains unknown set code: " + key);
+            }
+
+            // CHECK: duplicate keys in tokens-database.txt
+            if (!seenKeys.add(key)) {
+                errorsList.add("Error: tokens-database.txt contains duplicate key: " + key);
+            }
+
+            if (token.getTokenType().equals(TokenType.XMAGE)) {
+                // CHECK: xmage's tokens must be downloadable
+                if (token.getDownloadUrl().isEmpty()) {
+                    errorsList.add("Error: xmage token must have download url: " + token.getName() + " - " + token.getImageNumber());
+                }
+                continue;
+            }
+
+            // CHECK: referenced token/emblem/plane/dungeon class must exist
+            try {
+                Class.forName(token.getFullClassFileName());
+            } catch (ClassNotFoundException e) {
+                errorsList.add("Error: tokens-database.txt references missing class: " + key + " -> " + token.getFullClassFileName());
+            }
+
+            namesByClass.computeIfAbsent(token.getFullClassFileName(), k -> new LinkedHashSet<>())
+                    .add(token.getName());
+            imageNumbersBySetAndName.computeIfAbsent(token.getSetCode() + "/" + token.getName(), k -> new ArrayList<>())
+                    .add(token.getImageNumber());
+        }
+
+        // CHECK: token and class names must be same in all sets
+        for (Map.Entry<String, Set<String>> entry : namesByClass.entrySet()) {
+            if (entry.getValue().size() > 1) {
+                errorsList.add("Error: tokens-database.txt contains different names for same class: "
+                        + entry.getKey() + " - " + String.join(", ", entry.getValue()));
+            }
+        }
+
+        // CHECK: image numbering in tokens-database.txt (empty for single entry, 1..N for multiple)
+        for (Map.Entry<String, List<Integer>> entry : imageNumbersBySetAndName.entrySet()) {
+            List<Integer> nums = new ArrayList<>(entry.getValue());
+            Collections.sort(nums);
+            if (nums.size() == 1) {
+                if (nums.get(0) != 0) {
+                    errorsList.add("Error: tokens-database.txt single entry must omit image number: " + entry.getKey() + " -> " + nums);
+                }
+            } else {
+                List<Integer> expected = new ArrayList<>();
+                for (int i = 1; i <= nums.size(); i++) {
+                    expected.add(i);
+                }
+                if (!nums.equals(expected)) {
+                    errorsList.add("Error: tokens-database.txt multiple entries must be numbered 1.." + nums.size() + ": " + entry.getKey() + " -> " + nums);
+                }
+            }
+        }
+
+        printMessages(errorsList);
+        if (!errorsList.isEmpty()) {
+            Assert.fail("Found tokens database errors: " + errorsList.size());
+        }
+    }
+
+    @Test
     @Ignore  // TODO: enable test after massive token fixes
     public void test_checkMissingTokenData() {
 
@@ -1469,11 +1604,6 @@ public class VerifyCardDataTest {
                 privateTokens.add(tokenClass);
             }
         }
-        // xmage sets
-        Set<String> allSetCodes = Sets.getInstance().values().stream().map(ExpansionSet::getCode).collect(Collectors.toSet());
-        allSetCodes.add(TokenRepository.XMAGE_TOKENS_SET_CODE); // reminder tokens
-
-
         // tok file's data
         List<TokenInfo> tokFileTokens = TokenRepository.instance.getAll();
         LinkedHashMap<String, String> tokDataClassesIndex = new LinkedHashMap<>();
@@ -1591,13 +1721,7 @@ public class VerifyCardDataTest {
             }
         }
 
-        // CHECK: wrong set codes in tok-data
-        tokDataTokensBySetIndex.forEach((setCode, setTokens) -> {
-            if (!allSetCodes.contains(setCode)) {
-                errorsList.add("error, tokens-database.txt contains unknown set code: "
-                        + setCode + " - " + setTokens.stream().map(TokenInfo::getName).collect(Collectors.joining(", ")));
-            }
-        });
+        // unknown set codes, duplicate keys, missing classes, class-name consistency, and XMAGE tokens are checked by test_checkTokensDatabase
 
         // CHECK: find possible sets without tokens
         List<Card> cardsList = new ArrayList<>(CardScanner.getAllCards());
@@ -1672,39 +1796,6 @@ public class VerifyCardDataTest {
                 // - promo set contains additional tokens for main set (it's ok and must be ignored, example: Saproling in E02)
                 warningsList.add("warning, tok-data has tokens, but real set haven't cards with it: "
                         + setCode + " - " + setTokens.stream().map(TokenInfo::getName).collect(Collectors.joining(", ")));
-            }
-        });
-
-        // CHECK: token and class names must be same in all sets
-        TokenRepository.instance.getAllByClassName().forEach((className, list) -> {
-            // ignore reminder tokens
-            Set<String> names = list.stream()
-                    .filter(token -> !token.getTokenType().equals(TokenType.XMAGE))
-                    .map(TokenInfo::getName)
-                    .collect(Collectors.toSet());
-            if (names.size() > 1) {
-                errorsList.add("error, tokens-database.txt contains different names for same class: "
-                        + className + " - " + String.join(", ", names));
-            }
-        });
-
-        Set<String> usedNames = new HashSet<>();
-        TokenRepository.instance.getByType(TokenType.XMAGE).forEach(token -> {
-            // CHECK: xmage's tokens must be unique
-            // how-to fix: edit TokenRepository->loadXmageTokens
-            String needName = String.format("%s.%d", token.getName(), token.getImageNumber());
-            if (usedNames.contains(needName)) {
-                errorsList.add("error, xmage token's name and image number must be unique: "
-                        + token.getName() + " - " + token.getImageNumber());
-            } else {
-                usedNames.add(needName);
-            }
-
-            // CHECK: xmage's tokens must be downloadable
-            // how-to fix: edit TokenRepository->loadXmageTokens
-            if (token.getDownloadUrl().isEmpty()) {
-                errorsList.add("error, xmage token's must have download url: "
-                        + token.getName() + " - " + token.getImageNumber());
             }
         });
 

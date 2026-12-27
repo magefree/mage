@@ -730,7 +730,6 @@ public class ScryfallImageSupportCards {
             put("SLD/Krark, the Thumbless/1543b", "https://api.scryfall.com/cards/sld/1543/en?format=image&face=back");
             put("SLD/Liliana Vess/747b", "https://api.scryfall.com/cards/sld/747/en?format=image&face=back");
             put("SLD/Liliana Vess/1455b", "https://api.scryfall.com/cards/sld/1455/en?format=image&face=back");
-            put("SLD/Mechtitan Core/1969b", "https://api.scryfall.com/cards/sld/1969/en?format=image&face=back");
             put("SLD/Mechtitan Core/1965b", "https://api.scryfall.com/cards/sld/1965/en?format=image&face=back");
             put("SLD/Norin the Wary/827b", "https://api.scryfall.com/cards/sld/827/en?format=image&face=back");
             put("SLD/Noxious Ghoul/1459b", "https://api.scryfall.com/cards/sld/1459/en?format=image&face=back");
@@ -757,17 +756,6 @@ public class ScryfallImageSupportCards {
             put("SLD/Zndrsplt, Eye of Wisdom/379b", "https://api.scryfall.com/cards/sld/379/en?format=image&face=back");
             put("SLD/Zndrsplt, Eye of Wisdom/379*b", "https://api.scryfall.com/cards/sld/379★/en?format=image&face=back");
             put("SLD/Zombie Master/1460b", "https://api.scryfall.com/cards/sld/1460/en?format=image&face=back");
-            // normal cards
-            put("SLD/Deadly Dispute/1IFIYW", "https://api.scryfall.com/cards/sld/IFIYW-1/"); // see issue 11157
-            put("SLD/Lightning Bolt/2IFIYW", "https://api.scryfall.com/cards/sld/IFIYW-2/"); // see issue 11157
-            put("SLD/Thrill of Possibility/3IFIYW", "https://api.scryfall.com/cards/sld/IFIYW-3/"); // see issue 11157
-            put("SLD/Lightning Greaves/4IFIYW", "https://api.scryfall.com/cards/sld/IFIYW-4/"); // see issue 11157
-            put("SLD/Sol Ring/5IFIYW", "https://api.scryfall.com/cards/sld/IFIYW-5/"); // see issue 11157
-            put("SLD/Deadly Dispute/6IFIYW", "https://api.scryfall.com/cards/sld/IFIYW-6/"); // see issue 11157
-            put("SLD/Lightning Bolt/7IFIYW", "https://api.scryfall.com/cards/sld/IFIYW-7/"); // see issue 11157
-            put("SLD/Thrill of Possibility/8IFIYW", "https://api.scryfall.com/cards/sld/IFIYW-8/"); // see issue 11157
-            put("SLD/Lightning Greaves/9IFIYW", "https://api.scryfall.com/cards/sld/IFIYW-9/"); // see issue 11157
-            put("SLD/Sol Ring/10IFIYW", "https://api.scryfall.com/cards/sld/IFIYW-10/"); // see issue 11157
 
             // CALC - custom alchemy version of cards.
             put("CALC/C-Pillar of the Paruns", "https://api.scryfall.com/cards/dis/176/");
