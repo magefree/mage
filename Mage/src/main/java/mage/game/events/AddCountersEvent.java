@@ -5,6 +5,7 @@ import mage.counters.Counter;
 import mage.counters.CounterType;
 import mage.util.CardUtil;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,7 +21,7 @@ import java.util.UUID;
  */
 public class AddCountersEvent extends GameEvent {
 
-    public static final class CounterEntry {
+    public static final class CounterEntry implements Serializable {
         private final Counter counter;
         private final UUID playerId;
         private final Ability source;

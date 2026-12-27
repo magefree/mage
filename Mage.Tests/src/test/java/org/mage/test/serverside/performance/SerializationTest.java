@@ -12,9 +12,14 @@ import mage.choices.ChoiceImpl;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
 import mage.counters.CounterType;
+import mage.game.GameState;
+import mage.game.events.AddCountersEvent;
+import mage.game.events.CountersAddedEvent;
+import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.mulligan.LondonMulligan;
 import mage.game.permanent.PermanentCard;
 import mage.game.permanent.PermanentImpl;
+import mage.game.stack.SpellStack;
 import mage.remote.traffic.ZippedObjectImpl;
 import mage.util.CardUtil;
 import mage.utils.CompressUtil;
@@ -204,6 +209,106 @@ public class SerializationTest extends CardTestPlayerBase {
         Assert.assertTrue("Must be zip", compressed instanceof ZippedObjectImpl);
         Choice uncompressed = (Choice) CompressUtil.decompress(compressed);
         Assert.assertEquals("Must be same", choice.getChoices().size(), uncompressed.getChoices().size());
+    }
+
+    @Test
+    public void test_AddCountersEvent_MustSupportSerialization() {
+        AddCountersEvent event = new AddCountersEvent(playerA.getId(), playerA.getId(), Collections.emptyList());
+        event.addCounters(CounterType.P1P1.createInstance(2), playerA.getId(), FlyingAbility.getInstance(), true);
+
+        Object compressed = CompressUtil.compress(event);
+        Assert.assertTrue("Must be zip", compressed instanceof ZippedObjectImpl);
+        AddCountersEvent uncompressed = (AddCountersEvent) CompressUtil.decompress(compressed);
+        Assert.assertNotNull("Must decompress", uncompressed);
+        Assert.assertEquals(1, uncompressed.getCounters().size());
+        Assert.assertEquals(2, uncompressed.getAmount());
+        Assert.assertEquals(CounterType.P1P1.getName(), uncompressed.getCounters().get(0).getCounterName());
+        Assert.assertEquals(playerA.getId(), uncompressed.getCounters().get(0).getPlayerId());
+        Assert.assertTrue(uncompressed.getCounters().get(0).isEffect());
+    }
+
+    @Test
+    public void test_CountersAddedEvent_MustSupportSerialization() {
+        CountersAddedEvent event = new CountersAddedEvent(playerA.getId(), playerA.getId());
+        event.addCounters(CounterType.P1P1.createInstance(3), playerA.getId(), FlyingAbility.getInstance(), true);
+
+        Object compressed = CompressUtil.compress(event);
+        Assert.assertTrue("Must be zip", compressed instanceof ZippedObjectImpl);
+        CountersAddedEvent uncompressed = (CountersAddedEvent) CompressUtil.decompress(compressed);
+        Assert.assertNotNull("Must decompress", uncompressed);
+        Assert.assertEquals(1, uncompressed.getCounters().size());
+        Assert.assertEquals(3, uncompressed.getAmount(CounterType.P1P1));
+        Assert.assertEquals(playerA.getId(), uncompressed.getCounters().get(0).getPlayerId());
+        Assert.assertTrue(uncompressed.getCounters().get(0).isEffect());
+    }
+
+    @Test
+    public void test_EntersTheBattlefieldEvent_EnteringCounters_MustSupportSerialization() {
+        CardInfo cardInfo = CardRepository.instance.findCard("Balduvian Bears");
+        Card newCard = cardInfo.createCard();
+        Card permCard = CardUtil.getDefaultCardSideForBattlefield(currentGame, newCard);
+        PermanentImpl permanent = new PermanentCard(permCard, playerA.getId(), currentGame);
+        EntersTheBattlefieldEvent event = new EntersTheBattlefieldEvent(permanent, FlyingAbility.getInstance(), playerA.getId(), Zone.HAND);
+        event.addEnteringCounters(CounterType.P1P1.createInstance(2), playerA.getId(), FlyingAbility.getInstance());
+
+        Object compressed = CompressUtil.compress(event);
+        Assert.assertTrue("Must be zip", compressed instanceof ZippedObjectImpl);
+        EntersTheBattlefieldEvent uncompressed = (EntersTheBattlefieldEvent) CompressUtil.decompress(compressed);
+        Assert.assertNotNull("Must decompress", uncompressed);
+        Assert.assertEquals(1, uncompressed.getEnteringCounters().size());
+        Assert.assertEquals(2, uncompressed.getEnteringCounters().get(0).counter.getCount());
+        Assert.assertEquals(playerA.getId(), uncompressed.getEnteringCounters().get(0).playerId);
+    }
+
+    @Test
+    public void test_GameSaveReplay_WithCountersAddedTriggerOnStack() throws IOException, ClassNotFoundException {
+        // Whenever you put one or more counters on a permanent or player, this enchantment deals that much damage
+        // to target opponent, creature an opponent controls, or planeswalker an opponent controls.
+        addCard(Zone.BATTLEFIELD, playerA, "All Will Be One");
+        // This creature enters with X +1/+1 counters on it.
+        addCard(Zone.HAND, playerA, "Endless One"); // {X}
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
+
+        runCode("enable saveGame replay recording", 1, PhaseStep.UPKEEP, playerA, (info, player, game) -> {
+            game.setSaveGame(true);
+        });
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Endless One");
+        setChoice(playerA, "X=2"); // X = 2
+        addTarget(playerA, playerB); // target for All Will Be One trigger
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertCounterCount(playerA, "Endless One", CounterType.P1P1, 2);
+        assertLife(playerB, 20 - 2);
+        int savedFrames = currentGame.getGameStates().getSize();
+        Assert.assertTrue("replay gameStates must retain saved frames", savedFrames > 0);
+
+        int framesWithTriggerOnStack = 0;
+        for (int i = 0; i < savedFrames; i++) {
+            GameState savedState = currentGame.getGameStates().get(i);
+            SpellStack savedStack = savedState.getStack();
+            if (savedStack.stream().anyMatch(obj -> obj.getStackAbility().getRule().startsWith("Whenever you put one or more counters"))) {
+                framesWithTriggerOnStack++;
+            }
+
+            byte[] savedBytes;
+            try (ByteArrayOutputStream out = new ByteArrayOutputStream();
+                 ObjectOutputStream objectOut = new ObjectOutputStream(out)) {
+                objectOut.writeObject(savedStack);
+                objectOut.flush();
+                savedBytes = out.toByteArray();
+            }
+
+            try (ByteArrayInputStream in = new ByteArrayInputStream(savedBytes);
+                 ObjectInputStream objectIn = new ObjectInputStream(in)) {
+                SpellStack loadedStack = (SpellStack) objectIn.readObject();
+                Assert.assertEquals(savedStack.size(), loadedStack.size());
+            }
+        }
+        Assert.assertTrue("expected at least one saved replay frame with All Will Be One trigger on stack",
+                framesWithTriggerOnStack > 0);
     }
 
     static class SerializationTestData {

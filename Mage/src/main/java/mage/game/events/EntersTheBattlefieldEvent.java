@@ -1,6 +1,7 @@
 
 package mage.game.events;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +22,7 @@ public class EntersTheBattlefieldEvent extends GameEvent {
     private Permanent target;
     private final List<EnteringCounter> enteringCounters = new ArrayList<>();
 
-    public static final class EnteringCounter {
+    public static final class EnteringCounter implements Serializable {
         public final Counter counter;
         public final UUID playerId;
         public final Ability source;
