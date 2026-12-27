@@ -44,4 +44,45 @@ public class AuraAttachTest extends CardTestPlayerBase {
 
     }
 
+    // https://github.com/magefree/mage/issues/16873
+    @Test
+    public void testAuraSBAorder() {
+        addCard(Zone.BATTLEFIELD, playerA, "Femeref Enchantress");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 3);
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2);
+        addCard(Zone.HAND, playerA, "Pacifism");
+        addCard(Zone.HAND, playerA, "Shock");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Pacifism", "Femeref Enchantress");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Shock", "Femeref Enchantress");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertGraveyardCount(playerA, "Femeref Enchantress", 1);
+        assertGraveyardCount(playerA, "Pacifism", 1);
+        assertHandCount(playerA, 0); // no draw: Pacifism left after the Enchantress
+    }
+
+    @Test
+    public void testRoleSBAorder() {
+        addCard(Zone.BATTLEFIELD, playerA, "Wicked Visitor");
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
+        addCard(Zone.HAND, playerA, "Cut In");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cut In");
+        addTarget(playerA, "Wicked Visitor");
+        addTarget(playerA, "Wicked Visitor");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertGraveyardCount(playerA, "Wicked Visitor", 1);
+        assertPermanentCount(playerA, "Young Hero", 0);
+        assertLife(playerB, 20); // no life loss: the Role left after Wicked Visitor died
+    }
+
 }

@@ -84,7 +84,11 @@ class InfectiousRageReattachEffect extends OneShotEffect {
         if (controller == null || auraCard == null) {
             return false;
         }
-        if (source.getStackMomentSourceZCC() != auraCard.getZoneChangeCounter(game)) {
+        // may also have moved from the battlefield to its owner's graveyard by a state-based action before this resolves
+        int zccDiff = auraCard.getZoneChangeCounter(game) - source.getStackMomentSourceZCC();
+        boolean unchanged = zccDiff == 0;
+        boolean movedToGraveyard = zccDiff == 1 && game.getState().getZone(auraCard.getId()) == Zone.GRAVEYARD;
+        if (!unchanged && !movedToGraveyard) {
             return false;
         }
 
