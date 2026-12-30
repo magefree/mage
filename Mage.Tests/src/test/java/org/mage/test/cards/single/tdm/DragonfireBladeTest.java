@@ -46,4 +46,32 @@ public class DragonfireBladeTest extends CardTestPlayerBase {
         assertAttachedTo(playerA, blade, glint, true);
         assertPowerToughness(playerA, glint, 4, 4);
     }
+
+    /**
+     * Equip must be offered for a land animated by its own ability:
+     * the blue and black Restless Reef reduces the cost to {2}.
+     */
+    @Test
+    public void equipAnimatedLandTest() {
+        setStrictChooseMode(true);
+
+        addCard(Zone.BATTLEFIELD, playerA, blade);
+        addCard(Zone.BATTLEFIELD, playerA, "Restless Reef");
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 3);
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {U}", 2);
+        activateManaAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: Add {B}", 2);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{2}{U}{B}:");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        checkPlayableAbility("equip", 1, PhaseStep.PRECOMBAT_MAIN, playerA, equipText, true);
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, equipText, "Restless Reef");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertAttachedTo(playerA, blade, "Restless Reef", true);
+        assertPowerToughness(playerA, "Restless Reef", 4 + 2, 4 + 2);
+    }
 }
