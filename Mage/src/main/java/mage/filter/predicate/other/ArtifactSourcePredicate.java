@@ -1,5 +1,6 @@
 package mage.filter.predicate.other;
 
+import mage.MageObject;
 import mage.filter.predicate.Predicate;
 import mage.game.Game;
 import mage.game.stack.StackAbility;
@@ -13,8 +14,12 @@ public enum ArtifactSourcePredicate implements Predicate<StackObject> {
 
     @Override
     public boolean apply(StackObject input, Game game) {
-        return input instanceof StackAbility
-                && ((StackAbility) input).getSourceObject(game).isArtifact(game);
+        if (!(input instanceof StackAbility)) {
+            return false;
+        }
+        // source can be null, example: delayed trigger of a token that no longer exists
+        MageObject sourceObject = ((StackAbility) input).getSourceObject(game);
+        return sourceObject != null && sourceObject.isArtifact(game);
     }
 
     @Override
