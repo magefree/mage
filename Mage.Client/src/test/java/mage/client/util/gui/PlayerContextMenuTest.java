@@ -1,10 +1,10 @@
 package mage.client.util.gui;
 
+import mage.client.ClientGuiTestBase;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.preference.MagePreferences;
 import mage.client.themes.ThemeType;
 import mage.client.util.FriendsList;
-import mage.client.util.GUISizeHelper;
 import mage.client.util.IgnoreList;
 import org.junit.After;
 import org.junit.Before;
@@ -31,28 +31,23 @@ import static org.junit.Assert.assertTrue;
 /**
  * @author JayDi85
  */
-public class PlayerContextMenuTest {
+public class PlayerContextMenuTest extends ClientGuiTestBase {
 
     private static final String TEST_SERVER = "test.contextmenu.xx";
     private static final String SELF_USER = "SelfPlayer";
 
-    private ThemeType savedTheme;
-
     @Before
     public void setUp() throws Exception {
-        savedTheme = PreferencesDialog.getCurrentTheme();
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
-        GUISizeHelper.calculateGUISizes();
+        calculateGuiSizesOnSwing();
     }
 
     @After
     public void tearDown() throws Exception {
+        drainSwing();
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
-        if (savedTheme != null) {
-            PreferencesDialog.setCurrentTheme(savedTheme);
-        }
     }
 
     @Test

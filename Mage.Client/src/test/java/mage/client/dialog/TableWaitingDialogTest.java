@@ -2,6 +2,7 @@ package mage.client.dialog;
 
 import mage.cards.decks.Deck;
 import mage.cards.decks.DeckValidator;
+import mage.client.ClientGuiTestBase;
 import mage.client.preference.MagePreferences;
 import mage.client.themes.ThemeType;
 import mage.client.util.FriendsList;
@@ -63,22 +64,16 @@ import static org.junit.Assert.assertTrue;
 /**
  * @author JayDi85
  */
-public class TableWaitingDialogTest {
+public class TableWaitingDialogTest extends ClientGuiTestBase {
 
     private static final String TEST_SERVER = "test.tablewaiting.xx";
     private static final String CURRENT_USER = "SelfPlayer";
 
-    private String savedDialogFontSize;
-    private String savedChatFontSize;
-    private ThemeType savedTheme;
     private int savedScreenWidth;
     private int savedScreenHeight;
 
     @Before
     public void setUp() throws Exception {
-        savedDialogFontSize = PreferencesDialog.getCachedValue(KEY_GUI_DIALOG_FONT_SIZE, "14");
-        savedChatFontSize = PreferencesDialog.getCachedValue(KEY_GUI_CHAT_FONT_SIZE, "14");
-        savedTheme = PreferencesDialog.getCurrentTheme();
         savedScreenWidth = SettingsManager.instance.getScreenWidth();
         savedScreenHeight = SettingsManager.instance.getScreenHeight();
 
@@ -86,21 +81,16 @@ public class TableWaitingDialogTest {
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
         clearWaitingDialogPrefs();
-        applyFontScale(14, 14);
+        onSwing(() -> applyFontScale(14, 14));
     }
 
     @After
     public void tearDown() throws Exception {
+        drainSwing();
         clearWaitingDialogPrefs();
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
-        PreferencesDialog.saveValue(KEY_GUI_DIALOG_FONT_SIZE, savedDialogFontSize);
-        PreferencesDialog.saveValue(KEY_GUI_CHAT_FONT_SIZE, savedChatFontSize);
-        if (savedTheme != null) {
-            PreferencesDialog.setCurrentTheme(savedTheme);
-        }
-        GUISizeHelper.calculateGUISizes();
-        CountryUtil.changeGUISize();
+        onSwing(CountryUtil::changeGUISize);
         SettingsManager.instance.setScreenWidthAndHeight(savedScreenWidth, savedScreenHeight);
     }
 

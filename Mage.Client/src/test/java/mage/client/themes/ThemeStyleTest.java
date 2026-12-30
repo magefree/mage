@@ -1,12 +1,11 @@
 package mage.client.themes;
 
+import mage.client.ClientGuiTestBase;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.util.GUISizeHelper;
 import mage.client.util.gui.GuiDisplayUtil;
 import mage.client.util.gui.UserListUiHelper;
-import org.junit.After;
 import org.junit.Assert;
-import org.junit.Before;
 import org.junit.Test;
 
 import javax.swing.JButton;
@@ -25,27 +24,7 @@ import java.awt.Font;
  *
  * @author JayDi85
  */
-public class ThemeStyleTest {
-
-    private ThemeType savedTheme;
-    private Font savedDialogFont;
-    private float savedDialogScale;
-
-    @Before
-    public void setUp() {
-        savedTheme = PreferencesDialog.getCurrentTheme();
-        savedDialogFont = GUISizeHelper.dialogFont;
-        savedDialogScale = GUISizeHelper.dialogGuiScale;
-    }
-
-    @After
-    public void tearDown() {
-        if (savedTheme != null) {
-            PreferencesDialog.setCurrentTheme(savedTheme);
-        }
-        GUISizeHelper.dialogFont = savedDialogFont;
-        GUISizeHelper.dialogGuiScale = savedDialogScale;
-    }
+public class ThemeStyleTest extends ClientGuiTestBase {
 
     @Test
     public void test_ThemeTypeAndSurfaceDarkDetection() {

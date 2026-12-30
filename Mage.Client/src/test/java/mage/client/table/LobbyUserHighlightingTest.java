@@ -2,11 +2,11 @@ package mage.client.table;
 
 import mage.cards.decks.Deck;
 import mage.cards.decks.DeckValidator;
+import mage.client.ClientGuiTestBase;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.preference.MagePreferences;
 import mage.client.themes.ThemeType;
 import mage.client.util.FriendsList;
-import mage.client.util.GUISizeHelper;
 import mage.client.util.IgnoreList;
 import mage.client.util.gui.TableUtil;
 import mage.client.util.gui.UserListUiHelper;
@@ -41,33 +41,29 @@ import static org.junit.Assert.*;
  *
  * @author JayDi85
  */
-public class LobbyUserHighlightingTest {
+public class LobbyUserHighlightingTest extends ClientGuiTestBase {
 
     private static final String TEST_SERVER = "test.lobbyhighlight.xx";
     private static final String CURRENT_USER = "SelfPlayer";
-    private ThemeType previousTheme;
     private String previousFilterSettings;
 
     @Before
     public void setUp() throws Exception {
-        previousTheme = PreferencesDialog.getCurrentTheme();
         previousFilterSettings = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS, "");
-        PreferencesDialog.setCurrentTheme(ThemeType.DEFAULT);
+        setThemeOnSwing(ThemeType.DEFAULT);
         PreferencesDialog.saveValue(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS, "");
-        GUISizeHelper.calculateGUISizes();
+        calculateGuiSizesOnSwing();
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
     }
 
     @After
     public void tearDown() throws Exception {
+        drainSwing();
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
         PreferencesDialog.saveValue(PreferencesDialog.KEY_TABLES_FILTER_SETTINGS,
                 previousFilterSettings == null ? "" : previousFilterSettings);
-        if (previousTheme != null) {
-            PreferencesDialog.setCurrentTheme(previousTheme);
-        }
     }
 
     @Test

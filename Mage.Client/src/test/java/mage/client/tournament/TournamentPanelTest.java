@@ -1,5 +1,6 @@
 package mage.client.tournament;
 
+import mage.client.ClientGuiTestBase;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.preference.MagePreferences;
 import mage.client.table.TournamentMatchesTableModel;
@@ -68,38 +69,26 @@ import static org.junit.Assert.assertTrue;
 /**
  * @author JayDi85
  */
-public class TournamentPanelTest {
+public class TournamentPanelTest extends ClientGuiTestBase {
 
     private static final String TEST_SERVER = "test.tournament.panel.xx";
     private static final String SELF_USER = "Player1";
 
-    private String savedDialogFontSize;
-    private String savedChatFontSize;
-    private ThemeType savedTheme;
-
     @Before
     public void setUp() throws Exception {
-        savedDialogFontSize = PreferencesDialog.getCachedValue(KEY_GUI_DIALOG_FONT_SIZE, "14");
-        savedChatFontSize = PreferencesDialog.getCachedValue(KEY_GUI_CHAT_FONT_SIZE, "14");
-        savedTheme = PreferencesDialog.getCurrentTheme();
         clearTournamentPrefs();
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
-        applyFontScale(14, 14);
+        onSwing(() -> applyFontScale(14, 14));
     }
 
     @After
     public void tearDown() throws Exception {
+        drainSwing();
         clearTournamentPrefs();
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
-        PreferencesDialog.saveValue(KEY_GUI_DIALOG_FONT_SIZE, savedDialogFontSize);
-        PreferencesDialog.saveValue(KEY_GUI_CHAT_FONT_SIZE, savedChatFontSize);
-        if (savedTheme != null) {
-            PreferencesDialog.setCurrentTheme(savedTheme);
-        }
-        GUISizeHelper.calculateGUISizes();
-        CountryUtil.changeGUISize();
+        onSwing(CountryUtil::changeGUISize);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package mage.client.dialog;
 
+import mage.client.ClientGuiTestBase;
 import mage.client.preference.MagePreferences;
 import mage.client.util.FriendsList;
 import mage.client.util.GUISizeHelper;
@@ -20,19 +21,20 @@ import static org.junit.Assert.*;
 /**
  * @author JayDi85
  */
-public class UserListsDialogTest {
+public class UserListsDialogTest extends ClientGuiTestBase {
 
     private static final String TEST_SERVER = "test.userlists.xx";
 
     @Before
     public void setUp() throws Exception {
-        GUISizeHelper.calculateGUISizes();
+        calculateGuiSizesOnSwing();
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
     }
 
     @After
     public void tearDown() throws Exception {
+        drainSwing();
         MagePreferences.clearFriendsList(TEST_SERVER);
         MagePreferences.clearIgnoreList(TEST_SERVER);
     }

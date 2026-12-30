@@ -2,6 +2,7 @@ package org.mage.plugins.card.images;
 
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.client.ClientGuiTestBase;
 import mage.client.cards.BigCard;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.util.CardRenderMode;
@@ -67,7 +68,7 @@ import java.util.function.BooleanSupplier;
  *
  * @author JayDi85
  */
-public class ImageRefreshManagerTest {
+public class ImageRefreshManagerTest extends ClientGuiTestBase {
 
     private Path tempDir;
     private String prevRenderMode;
@@ -81,13 +82,14 @@ public class ImageRefreshManagerTest {
         prevUseDefaultImages = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_CARD_IMAGES_USE_DEFAULT, "true");
         prevImagesPath = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_CARD_IMAGES_PATH, "");
 
-        GUISizeHelper.calculateGUISizes();
+        calculateGuiSizesOnSwing();
         ImageStorageManager.setActiveConfigOverrideForTests(tempDir, ImageStorageType.FOLDER);
         ImageCaches.clearAll();
     }
 
     @After
     public void tearDown() throws Exception {
+        drainSwing();
         PreferencesDialog.saveValue(PreferencesDialog.KEY_CARD_RENDERING_IMAGE_MODE, prevRenderMode);
         PreferencesDialog.saveValue(PreferencesDialog.KEY_CARD_IMAGES_USE_DEFAULT, prevUseDefaultImages);
         PreferencesDialog.saveValue(PreferencesDialog.KEY_CARD_IMAGES_PATH, prevImagesPath);
@@ -593,29 +595,16 @@ public class ImageRefreshManagerTest {
     }
 
     private static void refreshGuiAndFlushEdt() throws Exception {
-        SwingUtilities.invokeAndWait(() -> GUISizeHelper.refreshGUIAndCards(false));
-        flushEdt();
+        onSwing(() -> GUISizeHelper.refreshGUIAndCards(false));
+        drainSwing();
     }
 
     private static void flushEdt() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            // wait for queued EDT events
-        });
+        drainSwing();
     }
 
     private static void waitForEdtCondition(BooleanSupplier condition, long timeoutMs) throws Exception {
-        long deadline = System.currentTimeMillis() + timeoutMs;
-        while (System.currentTimeMillis() < deadline) {
-            AtomicBoolean matched = new AtomicBoolean(false);
-            SwingUtilities.invokeAndWait(() -> matched.set(condition.getAsBoolean()));
-            if (matched.get()) {
-                return;
-            }
-            Thread.sleep(25);
-        }
-        AtomicBoolean finalCheck = new AtomicBoolean(false);
-        SwingUtilities.invokeAndWait(() -> finalCheck.set(condition.getAsBoolean()));
-        Assert.assertTrue("Condition was not met within " + timeoutMs + " ms", finalCheck.get());
+        waitForEdt("Condition was not met", condition, timeoutMs);
     }
 
     private static int[] paintPanelToPixels(CardPanel panel) throws Exception {

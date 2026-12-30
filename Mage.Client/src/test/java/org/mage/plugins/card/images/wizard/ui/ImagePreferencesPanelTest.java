@@ -1,5 +1,6 @@
 package org.mage.plugins.card.images.wizard.ui;
 
+import mage.client.ClientGuiTestBase;
 import mage.client.dialog.PreferencesDialog;
 import org.junit.After;
 import org.junit.Assert;
@@ -30,7 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * @author JayDi85
  */
-public class ImagePreferencesPanelTest {
+public class ImagePreferencesPanelTest extends ClientGuiTestBase {
 
     private Path tempDir;
 
@@ -41,6 +42,7 @@ public class ImagePreferencesPanelTest {
 
     @After
     public void tearDown() throws Exception {
+        drainSwing();
         if (tempDir != null && Files.exists(tempDir)) {
             Files.walk(tempDir)
                     .sorted(Comparator.reverseOrder())

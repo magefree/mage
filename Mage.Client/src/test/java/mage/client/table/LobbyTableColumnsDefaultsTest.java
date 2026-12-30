@@ -1,5 +1,6 @@
 package mage.client.table;
 
+import mage.client.ClientGuiTestBase;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.themes.ThemeType;
 import mage.client.util.GUISizeHelper;
@@ -21,45 +22,36 @@ import static org.junit.Assert.assertTrue;
  *
  * @author JayDi85
  */
-public class LobbyTableColumnsDefaultsTest {
+public class LobbyTableColumnsDefaultsTest extends ClientGuiTestBase {
 
     private static final String LEGACY_USERS_WIDTH_KEY = "userPanelColumnWidth";
     private static final String LEGACY_TABLES_WIDTH_KEY = "tablePanelColumnWidth";
 
-    private String previousDialogFontSize;
     private String previousUsersLayout;
     private String previousTablesLayout;
     private String previousLegacyUsersWidth;
     private String previousLegacyTablesWidth;
-    private ThemeType previousTheme;
 
     @Before
-    public void setUp() {
-        previousDialogFontSize = PreferencesDialog.getCachedValue(KEY_GUI_DIALOG_FONT_SIZE, "14");
+    public void setUp() throws Exception {
         previousUsersLayout = PreferencesDialog.getCachedValue(KEY_USERS_COLUMNS_LAYOUT, null);
         previousTablesLayout = PreferencesDialog.getCachedValue(KEY_TABLES_COLUMNS_LAYOUT, null);
         previousLegacyUsersWidth = PreferencesDialog.getCachedValue(LEGACY_USERS_WIDTH_KEY, null);
         previousLegacyTablesWidth = PreferencesDialog.getCachedValue(LEGACY_TABLES_WIDTH_KEY, null);
-        previousTheme = PreferencesDialog.getCurrentTheme();
 
-        PreferencesDialog.setCurrentTheme(ThemeType.DEFAULT);
+        setThemeOnSwing(ThemeType.DEFAULT);
         PreferencesDialog.removeValue(KEY_USERS_COLUMNS_LAYOUT);
         PreferencesDialog.removeValue(KEY_TABLES_COLUMNS_LAYOUT);
-        applyFontSize(14);
+        onSwing(() -> applyFontSize(14));
     }
 
     @After
-    public void tearDown() {
+    public void tearDown() throws Exception {
+        drainSwing();
         restoreKey(KEY_USERS_COLUMNS_LAYOUT, previousUsersLayout);
         restoreKey(KEY_TABLES_COLUMNS_LAYOUT, previousTablesLayout);
         restoreKey(LEGACY_USERS_WIDTH_KEY, previousLegacyUsersWidth);
         restoreKey(LEGACY_TABLES_WIDTH_KEY, previousLegacyTablesWidth);
-        PreferencesDialog.saveValue(KEY_GUI_DIALOG_FONT_SIZE,
-                previousDialogFontSize == null ? "14" : previousDialogFontSize);
-        GUISizeHelper.calculateGUISizes();
-        if (previousTheme != null) {
-            PreferencesDialog.setCurrentTheme(previousTheme);
-        }
     }
 
     private static void restoreKey(String key, String value) {

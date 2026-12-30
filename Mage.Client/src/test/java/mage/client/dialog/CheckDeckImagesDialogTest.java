@@ -7,6 +7,7 @@ import mage.cards.CardSetInfo;
 import mage.cards.decks.DeckCardInfo;
 import mage.cards.decks.DeckCardLists;
 import mage.cards.repository.CardInfo;
+import mage.client.ClientGuiTestBase;
 import mage.constants.CardType;
 import mage.constants.Rarity;
 import org.junit.After;
@@ -53,7 +54,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * @author JayDi85
  */
-public class CheckDeckImagesDialogTest {
+public class CheckDeckImagesDialogTest extends ClientGuiTestBase {
 
     private static final byte[] VALID_WEBP = Base64.getDecoder().decode(
             "UklGRloAAABXRUJQVlA4IE4AAACwAwCdASoIAAgAAMASJagCdLoB+AEsA/gH4AXf/dgH8ABq5xdmgAD++b/32dNH/z1OHRTMxpcE3/dAn/ugT/6tWKrS/y1YqtL/GkfKaAA="
@@ -68,6 +69,7 @@ public class CheckDeckImagesDialogTest {
 
     @After
     public void tearDown() throws Exception {
+        drainSwing();
         deleteRecursively(tempDir);
     }
 
@@ -541,9 +543,7 @@ public class CheckDeckImagesDialogTest {
     }
 
     private static void flushEdt() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            // drain queued EDT updates
-        });
+        drainSwing();
     }
 
     private static void deleteRecursively(Path dir) throws IOException {

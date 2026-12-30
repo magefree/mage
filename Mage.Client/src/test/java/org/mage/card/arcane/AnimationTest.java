@@ -1,6 +1,7 @@
 package org.mage.card.arcane;
 
 import mage.cards.MageCardSpace;
+import mage.client.ClientGuiTestBase;
 import mage.client.cards.CardIconsPanel;
 import mage.client.cards.CardIconsPanelFactory;
 import mage.client.util.GUISizeHelper;
@@ -34,7 +35,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * @author johannes-wolf, JayDi85
  */
-public class AnimationTest {
+public class AnimationTest extends ClientGuiTestBase {
 
     /**
      * Records all callbacks with the thread info
@@ -99,22 +100,6 @@ public class AnimationTest {
         float getLastPercent() {
             return percents.get(percents.size() - 1);
         }
-    }
-
-    private static <T> T onSwing(Callable<T> task) throws Exception {
-        List<T> res = new ArrayList<>();
-        List<Exception> errors = new ArrayList<>();
-        SwingUtilities.invokeAndWait(() -> {
-            try {
-                res.add(task.call());
-            } catch (Exception e) {
-                errors.add(e);
-            }
-        });
-        if (!errors.isEmpty()) {
-            throw errors.get(0);
-        }
-        return res.get(0);
     }
 
     private static void waitFor(String what, Callable<Boolean> condition, long timeoutMs) throws Exception {
@@ -368,43 +353,45 @@ public class AnimationTest {
     public void test_OuterSpace_CardAndIconsFitAfterAnyRotation() throws Exception {
         // icons panels are drawn partly outside the card (TOP, LEFT, corners), a card rotates around
         // (width / 2, height - width / 2) by 90 (tap), 180 (flip) and 270 (tap + flip) degrees
-        GUISizeHelper.calculateGUISizes();
+        onSwing(() -> {
+            GUISizeHelper.calculateGUISizes();
 
-        List<String> problems = new ArrayList<>();
-        int minW = GUISizeHelper.battlefieldCardMinDimension.width;
-        int maxW = GUISizeHelper.battlefieldCardMaxDimension.width;
-        for (int w : new int[]{minW, (minW + maxW) / 2, maxW, 60, 100, 150, 250}) {
-            int h = Math.round(w * CardPanel.ASPECT_RATIO);
-            MageCardSpace outer = MageLayer.getAnimationOuterSpace(w, h);
-            Rectangle component = new Rectangle(-outer.getLeft(), -outer.getTop(), w + outer.getWidth(), h + outer.getHeight());
-            Rectangle card = new Rectangle(0, 0, w, h);
+            List<String> problems = new ArrayList<>();
+            int minW = GUISizeHelper.battlefieldCardMinDimension.width;
+            int maxW = GUISizeHelper.battlefieldCardMaxDimension.width;
+            for (int w : new int[]{minW, (minW + maxW) / 2, maxW, 60, 100, 150, 250}) {
+                int h = Math.round(w * CardPanel.ASPECT_RATIO);
+                MageCardSpace outer = MageLayer.getAnimationOuterSpace(w, h);
+                Rectangle component = new Rectangle(-outer.getLeft(), -outer.getTop(), w + outer.getWidth(), h + outer.getHeight());
+                Rectangle card = new Rectangle(0, 0, w, h);
 
-            // component must not be too big (old version: x2 width and x2 height on each side)
-            Assert.assertTrue("component must be smaller than x3 of the card: " + component, component.width < w * 3 && component.height < h * 3);
+                // component must not be too big (old version: x2 width and x2 height on each side)
+                Assert.assertTrue("component must be smaller than x3 of the card: " + component, component.width < w * 3 && component.height < h * 3);
 
-            List<Rectangle> drawn = new ArrayList<>();
-            drawn.add(card);
-            for (CardIconsPanel panel : Arrays.asList(
-                    CardIconsPanelFactory.createAbilitiesPanel(),
-                    CardIconsPanelFactory.createPlayablePanel(),
-                    CardIconsPanelFactory.createCommanderPanel())) {
-                panel.updateSizes(card);
-                drawn.add(panel.getBounds());
-            }
+                List<Rectangle> drawn = new ArrayList<>();
+                drawn.add(card);
+                for (CardIconsPanel panel : Arrays.asList(
+                        CardIconsPanelFactory.createAbilitiesPanel(),
+                        CardIconsPanelFactory.createPlayablePanel(),
+                        CardIconsPanelFactory.createCommanderPanel())) {
+                    panel.updateSizes(card);
+                    drawn.add(panel.getBounds());
+                }
 
-            double pivotX = w / 2d;
-            double pivotY = h - w / 2d;
-            for (double angle : new double[]{0, CardPanel.TAPPED_ANGLE, CardPanel.FLIPPED_ANGLE, CardPanel.TAPPED_ANGLE + CardPanel.FLIPPED_ANGLE}) {
-                AffineTransform at = AffineTransform.getRotateInstance(angle, pivotX, pivotY);
-                for (Rectangle r : drawn) {
-                    Rectangle rotated = at.createTransformedShape(r).getBounds();
-                    if (!component.contains(rotated)) {
-                        problems.add(String.format("card %dx%d, angle %d: %s %s is outside the component %s",
-                                w, h, Math.round(Math.toDegrees(angle)), r == card ? "card" : "icons", rotated, component));
+                double pivotX = w / 2d;
+                double pivotY = h - w / 2d;
+                for (double angle : new double[]{0, CardPanel.TAPPED_ANGLE, CardPanel.FLIPPED_ANGLE, CardPanel.TAPPED_ANGLE + CardPanel.FLIPPED_ANGLE}) {
+                    AffineTransform at = AffineTransform.getRotateInstance(angle, pivotX, pivotY);
+                    for (Rectangle r : drawn) {
+                        Rectangle rotated = at.createTransformedShape(r).getBounds();
+                        if (!component.contains(rotated)) {
+                            problems.add(String.format("card %dx%d, angle %d: %s %s is outside the component %s",
+                                    w, h, Math.round(Math.toDegrees(angle)), r == card ? "card" : "icons", rotated, component));
+                        }
                     }
                 }
             }
-        }
-        Assert.assertTrue("card or icons are clipped after rotation:\n" + String.join("\n", problems), problems.isEmpty());
+            Assert.assertTrue("card or icons are clipped after rotation:\n" + String.join("\n", problems), problems.isEmpty());
+        });
     }
 }
