@@ -65,7 +65,7 @@ public final class Marooned extends CardImpl {
 class MaroonedEffect extends ContinuousRuleModifyingEffectImpl {
 
     MaroonedEffect() {
-        // no messages, the event is also checked while searching for playable cards
+        // no messages, the event is only a check and can be fired many times while choosing a creature to return
         super(Duration.WhileOnBattlefield, Outcome.Detriment, false, false);
         staticText = "and can't be beamed up";
     }
