@@ -12,6 +12,7 @@ import mage.abilities.keyword.EquipAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.SuperType;
@@ -76,7 +77,7 @@ class HelmOfTheHostEffect extends OneShotEffect {
         if (creature == null) {
             return true;
         }
-        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(source.getControllerId(), null, true);
+        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(source.getControllerId()).setGainsHaste(Duration.Custom);
         effect.setTargetPointer(new FixedTarget(creature, game));
         effect.setIsntLegendary(true);
         return effect.apply(game, source);

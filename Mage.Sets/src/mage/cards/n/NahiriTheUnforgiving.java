@@ -149,7 +149,7 @@ class NahiriTheUnforgivingTokenEffect extends OneShotEffect {
         }
         controller.moveCards(card, Zone.EXILED, source, game);
         CreateTokenCopyTargetEffect effect
-                = new CreateTokenCopyTargetEffect(controller.getId(), null, true);
+                = new CreateTokenCopyTargetEffect(controller.getId()).setGainsHaste(Duration.Custom);
         effect.setSavedPermanent(new PermanentCard(CardUtil.getDefaultCardSideForBattlefield(game, card), source.getControllerId(), game));
         effect.apply(game, source);
         effect.exileTokensCreatedAtNextEndStep(game, source);

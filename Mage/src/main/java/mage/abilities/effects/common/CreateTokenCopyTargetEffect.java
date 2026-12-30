@@ -11,6 +11,7 @@ import mage.abilities.common.delayed.AtTheEndOfCombatDelayedTriggeredAbility;
 import mage.abilities.effects.ContinuousEffect;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
 import mage.abilities.keyword.FlyingAbility;
 import mage.abilities.keyword.HasteAbility;
 import mage.cards.Card;
@@ -52,6 +53,7 @@ public class CreateTokenCopyTargetEffect extends OneShotEffect {
     private CounterType counter;
     private final boolean gainsFlying;
     private boolean hasHaste;
+    private Duration gainsHasteDuration = null;
     private boolean isntLegendary = false;
     private int number;
     private int numberOfCounters;
@@ -98,7 +100,8 @@ public class CreateTokenCopyTargetEffect extends OneShotEffect {
      * @param playerId           null the token is controlled/owned by the controller of
      *                           the source ability
      * @param additionalCardType the token gains this card type in addition
-     * @param hasHaste           the token gains haste
+     * @param hasHaste           the token has haste as part of the copy ("except it has haste"),
+     *                           for "that token gains haste" use setGainsHaste
      * @param number             number of tokens to put into play
      * @param tapped
      * @param attacking
@@ -152,6 +155,7 @@ public class CreateTokenCopyTargetEffect extends OneShotEffect {
         this.counter = effect.counter;
         this.gainsFlying = effect.gainsFlying;
         this.hasHaste = effect.hasHaste;
+        this.gainsHasteDuration = effect.gainsHasteDuration;
         this.isntLegendary = effect.isntLegendary;
         this.number = effect.number;
         this.numberOfCounters = effect.numberOfCounters;
@@ -230,15 +234,21 @@ public class CreateTokenCopyTargetEffect extends OneShotEffect {
         if (!creationList.isEmpty()) {
             Token firstToken = creationList.get(0);
             firstToken.putOntoBattlefield(number, game, source, playerId == null ? source.getControllerId() : playerId, tapped, attacking, attackedDefenders, attachedTo, true, creationList);
+            List<Permanent> createdPermanents = new ArrayList<>();
             for (UUID tokenId : firstToken.getLastAddedTokenIds()) { // by cards like Doubling Season multiple tokens can be added to the battlefield
                 Permanent tokenPermanent = game.getPermanent(tokenId);
                 if (tokenPermanent != null) {
                     addedTokenPermanents.add(tokenPermanent);
+                    createdPermanents.add(tokenPermanent);
                     // TODO: Workaround to add counters to all created tokens, necessary for correct interactions with cards like Chatterfang, Squirrel General and Ochre Jelly / Printlifter Ooze. See #10786
                     if (counter != null && numberOfCounters > 0) {
                         tokenPermanent.addCounters(counter.createInstance(numberOfCounters), source.getControllerId(), source, game);
                     }
                 }
+            }
+            if (gainsHasteDuration != null && !createdPermanents.isEmpty()) {
+                game.addEffect(new GainAbilityTargetEffect(HasteAbility.getInstance(), gainsHasteDuration)
+                        .setTargetPointer(new FixedTargets(createdPermanents, game)), source);
             }
         }
         return true;
@@ -388,8 +398,19 @@ public class CreateTokenCopyTargetEffect extends OneShotEffect {
         return this;
     }
 
+    /**
+     * For "except it has haste": haste is part of the token, so it is lost if another token is created instead
+     */
     public CreateTokenCopyTargetEffect setHasHaste(boolean hasHaste) {
         this.hasHaste = hasHaste;
+        return this;
+    }
+
+    /**
+     * For "that token gains haste": applied to the created tokens, even if they were replaced (example: Divine Visitation)
+     */
+    public CreateTokenCopyTargetEffect setGainsHaste(Duration duration) {
+        this.gainsHasteDuration = duration;
         return this;
     }
 

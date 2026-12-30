@@ -99,7 +99,7 @@ class InallaArchmageRitualistEffect extends OneShotEffect {
         if (permanent == null) {
             return false;
         }
-        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(null, null, true);
+        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect().setGainsHaste(Duration.Custom);
         effect.setSavedPermanent(permanent);
         effect.apply(game, source);
         effect.exileTokensCreatedAtNextEndStep(game, source);

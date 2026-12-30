@@ -147,7 +147,7 @@ class SaheeliTheGiftedTokenEffect extends OneShotEffect {
                 CreateTokenCopyTargetEffect effect
                         = new CreateTokenCopyTargetEffect();
                 effect.setTargetPointer(new FixedTarget(permanent, game));
-                effect.setHasHaste(true);
+                effect.setGainsHaste(Duration.Custom);
                 effect.apply(game, source);
                 effect.exileTokensCreatedAtNextEndStep(game, source);
             }
