@@ -379,6 +379,7 @@ public class ScottyMiracleWorkerTest extends CardTestPlayerBase {
         addCard(Zone.BATTLEFIELD, playerA, "Scotty, Miracle Worker");
         addCard(Zone.BATTLEFIELD, playerA, "Silvercoat Lion");
         // Lightning Bolt {R}, instant
+        // Emeritus of Conflict ruling:
         // Preparation cards can only be cast with their base characteristics.
         // (2026-03-20)
         addCard(Zone.GRAVEYARD, playerA, "Emeritus of Conflict"); // {1}{R}
