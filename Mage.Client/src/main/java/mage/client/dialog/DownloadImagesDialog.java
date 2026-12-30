@@ -4,6 +4,7 @@ import mage.client.MageFrame;
 import mage.client.util.GUISizeHelper;
 import mage.client.util.gui.FastSearchUtil;
 import mage.client.themes.ThemeStyle;
+import mage.util.ThreadUtils;
 
 import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
@@ -101,6 +102,7 @@ public class DownloadImagesDialog extends MageDialog {
 
     public DownloadImagesDialog() {
         super();
+        ThreadUtils.ensureRunInGUISwingThread();
         this.theme = ThemeStyle.fromCurrentTheme();
 
         setTitle("Downloading images");

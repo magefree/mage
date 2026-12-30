@@ -40,6 +40,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Images: black-box tests for UsedMissingImagesTracker, ImageCache miss recording, DFC resolution,
@@ -191,7 +192,8 @@ public class UsedMissingImagesTrackerTest {
         Assert.assertTrue(UsedMissingImagesTracker.recordMissing(new CardDownloadData("Opt", "TS1", "2", false, 0)));
         Assert.assertEquals(2, UsedMissingImagesTracker.getMissingCount());
 
-        DownloadPicturesService service = new DownloadPicturesService() {
+        AtomicReference<DownloadPicturesService> serviceRef = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> serviceRef.set(new DownloadPicturesService() {
             @Override
             DownloadImagesDialog createDialog() {
                 return new DownloadImagesDialog() {
@@ -206,7 +208,8 @@ public class UsedMissingImagesTrackerTest {
             InputStream openImageStream(CardDownloadData card, List<String> downloadUrls, List<String> errorsList) {
                 return new ByteArrayInputStream(validJpg);
             }
-        };
+        }));
+        DownloadPicturesService service = serviceRef.get();
 
         CardImageSource fakeSource = new CardImageSource() {
             @Override

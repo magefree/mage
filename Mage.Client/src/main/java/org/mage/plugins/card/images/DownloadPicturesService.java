@@ -485,6 +485,8 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     public DownloadPicturesService() {
+        ThreadUtils.ensureRunInGUISwingThread();
+
         // init service and dialog
         cardsAll = Collections.synchronizedList(new ArrayList<>());
         cardsMissing = Collections.synchronizedList(new ArrayList<>());

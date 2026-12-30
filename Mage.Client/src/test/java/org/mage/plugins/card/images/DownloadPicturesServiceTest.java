@@ -50,11 +50,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -150,42 +152,67 @@ public class DownloadPicturesServiceTest {
 
     @After
     public void tearDown() throws Exception {
+        // drain pending finishDownloadInSwingThread / GUI refresh tasks before closing storage and deleting temp dir
+        drainSwing();
         ImageStorageManager.closeActiveStorage();
         for (Map.Entry<String, String> entry : oldSettings.entrySet()) {
             setCachedSetting(entry.getKey(), entry.getValue());
         }
-        GUISizeHelper.calculateGUISizes(); // restore fonts
+        onSwing(GUISizeHelper::calculateGUISizes); // restore fonts on Swing EDT
         deleteFolder(imagesDir);
     }
 
     @Test
-    public void test_DefaultSource_MatchesDialogSelection() {
-        TestDownloadService service = new TestDownloadService(0);
+    public void test_DialogCreation_RequiresSwingThread() throws Exception {
+        Assert.assertFalse("test thread must not be the Swing EDT", SwingUtilities.isEventDispatchThread());
 
-        Assert.assertEquals("default source in dialog must be scryfall normal",
-                DownloadPicturesService.DownloadSources.SCRYFALL_NORM,
-                service.getSelectedSourceInDialogForTests());
-        Assert.assertSame("default selected source must match dialog combobox",
-                DownloadPicturesService.DownloadSources.SCRYFALL_NORM.getSource(),
-                service.getSelectedSourceForTests());
+        // Negative case: constructing the service or dialog off the Swing EDT must fail fast
+        // instead of racing with LookAndFeel / theme initialization on the EDT
+        Assert.assertThrows(IllegalArgumentException.class, () -> new TestDownloadService(0));
+        Assert.assertThrows(IllegalArgumentException.class, () -> new DownloadImagesDialog() {
+            @Override
+            public void makeWindowCentered() {
+                // headless tests have no display screen
+            }
+        });
+
+        // Positive case: constructing on the Swing EDT succeeds cleanly
+        TestDownloadService service = createService(0);
+        Assert.assertNotNull(service.getDialogForTests());
     }
 
     @Test
-    public void test_MissingInfoLabel_ShowsFutureSourceNoteOnlyWhenMissingImagesExist() {
-        List<CardDownloadData> missingCards = cards(2);
-        TestDownloadService serviceWithMissing = new TestDownloadService(missingCards.size());
-        serviceWithMissing.prepareDownloadForTests(new TestImageSource(), missingCards, 1);
-        String missingText = serviceWithMissing.getCurrentInfoForTests();
-        Assert.assertTrue("missing info must show counts: " + missingText,
-                missingText.startsWith("Missing: " + missingCards.size() + " card images / 0 token images"));
-        Assert.assertTrue("missing info must mention images may be added later: " + missingText,
-                missingText.contains("added to Scryfall or other sources later"));
+    public void test_DefaultSource_MatchesDialogSelection() throws Exception {
+        onSwing(() -> {
+            TestDownloadService service = new TestDownloadService(0);
 
-        TestDownloadService serviceComplete = new TestDownloadService(0);
-        serviceComplete.prepareDownloadForTests(new TestImageSource(), Collections.emptyList(), 1);
-        Assert.assertEquals("complete collection must not show the missing note",
-                "Missing: 0 card images / 0 token images",
-                serviceComplete.getCurrentInfoForTests());
+            Assert.assertEquals("default source in dialog must be scryfall normal",
+                    DownloadPicturesService.DownloadSources.SCRYFALL_NORM,
+                    service.getSelectedSourceInDialogForTests());
+            Assert.assertSame("default selected source must match dialog combobox",
+                    DownloadPicturesService.DownloadSources.SCRYFALL_NORM.getSource(),
+                    service.getSelectedSourceForTests());
+        });
+    }
+
+    @Test
+    public void test_MissingInfoLabel_ShowsFutureSourceNoteOnlyWhenMissingImagesExist() throws Exception {
+        List<CardDownloadData> missingCards = cards(2);
+        onSwing(() -> {
+            TestDownloadService serviceWithMissing = new TestDownloadService(missingCards.size());
+            serviceWithMissing.prepareDownloadForTests(new TestImageSource(), missingCards, 1);
+            String missingText = serviceWithMissing.getCurrentInfoForTests();
+            Assert.assertTrue("missing info must show counts: " + missingText,
+                    missingText.startsWith("Missing: " + missingCards.size() + " card images / 0 token images"));
+            Assert.assertTrue("missing info must mention images may be added later: " + missingText,
+                    missingText.contains("added to Scryfall or other sources later"));
+
+            TestDownloadService serviceComplete = new TestDownloadService(0);
+            serviceComplete.prepareDownloadForTests(new TestImageSource(), Collections.emptyList(), 1);
+            Assert.assertEquals("complete collection must not show the missing note",
+                    "Missing: 0 card images / 0 token images",
+                    serviceComplete.getCurrentInfoForTests());
+        });
     }
 
     @Test
@@ -311,13 +338,15 @@ public class DownloadPicturesServiceTest {
         Assert.assertTrue(fileInsteadOfFolder.createNewFile());
         setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_PATH, fileInsteadOfFolder.getAbsolutePath());
 
-        TestDownloadService service = new TestDownloadService(10);
-        service.prepareDownloadForTests(new TestImageSource(), cards(10), DOWNLOAD_THREADS);
+        TestDownloadService service = createService(10);
+        prepareDownload(service, new TestImageSource(), cards(10), DOWNLOAD_THREADS);
         service.run();
+        drainSwing();
 
         Assert.assertEquals("nothing must be downloaded", 0, service.finishedDownloads.get() + service.failedDownloads.get());
-        Assert.assertTrue("user must see the storage error: " + service.getGlobalMessageForTests(),
-                service.getGlobalMessageForTests().startsWith("Images folder is not writable"));
+        String globalMessage = onSwing(service::getGlobalMessageForTests);
+        Assert.assertTrue("user must see the storage error: " + globalMessage,
+                globalMessage.startsWith("Images folder is not writable"));
         Assert.assertTrue("storage is untouched", fileInsteadOfFolder.isFile());
     }
 
@@ -330,7 +359,7 @@ public class DownloadPicturesServiceTest {
         File zipFile = new File(imagesDir, "TS1.zip");
         List<CardDownloadData> moreCards = cards("TS1", imagesPerSet, imagesPerSet * 2);
 
-        TestDownloadService service = new TestDownloadService(10);
+        TestDownloadService service = createService(10);
         service.onDownload = card -> {
             if (card.getCollectorId().equals("15")) {
                 sleep(500); // other download threads must save their images into the mounted archive first
@@ -342,8 +371,9 @@ public class DownloadPicturesServiceTest {
                 }
             }
         };
-        service.prepareDownloadForTests(new TestImageSource(), moreCards, DOWNLOAD_THREADS);
+        prepareDownload(service, new TestImageSource(), moreCards, DOWNLOAD_THREADS);
         service.run();
+        drainSwing();
 
         Assert.assertEquals(moreCards.size(), service.finishedDownloads.get());
         Assert.assertTrue("archive must be readable", countZipEntries(zipFile, "TS1/") >= imagesPerSet);
@@ -359,7 +389,7 @@ public class DownloadPicturesServiceTest {
         File zipFile = new File(imagesDir, "TS1.zip");
         List<CardDownloadData> moreCards = cards("TS1", imagesPerSet, imagesPerSet * 2);
 
-        TestDownloadService service = new TestDownloadService(10);
+        TestDownloadService service = createService(10);
         service.onDownload = card -> {
             if (card.getCollectorId().equals("15")) {
                 sleep(200);
@@ -370,8 +400,9 @@ public class DownloadPicturesServiceTest {
                 }
             }
         };
-        service.prepareDownloadForTests(new TestImageSource(), moreCards, DOWNLOAD_THREADS);
+        prepareDownload(service, new TestImageSource(), moreCards, DOWNLOAD_THREADS);
         service.run();
+        drainSwing();
 
         Assert.assertEquals(moreCards.size(), service.finishedDownloads.get());
         Assert.assertTrue("rebuilt archive must exist and contain all newly downloaded cards",
@@ -462,8 +493,8 @@ public class DownloadPicturesServiceTest {
     @Test
     public void test_Cancel_SavedImagesKeptAndThreadsFinished() throws Exception {
         int imagesPerSet = 20; // 100 images with 500 ms each on 10 threads = 5 secs
-        TestDownloadService service = new TestDownloadService(500);
-        service.prepareDownloadForTests(new TestImageSource(), cards(imagesPerSet), DOWNLOAD_THREADS);
+        TestDownloadService service = createService(500);
+        prepareDownload(service, new TestImageSource(), cards(imagesPerSet), DOWNLOAD_THREADS);
 
         // cancel in the middle of the download (like a user's stop button)
         Thread canceller = new Thread(() -> {
@@ -473,6 +504,7 @@ public class DownloadPicturesServiceTest {
         canceller.start();
         service.run();
         canceller.join();
+        drainSwing();
 
         Assert.assertTrue("download must be stopped before the end", service.finishedDownloads.get() < imagesPerSet * SET_CODES.length);
         Assert.assertEquals("download threads must be finished before run() ends", 0, service.activeDownloads.get());
@@ -494,8 +526,8 @@ public class DownloadPicturesServiceTest {
         // cancelled download is finishing (in-flight images, archives save, stats); the dialog must not
         // reset the cancel and must not reload the lists in that time (NPE in stats and disabled dialog's controls)
         int imagesPerSet = 20; // 100 images with 500 ms each on 10 threads = 5 secs
-        TestDownloadService service = new TestDownloadService(500);
-        service.prepareDownloadForTests(new TestImageSource(), cards(imagesPerSet), DOWNLOAD_THREADS);
+        TestDownloadService service = createService(500);
+        prepareDownload(service, new TestImageSource(), cards(imagesPerSet), DOWNLOAD_THREADS);
 
         Thread downloadThread = new Thread(service, "test-images-download");
         downloadThread.start();
@@ -529,8 +561,8 @@ public class DownloadPicturesServiceTest {
     public void test_FinishErrors_DialogControlsEnabled() throws Exception {
         // any errors on download finish (stats, GUI refresh) must not keep the dialog in a disabled state
         int imagesPerSet = 2;
-        TestDownloadService service = new TestDownloadService(10);
-        service.prepareDownloadForTests(new TestImageSource(), cards(imagesPerSet), DOWNLOAD_THREADS);
+        TestDownloadService service = createService(10);
+        prepareDownload(service, new TestImageSource(), cards(imagesPerSet), DOWNLOAD_THREADS);
         service.getCardsMissingForTests().add(null); // broken data, raise NPE in stats and GUI refresh
 
         service.run(); // must not fail
@@ -557,8 +589,8 @@ public class DownloadPicturesServiceTest {
         CountDownLatch recalcStarted = new CountDownLatch(1);
         CountDownLatch allowExit = new CountDownLatch(1);
 
-        TestDownloadService service = new TestDownloadService(0);
-        service.prepareDownloadForTests(new TestImageSource(), cards(2), DOWNLOAD_THREADS);
+        TestDownloadService service = createService(0);
+        prepareDownload(service, new TestImageSource(), cards(2), DOWNLOAD_THREADS);
         service.setCardsAllForTests(Collections.singletonList(new CardInfo(new TestCard("Card 1", "TS1", "1"))));
         service.onMissingCardsScan = () -> {
             recalcStarted.countDown();
@@ -633,8 +665,8 @@ public class DownloadPicturesServiceTest {
         // switches the button back to "Close". Pressing Close or Esc when idle then closes the dialog.
         int imagesPerSet = 8; // 40 images total
         int totalCards = imagesPerSet * SET_CODES.length;
-        TestDownloadService service = new TestDownloadService(200);
-        service.prepareDownloadForTests(new TestImageSource(), cards(imagesPerSet), 2);
+        TestDownloadService service = createService(200);
+        prepareDownload(service, new TestImageSource(), cards(imagesPerSet), 2);
 
         SwingUtilities.invokeAndWait(() -> {
             service.getDialogForTests().showDownloadControls(true);
@@ -757,12 +789,12 @@ public class DownloadPicturesServiceTest {
         CountDownLatch scanStarted = new CountDownLatch(1);
         CountDownLatch allowExit = new CountDownLatch(1);
 
-        TestDownloadService service = new TestDownloadService(0) {
+        TestDownloadService service = onSwing(() -> new TestDownloadService(0) {
             @Override
             void loadMissingCardsInBackground() {
                 super.loadMissingCardsInBackground();
             }
-        };
+        });
         service.setCardsAllForTests(Collections.singletonList(new CardInfo(new TestCard("Card 1", "TS1", "1"))));
         service.onMissingCardsScan = () -> {
             scanStarted.countDown();
@@ -805,7 +837,7 @@ public class DownloadPicturesServiceTest {
         // so download must stop on first 429 - new requests are useless and can lead to a ban
         int imagesPerSet = 100; // 500 images
         String limitedUrl = "http://test.local/TS2/10"; // first 429 in the middle of the queue
-        TestDownloadService service = new TestDownloadService(0);
+        TestDownloadService service = createService(0);
         service.httpCodes = url -> {
             // like a real server: after the first 429 all requests are blocked
             if (url.equals(limitedUrl) || service.httpRequests.contains(limitedUrl)) {
@@ -813,9 +845,10 @@ public class DownloadPicturesServiceTest {
             }
             return 200;
         };
-        service.prepareDownloadForTests(new TestImageSource(true), cards(imagesPerSet), DOWNLOAD_THREADS);
+        prepareDownload(service, new TestImageSource(true), cards(imagesPerSet), DOWNLOAD_THREADS);
 
         service.run();
+        drainSwing();
 
         List<String> requests = new ArrayList<>(service.httpRequests);
         int limitedIndex = requests.indexOf(limitedUrl);
@@ -826,8 +859,9 @@ public class DownloadPicturesServiceTest {
         Assert.assertFalse("alternative url must not be requested after rate limit",
                 requests.contains(limitedUrl + TestImageSource.ALTERNATIVE_URL_SUFFIX));
         Assert.assertEquals("download threads must be finished before run() ends", 0, service.activeDownloads.get());
-        Assert.assertTrue("clear message about rate limit must be shown: " + service.getGlobalMessageForTests(),
-                service.getGlobalMessageForTests().contains("HTTP 429"));
+        String rateLimitMessage = onSwing(service::getGlobalMessageForTests);
+        Assert.assertTrue("clear message about rate limit must be shown: " + rateLimitMessage,
+                rateLimitMessage.contains("HTTP 429"));
         assertLogContains(service, "rate limit (HTTP 429)");
         // in-flight images can be cancelled while saving, so stats must be the same as saved files
         int savedImages = 0;
@@ -844,10 +878,11 @@ public class DownloadPicturesServiceTest {
         service.httpRequests.clear();
         service.httpCodes = url -> 200;
         service.setNeedCancel(false); // start button
-        service.prepareDownloadForTests(new TestImageSource(true), new ArrayList<>(service.getCardsMissingForTests()), DOWNLOAD_THREADS);
+        prepareDownload(service, new TestImageSource(true), new ArrayList<>(service.getCardsMissingForTests()), DOWNLOAD_THREADS);
         service.run();
+        drainSwing();
         Assert.assertEquals("next start must download all missing images", missingBefore, service.httpRequests.size());
-        Assert.assertEquals("rate limit message must be cleared on next start", "", service.getGlobalMessageForTests());
+        Assert.assertEquals("rate limit message must be cleared on next start", "", onSwing(service::getGlobalMessageForTests));
         assertMissing(service, 0);
         assertSavedImages(imagesPerSet);
     }
@@ -857,11 +892,12 @@ public class DownloadPicturesServiceTest {
         // dead or blocked server: all images fail, download must stop after max fails in a row (not run through the whole queue)
         int imagesPerSet = 100; // 500 images
         for (int code : new int[]{HttpURLConnection.HTTP_NOT_FOUND, HttpURLConnection.HTTP_UNAVAILABLE, HttpURLConnection.HTTP_FORBIDDEN, -1}) {
-            TestDownloadService service = new TestDownloadService(0);
+            TestDownloadService service = createService(0);
             service.httpCodes = url -> code;
-            service.prepareDownloadForTests(new TestImageSource(true), cards(imagesPerSet), DOWNLOAD_THREADS);
+            prepareDownload(service, new TestImageSource(true), cards(imagesPerSet), DOWNLOAD_THREADS);
 
             service.run();
+            drainSwing();
 
             int triedImages = service.httpRequests.size() / 2; // main and alternative urls
             Assert.assertTrue("download must stop on too many fails in a row " + code + ", tried images: " + triedImages,
@@ -878,7 +914,7 @@ public class DownloadPicturesServiceTest {
         // a whole broken set (all images missing) and many missing images in other sets, but with good images between
         // them - download must try the whole list
         int imagesPerSet = 100; // 500 images
-        TestDownloadService service = new TestDownloadService(0);
+        TestDownloadService service = createService(0);
         service.httpCodes = url -> {
             if (url.contains("/TS2/")) {
                 return HttpURLConnection.HTTP_NOT_FOUND; // broken set
@@ -886,9 +922,10 @@ public class DownloadPicturesServiceTest {
             int number = Integer.parseInt(url.replaceAll(".*/(\\d+)(\\?.*)?$", "$1"));
             return number % 5 == 0 ? 200 : HttpURLConnection.HTTP_UNAVAILABLE; // 80% of images fail
         };
-        service.prepareDownloadForTests(new TestImageSource(true), cards(imagesPerSet), DOWNLOAD_THREADS);
+        prepareDownload(service, new TestImageSource(true), cards(imagesPerSet), DOWNLOAD_THREADS);
 
         service.run();
+        drainSwing();
 
         Assert.assertFalse("fails with good images between them must not stop the download", service.isNeedCancel());
         Assert.assertEquals("all images and alternative urls must be tried",
@@ -899,11 +936,12 @@ public class DownloadPicturesServiceTest {
     @Test
     public void test_MaxErrors_DownloadStops() throws Exception {
         int imagesPerSet = 100; // 500 images, download must stop after 50 errors
-        TestDownloadService service = new TestDownloadService(10);
+        TestDownloadService service = createService(10);
         service.failAll = true;
-        service.prepareDownloadForTests(new TestImageSource(), cards(imagesPerSet), DOWNLOAD_THREADS);
+        prepareDownload(service, new TestImageSource(), cards(imagesPerSet), DOWNLOAD_THREADS);
 
         service.run();
+        drainSwing();
 
         Assert.assertTrue("download must stop on too many errors (fails: " + service.failedDownloads.get() + ")",
                 service.failedDownloads.get() < imagesPerSet * SET_CODES.length);
@@ -916,11 +954,12 @@ public class DownloadPicturesServiceTest {
     @Test
     public void test_Stats_FailedImagesStayMissing() throws Exception {
         int imagesPerSet = 10;
-        TestDownloadService service = new TestDownloadService(10);
+        TestDownloadService service = createService(10);
         service.failFilter = card -> card.getCollectorId().equals("3"); // one fail per set
-        service.prepareDownloadForTests(new TestImageSource(), cards(imagesPerSet), DOWNLOAD_THREADS);
+        prepareDownload(service, new TestImageSource(), cards(imagesPerSet), DOWNLOAD_THREADS);
 
         service.run();
+        drainSwing();
 
         assertSavedImages(imagesPerSet - 1);
         assertMissing(service, SET_CODES.length);
@@ -1321,10 +1360,11 @@ public class DownloadPicturesServiceTest {
             }
         };
         List<CardDownloadData> cards = cards("TS1", 0, 2);
-        TestDownloadService service = new TestDownloadService(5);
+        TestDownloadService service = createService(5);
         service.payloadProvider = card -> VALID_TEST_JPG;
-        service.prepareDownloadForTests(webpClaimingSource, cards, 2);
+        prepareDownload(service, webpClaimingSource, cards, 2);
         service.run();
+        drainSwing();
 
         File zipFile = new File(imagesDir, "TS1.zip");
         Assert.assertEquals(2, countZipEntries(zipFile, "TS1/"));
@@ -1340,10 +1380,11 @@ public class DownloadPicturesServiceTest {
         CardDownloadData card = new CardDownloadData("Card 0", "TS1", "1", false, 0);
         ImageStorageManager.getActiveStorage().write(card, VALID_TEST_JPG, ImageFormat.JPG);
 
-        TestDownloadService service = new TestDownloadService(5);
+        TestDownloadService service = createService(5);
         service.payloadProvider = c -> "<html><body>502 Bad Gateway</body></html>".getBytes(StandardCharsets.UTF_8);
-        service.prepareDownloadForTests(new TestImageSource(), Collections.singletonList(card), 1);
+        prepareDownload(service, new TestImageSource(), Collections.singletonList(card), 1);
         service.run();
+        drainSwing();
 
         Assert.assertEquals("Existing valid JPG must remain intact after corrupt HTTP 200 response",
                 ImageFormat.JPG, ImageStorageManager.getActiveStorage().findExistingFormat(card));
@@ -1357,10 +1398,11 @@ public class DownloadPicturesServiceTest {
         setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_FORMAT_POLICY, ImageFormatPolicy.JPG.getCode());
         List<CardDownloadData> cards = cards("TS1", 0, 2);
 
-        TestDownloadService service = new TestDownloadService(5);
+        TestDownloadService service = createService(5);
         service.payloadProvider = card -> VALID_TEST_WEBP;
-        service.prepareDownloadForTests(new TestImageSource(), cards, 2);
+        prepareDownload(service, new TestImageSource(), cards, 2);
         service.run();
+        drainSwing();
 
         File zipFile = new File(imagesDir, "TS1.zip");
         Assert.assertEquals(2, countZipEntries(zipFile, "TS1/"));
@@ -1387,13 +1429,15 @@ public class DownloadPicturesServiceTest {
         otherWriter.start();
         Assert.assertTrue(locked.await(5, TimeUnit.SECONDS));
         try {
-            TestDownloadService service = new TestDownloadService(5);
-            service.prepareDownloadForTests(new TestImageSource(), cards, 2);
+            TestDownloadService service = createService(5);
+            prepareDownload(service, new TestImageSource(), cards, 2);
             service.run();
+            drainSwing();
 
             Assert.assertEquals(0, service.finishedDownloads.get());
-            Assert.assertTrue("User must see busy storage message: " + service.getGlobalMessageForTests(),
-                    service.getGlobalMessageForTests().contains("Storage Migration"));
+            String busyMessage = onSwing(service::getGlobalMessageForTests);
+            Assert.assertTrue("User must see busy storage message: " + busyMessage,
+                    busyMessage.contains("Storage Migration"));
         } finally {
             release.countDown();
             otherWriter.join(5000);
@@ -1423,10 +1467,11 @@ public class DownloadPicturesServiceTest {
         org.junit.Assume.assumeTrue("OS/user must enforce unreadable file permissions for lock simulation",
                 locked && !java.nio.file.Files.isReadable(ts1Zip.toPath()));
         try {
-            TestDownloadService service = new TestDownloadService(5);
+            TestDownloadService service = createService(5);
             service.payloadProvider = card -> VALID_TEST_WEBP;
-            service.prepareDownloadForTests(new TestImageSource(), toDownload, 2);
+            prepareDownload(service, new TestImageSource(), toDownload, 2);
             service.run();
+            drainSwing();
 
             // Unlocked TS2.zip must save normally with both downloaded cards
             File ts2Zip = new File(imagesDir, "TS2.zip");
@@ -1437,9 +1482,10 @@ public class DownloadPicturesServiceTest {
             Assert.assertTrue("Locked TS1.zip must NOT be deleted as a broken archive", ts1Zip.isFile());
 
             // User must see a clear warning mentioning TS1 and another program, and TS1 cards must stay missing
-            Assert.assertTrue("Global message must warn about locked TS1 archive: " + service.getGlobalMessageForTests(),
-                    service.getGlobalMessageForTests().contains("TS1")
-                            && service.getGlobalMessageForTests().contains("another program"));
+            String lockedMessage = onSwing(service::getGlobalMessageForTests);
+            Assert.assertTrue("Global message must warn about locked TS1 archive: " + lockedMessage,
+                    lockedMessage.contains("TS1")
+                            && lockedMessage.contains("another program"));
             assertMissing(service, 2);
             for (CardDownloadData remaining : service.getCardsMissingForTests()) {
                 Assert.assertEquals("Only locked TS1 cards should remain missing", "TS1", remaining.getSet());
@@ -1454,10 +1500,11 @@ public class DownloadPicturesServiceTest {
         Assert.assertTrue("Old Card inside TS1.zip must survive untouched", storage.exists(oldCard));
         Assert.assertArrayEquals(VALID_TEST_JPG, storage.readBytes(oldCard));
 
-        TestDownloadService retryService = new TestDownloadService(5);
+        TestDownloadService retryService = createService(5);
         retryService.payloadProvider = card -> VALID_TEST_WEBP;
-        retryService.prepareDownloadForTests(new TestImageSource(), cards("TS1", 0, 2), 2);
+        prepareDownload(retryService, new TestImageSource(), cards("TS1", 0, 2), 2);
         retryService.run();
+        drainSwing();
 
         Assert.assertEquals("TS1.zip must now hold Old Card plus 2 new cards", 3, countZipEntries(ts1Zip, "TS1/"));
         assertMissing(retryService, 0);
@@ -1485,10 +1532,11 @@ public class DownloadPicturesServiceTest {
         org.junit.Assume.assumeTrue("OS/user must enforce read-only folder permissions for lock simulation",
                 locked && !java.nio.file.Files.isWritable(ts1Dir.toPath()));
         try {
-            TestDownloadService service = new TestDownloadService(5);
+            TestDownloadService service = createService(5);
             service.payloadProvider = card -> VALID_TEST_WEBP;
-            service.prepareDownloadForTests(new TestImageSource(), toDownload, 2);
+            prepareDownload(service, new TestImageSource(), toDownload, 2);
             service.run();
+            drainSwing();
 
             // TS2 cards must download normally despite TS1 being locked
             for (CardDownloadData ts2Card : cards("TS2", 0, 2)) {
@@ -1512,17 +1560,16 @@ public class DownloadPicturesServiceTest {
         CardDownloadData cardB = new CardDownloadData("Card 1", SET_CODES[1], "2", false, 0);
         List<CardDownloadData> selected = Arrays.asList(cardA, cardB, new CardDownloadData(cardA)); // duplicate ignored
 
-        TestDownloadService service = new TestDownloadService(0);
-        service.prepareCustomDownloadForTests(new TestImageSource(), selected, "Modern Burn.dck", 2);
+        TestDownloadService service = createService(0);
+        prepareCustomDownload(service, new TestImageSource(), selected, "Modern Burn.dck", 2);
 
         Assert.assertEquals("Only deduplicated selected deck cards must be queued", 2, service.getDownloadQueueForTests().size());
-        Assert.assertTrue("Current info must identify deck check title: " + service.getCurrentInfoForTests(),
-                service.getCurrentInfoForTests().contains("Modern Burn.dck"));
+        String currentInfo = onSwing(service::getCurrentInfoForTests);
+        Assert.assertTrue("Current info must identify deck check title: " + currentInfo,
+                currentInfo.contains("Modern Burn.dck"));
 
         service.run();
-        SwingUtilities.invokeAndWait(() -> {
-            // drain finishDownloadInSwingThread
-        });
+        drainSwing();
 
         Assert.assertEquals(2, service.finishedDownloads.get());
         Assert.assertEquals(0, service.getCardsMissingForTests().size());
@@ -1538,36 +1585,34 @@ public class DownloadPicturesServiceTest {
         CardDownloadData cardA = new CardDownloadData("Card 0", SET_CODES[0], "1", false, 0);
         CardDownloadData cardB = new CardDownloadData("Card 1", SET_CODES[1], "2", false, 0);
 
-        TestDownloadService service = new TestDownloadService(0);
-        service.prepareCustomDownloadForTests(new TestImageSource(), Arrays.asList(cardA, cardB), "Deck Check Queue", 2);
+        TestDownloadService service = createService(0);
+        prepareCustomDownload(service, new TestImageSource(), Arrays.asList(cardA, cardB), "Deck Check Queue", 2);
 
         // Positive case: active findMissingCards populates cardsMissing, updates storage strip, and clears loading message
         service.getCardsMissingForTests().clear();
         service.setNeedCancel(false);
         service.findMissingCards();
-        SwingUtilities.invokeAndWait(() -> {
-            // drain EDT update from findMissingCards
+        onSwing(() -> {
+            Assert.assertFalse("Loading flag must clear after findMissingCards completes", service.isLoadingMissingForTests());
+            Assert.assertEquals("Active load must populate custom cardsMissing list", 2, service.getCardsMissingForTests().size());
+            Assert.assertTrue("Active load must clear loading message on finish", service.getGlobalMessageForTests().isEmpty());
+            Assert.assertTrue("Storage status strip must be populated directly by the same worker: "
+                            + service.getDialogForTests().getStorageSummaryLabel().getText(),
+                    service.getDialogForTests().getStorageSummaryLabel().getText().contains("ZIP"));
         });
-        Assert.assertFalse("Loading flag must clear after findMissingCards completes", service.isLoadingMissingForTests());
-        Assert.assertEquals("Active load must populate custom cardsMissing list", 2, service.getCardsMissingForTests().size());
-        Assert.assertTrue("Active load must clear loading message on finish", service.getGlobalMessageForTests().isEmpty());
-        Assert.assertTrue("Storage status strip must be populated directly by the same worker: "
-                        + service.getDialogForTests().getStorageSummaryLabel().getText(),
-                service.getDialogForTests().getStorageSummaryLabel().getText().contains("ZIP"));
 
         // Negative case: cancelled load must not repopulate cardsMissing or overwrite global message
         service.getCardsMissingForTests().clear();
         service.setNeedCancel(true);
-        service.updateGlobalMessage("Waiting for new open...");
+        onSwing(() -> service.updateGlobalMessage("Waiting for new open..."));
         service.findMissingCards();
-        SwingUtilities.invokeAndWait(() -> {
-            // drain EDT queue
+        onSwing(() -> {
+            Assert.assertFalse("Loading flag must clear after cancelled load", service.isLoadingMissingForTests());
+            Assert.assertEquals("Cancelled load must not repopulate cardsMissing", 0, service.getCardsMissingForTests().size());
+            Assert.assertEquals("Cancelled load must not overwrite global message",
+                    "Waiting for new open...", service.getGlobalMessageForTests());
+            Assert.assertTrue("Controls must be unlocked after cancelled load", service.isStartButtonEnabledForTests());
         });
-        Assert.assertFalse("Loading flag must clear after cancelled load", service.isLoadingMissingForTests());
-        Assert.assertEquals("Cancelled load must not repopulate cardsMissing", 0, service.getCardsMissingForTests().size());
-        Assert.assertEquals("Cancelled load must not overwrite global message",
-                "Waiting for new open...", service.getGlobalMessageForTests());
-        Assert.assertTrue("Controls must be unlocked after cancelled load", service.isStartButtonEnabledForTests());
     }
 
     private List<CardDownloadData> cards(String setCode, int from, int to) {
@@ -1596,9 +1641,58 @@ public class DownloadPicturesServiceTest {
      * @param inDownloadThread true - run the service in a separate thread like the app's start button does
      *                         (false - run in the current thread, same result)
      */
+    private static <T> T onSwing(Callable<T> task) throws Exception {
+        if (SwingUtilities.isEventDispatchThread()) {
+            return task.call();
+        }
+        AtomicReference<T> result = new AtomicReference<>();
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                result.set(task.call());
+            } catch (Throwable t) {
+                error.set(t);
+            }
+        });
+        if (error.get() != null) {
+            if (error.get() instanceof Exception) {
+                throw (Exception) error.get();
+            }
+            if (error.get() instanceof Error) {
+                throw (Error) error.get();
+            }
+            throw new RuntimeException(error.get());
+        }
+        return result.get();
+    }
+
+    private static void onSwing(Runnable task) throws Exception {
+        onSwing(() -> {
+            task.run();
+            return null;
+        });
+    }
+
+    private static void drainSwing() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+        });
+    }
+
+    private TestDownloadService createService(int imageDownloadMillis) throws Exception {
+        return onSwing(() -> new TestDownloadService(imageDownloadMillis));
+    }
+
+    private void prepareDownload(TestDownloadService service, CardImageSource source, List<CardDownloadData> missingCards, int downloadThreads) throws Exception {
+        onSwing(() -> service.prepareDownloadForTests(source, missingCards, downloadThreads));
+    }
+
+    private void prepareCustomDownload(TestDownloadService service, CardImageSource source, List<CardDownloadData> targetCards, String titleHint, int downloadThreads) throws Exception {
+        onSwing(() -> service.prepareCustomDownloadForTests(source, targetCards, titleHint, downloadThreads));
+    }
+
     private TestDownloadService runDownload(List<CardDownloadData> missingCards, int imageDownloadMillis, boolean inDownloadThread) throws Exception {
-        TestDownloadService service = new TestDownloadService(imageDownloadMillis);
-        service.prepareDownloadForTests(new TestImageSource(), missingCards, DOWNLOAD_THREADS);
+        TestDownloadService service = createService(imageDownloadMillis);
+        prepareDownload(service, new TestImageSource(), missingCards, DOWNLOAD_THREADS);
 
         // GUI refresh (reset fonts) must be one time, after the last image only and in the Swing thread
         // (new font size, so a refresh will change the fonts and raise an event)
@@ -1612,7 +1706,7 @@ public class DownloadPicturesServiceTest {
                 }
             }
         };
-        UIManager.getDefaults().addPropertyChangeListener(refreshListener);
+        onSwing(() -> UIManager.getDefaults().addPropertyChangeListener(refreshListener));
         try {
             if (inDownloadThread) {
                 Thread downloadThread = new Thread(service, "test-images-download");
@@ -1623,10 +1717,9 @@ public class DownloadPicturesServiceTest {
                 service.run(); // same thread, returns after a full download process
             }
             // workaround to wait GUI refresh
-            SwingUtilities.invokeAndWait(() -> {
-            });
+            drainSwing();
         } finally {
-            UIManager.getDefaults().removePropertyChangeListener(refreshListener);
+            onSwing(() -> UIManager.getDefaults().removePropertyChangeListener(refreshListener));
         }
 
         Assert.assertEquals("all images must be downloaded", missingCards.size(), service.finishedDownloads.get());
