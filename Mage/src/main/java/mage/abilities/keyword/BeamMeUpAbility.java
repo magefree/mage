@@ -4,7 +4,10 @@ import mage.abilities.costs.common.ReturnToHandChosenControlledPermanentCost;
 import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.cards.Card;
 import mage.constants.SpellAbilityCastMode;
-import mage.target.common.TargetControlledCreaturePermanent;
+import mage.filter.common.FilterControlledCreaturePermanent;
+import mage.filter.common.FilterControlledPermanent;
+import mage.filter.predicate.permanent.CanBeBeamedUpPredicate;
+import mage.target.common.TargetControlledPermanent;
 
 /**
  * Cast from the graveyard for the listed mana cost and return a creature you
@@ -14,9 +17,15 @@ import mage.target.common.TargetControlledCreaturePermanent;
  */
 public class BeamMeUpAbility extends CastFromGraveyardAbility {
 
+    private static final FilterControlledPermanent filter = new FilterControlledCreaturePermanent();
+
+    static {
+        filter.add(CanBeBeamedUpPredicate.instance);
+    }
+
     public BeamMeUpAbility(Card card, String manaString) {
         super(card, new ManaCostsImpl<>(manaString), SpellAbilityCastMode.BEAM_ME_UP);
-        this.addCost(new ReturnToHandChosenControlledPermanentCost(new TargetControlledCreaturePermanent()));
+        this.addCost(new ReturnToHandChosenControlledPermanentCost(new TargetControlledPermanent(filter)));
     }
 
     private BeamMeUpAbility(final BeamMeUpAbility ability) {

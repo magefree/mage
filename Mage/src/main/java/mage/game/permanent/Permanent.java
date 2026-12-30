@@ -139,6 +139,11 @@ public interface Permanent extends Card, Controllable {
 
     boolean canHaveCounterAdded(CounterType counterType, Game game, Ability source);
 
+    /**
+     * Can be returned to hand to pay a beam me up cost
+     */
+    boolean canBeBeamedUp(Game game, Ability source);
+
     void setCardNumber(String cid);
 
     void setExpansionSetCode(String expansionSetCode);
