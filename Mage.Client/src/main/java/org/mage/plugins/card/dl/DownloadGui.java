@@ -1,5 +1,6 @@
 package org.mage.plugins.card.dl;
 
+import mage.util.ThreadUtils;
 import org.mage.plugins.card.dl.DownloadJob.State;
 
 import javax.swing.*;
@@ -14,7 +15,7 @@ import java.util.Map;
 /**
  * Downloader GUI to control and show progress
  *
- * @author Clemens Koza
+ * @author Clemens Koza, JayDi85
  */
 public class DownloadGui extends JPanel {
     private static final long serialVersionUID = -7346572382493844327L;
@@ -55,10 +56,18 @@ public class DownloadGui extends JPanel {
         return downloader;
     }
 
+    JProgressBar getProgressBarForTests() {
+        return progressBar;
+    }
+
     private class DownloadListener implements PropertyChangeListener {
 
         @Override
         public void propertyChange(PropertyChangeEvent evt) {
+            ThreadUtils.runInSwingThread(() -> handlePropertyChangeOnEdt(evt));
+        }
+
+        private void handlePropertyChangeOnEdt(PropertyChangeEvent evt) {
             String name = evt.getPropertyName();
             if (evt.getSource() instanceof DownloadJob) {
                 // one job changes
@@ -74,14 +83,14 @@ public class DownloadGui extends JPanel {
                             changeProgress(+1, 0);
                         }
                         if (panel != null) {
-                            panel.setVisible(panel.getJob().getState() != State.FINISHED);
+                            panel.setVisible(evt.getNewValue() != State.FINISHED);
                             panel.revalidate();
                         }
                         break;
                     case "message":
                         if (panel != null) {
                             JProgressBar bar = panel.getBar();
-                            String message = panel.getJob().getMessage();
+                            String message = (String) evt.getNewValue();
                             bar.setStringPainted(message != null);
                             bar.setString(message);
                         }

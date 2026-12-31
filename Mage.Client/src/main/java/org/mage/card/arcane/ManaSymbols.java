@@ -85,7 +85,14 @@ public final class ManaSymbols {
             "X", "C", "E", "P", "H", "TK",
             "BGP", "BRP", "GUP", "GWP", "RGP", "RWP", "UBP", "URP", "WBP", "WUP"};
 
-    private static final JLabel labelRender = new JLabel(); // render mana text
+    private static JLabel labelRender = null; // lazy init on draw to avoid creating JLabel in <clinit> off-EDT
+
+    private static JLabel getLabelRender() {
+        if (labelRender == null) {
+            labelRender = new JLabel();
+        }
+        return labelRender;
+    }
 
     public static void loadImages() {
         logger.info("Symbols: loading...");
@@ -408,32 +415,33 @@ public final class ManaSymbols {
 
             if (image == null) {
                 // TEXT draw
+                JLabel renderer = getLabelRender();
                 String sampleAutoFontText = "{W}"; // need same font size for all -- use max symbol ever, not current text
                 if (symbol.equals(CardInfo.SPLIT_MANA_SEPARATOR_SHORT)) {
-                    labelRender.setText(CardInfo.SPLIT_MANA_SEPARATOR_RENDER);
+                    renderer.setText(CardInfo.SPLIT_MANA_SEPARATOR_RENDER);
                     sampleAutoFontText = CardInfo.SPLIT_MANA_SEPARATOR_RENDER; // separator must be big
                 } else {
-                    labelRender.setText("{" + symbol + "}");
+                    renderer.setText("{" + symbol + "}");
                 }
-                labelRender.setSize(symbolWidth, symbolWidth);
-                labelRender.setVerticalAlignment(SwingConstants.CENTER);
-                labelRender.setForeground(symbolsTextColor);
-                labelRender.setHorizontalAlignment(SwingConstants.CENTER);
+                renderer.setSize(symbolWidth, symbolWidth);
+                renderer.setVerticalAlignment(SwingConstants.CENTER);
+                renderer.setForeground(symbolsTextColor);
+                renderer.setHorizontalAlignment(SwingConstants.CENTER);
 
                 // fix font size for mana text
                 // work for labels WITHOUT borders
                 // https://stackoverflow.com/questions/2715118/how-to-change-the-size-of-the-font-of-a-jlabel-to-take-the-maximum-size
-                Font labelFont = labelRender.getFont();
-                int stringWidth = labelRender.getFontMetrics(labelFont).stringWidth(sampleAutoFontText);
-                int componentWidth = labelRender.getWidth();
+                Font labelFont = renderer.getFont();
+                int stringWidth = renderer.getFontMetrics(labelFont).stringWidth(sampleAutoFontText);
+                int componentWidth = renderer.getWidth();
                 // Find out how much the font can grow in width.
                 double widthRatio = (double) componentWidth / (double) stringWidth;
                 int newFontSize = (int) (labelFont.getSize() * widthRatio);
-                int componentHeight = labelRender.getHeight();
+                int componentHeight = renderer.getHeight();
                 // Pick a new font size so it will not be larger than the height of label.
                 int fontSizeToUse = Math.min(newFontSize, componentHeight);
                 // Set the label's font size to the newly determined size.
-                labelRender.setFont(new Font(labelFont.getName(), Font.PLAIN + Font.BOLD, fontSizeToUse - 1)); // - for "..." fix in text
+                renderer.setFont(new Font(labelFont.getName(), Font.PLAIN + Font.BOLD, fontSizeToUse - 1)); // - for "..." fix in text
 
                 // render component to new position
                 // need to copy graphics, overvise it draw at top left corner
@@ -442,7 +450,7 @@ public final class ManaSymbols {
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     g2.fillOval(x + 1, y + 1, symbolWidth - 2, symbolWidth - 2);
-                    labelRender.paint(g2);
+                    renderer.paint(g2);
                 } finally {
                     g2.dispose();
                 }

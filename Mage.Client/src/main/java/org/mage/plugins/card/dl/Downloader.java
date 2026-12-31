@@ -78,8 +78,10 @@ public class Downloader extends AbstractLaternaBean {
         }
         pool.shutdown();
 
-        while (worksCount.getCount() != 0) {
-            worksCount.countDown();
+        if (worksCount != null) {
+            while (worksCount.getCount() != 0) {
+                worksCount.countDown();
+            }
         }
     }
 
@@ -156,8 +158,10 @@ public class Downloader extends AbstractLaternaBean {
 
                 if (dst.isValid() && !job.isForceToDownload()) {
                     // already done
-                    progress.setMaximum(1);
-                    progress.setValue(1);
+                    ThreadUtils.runInSwingThread(() -> {
+                        progress.setMaximum(1);
+                        progress.setValue(1);
+                    });
                 } else {
                     // need to download
 
@@ -179,7 +183,8 @@ public class Downloader extends AbstractLaternaBean {
                         connection.connect();
                         if (connection.getResponseCode() == HttpURLConnection.HTTP_OK) {
                             // all fine, can continue and save
-                            progress.setMaximum(connection.getContentLength());
+                            int contentLength = connection.getContentLength();
+                            ThreadUtils.runInSwingThread(() -> progress.setMaximum(contentLength));
                             try (InputStream inputStream = connection.getGoodResponseAsStream();
                                  OutputStream outputStream = new BufferedOutputStream(dst.open())) {
                                 byte[] buf = new byte[8 * 1024];
@@ -189,7 +194,9 @@ public class Downloader extends AbstractLaternaBean {
                                     if (job.getState() == State.ABORTED) {
                                         throw new IOException("job was aborted");
                                     }
-                                    progress.setValue(total += len);
+                                    total += len;
+                                    final int currentTotal = total;
+                                    ThreadUtils.runInSwingThread(() -> progress.setValue(currentTotal));
                                     outputStream.write(buf, 0, len);
                                 }
                             } catch (IOException e) {
