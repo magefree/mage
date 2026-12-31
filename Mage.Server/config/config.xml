@@ -3,12 +3,14 @@
 
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../Config.xsd">
     <!--
-    Official guide to setup public server and NAT: https://www.slightlymagic.net/forum/viewtopic.php?f=70&t=15898
-
-    serverAddress       - ip or domain of the XMage server. Set it to "0.0.0.0" for local host or to the IP the server should use
-                          Public server should be accessable to all clients by it's name (example: xmage.mydomain.com)
-    port                - the port the primary server socket is bound to
-    secondaryBindPort   - the port to which the secondary server socket is to be bound. if "-1" is set , an arbitrary port is selected.
+    serverAddress       - public IP or domain advertised to clients (example: xmage.mydomain.com), or "0.0.0.0" (default).
+                          The server always listens on all IPv4 interfaces (0.0.0.0) for any non-loopback address, so NAT/Docker
+                          deployments work out of the box without /etc/hosts workarounds (use "127.0.0.1" or "localhost" to listen
+                          on loopback only; restrict external access via firewall or Docker port mapping if needed).
+                          If a domain name is set, it must be resolvable via DNS on the server machine.
+    port                - the primary TCP port the server listens on (default: 17171)
+    secondaryBindPort   - the secondary TCP port used for client callbacks (set a fixed port like 17179 and forward both ports
+                          when running behind NAT/firewall/Docker; "-1" selects a random free port)
     backlogSize         - the preferred number of unaccepted incoming connections allowed at a given time. The actual number may be greater
                           than the specified backlog. When the queue is full, further connection requests are rejected. The JBoss default value is 200
     numAcceptThreads    - the number of threads listening on the ServerSocket. The JBoss default value is 1
