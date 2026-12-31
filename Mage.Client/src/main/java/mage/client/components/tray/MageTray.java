@@ -1,39 +1,59 @@
 package mage.client.components.tray;
 
 import java.awt.*;
-import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import javax.swing.Timer;
 import mage.client.MageFrame;
+import mage.util.ThreadUtils;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.utils.impl.ImageManagerImpl;
 
 /**
- * @author noxx
+ * System tray integration and icon blinking (all TrayIcon access runs on the Swing EDT).
+ *
+ * @author noxx, JayDi85
  */
 public enum MageTray {
 
     instance;
 
     private static final Logger log = Logger.getLogger(MageTray.class);
+    private static final int BLINK_INTERVAL_MS = 600;
 
     private Image mainImage;
     private Image flashedImage;
     private TrayIcon trayIcon;
-
-    private int state = 0;
+    private Timer blinkTimer;
+    private boolean showingFlashedImage;
+    private int blinkIntervalMs = BLINK_INTERVAL_MS;
+    private Consumer<Image> imageSinkForTests;
+    private Consumer<String> messageSinkForTests;
 
     public void install() {
+        ThreadUtils.runInSwingThread(this::installOnEdt);
+    }
+
+    private void installOnEdt() {
+        if (trayIcon != null) {
+            return;
+        }
         if (!SystemTray.isSupported()) {
             log.warn("SystemTray is not supported");
             return;
         }
 
         try {
-            mainImage = ImageManagerImpl.instance.getAppSmallImage();
-            flashedImage = ImageManagerImpl.instance.getAppFlashedImage();
-            trayIcon = new TrayIcon(mainImage);
-            trayIcon.setImageAutoSize(true);
+            Image loadedMain = ImageManagerImpl.instance.getAppSmallImage();
+            Image loadedFlashed = ImageManagerImpl.instance.getAppFlashedImage();
+            if (loadedMain == null || loadedFlashed == null) {
+                log.warn("SystemTray icons could not be loaded");
+                return;
+            }
 
-            trayIcon.addActionListener(e -> {
+            TrayIcon icon = new TrayIcon(loadedMain);
+            icon.setImageAutoSize(true);
+
+            icon.addActionListener(e -> {
                 stopBlink();
                 MageFrame frame = MageFrame.getInstance();
                 frame.setVisible(true);
@@ -72,10 +92,13 @@ public enum MageTray {
             popup.addSeparator();
             popup.add(exitItem);
 
-            trayIcon.setPopupMenu(popup);
+            icon.setPopupMenu(popup);
 
             try {
-                tray.add(trayIcon);
+                tray.add(icon);
+                this.mainImage = loadedMain;
+                this.flashedImage = loadedFlashed;
+                this.trayIcon = icon;
             } catch (AWTException e) {
                 log.error("TrayIcon could not be added: ", e);
             }
@@ -84,43 +107,119 @@ public enum MageTray {
         }
     }
 
-    public synchronized void blink() {
-        if (trayIcon == null)
-            return;
-
-        if (state == 0) {
-            synchronized (MageTray.class) {
-                if (state == 0) {
-                    state = 1;
-                    new Thread(() -> {
-                        try {
-                            int i = 0;
-                            while (state != 3) {
-                                trayIcon.setImage(i == 0 ? mainImage : flashedImage);
-                                TimeUnit.MILLISECONDS.sleep(600);
-                                i = i == 0 ? 1 : 0;
-                            }
-                            trayIcon.setImage(mainImage);
-                            state = 0;
-                        } catch (InterruptedException e) {
-                            e.printStackTrace();
-                        }
-
-                    }).start();
-                }
-            }
-        }
+    public void blink() {
+        ThreadUtils.runInSwingThread(this::startBlinkOnEdt);
     }
 
     public void stopBlink() {
-        if (state == 1) {
-            state = 3;
-        }
+        ThreadUtils.runInSwingThread(this::stopBlinkOnEdt);
     }
 
     public void displayMessage(String message) {
-        if (trayIcon != null) {
-            trayIcon.displayMessage("Mage", message, TrayIcon.MessageType.INFO);
+        ThreadUtils.runInSwingThread(() -> displayMessageOnEdt(message));
+    }
+
+    private boolean hasTrayTargetOnEdt() {
+        return trayIcon != null || imageSinkForTests != null || messageSinkForTests != null;
+    }
+
+    private void startBlinkOnEdt() {
+        if (!hasTrayTargetOnEdt() || mainImage == null || flashedImage == null) {
+            return;
         }
+        if (blinkTimer != null && blinkTimer.isRunning()) {
+            return;
+        }
+        showingFlashedImage = false;
+        if (blinkTimer == null) {
+            blinkTimer = new Timer(blinkIntervalMs, e -> toggleBlinkImageOnEdt());
+            blinkTimer.setInitialDelay(0);
+        } else {
+            blinkTimer.setDelay(blinkIntervalMs);
+        }
+        blinkTimer.start();
+    }
+
+    private void toggleBlinkImageOnEdt() {
+        if (!hasTrayTargetOnEdt() || mainImage == null || flashedImage == null) {
+            stopBlinkOnEdt();
+            return;
+        }
+        showingFlashedImage = !showingFlashedImage;
+        applyImageOnEdt(showingFlashedImage ? flashedImage : mainImage);
+    }
+
+    private void stopBlinkOnEdt() {
+        boolean wasBlinking = (blinkTimer != null && blinkTimer.isRunning()) || showingFlashedImage;
+        if (blinkTimer != null) {
+            blinkTimer.stop();
+        }
+        showingFlashedImage = false;
+        if (wasBlinking && hasTrayTargetOnEdt() && mainImage != null) {
+            applyImageOnEdt(mainImage);
+        }
+    }
+
+    private void applyImageOnEdt(Image image) {
+        if (image == null) {
+            return;
+        }
+        try {
+            if (imageSinkForTests != null) {
+                imageSinkForTests.accept(image);
+            }
+            if (trayIcon != null) {
+                trayIcon.setImage(image);
+            }
+        } catch (Exception e) {
+            log.warn("SystemTray icon update failed, stopping blink: " + e.getMessage(), e);
+            if (blinkTimer != null) {
+                blinkTimer.stop();
+            }
+            showingFlashedImage = false;
+        }
+    }
+
+    private void displayMessageOnEdt(String message) {
+        try {
+            if (messageSinkForTests != null) {
+                messageSinkForTests.accept(message);
+            }
+            if (trayIcon != null) {
+                trayIcon.displayMessage("Mage", message, TrayIcon.MessageType.INFO);
+            }
+        } catch (Exception e) {
+            log.warn("SystemTray message display failed: " + e.getMessage(), e);
+        }
+    }
+
+    void installForTests(Image main, Image flashed, int intervalMs,
+                         Consumer<Image> imageSink, Consumer<String> messageSink) {
+        ThreadUtils.ensureRunInGUISwingThread();
+        stopBlinkOnEdt();
+        this.blinkTimer = null;
+        this.trayIcon = null;
+        this.blinkIntervalMs = Math.max(1, intervalMs);
+        this.mainImage = main;
+        this.flashedImage = flashed;
+        this.imageSinkForTests = imageSink;
+        this.messageSinkForTests = messageSink;
+    }
+
+    void resetForTests() {
+        ThreadUtils.ensureRunInGUISwingThread();
+        stopBlinkOnEdt();
+        this.blinkTimer = null;
+        this.trayIcon = null;
+        this.mainImage = null;
+        this.flashedImage = null;
+        this.blinkIntervalMs = BLINK_INTERVAL_MS;
+        this.imageSinkForTests = null;
+        this.messageSinkForTests = null;
+    }
+
+    boolean isBlinkingForTests() {
+        ThreadUtils.ensureRunInGUISwingThread();
+        return blinkTimer != null && blinkTimer.isRunning();
     }
 }
