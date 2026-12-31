@@ -196,6 +196,8 @@ public class RegisterUserDialog extends MageDialog {
         connection.setPassword(String.valueOf(this.txtPassword.getPassword()).trim());
         connection.setEmail(this.txtEmail.getText().trim());
         PreferencesDialog.setProxyInformation(connection);
+        lblStatus.setText("Connecting...");
+        btnRegister.setEnabled(false);
         task = new ConnectTask();
         task.execute();
     }//GEN-LAST:event_btnRegisterActionPerformed
@@ -208,9 +210,7 @@ public class RegisterUserDialog extends MageDialog {
 
         @Override
         protected Boolean doInBackground() throws Exception {
-            lblStatus.setText("Connecting...");
-            btnRegister.setEnabled(false);
-            result = SessionHandler.register(connection);
+            result = executeRegister(connection);
             return result;
         }
 
@@ -241,10 +241,35 @@ public class RegisterUserDialog extends MageDialog {
             } catch (TimeoutException ex) {
                 logger.fatal("Registration timeout: ", ex);
             } finally {
-                MageFrame.stopConnecting();
+                finishConnecting();
                 btnRegister.setEnabled(true);
             }
         }
+    }
+
+    boolean executeRegister(Connection connection) {
+        return SessionHandler.register(connection);
+    }
+
+    void finishConnecting() {
+        MageFrame.stopConnecting();
+    }
+
+    void fillFieldsForTests(String server, String port, String user, String password, String email) {
+        txtServer.setText(server);
+        txtPort.setText(port);
+        txtUserName.setText(user);
+        txtPassword.setText(password);
+        txtPasswordConfirmation.setText(password);
+        txtEmail.setText(email);
+    }
+
+    JButton getRegisterButtonForTests() {
+        return btnRegister;
+    }
+
+    JLabel getStatusLabelForTests() {
+        return lblStatus;
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

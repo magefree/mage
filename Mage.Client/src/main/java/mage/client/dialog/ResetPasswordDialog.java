@@ -256,6 +256,8 @@ public class ResetPasswordDialog extends MageDialog {
         PreferencesDialog.setProxyInformation(connection);
         connection.setEmail(this.txtEmail.getText().trim());
 
+        lblStatus.setText("Connecting...");
+        disableButtons();
         getAuthTokenTask = new GetAuthTokenTask();
         getAuthTokenTask.execute();
     }//GEN-LAST:event_btnGetAuthTokenActionPerformed
@@ -286,6 +288,8 @@ public class ResetPasswordDialog extends MageDialog {
         connection.setAuthToken(this.txtAuthToken.getText().trim());
         connection.setPassword(String.valueOf(this.txtPassword.getPassword()).trim());
 
+        lblStatus.setText("Connecting...");
+        disableButtons();
         resetPasswordTask = new ResetPasswordTask();
         resetPasswordTask.execute();
     }//GEN-LAST:event_btnSubmitNewPasswordActionPerformed
@@ -312,9 +316,7 @@ public class ResetPasswordDialog extends MageDialog {
 
         @Override
         protected Boolean doInBackground() throws Exception {
-            lblStatus.setText("Connecting...");
-            disableButtons();
-            result = SessionHandler.emailAuthToken(connection);
+            result = executeEmailAuthToken(connection);
             return result;
         }
 
@@ -340,7 +342,7 @@ public class ResetPasswordDialog extends MageDialog {
             } catch (TimeoutException ex) {
                 logger.fatal("Timeout: ", ex);
             } finally {
-                MageFrame.stopConnecting();
+                finishConnecting();
                 enableButtons();
             }
         }
@@ -354,9 +356,7 @@ public class ResetPasswordDialog extends MageDialog {
 
         @Override
         protected Boolean doInBackground() throws Exception {
-            lblStatus.setText("Connecting...");
-            disableButtons();
-            result = SessionHandler.resetPassword(connection);
+            result = executeResetPassword(connection);
             return result;
         }
 
@@ -383,10 +383,43 @@ public class ResetPasswordDialog extends MageDialog {
             } catch (TimeoutException ex) {
                 logger.fatal("Timeout: ", ex);
             } finally {
-                MageFrame.stopConnecting();
+                finishConnecting();
                 enableButtons();
             }
         }
+    }
+
+    boolean executeEmailAuthToken(Connection connection) {
+        return SessionHandler.emailAuthToken(connection);
+    }
+
+    boolean executeResetPassword(Connection connection) {
+        return SessionHandler.resetPassword(connection);
+    }
+
+    void finishConnecting() {
+        MageFrame.stopConnecting();
+    }
+
+    void fillFieldsForTests(String server, String port, String email, String authToken, String password) {
+        txtServer.setText(server);
+        txtPort.setText(port);
+        txtEmail.setText(email);
+        txtAuthToken.setText(authToken);
+        txtPassword.setText(password);
+        txtPasswordConfirmation.setText(password);
+    }
+
+    JButton getAuthTokenButtonForTests() {
+        return btnGetAuthToken;
+    }
+
+    JButton getSubmitNewPasswordButtonForTests() {
+        return btnSubmitNewPassword;
+    }
+
+    JLabel getStatusLabelForTests() {
+        return lblStatus;
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
