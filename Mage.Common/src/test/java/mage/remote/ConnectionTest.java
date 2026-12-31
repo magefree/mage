@@ -95,11 +95,19 @@ public class ConnectionTest {
         }
 
         @Test
-        @DisplayName("generate an ipv4 as host")
-        void ipv4Gen() {
+        @DisplayName("generate ipv4 loopback 127.0.0.1 as host")
+        void ipv4Loopback() {
             final String host = make(testeeBuilder).getHost();
 
-            assertThat(host).matches("[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+");
+            assertThat(host).isEqualTo("127.0.0.1");
+        }
+
+        @Test
+        @DisplayName("handle localhost case-insensitively")
+        void caseInsensitiveLocalhost() {
+            final String host = make(baseBuilder().with(c -> c.host = "LOCALHOST")).getHost();
+
+            assertThat(host).isEqualTo("127.0.0.1");
         }
     }
 

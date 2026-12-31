@@ -1,9 +1,6 @@
 
 package mage.remote;
 
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
 import java.util.Enumeration;
@@ -73,17 +70,10 @@ public class Connection {
     }
 
     public String getURI() {
-        if (host.equals("localhost")) {
-            try {
-                InetAddress inet = getLocalAddress();
-                if (inet != null) {
-                    return transport + "://" + inet.getHostAddress() + ':' + port + '/' + serialization + "&" + threadpool + parameter;
-                }
-            } catch (SocketException ex) {
-                // just use localhost if can't find local ip
-            }
-        }
-        return transport + "://" + host + ':' + port + '/' + serialization + "&" + threadpool + parameter;
+        // Use explicit IPv4 loopback instead of searching non-loopback network interfaces
+        // (avoids virtual/VPN/Docker adapters on macOS/Windows and IPv6 ::1 vs IPv4 0.0.0.0 mismatch)
+        String connectHost = "localhost".equalsIgnoreCase(host) ? "127.0.0.1" : host;
+        return transport + "://" + connectHost + ':' + port + '/' + serialization + "&" + threadpool + parameter;
     }
 
     public ProxyType getProxyType() {
@@ -213,24 +203,6 @@ public class Connection {
 
     public void setProxyPassword(String proxyPassword) {
         this.proxyPassword = proxyPassword;
-    }
-
-    public static InetAddress getLocalAddress() throws SocketException {
-        for (Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces(); interfaces.hasMoreElements();) {
-            NetworkInterface iface = interfaces.nextElement();
-            if (iface.isLoopback()) {
-                continue;
-            }
-            for (InterfaceAddress addr : iface.getInterfaceAddresses()) {
-                if (addr != null) {
-                    InetAddress iaddr = addr.getAddress();
-                    if (iaddr instanceof Inet4Address) {
-                        return iaddr;
-                    }
-                }
-            }
-        }
-        return null;
     }
 
     public static String getMAC() throws SocketException {

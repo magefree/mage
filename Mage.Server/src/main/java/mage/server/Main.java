@@ -290,14 +290,12 @@ public final class Main {
             logger.error("ERROR, can't load any game types. Check your config.xml in server's config folder (example: old jar versions after update).");
         }
 
-        Connection connection = new Connection("&maxPoolSize=" + config.getMaxPoolSize());
-        connection.setHost(config.getServerAddress());
-        connection.setPort(config.getPort());
+        Connection connection = createServerConnection(config);
         final ManagerFactory managerFactory = new MainManagerFactory(config);
         try {
             // Parameter: serializationtype => jboss
             InvokerLocator serverLocator = new InvokerLocator(connection.getURI());
-            if (!isAlreadyRunning(config, serverLocator)) {
+            if (!isAlreadyRunning(config)) {
                 server = new MageTransporterServer(
                         managerFactory,
                         serverLocator,
@@ -324,18 +322,54 @@ public final class Main {
         ServerMessagesUtil.instance.setStartDate(System.currentTimeMillis());
     }
 
-    static boolean isAlreadyRunning(ConfigSettings config, InvokerLocator serverLocator) {
+    static Connection createServerConnection(ConfigSettings config) {
+        String serverAddress = config.getServerAddress();
+        String params = "&maxPoolSize=" + config.getMaxPoolSize();
+        if (serverAddress != null && !serverAddress.isEmpty() && !isLoopbackAddress(serverAddress)) {
+            // Bind primary and secondary sockets to all interfaces (0.0.0.0) while keeping
+            // the configured public host/domain in the advertised InvokerLocator (no /etc/hosts hack behind NAT/Docker).
+            params += "&" + ServerInvoker.SERVER_BIND_ADDRESS_KEY + "=0.0.0.0";
+        }
+        Connection connection = new Connection(params);
+        connection.setHost(serverAddress);
+        connection.setPort(config.getPort());
+        return connection;
+    }
+
+    private static boolean isLoopbackAddress(String serverAddress) {
+        return "127.0.0.1".equals(serverAddress)
+                || "localhost".equalsIgnoreCase(serverAddress)
+                || isIPv6Loopback(serverAddress);
+    }
+
+    private static boolean isIPv6Loopback(String serverAddress) {
+        return "::1".equals(serverAddress) || "[::1]".equals(serverAddress);
+    }
+
+    static boolean isAlreadyRunning(ConfigSettings config) {
         Map<String, String> metadata = new HashMap<>();
         metadata.put(SocketWrapper.WRITE_TIMEOUT, String.valueOf(config.getSocketWriteTimeout()));
         metadata.put("generalizeSocketException", "true");
+        MageServer testServer = null;
         try {
-            MageServer testServer = (MageServer) TransporterClient.createTransporterClient(serverLocator.getLocatorURI(), MageServer.class, metadata);
+            Connection checkConnection = new Connection();
+            checkConnection.setHost(isIPv6Loopback(config.getServerAddress()) ? "[::1]" : "127.0.0.1");
+            checkConnection.setPort(config.getPort());
+            testServer = (MageServer) TransporterClient.createTransporterClient(checkConnection.getURI(), MageServer.class, metadata);
             if (testServer != null) {
                 testServer.getServerState(); // check connection
                 return true;
             }
         } catch (Throwable ignore) {
             // assume server is not running
+        } finally {
+            if (testServer != null) {
+                try {
+                    TransporterClient.destroyTransporterClient(testServer);
+                } catch (Throwable ignore) {
+                    // ignore cleanup error during startup probe
+                }
+            }
         }
         return false;
     }

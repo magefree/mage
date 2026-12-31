@@ -20,10 +20,12 @@ import org.apache.log4j.Logger;
 import org.jboss.remoting.*;
 import org.jboss.remoting.callback.Callback;
 import org.jboss.remoting.callback.InvokerCallbackHandler;
+import org.jboss.remoting.transport.Connector;
 import org.jboss.remoting.transport.bisocket.Bisocket;
 import org.jboss.remoting.transport.socket.SocketWrapper;
 import org.jboss.remoting.transporter.TransporterClient;
 
+import javax.net.SocketFactory;
 import javax.swing.*;
 import java.io.*;
 import java.lang.reflect.UndeclaredThrowableException;
@@ -31,7 +33,9 @@ import java.net.*;
 import java.util.*;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Network: client side session
@@ -52,6 +56,19 @@ public class SessionImpl implements Session {
     public static final String ADMIN_NAME = "Admin"; // if you change here then change in User too
     public static final String KEEP_MY_OLD_SESSION = "keep_my_old_session"; // for disconnects without active session lose (keep tables/games)
 
+    // workaround to fix client errors "Can not find a free port for use"
+    // use fake port to skip useless port search
+    //
+    // Bisocket callback server on the client never binds a local ServerSocket (it opens outbound sockets
+    // to the server's secondary port). Explicit loopback host and rolling port skip JBoss Client.LOCAL_HOST
+    // (frozen for the JVM lifetime) and PortUtil.findFreePort (50-port linear bind scan).
+    private static final String CALLBACK_SERVER_LOOPBACK_HOST = "127.0.0.1";
+    private static final int CALLBACK_SERVER_PORT_MIN = 20000;
+    private static final int CALLBACK_SERVER_PORT_RANGE = 40000;
+    private static final AtomicInteger CALLBACK_SERVER_PORT_COUNTER = new AtomicInteger(
+            CALLBACK_SERVER_PORT_MIN + ThreadLocalRandom.current().nextInt(CALLBACK_SERVER_PORT_RANGE)
+    );
+
     private enum SessionState {
         DISCONNECTED, CONNECTED, CONNECTING, DISCONNECTING, SERVER_STARTING
     }
@@ -63,6 +80,7 @@ public class SessionImpl implements Session {
     private MageServer server;
 
     private Client callbackClient; // real connection with a server
+    private Connector callbackConnector; // client-side bisocket callback server
     private CallbackHandler callbackHandler; // processing commands from a server
 
     private ServerState serverState;
@@ -447,17 +465,38 @@ public class SessionImpl implements Session {
                 listenerMetadata.put(ConnectionValidator.VALIDATOR_PING_TIMEOUT, String.valueOf(SESSION_VALIDATOR_PING_TIMEOUT_SECS * 1000));
                 callbackClient.connect(new MageClientConnectionListener(), listenerMetadata);
 
+                int callbackPort = nextCallbackServerPort();
                 Map<String, String> callbackMetadata = new HashMap<>();
                 callbackMetadata.put(Bisocket.IS_CALLBACK_SERVER, "true");
+                callbackMetadata.put(Client.CALLBACK_SERVER_HOST, CALLBACK_SERVER_LOOPBACK_HOST);
+                callbackMetadata.put(Client.CALLBACK_SERVER_PORT, String.valueOf(callbackPort));
+                InvokerLocator callbackLocator = new InvokerLocator(
+                        clientLocator.getProtocol(),
+                        CALLBACK_SERVER_LOOPBACK_HOST,
+                        callbackPort,
+                        "callback",
+                        callbackMetadata
+                );
+
+                // workaround to remove serverAddress depends on real server ip (no more /etc/hosts edit)
+                // now it can use any public domain or name, server will listen localhost all the time
+                //
+                // Keep CUSTOM_SOCKET_FACTORY on the local callback Connector only (not in callbackClient metadata,
+                // which JBoss LeasePinger serializes to the server). This redirects secondary control/callback sockets
+                // to the original server host the client connected to, ignoring the server's advertised secondaryLocator
+                // host (fixes serverAddress=0.0.0.0 and NAT/Docker).
+                Map<String, Object> callbackConfig = new HashMap<>(clientMetadata);
+                if (clientLocator.getParameters() != null) {
+                    callbackConfig.putAll(clientLocator.getParameters());
+                }
+                callbackConfig.put(Remoting.CUSTOM_SOCKET_FACTORY, new RedirectHostSocketFactory(clientLocator.getHost()));
+                callbackConnector = new Connector(callbackLocator, callbackConfig);
+                callbackConnector.start();
+
                 if (callbackHandler == null) {
                     callbackHandler = new CallbackHandler();
                 }
-                callbackClient.addListener(callbackHandler, callbackMetadata);
-
-                Set callbackConnectors = callbackClient.getCallbackConnectors(callbackHandler);
-                if (callbackConnectors.size() != 1) {
-                    logger.warn("There should be one callback Connector (number existing = " + callbackConnectors.size() + ')');
-                }
+                callbackClient.addListener(callbackHandler, callbackConnector.getServerInvoker().getLocator());
                 callbackClient.invoke(null);
 
                 sessionId = callbackClient.getSessionId();
@@ -552,11 +591,23 @@ public class SessionImpl implements Session {
                     // hide real session from a server, so it will be active until timeout
                     callbackClient.setSessionId(KEEP_MY_OLD_SESSION);
                 }
-                callbackClient.removeListener(callbackHandler);
+                if (callbackHandler != null) {
+                    callbackClient.removeListener(callbackHandler);
+                }
                 callbackClient.disconnect();
             }
         } catch (Throwable ex) {
             logger.fatal("Disconnecting FAIL", ex);
+        }
+
+        if (callbackConnector != null) {
+            try {
+                callbackConnector.stop();
+                callbackConnector.destroy();
+            } catch (Throwable ex) {
+                logger.warn("Disconnecting callback connector FAIL", ex);
+            }
+            callbackConnector = null;
         }
 
         if (sessionState == SessionState.DISCONNECTING || sessionState == SessionState.CONNECTING) {
@@ -1800,6 +1851,48 @@ public class SessionImpl implements Session {
 
     private void setLastError(String error) {
         lastError = error;
+    }
+
+    private static int nextCallbackServerPort() {
+        return CALLBACK_SERVER_PORT_MIN + Math.floorMod(CALLBACK_SERVER_PORT_COUNTER.getAndIncrement(), CALLBACK_SERVER_PORT_RANGE);
+    }
+
+    /**
+     * JBoss bisocket callback SocketFactory that redirects secondary control/callback sockets
+     * to the original server host the client connected to.
+     */
+    private static final class RedirectHostSocketFactory extends SocketFactory {
+
+        private final String targetHost;
+
+        private RedirectHostSocketFactory(String targetHost) {
+            this.targetHost = targetHost;
+        }
+
+        @Override
+        public Socket createSocket() throws IOException {
+            return SocketFactory.getDefault().createSocket();
+        }
+
+        @Override
+        public Socket createSocket(String host, int port) throws IOException {
+            return SocketFactory.getDefault().createSocket(targetHost, port);
+        }
+
+        @Override
+        public Socket createSocket(String host, int port, InetAddress localHost, int localPort) throws IOException {
+            return SocketFactory.getDefault().createSocket(targetHost, port, localHost, localPort);
+        }
+
+        @Override
+        public Socket createSocket(InetAddress host, int port) throws IOException {
+            return SocketFactory.getDefault().createSocket(targetHost, port);
+        }
+
+        @Override
+        public Socket createSocket(InetAddress address, int port, InetAddress localAddress, int localPort) throws IOException {
+            return SocketFactory.getDefault().createSocket(targetHost, port, localAddress, localPort);
+        }
     }
 
     @Override
