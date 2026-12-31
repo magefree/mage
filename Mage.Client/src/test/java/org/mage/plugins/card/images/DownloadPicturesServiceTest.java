@@ -1648,6 +1648,97 @@ public class DownloadPicturesServiceTest extends ClientGuiTestBase {
         });
     }
 
+    @Test
+    public void test_SetComboChangeDuringActiveDownload_IgnoredBySingleOperationLock() throws Exception {
+        // Real non-blocking UI scenario: user opens non-blocking set search (FastSearchUtil), starts a download
+        // (locking controls and setting downloadRunning=true), then confirms a set in the still-open search dialog,
+        // which calls comboSets.setSelectedIndex(...) even though comboSets is disabled.
+        // The single-operation lock must ignore that event so cardsDownloadQueue and cardsMissing are never mutated mid-download.
+        List<CardDownloadData> missing = new ArrayList<>();
+        missing.addAll(cards(SET_CODES[0], 0, 2));
+        missing.addAll(cards(SET_CODES[1], 0, 2));
+
+        CountDownLatch downloadEntered = new CountDownLatch(1);
+        CountDownLatch releaseDownload = new CountDownLatch(1);
+
+        TestDownloadService service = createService(0);
+        service.onDownload = card -> {
+            downloadEntered.countDown();
+            try {
+                releaseDownload.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        prepareDownload(service, new TestImageSource(), missing, 1);
+        Assert.assertEquals(4, service.getDownloadQueueForTests().size());
+
+        int[] tokensIndex = new int[]{-1};
+        onSwing(() -> {
+            javax.swing.JComboBox<Object> combo = service.getDialogForTests().getSetsCombo();
+            for (int i = 0; i < combo.getItemCount(); i++) {
+                if (String.valueOf(combo.getItemAt(i)).contains("TOKEN")) {
+                    tokensIndex[0] = i;
+                    break;
+                }
+            }
+            Assert.assertTrue("Sets combo must contain a TOKEN filter option", tokensIndex[0] > 0);
+            service.getDialogForTests().getStartButton().doClick();
+        });
+
+        try {
+            Assert.assertTrue("Download worker must start", downloadEntered.await(5, TimeUnit.SECONDS));
+
+            // Fire programmatic set selection while download is active and comboSets is disabled
+            onSwing(() -> {
+                Assert.assertFalse("Sets combo must be disabled while download is running",
+                        service.getDialogForTests().getSetsCombo().isEnabled());
+                service.getDialogForTests().getSetsCombo().setSelectedIndex(tokensIndex[0]);
+            });
+            Assert.assertEquals("Active download queue must not be cleared by set combo event mid-download",
+                    4, service.getDownloadQueueForTests().size());
+            String progressDuringDownload = onSwing(() -> service.getDialogForTests().getProgressBar().getString());
+            Assert.assertFalse("Progress bar must not reset to NOT STARTED during active download: " + progressDuringDownload,
+                    progressDuringDownload != null && progressDuringDownload.contains("NOT STARTED"));
+        } finally {
+            releaseDownload.countDown();
+        }
+
+        waitForEdt("download completes and re-enables Start button", service::isStartButtonEnabledForTests, 5000);
+        Assert.assertEquals("All 4 images must finish downloading", 4, service.finishedDownloads.get());
+        Assert.assertEquals("All 4 downloaded images must be removed from cardsMissing", 0, service.getCardsMissingForTests().size());
+
+        // Positive case: once idle, changing set selection to TOKEN filter updates cardsDownloadQueue normally
+        prepareDownload(service, new TestImageSource(), missing, 1);
+        Assert.assertEquals(4, service.getDownloadQueueForTests().size());
+        onSwing(() -> service.getDialogForTests().getSetsCombo().setSelectedIndex(tokensIndex[0]));
+        Assert.assertEquals("Idle set selection change to TOKEN filter must filter out non-token cards",
+                0, service.getDownloadQueueForTests().size());
+    }
+
+    @Test
+    public void test_RemoveDownloadedFromMissing_UpdatesListInPlaceWithoutReplacingReference() throws Exception {
+        // Removing downloaded entries on finish must compact cardsMissing in-place (no 90k list copy
+        // and no non-volatile field reassignment from the download thread).
+        List<CardDownloadData> missing = new ArrayList<>();
+        missing.addAll(cards(SET_CODES[0], 0, 2)); // downloadable
+        missing.addAll(cards("TSX", 0, 2)); // unsupported by source, must remain missing
+
+        TestDownloadService service = createService(0);
+        prepareDownload(service, new TestImageSource(), missing, DOWNLOAD_THREADS);
+        List<CardDownloadData> listRefBefore = service.getCardsMissingForTests();
+        Assert.assertEquals(4, listRefBefore.size());
+
+        service.run();
+        drainSwing();
+
+        Assert.assertSame("cardsMissing must be updated in-place without swapping list reference",
+                listRefBefore, service.getCardsMissingForTests());
+        Assert.assertEquals(2, service.getCardsMissingForTests().size());
+        Assert.assertTrue("Only unsupported TSX cards must remain missing",
+                service.getCardsMissingForTests().stream().allMatch(c -> "TSX".equals(c.getSet())));
+    }
+
     private List<CardDownloadData> cards(String setCode, int from, int to) {
         List<CardDownloadData> missingCards = new ArrayList<>();
         for (int i = from; i < to; i++) {
