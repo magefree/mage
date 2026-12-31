@@ -56,6 +56,7 @@ public class MoveCountersFromSourceToTargetEffect extends OneShotEffect {
         Permanent sourcePermanent = source.getSourcePermanentIfItStillExists(game);
         Permanent targetPermanent = game.getPermanent(source.getFirstTarget());
         if (sourcePermanent == null || targetPermanent == null
+                || !sourcePermanent.isPhasedIn()
                 || sourcePermanent.getId().equals(targetPermanent.getId())
                 || sourcePermanent.getCounters(game).getCount(counterType) < amount
                 || !targetPermanent.addCounters(counterType.createInstance(amount), source.getControllerId(), source, game)) {

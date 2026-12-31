@@ -2375,6 +2375,10 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
 
     @Override
     public int fight(Permanent fightTarget, Ability source, Game game, boolean batchTrigger) {
+        // 701.14b, 702.26b
+        if (!isPhasedIn() || !fightTarget.isPhasedIn()) {
+            return 0;
+        }
         // double fight events for each creature
         game.fireEvent(GameEvent.getEvent(GameEvent.EventType.FIGHTED_PERMANENT, fightTarget.getId(), source, source.getControllerId()));
         game.fireEvent(GameEvent.getEvent(GameEvent.EventType.FIGHTED_PERMANENT, getId(), source, source.getControllerId()));
