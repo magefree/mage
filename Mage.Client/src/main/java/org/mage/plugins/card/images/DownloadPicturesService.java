@@ -421,9 +421,11 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     private void updateGlobalMessageIfActive(String text) {
-        if (!isNeedCancel()) {
-            updateGlobalMessage(text);
-        }
+        SwingUtilities.invokeLater(() -> {
+            if (!isNeedCancel()) {
+                this.uiDialog.setGlobalInfo(text);
+            }
+        });
     }
 
     @Override
@@ -953,7 +955,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
     @Override
     public void updateGlobalMessage(String text) {
-        this.uiDialog.setGlobalInfo(text);
+        ThreadUtils.runInSwingThread(() -> this.uiDialog.setGlobalInfo(text));
     }
 
     @Override
@@ -963,11 +965,13 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
     @Override
     public void updateProgressMessage(String text, int progressCurrent, int progressNeed) {
-        this.uiDialog.getProgressBar().setString(text);
+        ThreadUtils.runInSwingThread(() -> {
+            this.uiDialog.getProgressBar().setString(text);
 
-        // set values to 0 to disable progress bar
-        this.uiDialog.getProgressBar().setMaximum(progressNeed);
-        this.uiDialog.getProgressBar().setValue(progressCurrent);
+            // set values to 0 to disable progress bar
+            this.uiDialog.getProgressBar().setMaximum(progressNeed);
+            this.uiDialog.getProgressBar().setValue(progressCurrent);
+        });
     }
 
     private String getSetNameWithYear(ExpansionSet exp) {
