@@ -143,6 +143,17 @@ public final class ThreadUtils {
         }
     }
 
+    /**
+     * Runs a GUI task immediately if already on the Swing EDT, or queues it via SwingUtilities.invokeLater otherwise.
+     */
+    public static void runInSwingThread(Runnable task) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        } else {
+            SwingUtilities.invokeLater(task);
+        }
+    }
+
      /**
      * More detail game threads for monitor and dumps of the freeze games
      * Example:

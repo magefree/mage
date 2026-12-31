@@ -97,21 +97,19 @@ public final class GUISizeHelper {
     public static void refreshGUIAndCards(boolean reloadTheme) {
         // GUI depends on images but can be updated from swing thread only (EDT)
         // GUI midification from non-EDT threads will raise random errors like layoutHScrollbar from #13503
-        if (!SwingUtilities.isEventDispatchThread()) {
-            SwingUtilities.invokeLater(() -> refreshGUIAndCards(reloadTheme));
-            return;
-        }
-        ThreadUtils.ensureRunInGUISwingThread();
+        ThreadUtils.runInSwingThread(() -> {
+            ThreadUtils.ensureRunInGUISwingThread();
 
-        calculateGUISizes();
-        if (reloadTheme) {
-            GuiDisplayUtil.refreshThemeSettings();
-        }
-        if (MageFrame.getInstance() != null) {
-            MageFrame.getInstance().refreshGUIAndCards();
-        } else {
-            ImageRefreshManager.notifyAllImagesUpdated();
-        }
+            calculateGUISizes();
+            if (reloadTheme) {
+                GuiDisplayUtil.refreshThemeSettings();
+            }
+            if (MageFrame.getInstance() != null) {
+                MageFrame.getInstance().refreshGUIAndCards();
+            } else {
+                ImageRefreshManager.notifyAllImagesUpdated();
+            }
+        });
     }
 
     public static void calculateGUISizes() {

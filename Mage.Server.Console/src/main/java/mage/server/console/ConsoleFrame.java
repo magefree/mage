@@ -249,48 +249,29 @@ public class ConsoleFrame extends javax.swing.JFrame implements MageClient {
 
     @Override
     public void connected(final String message) {
-        if (SwingUtilities.isEventDispatchThread()) {
+        ThreadUtils.runInSwingThread(() -> {
             setStatusText(message);
             enableButtons();
-        } else {
-            SwingUtilities.invokeLater(() -> {
-                setStatusText(message);
-                enableButtons();
-            });
-        }
+        });
     }
 
     @Override
     public void disconnected(boolean askToReconnect, boolean keepMySessionActive) {
-        if (SwingUtilities.isEventDispatchThread()) {
+        ThreadUtils.runInSwingThread(() -> {
             consolePanel1.stop();
             setStatusText("Not connected");
             disableButtons();
-        } else {
-            SwingUtilities.invokeLater(() -> {
-                consolePanel1.stop();
-                setStatusText("Not connected");
-                disableButtons();
-            });
-        }
+        });
     }
 
     @Override
     public void showMessage(final String message) {
-        if (SwingUtilities.isEventDispatchThread()) {
-            JOptionPane.showMessageDialog(this, message);
-        } else {
-            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(getFrame(), message));
-        }
+        ThreadUtils.runInSwingThread(() -> JOptionPane.showMessageDialog(getFrame(), message));
     }
 
     @Override
     public void showError(final String message) {
-        if (SwingUtilities.isEventDispatchThread()) {
-            JOptionPane.showMessageDialog(this, message, "Error", JOptionPane.ERROR_MESSAGE);
-        } else {
-            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(getFrame(), message, "Error", JOptionPane.ERROR_MESSAGE));
-        }
+        ThreadUtils.runInSwingThread(() -> JOptionPane.showMessageDialog(getFrame(), message, "Error", JOptionPane.ERROR_MESSAGE));
     }
 
     @Override

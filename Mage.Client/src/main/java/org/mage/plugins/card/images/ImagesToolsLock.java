@@ -1,10 +1,10 @@
 package org.mage.plugins.card.images;
 
 import mage.client.MageFrame;
+import mage.util.ThreadUtils;
 import org.apache.log4j.Logger;
 
 import javax.swing.JInternalFrame;
-import javax.swing.SwingUtilities;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -230,11 +230,7 @@ public final class ImagesToolsLock {
             }
             frame.toFront();
         };
-        if (SwingUtilities.isEventDispatchThread()) {
-            focus.run();
-        } else {
-            SwingUtilities.invokeLater(focus);
-        }
+        ThreadUtils.runInSwingThread(focus);
     }
 
     private static void releaseByToken(Object ownerToken) {
@@ -292,12 +288,7 @@ public final class ImagesToolsLock {
 
         MageFrame frame = MageFrame.getInstance();
         if (frame != null) {
-            Runnable show = () -> frame.showMessage(message);
-            if (SwingUtilities.isEventDispatchThread()) {
-                show.run();
-            } else {
-                SwingUtilities.invokeLater(show);
-            }
+            ThreadUtils.runInSwingThread(() -> frame.showMessage(message));
         }
     }
 

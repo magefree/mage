@@ -1,10 +1,10 @@
 package org.mage.plugins.card.images;
 
 import mage.client.util.ImageCaches;
+import mage.util.ThreadUtils;
 import mage.view.CardView;
 import org.apache.log4j.Logger;
 
-import javax.swing.*;
 import java.lang.ref.WeakReference;
 import java.util.*;
 
@@ -182,11 +182,7 @@ public final class ImageRefreshManager {
     }
 
     private static void dispatchOnEdt(Set<String> updatedCardKeys) {
-        if (SwingUtilities.isEventDispatchThread()) {
-            dispatchNow(updatedCardKeys);
-        } else {
-            SwingUtilities.invokeLater(() -> dispatchNow(updatedCardKeys));
-        }
+        ThreadUtils.runInSwingThread(() -> dispatchNow(updatedCardKeys));
     }
 
     private static void dispatchNow(Set<String> updatedCardKeys) {

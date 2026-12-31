@@ -171,10 +171,10 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
     }
 
     private static void startDownloadInternal(List<CardDownloadData> customCards, String titleHint, boolean usedMissingMode) {
-        if (!SwingUtilities.isEventDispatchThread()) {
-            SwingUtilities.invokeLater(() -> startDownloadInternal(customCards, titleHint, usedMissingMode));
-            return;
-        }
+        ThreadUtils.runInSwingThread(() -> startDownloadInternalOnEdt(customCards, titleHint, usedMissingMode));
+    }
+
+    private static void startDownloadInternalOnEdt(List<CardDownloadData> customCards, String titleHint, boolean usedMissingMode) {
 
         // If Download Images is already open, focus it (and switch to used-missing mode if requested while idle)
         if (instance != null && (instance.uiDialog.isVisible() || instance.uiDialog.isIcon())) {
@@ -581,15 +581,10 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         String storageModeLabel = ImageStorageType.fromSaveToZipFlag(PreferencesDialog.isSaveImagesToZip()).getShortDisplayName();
         String policyLabel = formatPolicyShortLabel(ImageStorageConfig.getFormatPolicy());
         String initialSummary = "Storage: " + truncatePathForStrip(activeDir) + "  |  " + storageModeLabel + "  |  Format: " + policyLabel;
-        if (SwingUtilities.isEventDispatchThread()) {
+        ThreadUtils.runInSwingThread(() -> {
             uiDialog.setStorageSummary(initialSummary, activeDir);
             uiDialog.setStorageWarning(null);
-        } else {
-            SwingUtilities.invokeLater(() -> {
-                uiDialog.setStorageSummary(initialSummary, activeDir);
-                uiDialog.setStorageWarning(null);
-            });
-        }
+        });
     }
 
     private static final class StorageStatusSnapshot {

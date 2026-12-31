@@ -400,11 +400,7 @@ public class ImagesStorageWizardDialog extends MageDialog {
                 throw ex;
             }
         };
-        if (SwingUtilities.isEventDispatchThread()) {
-            opener.run();
-        } else {
-            SwingUtilities.invokeLater(opener);
-        }
+        ThreadUtils.runInSwingThread(opener);
     }
 
     static ImagesStorageWizardDialog findVisibleDialog(JDesktopPane desktop) {
