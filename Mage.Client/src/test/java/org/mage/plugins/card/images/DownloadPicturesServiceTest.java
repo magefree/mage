@@ -8,6 +8,7 @@ import mage.cards.MeldCard;
 import mage.cards.ModalDoubleFacedCard;
 import mage.cards.TransformingDoubleFacedCard;
 import mage.cards.repository.CardInfo;
+import mage.client.ClientGuiTestBase;
 import mage.client.dialog.DownloadImagesDialog;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.remote.XmageURLConnection;
@@ -50,13 +51,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -101,7 +100,7 @@ import java.util.zip.ZipFile;
  *
  * @author JayDi85
  */
-public class DownloadPicturesServiceTest {
+public class DownloadPicturesServiceTest extends ClientGuiTestBase {
 
     private static final Logger logger = Logger.getLogger(DownloadPicturesServiceTest.class);
 
@@ -175,6 +174,8 @@ public class DownloadPicturesServiceTest {
                 // headless tests have no display screen
             }
         });
+        // Clear expected off-EDT Swing dirties from JInternalFrame super() before ensureRunInGUISwingThread() threw
+        consumeEdtViolations();
 
         // Positive case: constructing on the Swing EDT succeeds cleanly
         TestDownloadService service = createService(0);
@@ -186,57 +187,31 @@ public class DownloadPicturesServiceTest {
         Assert.assertFalse("test thread must not be the Swing EDT", SwingUtilities.isEventDispatchThread());
 
         TestDownloadService service = createService(0);
-        List<String> offEdtSites = Collections.synchronizedList(new ArrayList<>());
-        RepaintManager previousManager = onSwing(() -> {
-            RepaintManager prev = RepaintManager.currentManager(null);
-            RepaintManager.setCurrentManager(new RepaintManager() {
-                @Override
-                public synchronized void addInvalidComponent(JComponent invalidComponent) {
-                    if (!SwingUtilities.isEventDispatchThread()) {
-                        offEdtSites.add("addInvalidComponent:" + invalidComponent.getClass().getSimpleName());
-                    }
-                    super.addInvalidComponent(invalidComponent);
-                }
 
-                @Override
-                public void addDirtyRegion(JComponent c, int x, int y, int w, int h) {
-                    if (!SwingUtilities.isEventDispatchThread()) {
-                        offEdtSites.add("addDirtyRegion:" + c.getClass().getSimpleName());
-                    }
-                    super.addDirtyRegion(c, x, y, w, h);
-                }
-            });
-            return prev;
+        // Worker / non-EDT updates must dispatch onto EDT instead of mutating Swing components off-EDT
+        service.updateGlobalMessage("Worker status");
+        service.updateProgressMessage("3 of 10", 3, 10);
+        drainSwing();
+
+        List<String> offEdtSites = consumeEdtViolations();
+        Assert.assertTrue("Off-EDT message updates must not mutate Swing components off EDT, saw: " + offEdtSites,
+                offEdtSites.isEmpty());
+        onSwing(() -> {
+            Assert.assertEquals("Worker status", service.getGlobalMessageForTests());
+            Assert.assertEquals("3 of 10", service.getDialogForTests().getProgressBar().getString());
+            Assert.assertEquals(3, service.getDialogForTests().getProgressBar().getValue());
+            Assert.assertEquals(10, service.getDialogForTests().getProgressBar().getMaximum());
+
+            // On-EDT updates apply immediately without queuing
+            service.updateGlobalMessage("Ready");
+            service.updateProgressMessage("Done", 10, 10);
+            Assert.assertEquals("Ready", service.getGlobalMessageForTests());
+            Assert.assertEquals("Done", service.getDialogForTests().getProgressBar().getString());
+            Assert.assertEquals(10, service.getDialogForTests().getProgressBar().getValue());
+            Assert.assertEquals(10, service.getDialogForTests().getProgressBar().getMaximum());
         });
-
-        try {
-            // Worker / non-EDT updates must dispatch onto EDT instead of mutating Swing components off-EDT
-            service.updateGlobalMessage("Worker status");
-            service.updateProgressMessage("3 of 10", 3, 10);
-            drainSwing();
-
-            Assert.assertTrue("Off-EDT message updates must not mutate Swing components off EDT, saw: " + offEdtSites,
-                    offEdtSites.isEmpty());
-            onSwing(() -> {
-                Assert.assertEquals("Worker status", service.getGlobalMessageForTests());
-                Assert.assertEquals("3 of 10", service.getDialogForTests().getProgressBar().getString());
-                Assert.assertEquals(3, service.getDialogForTests().getProgressBar().getValue());
-                Assert.assertEquals(10, service.getDialogForTests().getProgressBar().getMaximum());
-
-                // On-EDT updates apply immediately without queuing
-                service.updateGlobalMessage("Ready");
-                service.updateProgressMessage("Done", 10, 10);
-                Assert.assertEquals("Ready", service.getGlobalMessageForTests());
-                Assert.assertEquals("Done", service.getDialogForTests().getProgressBar().getString());
-                Assert.assertEquals(10, service.getDialogForTests().getProgressBar().getValue());
-                Assert.assertEquals(10, service.getDialogForTests().getProgressBar().getMaximum());
-            });
-            Assert.assertTrue("On-EDT updates must not trigger off-EDT mutations: " + offEdtSites,
-                    offEdtSites.isEmpty());
-        } finally {
-            drainSwing();
-            onSwing(() -> RepaintManager.setCurrentManager(previousManager));
-        }
+        Assert.assertTrue("On-EDT updates must not trigger off-EDT mutations",
+                consumeEdtViolations().isEmpty());
     }
 
     @Test
@@ -1699,43 +1674,6 @@ public class DownloadPicturesServiceTest {
      * @param inDownloadThread true - run the service in a separate thread like the app's start button does
      *                         (false - run in the current thread, same result)
      */
-    private static <T> T onSwing(Callable<T> task) throws Exception {
-        if (SwingUtilities.isEventDispatchThread()) {
-            return task.call();
-        }
-        AtomicReference<T> result = new AtomicReference<>();
-        AtomicReference<Throwable> error = new AtomicReference<>();
-        SwingUtilities.invokeAndWait(() -> {
-            try {
-                result.set(task.call());
-            } catch (Throwable t) {
-                error.set(t);
-            }
-        });
-        if (error.get() != null) {
-            if (error.get() instanceof Exception) {
-                throw (Exception) error.get();
-            }
-            if (error.get() instanceof Error) {
-                throw (Error) error.get();
-            }
-            throw new RuntimeException(error.get());
-        }
-        return result.get();
-    }
-
-    private static void onSwing(Runnable task) throws Exception {
-        onSwing(() -> {
-            task.run();
-            return null;
-        });
-    }
-
-    private static void drainSwing() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-        });
-    }
-
     private TestDownloadService createService(int imageDownloadMillis) throws Exception {
         return onSwing(() -> new TestDownloadService(imageDownloadMillis));
     }

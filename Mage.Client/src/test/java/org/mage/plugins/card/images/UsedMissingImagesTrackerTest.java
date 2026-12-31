@@ -7,6 +7,7 @@ import mage.cards.repository.CardInfo;
 import mage.cards.repository.TokenInfo;
 import mage.cards.repository.TokenRepository;
 import mage.cards.repository.TokenType;
+import mage.client.ClientGuiTestBase;
 import mage.client.dialog.DownloadImagesDialog;
 import mage.client.util.ImageCaches;
 import mage.constants.CardType;
@@ -48,7 +49,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * @author JayDi85
  */
-public class UsedMissingImagesTrackerTest {
+public class UsedMissingImagesTrackerTest extends ClientGuiTestBase {
 
     private Path tempDir;
     private byte[] validJpg;
@@ -65,6 +66,7 @@ public class UsedMissingImagesTrackerTest {
 
     @After
     public void tearDown() throws Exception {
+        drainSwing();
         UsedMissingImagesTracker.clear();
         ImageCaches.clearAll();
         ImageStorageManager.clearActiveConfigOverrideForTests();

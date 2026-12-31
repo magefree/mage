@@ -203,6 +203,7 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         }
 
         EDTExceptionHandler.registerExceptionHandler();
+        EdtCheckingRepaintManager.installFromSystemProperty(EdtCheckingRepaintManager.Mode.OFF); // -Dxmage.guiEdtCheck=off|warn|error
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {

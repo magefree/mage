@@ -6,7 +6,9 @@ import mage.client.util.GUISizeHelper;
 import org.junit.Assert;
 import org.junit.Test;
 
+import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -70,5 +72,32 @@ public class ClientGuiTestBaseTest extends ClientGuiTestBase {
                 initialDialogFontSize, PreferencesDialog.getCachedValue(PreferencesDialog.KEY_GUI_DIALOG_FONT_SIZE, null));
         Assert.assertEquals("GUISizeHelper font must be recalculated after baseTearDown",
                 initialSizePx, (int) onSwing(() -> GUISizeHelper.dialogFont.getSize()));
+    }
+
+    @Test
+    public void test_EdtGuard_DetectsOffEdtAndBackgroundThreadSwingMutations() throws Exception {
+        // Positive case: Swing component creation and updates on EDT produce zero violations
+        JLabel label = onSwing(() -> {
+            JLabel created = new JLabel("on-edt");
+            created.setText("updated-on-edt");
+            return created;
+        });
+        Assert.assertTrue("On-EDT Swing mutations must not be flagged", consumeEdtViolations().isEmpty());
+
+        // Negative case 1: off-EDT mutation on JUnit main thread must be recorded
+        label.setText("mutated-on-main");
+        List<String> mainViolations = consumeEdtViolations();
+        Assert.assertFalse("Off-EDT mutation on main thread must be detected", mainViolations.isEmpty());
+        Assert.assertTrue("Violation must report thread and JLabel: " + mainViolations,
+                mainViolations.get(0).contains("JLabel"));
+
+        // Negative case 2: off-EDT mutation on a background worker thread must also be recorded
+        Thread worker = new Thread(() -> label.setText("mutated-on-worker"), "test-edt-guard-worker");
+        worker.start();
+        worker.join(5000);
+        List<String> workerViolations = consumeEdtViolations();
+        Assert.assertFalse("Off-EDT mutation on worker thread must be detected", workerViolations.isEmpty());
+        Assert.assertTrue("Violation must include worker thread name: " + workerViolations,
+                workerViolations.get(0).contains("test-edt-guard-worker"));
     }
 }

@@ -2,6 +2,7 @@ package mage.client;
 
 import mage.client.dialog.PreferencesDialog;
 import mage.client.themes.ThemeType;
+import mage.client.util.EdtCheckingRepaintManager;
 import mage.client.util.GUISizeHelper;
 import mage.client.util.gui.GuiDisplayUtil;
 import org.junit.After;
@@ -11,6 +12,7 @@ import org.junit.Before;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -47,16 +49,21 @@ public abstract class ClientGuiTestBase {
     private String savedLookAndFeelClassName;
     private String savedDialogFontSize;
     private String savedChatFontSize;
+    private EdtCheckingRepaintManager.Mode savedEdtCheckMode;
 
     /**
-     * Snapshots UI state and initializes XMage's theme / LookAndFeel synchronously on the EDT
-     * so every GUI test starts from a consistent LookAndFeel regardless of execution order.
+     * Enables the EDT RepaintManager guard in WARN mode, snapshots UI state, and initializes XMage's
+     * theme / LookAndFeel synchronously on the EDT so every GUI test starts from a consistent state.
      */
     @Before
     public final void baseSetUp() throws Exception {
         savedDialogFontSize = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_GUI_DIALOG_FONT_SIZE, null);
         savedChatFontSize = PreferencesDialog.getCachedValue(PreferencesDialog.KEY_GUI_CHAT_FONT_SIZE, null);
         onSwing(() -> {
+            savedEdtCheckMode = EdtCheckingRepaintManager.getCurrentMode();
+            EdtCheckingRepaintManager.install(EdtCheckingRepaintManager.Mode.WARN);
+            EdtCheckingRepaintManager.consumeRecordedViolations();
+
             savedTheme = PreferencesDialog.getCurrentTheme();
             LookAndFeel laf = UIManager.getLookAndFeel();
             savedLookAndFeelClassName = laf == null ? null : laf.getClass().getName();
@@ -64,36 +71,50 @@ public abstract class ClientGuiTestBase {
     }
 
     /**
-     * Drains queued EDT tasks and restores font sizes, theme, LookAndFeel, and GUISizeHelper metrics on the EDT.
+     * Drains queued EDT tasks, restores font sizes, theme, LookAndFeel, GUISizeHelper metrics, and the
+     * previous EDT guard mode on the EDT, then fails if any off-EDT Swing mutations were recorded.
      * Marked final so subclass tearDown() methods cannot accidentally override it.
      */
     @After
     public final void baseTearDown() throws Exception {
-        drainSwing();
-        onSwing(() -> {
-            restoreCachedPreference(PreferencesDialog.KEY_GUI_DIALOG_FONT_SIZE, savedDialogFontSize);
-            restoreCachedPreference(PreferencesDialog.KEY_GUI_CHAT_FONT_SIZE, savedChatFontSize);
+        List<String> edtViolations;
+        try {
+            drainSwing();
+            onSwing(() -> {
+                restoreCachedPreference(PreferencesDialog.KEY_GUI_DIALOG_FONT_SIZE, savedDialogFontSize);
+                restoreCachedPreference(PreferencesDialog.KEY_GUI_CHAT_FONT_SIZE, savedChatFontSize);
 
-            if (savedTheme != null) {
-                PreferencesDialog.setCurrentTheme(savedTheme);
-            }
-
-            LookAndFeel currentLaf = UIManager.getLookAndFeel();
-            String currentLafClassName = currentLaf == null ? null : currentLaf.getClass().getName();
-            if (savedLookAndFeelClassName != null && !Objects.equals(savedLookAndFeelClassName, currentLafClassName)) {
-                if (NIMBUS_LAF_CLASS.equals(savedLookAndFeelClassName)) {
-                    GuiDisplayUtil.refreshThemeSettings();
-                } else {
-                    UIManager.setLookAndFeel(savedLookAndFeelClassName);
+                if (savedTheme != null) {
+                    PreferencesDialog.setCurrentTheme(savedTheme);
                 }
-            } else if (NIMBUS_LAF_CLASS.equals(savedLookAndFeelClassName)) {
-                // Re-apply theme colors in case the test mutated UIManager defaults without changing ThemeType
-                GuiDisplayUtil.refreshThemeSettings();
-            }
 
-            GUISizeHelper.calculateGUISizes();
-        });
-        drainSwing();
+                LookAndFeel currentLaf = UIManager.getLookAndFeel();
+                String currentLafClassName = currentLaf == null ? null : currentLaf.getClass().getName();
+                if (savedLookAndFeelClassName != null && !Objects.equals(savedLookAndFeelClassName, currentLafClassName)) {
+                    if (NIMBUS_LAF_CLASS.equals(savedLookAndFeelClassName)) {
+                        GuiDisplayUtil.refreshThemeSettings();
+                    } else {
+                        UIManager.setLookAndFeel(savedLookAndFeelClassName);
+                    }
+                } else if (NIMBUS_LAF_CLASS.equals(savedLookAndFeelClassName)) {
+                    // Re-apply theme colors in case the test mutated UIManager defaults without changing ThemeType
+                    GuiDisplayUtil.refreshThemeSettings();
+                }
+
+                GUISizeHelper.calculateGUISizes();
+            });
+            drainSwing();
+        } finally {
+            edtViolations = EdtCheckingRepaintManager.consumeRecordedViolations();
+            if (savedEdtCheckMode != null) {
+                EdtCheckingRepaintManager.Mode modeToRestore = savedEdtCheckMode;
+                savedEdtCheckMode = null;
+                onSwing(() -> EdtCheckingRepaintManager.install(modeToRestore));
+            }
+        }
+        if (!edtViolations.isEmpty()) {
+            Assert.fail("Off-EDT Swing mutation(s) detected:\n  " + String.join("\n  ", edtViolations));
+        }
     }
 
     /**
@@ -186,6 +207,14 @@ public abstract class ClientGuiTestBase {
      */
     public static void calculateGuiSizesOnSwing() throws Exception {
         onSwing(GUISizeHelper::calculateGUISizes);
+    }
+
+    /**
+     * Returns and clears off-EDT Swing violations recorded so far in the current test.
+     * Use only in negative tests that intentionally trigger off-EDT Swing calls to verify guards.
+     */
+    protected final List<String> consumeEdtViolations() {
+        return EdtCheckingRepaintManager.consumeRecordedViolations();
     }
 
     private static void restoreCachedPreference(String key, String savedValue) {
