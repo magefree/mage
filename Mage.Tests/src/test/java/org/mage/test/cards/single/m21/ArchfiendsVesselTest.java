@@ -5,6 +5,9 @@ import mage.constants.Zone;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
+/**
+ * @author JayDi85
+ */
 public class ArchfiendsVesselTest extends CardTestPlayerBase {
 
     private static final String archfiendsVessel = "Archfiend's Vessel";
@@ -76,5 +79,26 @@ public class ArchfiendsVesselTest extends CardTestPlayerBase {
         assertPermanentCount(playerA, archfiendsVessel, 0);
         assertExileCount(playerA, archfiendsVessel, 0);
         assertGraveyardCount(playerA, archfiendsVessel, 1);
+    }
+
+    @Test
+    public void test_ReanimatedFromOpponentsGraveyard_DoesNotTrigger() {
+        // When this creature enters, if it entered from your graveyard or you cast it from your
+        // graveyard, exile it. If you do, create a 5/5 black Demon creature token with flying.
+        addCard(Zone.GRAVEYARD, playerB, archfiendsVessel);
+        // Put target creature card from a graveyard onto the battlefield under your control.
+        addCard(Zone.HAND, playerA, "Reanimate"); // {B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Reanimate", archfiendsVessel);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        // Entered from opponent's graveyard (not playerA's), so trigger does not fire.
+        assertPermanentCount(playerA, archfiendsVessel, 1);
+        assertPermanentCount(playerA, "Demon Token", 0);
+        assertExileCount(playerB, archfiendsVessel, 0);
     }
 }

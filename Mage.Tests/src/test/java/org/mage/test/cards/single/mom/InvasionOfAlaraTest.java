@@ -6,6 +6,9 @@ import mage.constants.Zone;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
+/**
+ * @author JayDi85
+ */
 public class InvasionOfAlaraTest extends CardTestPlayerBase {
 
     private static final String invasion = "Invasion of Alara";
@@ -93,5 +96,45 @@ public class InvasionOfAlaraTest extends CardTestPlayerBase {
         assertGraveyardCount(playerB, golems, 1);
         assertHandCount(playerA, puma, 1);
 
+    }
+
+    @Test
+    public void test_DeclineToCastEitherExiledCard_UnchosenCardStaysInExile() {
+        // Invasion of Alara
+        // For Invasion of Alara's triggered ability, if you exile two nonland cards with mana
+        // value 4 or less, but you don't cast one of them, the one you don't put into your hand
+        // will remain in exile. It won't be put on the bottom of your library.
+        // (2023-04-14)
+
+        // When Invasion of Alara enters, exile cards from the top of your library until you exile
+        // two nonland cards with mana value 4 or less. You may cast one of those two cards without
+        // paying its mana cost. Put one of them into your hand. Then put the other cards exiled
+        // this way on the bottom of your library in a random order.
+        addCard(Zone.HAND, playerA, invasion); // {W}{U}{B}{R}{G}
+        addCard(Zone.BATTLEFIELD, playerA, "Plains");
+        addCard(Zone.BATTLEFIELD, playerA, "Island");
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp");
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain");
+        addCard(Zone.BATTLEFIELD, playerA, "Forest");
+        //
+        skipInitShuffling();
+        removeAllCardsFromLibrary(playerA);
+        addCard(Zone.LIBRARY, playerA, "Grizzly Bears"); // MV 2
+        addCard(Zone.LIBRARY, playerA, "Craw Wurm"); // MV 6 (skipped, goes to bottom)
+        addCard(Zone.LIBRARY, playerA, "Silvercoat Lion"); // MV 2 (top)
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, invasion);
+        setChoice(playerA, "Silvercoat Lion"); // choose which card to consider casting
+        setChoice(playerA, false); // decline to cast
+        setChoice(playerA, "Grizzly Bears"); // put Grizzly Bears into hand
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertHandCount(playerA, "Grizzly Bears", 1);
+        assertExileCount(playerA, "Silvercoat Lion", 1); // stays in exile, not bottom of library
+        assertLibraryCount(playerA, "Craw Wurm", 1);
+        assertLibraryCount(playerA, "Silvercoat Lion", 0);
     }
 }

@@ -189,6 +189,7 @@ public class VizierOfTheMenagerieTest extends CardTestPlayerBase {
         checkPlayableAbility("instant half", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cast Stomp", false);
         checkPlayableAbility("creature's ability", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "{B}: ", false);
 
+        setStrictChooseMode(true);
         setStopAt(1, PhaseStep.BEGIN_COMBAT);
         execute();
     }
