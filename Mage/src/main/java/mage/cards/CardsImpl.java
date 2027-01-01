@@ -178,7 +178,7 @@ public class CardsImpl extends LinkedHashSet<UUID> implements Cards, Serializabl
 
     @Override
     public Collection<Card> getUniqueCards(Game game) {
-        Map<String, Card> cards = new HashMap<>(this.size());
+        Map<String, Card> cards = new LinkedHashMap<>(this.size());
 
         for (UUID cardId : this) {
             Card card = game.getCard(cardId);

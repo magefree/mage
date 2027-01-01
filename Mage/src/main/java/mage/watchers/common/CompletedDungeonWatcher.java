@@ -22,7 +22,7 @@ public class CompletedDungeonWatcher extends Watcher {
     @Override
     public void watch(GameEvent event, Game game) {
         if (event.getType() == GameEvent.EventType.DUNGEON_COMPLETED) {
-            playerMap.computeIfAbsent(event.getPlayerId(), u -> new HashSet<>()).add(event.getData());
+            playerMap.computeIfAbsent(event.getPlayerId(), u -> new LinkedHashSet<>()).add(event.getData());
         }
     }
 

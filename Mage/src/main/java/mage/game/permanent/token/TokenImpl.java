@@ -277,7 +277,7 @@ public abstract class TokenImpl extends MageObjectImpl implements Token {
             return;
         }
 
-        Set<PermanentToken> allAddedTokens = new HashSet<>();
+        Set<PermanentToken> allAddedTokens = new LinkedHashSet<>();
         List<UUID> enteringAttackers = new ArrayList<>();
         for (Map.Entry<Token, Integer> entry : event.getTokens().entrySet()) {
             Token token = entry.getKey();
