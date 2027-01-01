@@ -12,7 +12,6 @@ import mage.abilities.effects.common.ReturnFromGraveyardToBattlefieldWithCounter
 import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
 import mage.abilities.keyword.HasteAbility;
 import mage.constants.ComparisonType;
-import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.abilities.keyword.MenaceAbility;
@@ -55,12 +54,12 @@ public final class CoalstokeGearhulk extends CardImpl {
         // When this creature enters, put target creature card with mana value 4 or less from a graveyard onto the battlefield under your control with a finality counter on it. That creature gains menace, deathtouch, and haste. At the beginnning of your next end step, exile that creature.
         Ability ability = new EntersBattlefieldTriggeredAbility(new ReturnFromGraveyardToBattlefieldWithCounterTargetEffect(CounterType.FINALITY.createInstance()))
                               .setTriggerPhrase("When this creature enters, ");
-        ability.addEffect(new GainAbilityTargetEffect(new MenaceAbility(), Duration.Custom)
+        ability.addEffect(new GainAbilityTargetEffect(new MenaceAbility())
                               .setText("That creature gains menace"));
-        ability.addEffect(new GainAbilityTargetEffect(DeathtouchAbility.getInstance(), Duration.Custom)
+        ability.addEffect(new GainAbilityTargetEffect(DeathtouchAbility.getInstance())
                               .setText("deathtouch")
                               .concatBy(","));
-        ability.addEffect(new GainAbilityTargetEffect(HasteAbility.getInstance(), Duration.Custom)
+        ability.addEffect(new GainAbilityTargetEffect(HasteAbility.getInstance())
                               .setText("haste")
                               .concatBy(", and"));
         ability.addEffect(new CoalstokeGearhulkEffect());

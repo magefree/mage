@@ -79,8 +79,10 @@ class NineLivesPreventionEffect extends PreventionEffectImpl {
 
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
-        // Not super.applies: unpreventable damage still adds a counter (ruling).
-        return event.getTargetId().equals(source.getControllerId());
+        if (super.applies(event, source, game)) {
+            return event.getTargetId().equals(source.getControllerId());
+        }
+        return false;
     }
 }
 

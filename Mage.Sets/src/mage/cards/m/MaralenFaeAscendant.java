@@ -223,9 +223,7 @@ class MaralenFaeAscendantWatcher extends Watcher {
             return;
         }
         MageObject sourceObject = game.getObject(zEvent.getSourceId());
-        if (sourceObject == null) {
-            return;
-        }
+
         UUID exileZone = CardUtil.getExileZoneId(
                 game,
                 sourceObject.getId(),

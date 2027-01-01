@@ -85,8 +85,6 @@ class SchemingFenceChooseEffect extends OneShotEffect {
         controller.choose(this.outcome, target, source, game);
         Permanent chosenPermanent = game.getPermanent(target.getFirstTarget());
         if (chosenPermanent == null) {
-            // The key has no zone change counter, so clear a choice left over from an earlier trip.
-            game.getState().setValue(schemingFencePermanent.getId() + "_chosenPermanent", null);
             return true;
         }
         game.getState().setValue(
@@ -184,7 +182,7 @@ class SchemingFenceGainEffect extends ContinuousEffectImpl {
         for (Ability ability : chosenPermanent.getAbilities(game).getActivatedAbilities(Zone.ALL)) {
             if (!(ability instanceof LoyaltyAbility)) {
                 Ability copied = ability.copy();
-                copied.getEffects().setValue("schemingFence", source.getSourceId());
+                ability.getEffects().setValue("schemingFence", source.getSourceId());
                 permanent.addAbility(copied, source.getSourceId(), game, true);
             }
         }

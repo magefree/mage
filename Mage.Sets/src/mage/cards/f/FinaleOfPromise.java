@@ -145,14 +145,7 @@ class FinaleOfPromiseEffect extends OneShotEffect {
             for (UUID id : cardsToCast) {
                 Card card = game.getCard(id);
                 if (card != null) {
-                    // A split half or MDFC face is cast as a spell with its own id, so match on the main card.
-                    Spell spell = game.getStack()
-                            .stream()
-                            .filter(Spell.class::isInstance)
-                            .map(Spell.class::cast)
-                            .filter(s -> s.getMainCard().getId().equals(card.getId()))
-                            .findFirst()
-                            .orElse(null);
+                    Spell spell = game.getStack().getSpell(card.getId());
                     if (spell != null) {
                         spell.createCopyOnStack(game, source, controller.getId(), true, 2);
                     }

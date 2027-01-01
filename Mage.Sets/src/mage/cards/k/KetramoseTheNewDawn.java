@@ -20,7 +20,6 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeBatchEvent;
 import mage.game.events.ZoneChangeEvent;
-import mage.game.permanent.PermanentToken;
 
 import java.util.UUID;
 
@@ -89,9 +88,7 @@ class KetramoseTriggeredAbility extends TriggeredAbilityImpl implements BatchTri
         if (event.getToZone() != Zone.EXILED) {
             return false;
         }
-        // Tokens aren't cards, so exiling one from the battlefield doesn't count.
-        return event.getFromZone() == Zone.GRAVEYARD
-                || (event.getFromZone() == Zone.BATTLEFIELD && !(event.getTarget() instanceof PermanentToken));
+        return event.getFromZone() == Zone.GRAVEYARD || event.getFromZone() == Zone.BATTLEFIELD;
     }
 
     @Override

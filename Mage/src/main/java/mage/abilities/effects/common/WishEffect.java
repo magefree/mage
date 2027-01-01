@@ -113,10 +113,7 @@ public class WishEffect extends OneShotEffect {
         }
         if (alsoFromExile) {
             for (Card exileCard : exile) {
-                // Exile wishes say "face-up", and a face-down exiled card still matches the filter's card types.
-                if (exileCard.isOwnedBy(source.getControllerId())
-                        && !exileCard.isFaceDown(game)
-                        && filter.match(exileCard, game)) {
+                if (exileCard.isOwnedBy(source.getControllerId()) && filter.match(exileCard, game)) {
                     filteredCards.add(exileCard);
                 }
             }

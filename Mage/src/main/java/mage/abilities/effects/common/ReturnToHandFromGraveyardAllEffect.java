@@ -51,12 +51,10 @@ public class ReturnToHandFromGraveyardAllEffect extends OneShotEffect {
                     if (!controller.hasOpponent(playerId, game)) {
                         continue;
                     }
-                    break;
                 case YOU:
                     if (!controller.getId().equals(playerId)) {
                         continue;
                     }
-                    break;
             }
             Player player = game.getPlayer(playerId);
             if (player == null) {

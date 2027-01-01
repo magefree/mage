@@ -5,6 +5,7 @@ import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.DiesSourceTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.ReturnFromGraveyardToBattlefieldWithCounterTargetEffect;
 import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
 import mage.abilities.effects.common.continuous.LoseAllAbilitiesTargetEffect;
 import mage.constants.SubType;
@@ -16,13 +17,10 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.Outcome;
-import mage.constants.SetTargetPointer;
 import mage.constants.Zone;
 import mage.counters.CounterType;
-import mage.counters.Counters;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
-import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
 
@@ -45,7 +43,7 @@ public final class HellcatUndyingVigilante extends CardImpl {
         this.addAbility(HasteAbility.getInstance());
 
         // When Hellcat dies, return her to the battlefield under her owner's control with a +1/+1 counter on her. She loses all abilities and gains haste.
-        this.addAbility(new DiesSourceTriggeredAbility(new HellcatUndyingVigilanteReturnEffect(), false, SetTargetPointer.CARD));
+        this.addAbility(new DiesSourceTriggeredAbility(new HellcatUndyingVigilanteReturnEffect()));
     }
 
     private HellcatUndyingVigilante(final HellcatUndyingVigilante card) {
@@ -77,21 +75,18 @@ class HellcatUndyingVigilanteReturnEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        // The pointer holds the card as it was put into the graveyard. A card that has
-        // left the graveyard since then is a new object and stays where it is.
-        if (!getTargetPointer().getTargets(game, source).contains(source.getSourceId())) {
+        if (game.getState().getZone(source.getSourceId()) != Zone.GRAVEYARD) {
             return false;
         }
         Card card = game.getCard(source.getSourceId());
         if (card == null) {
             return false;
         }
-        Player owner = game.getPlayer(card.getOwnerId());
-        if (owner == null) {
-            return false;
-        }
-        game.setEnterWithCounters(card.getId(), new Counters(CounterType.P1P1.createInstance()));
-        if (!owner.moveCards(card, Zone.BATTLEFIELD, source, game, false, false, true, null)) {
+        OneShotEffect effect = new ReturnFromGraveyardToBattlefieldWithCounterTargetEffect(
+                CounterType.P1P1.createInstance()
+        );
+        effect.setTargetPointer(new FixedTarget(card, game));
+        if (!effect.apply(game, source)) {
             return false;
         }
         game.processAction();

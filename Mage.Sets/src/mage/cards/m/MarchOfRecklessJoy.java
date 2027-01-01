@@ -117,9 +117,7 @@ class MarchOfRecklessJoyWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
-        if ((event.getType() != GameEvent.EventType.SPELL_CAST
-                && event.getType() != GameEvent.EventType.LAND_PLAYED)
-                || event.getApprovingObject() == null) {
+        if (event.getType() != GameEvent.EventType.SPELL_CAST || event.getApprovingObject() == null) {
             return;
         }
         morMap.compute(event

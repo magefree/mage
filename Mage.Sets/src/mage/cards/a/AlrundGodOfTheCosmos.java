@@ -102,9 +102,6 @@ class AlrundGodOfTheCosmosEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         Player controller = game.getPlayer(source.getControllerId());
         String chosenCardType = (String) game.getState().getValue(source.getSourceId() + "_type");
-        if (chosenCardType == null) {
-            return false;
-        }
         Cards cardsToHand = new CardsImpl();
         Cards cardsToBottomOfLibrary = new CardsImpl();
         if (controller != null) {
