@@ -2,7 +2,6 @@ package org.mage.test.cards.cost.sacrifice;
 
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
-import mage.util.RandomUtil;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
@@ -12,24 +11,17 @@ import org.mage.test.serverside.base.CardTestPlayerBase;
  * will sometimes immediately go to the graveyard without asking the controller if they wish to sacrifice a land
  * even though they had one available
  *
- * @author Alex-Vasile
+ * @author Alex-Vasile, JayDi85
  */
 public class SacrificeLandTest extends CardTestPlayerBase {
 
-    /**
-     * Perhaps it is a rollback issue with saving state
-     */
-    @Test
-    public void testRollback() {
+    private void runRollbackScenario(boolean sacFirstLand, boolean sacSecondLand) {
         // If Soldevi Excavations would enter the battlefield, sacrifice an untapped Island instead.
         // If you do, put Soldevi Excavations onto the battlefield. If you don't, put it into its owner's graveyard.
         String soldeviExcavations = "Soldevi Excavations";
 
         addCard(Zone.HAND, playerA, soldeviExcavations);
         addCard(Zone.BATTLEFIELD, playerA, "Island");
-
-        boolean sacFirstLand = RandomUtil.nextBoolean();
-        boolean sacSecondLand = RandomUtil.nextBoolean();
 
         playLand(1, PhaseStep.PRECOMBAT_MAIN, playerA, soldeviExcavations);
         setChoice(playerA, sacFirstLand);
@@ -52,7 +44,29 @@ public class SacrificeLandTest extends CardTestPlayerBase {
         execute();
 
         assertPermanentCount(playerA, soldeviExcavations, sacSecondLand ? 1 : 0);
+        assertGraveyardCount(playerA, soldeviExcavations, sacSecondLand ? 0 : 1);
+        assertPermanentCount(playerA, "Island", sacSecondLand ? 0 : 1);
         assertGraveyardCount(playerA, "Island", sacSecondLand ? 1 : 0);
+    }
+
+    @Test
+    public void test_Rollback_SacrificeBeforeAndAfter() {
+        runRollbackScenario(true, true);
+    }
+
+    @Test
+    public void test_Rollback_SacrificeBeforeDeclineAfter() {
+        runRollbackScenario(true, false);
+    }
+
+    @Test
+    public void test_Rollback_DeclineBeforeSacrificeAfter() {
+        runRollbackScenario(false, true);
+    }
+
+    @Test
+    public void test_Rollback_DeclineBeforeAndAfter() {
+        runRollbackScenario(false, false);
     }
 
     /**

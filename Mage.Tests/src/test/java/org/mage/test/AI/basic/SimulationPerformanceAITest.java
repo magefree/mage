@@ -64,7 +64,7 @@ public class SimulationPerformanceAITest extends CardTestPlayerBaseAI {
         addCard(Zone.LIBRARY, playerA, "Balduvian Bears", 10);
         //
         addCard(Zone.LIBRARY, playerB, "Mountain", 10);
-        addCard(Zone.LIBRARY, playerA, "Forest", 10);
+        addCard(Zone.LIBRARY, playerB, "Forest", 10);
         addCard(Zone.LIBRARY, playerB, "Lightning Bolt", 20);
         addCard(Zone.LIBRARY, playerB, "Balduvian Bears", 10);
 

@@ -35,6 +35,7 @@ public class MulDayaChannelersTest extends CardTestPlayerBase {
         addCard(Zone.BATTLEFIELD, playerA, "Forest", 3);
         addCard(Zone.HAND, playerA, "Mul Daya Channelers");
         addCard(Zone.LIBRARY, playerA, "Shock");
+        skipInitShuffling();
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Mul Daya Channelers");
 

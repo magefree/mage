@@ -49,11 +49,16 @@ public class RenownTest extends CardTestPlayerBase {
         addCard(Zone.HAND, playerA, "Relic Seeker"); // 2/2
 
         addCard(Zone.LIBRARY, playerA, "Veteran's Sidearm");
+        addCard(Zone.LIBRARY, playerA, "Mountain", 1); // drawn on turn 3 before combat so Veteran's Sidearm stays in library
+        skipInitShuffling();
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Relic Seeker");
 
         attack(3, playerA, "Relic Seeker"); // 2 damage
+        setChoice(playerA, true); // search library for Equipment
+        addTarget(playerA, "Veteran's Sidearm");
         attack(5, playerA, "Relic Seeker"); // 3 damage
 
+        setStrictChooseMode(true);
         setStopAt(5, PhaseStep.POSTCOMBAT_MAIN);
         execute();
 
@@ -74,7 +79,6 @@ public class RenownTest extends CardTestPlayerBase {
         // As long as Honored Hierarch is renowned, it has vigilance and "{T}: Add one mana of any color."
         addCard(Zone.HAND, playerA, "Honored Hierarch"); // 1/1
 
-        addCard(Zone.LIBRARY, playerA, "Veteran's Sidearm");
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Honored Hierarch");
 
         attack(3, playerA, "Honored Hierarch"); // 1 damage

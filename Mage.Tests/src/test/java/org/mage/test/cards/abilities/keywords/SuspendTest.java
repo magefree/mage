@@ -224,6 +224,8 @@ public class SuspendTest extends CardTestPlayerBase {
         addCard(Zone.HAND, playerB, "Knowledge Pool", 1);
         addCard(Zone.BATTLEFIELD, playerB, "Plains", 6);
         addCard(Zone.LIBRARY, playerB, "Silvercoat Lion", 3);
+        addCard(Zone.LIBRARY, playerB, "Mountain", 1); // drawn on turn 2 before Knowledge Pool exiles top 3
+        skipInitShuffling();
 
         activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Suspend");
 
@@ -237,6 +239,8 @@ public class SuspendTest extends CardTestPlayerBase {
         execute();
 
         assertPermanentCount(playerB, "Knowledge Pool", 1);
+        assertExileCount(playerA, "Silvercoat Lion", 3);
+        assertExileCount(playerB, "Silvercoat Lion", 3);
         assertHandCount(playerA, "Rift Bolt", 0);
         assertGraveyardCount(playerA, "Rift Bolt", 1);
         assertLife(playerB, 17);
