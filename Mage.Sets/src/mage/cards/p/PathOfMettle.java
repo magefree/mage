@@ -26,6 +26,7 @@ import mage.game.permanent.Permanent;
 import mage.util.RandomUtil;
 import mage.watchers.common.AttackedThisTurnWatcher;
 
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -119,7 +120,7 @@ class MetzaliTowerOfTriumphDestroyEffect extends OneShotEffect {
                         .stream()
                         .map(mor -> mor.getPermanent(game))
                         .filter(Objects::nonNull)
-                        .collect(Collectors.toSet())
+                        .collect(Collectors.toCollection(LinkedHashSet::new))
         );
         return permanent != null && permanent.destroy(source, game);
     }

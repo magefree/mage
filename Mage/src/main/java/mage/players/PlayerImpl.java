@@ -3067,7 +3067,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     .stream()
                     .filter(card -> !soughtCards.contains(card.getId()))
                     .filter(card -> filter.match(card, getId(), source, game))
-                    .collect(Collectors.toSet());
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
             Card card = RandomUtil.randomFromCollection(cards);
             if (card != null) {
                 soughtCards.add(card);

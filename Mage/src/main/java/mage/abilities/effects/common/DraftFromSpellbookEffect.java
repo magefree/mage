@@ -16,6 +16,7 @@ import mage.players.Player;
 import mage.util.RandomUtil;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -48,7 +49,7 @@ public class DraftFromSpellbookEffect extends OneShotEffect {
         if (player == null) {
             return false;
         }
-        Set<String> toSelect = new HashSet<>();
+        Set<String> toSelect = new LinkedHashSet<>();
         while (toSelect.size() < 3) {
             toSelect.add(RandomUtil.randomFromCollection(spellbook));
         }

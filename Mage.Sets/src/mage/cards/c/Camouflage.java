@@ -80,7 +80,7 @@ class CamouflageEffect extends ContinuousRuleModifyingEffectImpl {
     public boolean applies(GameEvent event, Ability source, Game game) {
         Player controller = game.getPlayer(source.getControllerId());
         if (controller != null) {
-            Map<UUID, List<List<Permanent>>> masterMap = new HashMap<>();
+            Map<UUID, List<List<Permanent>>> masterMap = new LinkedHashMap<>();
             // Each defending player chooses any number of creatures they control
             // and divides them into a number of piles equal to the number of attacking creatures for whom that player is the defending player (piles can be empty)
             for (UUID defenderId : game.getCombat().getPlayerDefenders(game)) {
@@ -167,7 +167,7 @@ class CamouflageEffect extends ContinuousRuleModifyingEffectImpl {
                     }
 
                     List<List<Permanent>> allPiles = masterMap.get(playerId);
-                    Set<UUID> blockerIds = new HashSet<>();
+                    Set<UUID> blockerIds = new LinkedHashSet<>();
                     for (List<Permanent> pile : allPiles) {
                         if (available.isEmpty()) {
                             break;
