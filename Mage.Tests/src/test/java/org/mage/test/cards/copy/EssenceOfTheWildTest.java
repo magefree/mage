@@ -5,7 +5,6 @@ import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import org.junit.Assert;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
@@ -64,7 +63,6 @@ public class EssenceOfTheWildTest extends CardTestPlayerBase {
     }
 
     @Test
-    @Ignore // TODO: enable for copy effect tests and random replacement effects fix
     public void test_CopyCreatureByCopied() {
         // essence copy to creature 1 -> creature 1 copy to creature
         addCard(Zone.BATTLEFIELD, playerA, "Essence of the Wild", 1);
@@ -74,6 +72,7 @@ public class EssenceOfTheWildTest extends CardTestPlayerBase {
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Silvercoat Lion");
         castSpell(1, PhaseStep.POSTCOMBAT_MAIN, playerA, "Silvercoat Lion");
+        setChoice(playerA, "Essence of the Wild"); // CR 616.1: two Essence of the Wild replacement effects apply
 
         setStrictChooseMode(true);
         setStopAt(1, PhaseStep.END_TURN);

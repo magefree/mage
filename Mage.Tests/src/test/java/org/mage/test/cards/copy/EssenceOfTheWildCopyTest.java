@@ -69,7 +69,6 @@ public class EssenceOfTheWildCopyTest extends CardTestPlayerBase {
     }
 
     @Test
-    @Ignore // TODO: enable and fix random failes with replace effects
     public void test_CopyCreatureByCopied() {
         // essence copy to creature 1 -> creature 1 copy to creature
         addCard(Zone.BATTLEFIELD, playerA, "Essence of the Wild", 1);
@@ -79,6 +78,7 @@ public class EssenceOfTheWildCopyTest extends CardTestPlayerBase {
 
         castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Silvercoat Lion");
         castSpell(1, PhaseStep.POSTCOMBAT_MAIN, playerA, "Silvercoat Lion");
+        setChoice(playerA, "Essence of the Wild"); // CR 616.1: two Essence of the Wild replacement effects apply
 
         setStrictChooseMode(true);
         setStopAt(1, PhaseStep.END_TURN);
@@ -97,7 +97,7 @@ public class EssenceOfTheWildCopyTest extends CardTestPlayerBase {
     }
 
     @Test
-    @Ignore // TODO: enable and fix random failes with replace effects
+    @Ignore("CR 614.12 engine bug: CopyEffect.copyToPermanent registers entering token's replacement effect before it reaches the battlefield")
     public void test_CopyManyTokens() {
         // https://github.com/magefree/mage/issues/6222
         addCard(Zone.BATTLEFIELD, playerA, "Essence of the Wild", 1);
