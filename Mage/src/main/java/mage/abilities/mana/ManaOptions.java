@@ -72,9 +72,7 @@ public class ManaOptions extends LinkedHashSet<Mana> {
                     for (Mana triggeredManaVariation : getTriggeredManaVariations(game, ability, netMana)) {
                         SkipAddMana:
                         for (Mana mana : copy) {
-                            Mana newMana = new Mana();
-                            newMana.add(mana);
-                            newMana.add(triggeredManaVariation);
+                            Mana newMana = combineMana(mana, triggeredManaVariation);
                             for (Mana existingMana : this) {
                                 if (existingMana.equalManaValue(newMana)) {
                                     continue SkipAddMana;
@@ -408,6 +406,25 @@ public class ManaOptions extends LinkedHashSet<Mana> {
 
     public ManaOptions copy() {
         return new ManaOptions(this);
+    }
+
+    /**
+     * Combines two mana option parts while preserving {@link ConditionalMana} restrictions.
+     */
+    private static Mana combineMana(Mana base, Mana addition) {
+        if (addition instanceof ConditionalMana) {
+            ConditionalMana combined = ((ConditionalMana) addition).copy();
+            combined.add(base);
+            return combined;
+        }
+        if (base instanceof ConditionalMana) {
+            ConditionalMana combined = ((ConditionalMana) base).copy();
+            combined.add(addition);
+            return combined;
+        }
+        Mana combined = base.copy();
+        combined.add(addition);
+        return combined;
     }
 
     /**

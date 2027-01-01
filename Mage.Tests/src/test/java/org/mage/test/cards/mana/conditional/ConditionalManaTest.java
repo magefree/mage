@@ -40,6 +40,18 @@ public class ConditionalManaTest extends CardTestPlayerBase {
         assertLife(playerA, 27);
     }
 
+    // https://github.com/magefree/mage/issues/16968
+    @Test
+    public void restrictedManaCannotCastShock() {
+        addCard(Zone.BATTLEFIELD, playerA, "Maelstrom of the Spirit Dragon");
+        addCard(Zone.HAND, playerA, "Shock");
+
+        checkPlayableAbility("shock", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cast Shock", false);
+
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+    }
+
     @Test
     public void testNotAllowedUse() {
         // {T}: Add one mana of any color. Spend this mana only to cast a multicolored spell.
