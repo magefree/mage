@@ -282,12 +282,14 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Bloody Betrayal", 7102, Rarity.RARE, mage.cards.b.BloodyBetrayal.class));
         cards.add(new SetCardInfo("Bloom Tender", 284, Rarity.RARE, mage.cards.b.BloomTender.class));
         cards.add(new SetCardInfo("Blooming Marsh", 1374, Rarity.RARE, mage.cards.b.BloomingMarsh.class));
+        cards.add(new SetCardInfo("Blue Elemental Blast", 2605, Rarity.RARE, mage.cards.b.BlueElementalBlast.class));
         cards.add(new SetCardInfo("Blur Sliver", 637, Rarity.RARE, mage.cards.b.BlurSliver.class));
         cards.add(new SetCardInfo("Boggart Shenanigans", 2834, Rarity.RARE, mage.cards.b.BoggartShenanigans.class));
         cards.add(new SetCardInfo("Bohn, Beguiling Balladeer", 1242, Rarity.RARE, mage.cards.b.BohnBeguilingBalladeer.class));
         cards.add(new SetCardInfo("Bojuka Bog", "1532*", Rarity.RARE, mage.cards.b.BojukaBog.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Bojuka Bog", 1532, Rarity.RARE, mage.cards.b.BojukaBog.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Bolas's Citadel", 1187, Rarity.RARE, mage.cards.b.BolassCitadel.class));
+        cards.add(new SetCardInfo("Bolt Bend", 2601, Rarity.RARE, mage.cards.b.BoltBend.class));
         cards.add(new SetCardInfo("Bone Splinters", 1037, Rarity.RARE, mage.cards.b.BoneSplinters.class));
         cards.add(new SetCardInfo("Bonescythe Sliver", 610, Rarity.RARE, mage.cards.b.BonescytheSliver.class));
         cards.add(new SetCardInfo("Borne Upon a Wind", 2228, Rarity.RARE, mage.cards.b.BorneUponAWind.class));
@@ -462,6 +464,10 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Command Tower", 2812, Rarity.RARE, mage.cards.c.CommandTower.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Command Tower", 7179, Rarity.RARE, mage.cards.c.CommandTower.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Command Tower", 7191, Rarity.RARE, mage.cards.c.CommandTower.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Command Tower", 2610, Rarity.RARE, mage.cards.c.CommandTower.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Command Tower", 7176, Rarity.RARE, mage.cards.c.CommandTower.class, FULL_ART_USE_VARIOUS));
+        cards.add(new SetCardInfo("Command Tower", 7177, Rarity.RARE, mage.cards.c.CommandTower.class, FULL_ART_USE_VARIOUS));
+        cards.add(new SetCardInfo("Command Tower", 7178, Rarity.RARE, mage.cards.c.CommandTower.class, FULL_ART_USE_VARIOUS));
         cards.add(new SetCardInfo("Commandeer", 2749, Rarity.RARE, mage.cards.c.Commandeer.class));
         cards.add(new SetCardInfo("Commander's Plate", 1339, Rarity.MYTHIC, mage.cards.c.CommandersPlate.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Commander's Plate", 1733, Rarity.MYTHIC, mage.cards.c.CommandersPlate.class, NON_FULL_USE_VARIOUS));
@@ -504,6 +510,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Counterspell", 7117, Rarity.RARE, mage.cards.c.Counterspell.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Counterspell", 7120, Rarity.RARE, mage.cards.c.Counterspell.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Counterspell", 7123, Rarity.RARE, mage.cards.c.Counterspell.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Court of Ambition", 2607, Rarity.RARE, mage.cards.c.CourtOfAmbition.class));
         cards.add(new SetCardInfo("Court of Grace", 1338, Rarity.RARE, mage.cards.c.CourtOfGrace.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Court of Grace", 2685, Rarity.RARE, mage.cards.c.CourtOfGrace.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Coveted Jewel", 799, Rarity.RARE, mage.cards.c.CovetedJewel.class));
@@ -592,7 +599,8 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Deathrender", 1573, Rarity.RARE, mage.cards.d.Deathrender.class));
         cards.add(new SetCardInfo("Deathrite Shaman", 170, Rarity.RARE, mage.cards.d.DeathriteShaman.class));
         cards.add(new SetCardInfo("Decimate", 140, Rarity.RARE, mage.cards.d.Decimate.class));
-        cards.add(new SetCardInfo("Decree of Pain", 187, Rarity.RARE, mage.cards.d.DecreeOfPain.class));
+        cards.add(new SetCardInfo("Decree of Pain", 187, Rarity.RARE, mage.cards.d.DecreeOfPain.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Decree of Pain", 2603, Rarity.RARE, mage.cards.d.DecreeOfPain.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Deepglow Skate", 1093, Rarity.RARE, mage.cards.d.DeepglowSkate.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Deepglow Skate", 2362, Rarity.RARE, mage.cards.d.DeepglowSkate.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Defense of the Heart", 1039, Rarity.RARE, mage.cards.d.DefenseOfTheHeart.class, NON_FULL_USE_VARIOUS));
@@ -685,6 +693,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Drown in the Loch", 270, Rarity.RARE, mage.cards.d.DrownInTheLoch.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Drowned Catacomb", 457, Rarity.RARE, mage.cards.d.DrownedCatacomb.class));
         cards.add(new SetCardInfo("Druid of Purification", 877, Rarity.RARE, mage.cards.d.DruidOfPurification.class));
+        cards.add(new SetCardInfo("Druid's Call", 2583, Rarity.RARE, mage.cards.d.DruidsCall.class));
         cards.add(new SetCardInfo("Dryad Arbor", 2281, Rarity.RARE, mage.cards.d.DryadArbor.class));
         cards.add(new SetCardInfo("Dryad of the Ilysian Grove", 191, Rarity.RARE, mage.cards.d.DryadOfTheIlysianGrove.class));
         cards.add(new SetCardInfo("Dungeon Delver", 7103, Rarity.RARE, mage.cards.d.DungeonDelver.class));
@@ -730,6 +739,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Emrakul, the Promised End", 1160, Rarity.MYTHIC, mage.cards.e.EmrakulThePromisedEnd.class));
         cards.add(new SetCardInfo("Enchanted Evening", 122, Rarity.RARE, mage.cards.e.EnchantedEvening.class));
         cards.add(new SetCardInfo("End the Festivities", 2503, Rarity.RARE, mage.cards.e.EndTheFestivities.class));
+        cards.add(new SetCardInfo("Endless Sands", 7213, Rarity.RARE, mage.cards.e.EndlessSands.class));
         cards.add(new SetCardInfo("Endrek Sahr, Master Breeder", 2620, Rarity.RARE, mage.cards.e.EndrekSahrMasterBreeder.class));
         cards.add(new SetCardInfo("Endurance", 7008, Rarity.MYTHIC, mage.cards.e.Endurance.class));
         cards.add(new SetCardInfo("Enduring Ideal", 887, Rarity.RARE, mage.cards.e.EnduringIdeal.class));
@@ -1087,6 +1097,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Havengul Laboratory", 609, Rarity.RARE, mage.cards.h.HavengulLaboratory.class));
         cards.add(new SetCardInfo("Havengul Lich", 859, Rarity.MYTHIC, mage.cards.h.HavengulLich.class, RETRO_ART));
         cards.add(new SetCardInfo("Haystack", 802, Rarity.RARE, mage.cards.h.Haystack.class));
+        cards.add(new SetCardInfo("Hazezon, Shaper of Sand", 7211, Rarity.RARE, mage.cards.h.HazezonShaperOfSand.class));
         cards.add(new SetCardInfo("Headless Rider", 844, Rarity.RARE, mage.cards.h.HeadlessRider.class, RETRO_ART));
         cards.add(new SetCardInfo("Heartbeat of Spring", 1010, Rarity.RARE, mage.cards.h.HeartbeatOfSpring.class));
         cards.add(new SetCardInfo("Heartless Hidetsugu", 262, Rarity.RARE, mage.cards.h.HeartlessHidetsugu.class));
@@ -1117,6 +1128,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Homeward Path", 1851, Rarity.RARE, mage.cards.h.HomewardPath.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Homeward Path", 2811, Rarity.RARE, mage.cards.h.HomewardPath.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Homing Sliver", 640, Rarity.RARE, mage.cards.h.HomingSliver.class));
+        cards.add(new SetCardInfo("Honored Dreyleader", 2584, Rarity.RARE, mage.cards.h.HonoredDreyleader.class));
         cards.add(new SetCardInfo("Horn of Greed", 2018, Rarity.RARE, mage.cards.h.HornOfGreed.class));
         cards.add(new SetCardInfo("Horned Sliver", 649, Rarity.RARE, mage.cards.h.HornedSliver.class));
         cards.add(new SetCardInfo("Howl of the Night Pack", 1610, Rarity.RARE, mage.cards.h.HowlOfTheNightPack.class));
@@ -1139,6 +1151,14 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Ice-Fang Coatl", 1225, Rarity.RARE, mage.cards.i.IceFangCoatl.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Ice-Fang Coatl", 171, Rarity.RARE, mage.cards.i.IceFangCoatl.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Icingdeath, Frost Tyrant", "1012b", Rarity.MYTHIC, mage.cards.i.IcingdeathFrostTyrant.class));
+        cards.add(new SetCardInfo("Idolized", 7192, Rarity.RARE, mage.cards.i.Idolized.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Idolized", 7193, Rarity.RARE, mage.cards.i.Idolized.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Idolized", 7194, Rarity.RARE, mage.cards.i.Idolized.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Idolized", 7195, Rarity.RARE, mage.cards.i.Idolized.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Idolized", 7196, Rarity.RARE, mage.cards.i.Idolized.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Idolized", 7197, Rarity.RARE, mage.cards.i.Idolized.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Idolized", 7198, Rarity.RARE, mage.cards.i.Idolized.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Idolized", 7199, Rarity.RARE, mage.cards.i.Idolized.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Idyllic Tutor", "1636*", Rarity.RARE, mage.cards.i.IdyllicTutor.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Idyllic Tutor", 1020, Rarity.RARE, mage.cards.i.IdyllicTutor.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Idyllic Tutor", 1636, Rarity.RARE, mage.cards.i.IdyllicTutor.class, NON_FULL_USE_VARIOUS));
@@ -1158,6 +1178,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Inalla, Archmage Ritualist", 1639, Rarity.MYTHIC, mage.cards.i.InallaArchmageRitualist.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Incarnation Technique", 1776, Rarity.RARE, mage.cards.i.IncarnationTechnique.class));
         cards.add(new SetCardInfo("Inevitable Betrayal", 1935, Rarity.RARE, mage.cards.i.InevitableBetrayal.class));
+        cards.add(new SetCardInfo("Infernal Grasp", 2608, Rarity.RARE, mage.cards.i.InfernalGrasp.class));
         cards.add(new SetCardInfo("Inferno of the Star Mounts", 1015, Rarity.MYTHIC, mage.cards.i.InfernoOfTheStarMounts.class));
         cards.add(new SetCardInfo("Inferno Titan", 224, Rarity.MYTHIC, mage.cards.i.InfernoTitan.class));
         cards.add(new SetCardInfo("Ink-Eyes, Servant of Oni", 2374, Rarity.RARE, mage.cards.i.InkEyesServantOfOni.class, NON_FULL_USE_VARIOUS));
@@ -1444,7 +1465,8 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Lotus Petal", 7037, Rarity.MYTHIC, mage.cards.l.LotusPetal.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Loxodon Gatekeeper", 2354, Rarity.RARE, mage.cards.l.LoxodonGatekeeper.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Loxodon Gatekeeper", 2358, Rarity.RARE, mage.cards.l.LoxodonGatekeeper.class, NON_FULL_USE_VARIOUS));
-        cards.add(new SetCardInfo("Loxodon Warhammer", 1034, Rarity.RARE, mage.cards.l.LoxodonWarhammer.class));
+        cards.add(new SetCardInfo("Loxodon Warhammer", 1034, Rarity.RARE, mage.cards.l.LoxodonWarhammer.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Loxodon Warhammer", 919, Rarity.RARE, mage.cards.l.LoxodonWarhammer.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Lucy MacLean, Positively Armed", 2447, Rarity.MYTHIC, mage.cards.l.LucyMacLeanPositivelyArmed.class));
         cards.add(new SetCardInfo("Lurking Crocodile", 590, Rarity.RARE, mage.cards.l.LurkingCrocodile.class));
         cards.add(new SetCardInfo("Lys Alana Huntmaster", 772, Rarity.RARE, mage.cards.l.LysAlanaHuntmaster.class));
@@ -1533,7 +1555,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Mindcrank", 2186, Rarity.RARE, mage.cards.m.Mindcrank.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Mindcrank", 2456, Rarity.RARE, mage.cards.m.Mindcrank.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Minds Aglow", 7028, Rarity.RARE, mage.cards.m.MindsAglow.class));
-        //cards.add(new SetCardInfo("Minsc & Boo, Timeless Heroes", 879, Rarity.MYTHIC, mage.cards.m.MinscAndBooTimelessHeroes.class));
+        cards.add(new SetCardInfo("Minsc & Boo, Timeless Heroes", 879, Rarity.MYTHIC, mage.cards.m.MinscBooTimelessHeroes.class));
         cards.add(new SetCardInfo("Mirage Mirror", 2030, Rarity.RARE, mage.cards.m.MirageMirror.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Mirage Mirror", 7025, Rarity.RARE, mage.cards.m.MirageMirror.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Miren, the Moaning Well", 7108, Rarity.RARE, mage.cards.m.MirenTheMoaningWell.class, RETRO_ART));
@@ -1677,6 +1699,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Nature's Will", 1282, Rarity.RARE, mage.cards.n.NaturesWill.class));
         cards.add(new SetCardInfo("Necrogen Mists", 1405, Rarity.RARE, mage.cards.n.NecrogenMists.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Necrogen Mists", 2776, Rarity.RARE, mage.cards.n.NecrogenMists.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Necropotence", 2609, Rarity.MYTHIC, mage.cards.n.Necropotence.class));
         cards.add(new SetCardInfo("Necrotic Ooze", 133, Rarity.RARE, mage.cards.n.NecroticOoze.class));
         cards.add(new SetCardInfo("Necrotic Sliver", 666, Rarity.RARE, mage.cards.n.NecroticSliver.class));
         cards.add(new SetCardInfo("Neheb, Dreadhorde Champion", 857, Rarity.RARE, mage.cards.n.NehebDreadhordeChampion.class, RETRO_ART));
@@ -1761,6 +1784,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Pack Rat", 35, Rarity.RARE, mage.cards.p.PackRat.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Padishah Emperor Shaddam IV", 2914, Rarity.MYTHIC, mage.cards.p.PadishahEmperorShaddamIV.class));
         cards.add(new SetCardInfo("Painful Truths", 2302, Rarity.RARE, mage.cards.p.PainfulTruths.class));
+        cards.add(new SetCardInfo("Palace Jailer", 7142, Rarity.RARE, mage.cards.p.PalaceJailer.class, RETRO_ART));
         cards.add(new SetCardInfo("Palladia-Mors", 1071, Rarity.RARE, mage.cards.p.PalladiaMors.class));
         cards.add(new SetCardInfo("Panharmonicon", 605, Rarity.RARE, mage.cards.p.Panharmonicon.class));
         cards.add(new SetCardInfo("Paradise Druid", 775, Rarity.RARE, mage.cards.p.ParadiseDruid.class));
@@ -1793,6 +1817,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Peregrine Drake", 1488, Rarity.RARE, mage.cards.p.PeregrineDrake.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Pernicious Deed", 1777, Rarity.RARE, mage.cards.p.PerniciousDeed.class));
         cards.add(new SetCardInfo("Perplexing Chimera", 7039, Rarity.RARE, mage.cards.p.PerplexingChimera.class));
+        cards.add(new SetCardInfo("Persist", 7210, Rarity.RARE, mage.cards.p.Persist.class));
         cards.add(new SetCardInfo("Persistent Petitioners", 593, Rarity.RARE, mage.cards.p.PersistentPetitioners.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Persistent Petitioners", 595, Rarity.RARE, mage.cards.p.PersistentPetitioners.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Persistent Petitioners", 596, Rarity.RARE, mage.cards.p.PersistentPetitioners.class, NON_FULL_USE_VARIOUS));
@@ -1895,6 +1920,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Possibility Storm", 7073, Rarity.RARE, mage.cards.p.PossibilityStorm.class));
         cards.add(new SetCardInfo("Praetor's Grasp", 1023, Rarity.RARE, mage.cards.p.PraetorsGrasp.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Praetor's Grasp", 1861, Rarity.RARE, mage.cards.p.PraetorsGrasp.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Praetor's Grasp", 2606, Rarity.RARE, mage.cards.p.PraetorsGrasp.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Pre-War Formalwear", 2450, Rarity.RARE, mage.cards.p.PreWarFormalwear.class));
         cards.add(new SetCardInfo("Predatory Sliver", 654, Rarity.RARE, mage.cards.p.PredatorySliver.class));
         cards.add(new SetCardInfo("Predict", 2156, Rarity.UNCOMMON, mage.cards.p.Predict.class, RETRO_ART));
@@ -1994,6 +2020,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Reconnaissance", "1575*", Rarity.RARE, mage.cards.r.Reconnaissance.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Reconnaissance", 1575, Rarity.RARE, mage.cards.r.Reconnaissance.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Reconnaissance", 2124, Rarity.RARE, mage.cards.r.Reconnaissance.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Red Elemental Blast", 2604, Rarity.RARE, mage.cards.r.RedElementalBlast.class));
         cards.add(new SetCardInfo("Reflecting Pool", "1535*", Rarity.RARE, mage.cards.r.ReflectingPool.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Reflecting Pool", 1535, Rarity.RARE, mage.cards.r.ReflectingPool.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Reflector Mage", 1108, Rarity.RARE, mage.cards.r.ReflectorMage.class));
@@ -2125,6 +2152,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Screeching Sliver", 622, Rarity.RARE, mage.cards.s.ScreechingSliver.class));
         cards.add(new SetCardInfo("Scrying Sheets", 1606, Rarity.RARE, mage.cards.s.ScryingSheets.class));
         cards.add(new SetCardInfo("Sculpting Steel", 864, Rarity.RARE, mage.cards.s.SculptingSteel.class));
+        cards.add(new SetCardInfo("Scurry of Squirrels", 2585, Rarity.RARE, mage.cards.s.ScurryOfSquirrels.class));
         cards.add(new SetCardInfo("Scute Swarm", 7048, Rarity.RARE, mage.cards.s.ScuteSwarm.class));
         cards.add(new SetCardInfo("Scuttling Sliver", 623, Rarity.RARE, mage.cards.s.ScuttlingSliver.class));
         cards.add(new SetCardInfo("Search for Azcanta", 1502, Rarity.RARE, mage.cards.s.SearchForAzcanta.class));
@@ -2333,10 +2361,12 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Sol Ring", 2683, Rarity.RARE, mage.cards.s.SolRing.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Sol Ring", 2783, Rarity.RARE, mage.cards.s.SolRing.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Sol Ring", 2807, Rarity.RARE, mage.cards.s.SolRing.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Sol Ring", 2587, Rarity.RARE, mage.cards.s.SolRing.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Solemn Simulacrum", "791*", Rarity.RARE, mage.cards.s.SolemnSimulacrum.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Solemn Simulacrum", 1113, Rarity.RARE, mage.cards.s.SolemnSimulacrum.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Solemn Simulacrum", 1725, Rarity.RARE, mage.cards.s.SolemnSimulacrum.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Solemn Simulacrum", 791, Rarity.RARE, mage.cards.s.SolemnSimulacrum.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Solemn Simulacrum", 7200, Rarity.RARE, mage.cards.s.SolemnSimulacrum.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Solitude", 7004, Rarity.MYTHIC, mage.cards.s.Solitude.class));
         cards.add(new SetCardInfo("Solve the Equation", 1022, Rarity.RARE, mage.cards.s.SolveTheEquation.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Solve the Equation", 886, Rarity.RARE, mage.cards.s.SolveTheEquation.class, NON_FULL_USE_VARIOUS));
@@ -2355,6 +2385,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Soul Spike", 2713, Rarity.RARE, mage.cards.s.SoulSpike.class));
         cards.add(new SetCardInfo("Soul Warden", 1708, Rarity.RARE, mage.cards.s.SoulWarden.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Soul Warden", 2435, Rarity.RARE, mage.cards.s.SoulWarden.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Soul Warden", 7146, Rarity.RARE, mage.cards.s.SoulWarden.class, RETRO_ART_USE_VARIOUS));
         cards.add(new SetCardInfo("Soul's Attendant", 7147, Rarity.RARE, mage.cards.s.SoulsAttendant.class, RETRO_ART));
         cards.add(new SetCardInfo("Soul-Guide Lantern", 871, Rarity.RARE, mage.cards.s.SoulGuideLantern.class));
         cards.add(new SetCardInfo("Soul-Scar Mage", 190, Rarity.RARE, mage.cards.s.SoulScarMage.class, NON_FULL_USE_VARIOUS));
@@ -2390,6 +2421,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Spore Frog", 696, Rarity.RARE, mage.cards.s.SporeFrog.class));
         cards.add(new SetCardInfo("Squire", 59, Rarity.RARE, mage.cards.s.Squire.class));
         cards.add(new SetCardInfo("Squirrel Mob", 197, Rarity.RARE, mage.cards.s.SquirrelMob.class));
+        cards.add(new SetCardInfo("Squirrel Nest", 2586, Rarity.RARE, mage.cards.s.SquirrelNest.class));
         cards.add(new SetCardInfo("Squirrel Wrangler", 198, Rarity.RARE, mage.cards.s.SquirrelWrangler.class));
         cards.add(new SetCardInfo("Sram, Senior Edificer", 461, Rarity.RARE, mage.cards.s.SramSeniorEdificer.class));
         cards.add(new SetCardInfo("Staff of the Storyteller", 1863, Rarity.RARE, mage.cards.s.StaffOfTheStoryteller.class));
@@ -2424,7 +2456,8 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Striking Sliver", 644, Rarity.RARE, mage.cards.s.StrikingSliver.class));
         cards.add(new SetCardInfo("Strip Mine", 472, Rarity.RARE, mage.cards.s.StripMine.class));
         cards.add(new SetCardInfo("Stubborn Denial", 8500, Rarity.RARE, mage.cards.s.StubbornDenial.class));
-        cards.add(new SetCardInfo("Stuffy Doll", 880, Rarity.RARE, mage.cards.s.StuffyDoll.class));
+        cards.add(new SetCardInfo("Stuffy Doll", 880, Rarity.RARE, mage.cards.s.StuffyDoll.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Stuffy Doll", 7201, Rarity.RARE, mage.cards.s.StuffyDoll.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Sublime Archangel", 1381, Rarity.MYTHIC, mage.cards.s.SublimeArchangel.class));
         cards.add(new SetCardInfo("Subtlety", 7005, Rarity.MYTHIC, mage.cards.s.Subtlety.class));
         cards.add(new SetCardInfo("Sulfuric Vortex", 2210, Rarity.RARE, mage.cards.s.SulfuricVortex.class));
@@ -2481,7 +2514,8 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Swan Song", 91, Rarity.RARE, mage.cards.s.SwanSong.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Swan Song", 922, Rarity.RARE, mage.cards.s.SwanSong.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Swan Song", 2829, Rarity.RARE, mage.cards.s.SwanSong.class, NON_FULL_USE_VARIOUS));
-        cards.add(new SetCardInfo("Swarmyard", 199, Rarity.RARE, mage.cards.s.Swarmyard.class));
+        cards.add(new SetCardInfo("Swarmyard", 199, Rarity.RARE, mage.cards.s.Swarmyard.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Swarmyard", 2588, Rarity.RARE, mage.cards.s.Swarmyard.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Sway of the Stars", 2871, Rarity.RARE, mage.cards.s.SwayOfTheStars.class));
         cards.add(new SetCardInfo("Swiftfoot Boots", 2096, Rarity.RARE, mage.cards.s.SwiftfootBoots.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Swiftfoot Boots", 606, Rarity.RARE, mage.cards.s.SwiftfootBoots.class, NON_FULL_USE_VARIOUS));
@@ -2576,6 +2610,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Tezzeret the Seeker", 1619, Rarity.MYTHIC, mage.cards.t.TezzeretTheSeeker.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Tezzeret, Agent of Bolas", 1043, Rarity.MYTHIC, mage.cards.t.TezzeretAgentOfBolas.class, RETRO_ART));
         cards.add(new SetCardInfo("Tezzeret, Master of the Bridge", 1701, Rarity.MYTHIC, mage.cards.t.TezzeretMasterOfTheBridge.class));
+        cards.add(new SetCardInfo("Thalia's Lieutenant", 7150, Rarity.RARE, mage.cards.t.ThaliasLieutenant.class, RETRO_ART));
         cards.add(new SetCardInfo("Thalia, Guardian of Thraben", 37, Rarity.RARE, mage.cards.t.ThaliaGuardianOfThraben.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Thalia, Guardian of Thraben", 38, Rarity.RARE, mage.cards.t.ThaliaGuardianOfThraben.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Thalia, Guardian of Thraben", 39, Rarity.RARE, mage.cards.t.ThaliaGuardianOfThraben.class, NON_FULL_USE_VARIOUS));
@@ -2783,6 +2818,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Violent Outburst", 1185, Rarity.RARE, mage.cards.v.ViolentOutburst.class));
         cards.add(new SetCardInfo("Viridian Revel", 2890, Rarity.RARE, mage.cards.v.ViridianRevel.class));
         cards.add(new SetCardInfo("Viridian Shaman", 782, Rarity.RARE, mage.cards.v.ViridianShaman.class));
+        cards.add(new SetCardInfo("Virtue of Persistence", 2129, Rarity.MYTHIC, mage.cards.v.VirtueOfPersistence.class));
         cards.add(new SetCardInfo("Virulent Sliver", "659Ph", Rarity.RARE, mage.cards.v.VirulentSliver.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Virulent Sliver", 659, Rarity.RARE, mage.cards.v.VirulentSliver.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Viscera Seer", "VS", Rarity.COMMON, mage.cards.v.VisceraSeer.class));
@@ -2844,7 +2880,8 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Wheel of Misfortune", 1959, Rarity.RARE, mage.cards.w.WheelOfMisfortune.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Wheel of Sun and Moon", 1105, Rarity.RARE, mage.cards.w.WheelOfSunAndMoon.class));
         cards.add(new SetCardInfo("Whip of Erebos", 2218, Rarity.RARE, mage.cards.w.WhipOfErebos.class));
-        cards.add(new SetCardInfo("Whir of Invention", 311, Rarity.RARE, mage.cards.w.WhirOfInvention.class));
+        cards.add(new SetCardInfo("Whir of Invention", 311, Rarity.RARE, mage.cards.w.WhirOfInvention.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Whir of Invention", 2602, Rarity.RARE, mage.cards.w.WhirOfInvention.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Whispersilk Cloak", 1574, Rarity.RARE, mage.cards.w.WhispersilkCloak.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Whispersilk Cloak", 7182, Rarity.RARE, mage.cards.w.WhispersilkCloak.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Wild Growth", 7049, Rarity.RARE, mage.cards.w.WildGrowth.class));
@@ -2881,6 +2918,7 @@ public class SecretLairDrop extends ExpansionSet {
         cards.add(new SetCardInfo("Wort, Boggart Auntie", 2844, Rarity.RARE, mage.cards.w.WortBoggartAuntie.class));
         cards.add(new SetCardInfo("Wrath of God", 185, Rarity.RARE, mage.cards.w.WrathOfGod.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Wrath of God", 441, Rarity.RARE, mage.cards.w.WrathOfGod.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Wrath of God", 2600, Rarity.RARE, mage.cards.w.WrathOfGod.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Wrath of the Skies", 2748, Rarity.RARE, mage.cards.w.WrathOfTheSkies.class));
         cards.add(new SetCardInfo("Wrexial, the Risen Deep", 584, Rarity.MYTHIC, mage.cards.w.WrexialTheRisenDeep.class));
         cards.add(new SetCardInfo("Wurmcoil Engine", 1661, Rarity.MYTHIC, mage.cards.w.WurmcoilEngine.class, RETRO_ART_USE_VARIOUS));

@@ -94,6 +94,8 @@ public class SecretLairCountdown extends ExpansionSet {
         cards.add(new SetCardInfo("Llanowar Elves", 39, Rarity.RARE, mage.cards.l.LlanowarElves.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Lotus Field", 2023, Rarity.MYTHIC, mage.cards.l.LotusField.class));
         cards.add(new SetCardInfo("Mishra's Factory", 1994, Rarity.RARE, mage.cards.m.MishrasFactory.class));
+        cards.add(new SetCardInfo("Mjolnir, Storm Hammer", 62, Rarity.RARE, mage.cards.m.MjolnirStormHammer.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Mjolnir, Storm Hammer", 93, Rarity.RARE, mage.cards.m.MjolnirStormHammer.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Molten Duplication", 54, Rarity.MYTHIC, mage.cards.m.MoltenDuplication.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Molten Duplication", 85, Rarity.MYTHIC, mage.cards.m.MoltenDuplication.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Myrel, Shield of Argive", 13, Rarity.RARE, mage.cards.m.MyrelShieldOfArgive.class, NON_FULL_USE_VARIOUS));
