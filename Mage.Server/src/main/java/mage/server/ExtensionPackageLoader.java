@@ -7,6 +7,8 @@ import mage.util.StreamUtils;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Scanner;
 
 /**
@@ -32,8 +34,12 @@ public final class ExtensionPackageLoader {
         PluginClassLoader classLoader = null;
         try {
             classLoader = new PluginClassLoader();
-            for(File f : packagesDirectory.listFiles()) {
-                classLoader.addURL(f.toURI().toURL());
+            File[] packageFiles = packagesDirectory.listFiles();
+            if (packageFiles != null) {
+                Arrays.sort(packageFiles, Comparator.comparing(File::getName));
+                for (File f : packageFiles) {
+                    classLoader.addURL(f.toURI().toURL());
+                }
             }
             return (ExtensionPackage) Class.forName(entryPoint, false, classLoader).newInstance();
         } catch (InstantiationException | IllegalAccessException e) {

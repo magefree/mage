@@ -1088,17 +1088,20 @@ public final class GamePanel extends javax.swing.JPanel {
         } else {
             this.handContainer.setVisible(true);
             handCards.clear();
+            List<String> playerOrder = lastGameData.game.getPlayers().stream()
+                    .map(PlayerView::getName)
+                    .collect(Collectors.toList());
             if (!lastGameData.game.getWatchedHands().isEmpty()) {
-                for (Map.Entry<String, SimpleCardsView> hand : lastGameData.game.getWatchedHands().entrySet()) {
-                    handCards.put(hand.getKey(), CardsViewUtil.convertSimple(hand.getValue(), loadedCards));
+                for (String handKey : orderHandKeys(lastGameData.game.getWatchedHands().keySet(), playerOrder)) {
+                    handCards.put(handKey, CardsViewUtil.convertSimple(lastGameData.game.getWatchedHands().get(handKey), loadedCards));
                 }
             }
             if (playerId != null) {
                 handCards.put(YOUR_HAND, lastGameData.game.getMyHand());
                 // Get opponents hand cards if available (only possible for players)
                 if (!lastGameData.game.getOpponentHands().isEmpty()) {
-                    for (Map.Entry<String, SimpleCardsView> hand : lastGameData.game.getOpponentHands().entrySet()) {
-                        handCards.put(hand.getKey(), CardsViewUtil.convertSimple(hand.getValue(), loadedCards));
+                    for (String handKey : orderHandKeys(lastGameData.game.getOpponentHands().keySet(), playerOrder)) {
+                        handCards.put(handKey, CardsViewUtil.convertSimple(lastGameData.game.getOpponentHands().get(handKey), loadedCards));
                     }
                 }
                 if (!handCards.containsKey(chosenHandKey)) {
@@ -2340,7 +2343,7 @@ public final class GamePanel extends javax.swing.JPanel {
         gameChatPanel.disableInput();
         gameChatPanel.setMinimumSize(new java.awt.Dimension(100, 48));
         handContainer = new HandPanel();
-        handCards = new HashMap<>();
+        handCards = new LinkedHashMap<>();
 
         pnlShortCuts.setOpaque(false);
         //pnlShortCuts.setPreferredSize(new Dimension(410, 72));
@@ -2948,6 +2951,29 @@ public final class GamePanel extends javax.swing.JPanel {
             PreferencesDialog.main(new String[]{PreferencesDialog.OPEN_PHASES_TAB});
             // TODO: add event handler on preferences closed and refresh game data from server
         }
+    }
+
+    static List<String> orderHandKeys(Collection<String> availableKeys, List<String> playerOrder) {
+        List<String> ordered = new ArrayList<>();
+        if (availableKeys == null || availableKeys.isEmpty()) {
+            return ordered;
+        }
+        if (playerOrder != null) {
+            for (String playerName : playerOrder) {
+                if (playerName != null && availableKeys.contains(playerName) && !ordered.contains(playerName)) {
+                    ordered.add(playerName);
+                }
+            }
+        }
+        List<String> remaining = new ArrayList<>();
+        for (String key : availableKeys) {
+            if (key != null && !ordered.contains(key)) {
+                remaining.add(key);
+            }
+        }
+        Collections.sort(remaining);
+        ordered.addAll(remaining);
+        return ordered;
     }
 
     private void btnSwitchHandActionPerformed(java.awt.event.ActionEvent evt) {

@@ -170,6 +170,7 @@ public final class Main {
         File[] extensionDirectories = extensionFolder.listFiles();
         List<ExtensionPackage> extensions = new ArrayList<>();
         if (extensionDirectories != null) {
+            Arrays.sort(extensionDirectories, Comparator.comparing(File::getName));
             for (File f : extensionDirectories) {
                 if (f.isDirectory()) {
                     try {

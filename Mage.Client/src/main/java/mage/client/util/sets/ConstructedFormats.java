@@ -41,7 +41,7 @@ public final class ConstructedFormats {
     // for all sets just return empty list
     private static final List<String> all = new ArrayList<>();
 
-    private static final Map<String, List<String>> underlyingSetCodesPerFormat = new HashMap<>();
+    private static final Map<String, List<String>> underlyingSetCodesPerFormat = new LinkedHashMap<>();
     private static final List<String> formats = new ArrayList<>();
     private static final Listener<RepositoryEvent> setsDbListener;
 
@@ -88,7 +88,7 @@ public final class ConstructedFormats {
 
     public static void ensureLists() {
         if (underlyingSetCodesPerFormat.isEmpty()
-                || underlyingSetCodesPerFormat.values().stream().findFirst().get().isEmpty()) {
+                || underlyingSetCodesPerFormat.values().stream().allMatch(List::isEmpty)) {
             buildLists();
         }
     }

@@ -3,6 +3,8 @@ package org.mage.plugins.theme;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.*;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Map;
 import javax.imageio.ImageIO;
@@ -47,6 +49,7 @@ public class ThemePluginImpl implements ThemePlugin {
         if (filelist.length == 0) {
             return false;
         }
+        Arrays.sort(filelist, Comparator.comparing(File::getName));
         for (File f : filelist) {
             String filename = f.getName();
             if (isSupportedBackgroundImageName(filename)) {

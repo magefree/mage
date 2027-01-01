@@ -2,6 +2,8 @@ package mage.client.util.audio;
 
 import java.awt.List;
 import java.io.File;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import javax.sound.sampled.*;
@@ -41,6 +43,7 @@ public class MusicPlayer {
         if (fileread.length == 0) {
             return false;
         }
+        Arrays.sort(fileread, Comparator.comparing(File::getName));
         String filename;
         for (File f : fileread) {
             filename = f.getName().toLowerCase(Locale.ENGLISH);
