@@ -14,6 +14,7 @@ import mage.constants.RangeOfInfluence;
 import mage.constants.Rarity;
 import mage.game.Game;
 import mage.game.TwoPlayerDuel;
+import mage.game.jumpstart.JumpstartPoolGenerator;
 import mage.game.mulligan.MulliganType;
 import mage.player.human.HumanPlayer;
 import mage.players.Player;
@@ -85,6 +86,27 @@ public class RandomTest {
 
         Assert.assertEquals("same seed must have same deck", infoSameA, infoSameB);
         Assert.assertNotEquals("different seed must have different deck", infoSameA, infoDifferent);
+    }
+
+    @Test
+    public void test_SeedAndSameJumpstartPool() {
+        RandomUtil.setSeed(123);
+        String poolSameA = JumpstartPoolGenerator.generatePool().stream()
+                .map(c -> c.getExpansionSetCode() + "-" + c.getName())
+                .collect(Collectors.joining(","));
+
+        RandomUtil.setSeed(321);
+        String poolDifferent = JumpstartPoolGenerator.generatePool().stream()
+                .map(c -> c.getExpansionSetCode() + "-" + c.getName())
+                .collect(Collectors.joining(","));
+
+        RandomUtil.setSeed(123);
+        String poolSameB = JumpstartPoolGenerator.generatePool().stream()
+                .map(c -> c.getExpansionSetCode() + "-" + c.getName())
+                .collect(Collectors.joining(","));
+
+        Assert.assertEquals("same seed must have same jumpstart pool", poolSameA, poolSameB);
+        Assert.assertNotEquals("different seed must have different jumpstart pool", poolSameA, poolDifferent);
     }
 
     @Test

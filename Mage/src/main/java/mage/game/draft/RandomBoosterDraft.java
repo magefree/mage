@@ -3,9 +3,10 @@
 package mage.game.draft;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import mage.cards.ExpansionSet;
-import java.util.Collections;
+import mage.util.RandomUtil;
 
 /**
  *
@@ -44,6 +45,6 @@ public class RandomBoosterDraft extends BoosterDraft {
 
     private void resetBoosters(){
         useBoosters = new ArrayList<>(allSets);
-        Collections.shuffle(useBoosters);
+        Collections.shuffle(useBoosters, RandomUtil.getRandom());
     }
 }

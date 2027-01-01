@@ -13,6 +13,7 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetPlayer;
+import mage.util.RandomUtil;
 
 import java.util.*;
 
@@ -75,7 +76,7 @@ class GhastlyConscriptionEffect extends OneShotEffect {
         if (cardsToManifest.isEmpty()) {
             return true;
         }
-        Collections.shuffle(cardsToManifest);
+        Collections.shuffle(cardsToManifest, RandomUtil.getRandom());
         game.informPlayers(controller.getLogName() + " shuffles the face-down pile");
         game.processAction();
         ManifestEffect.doManifestCards(game, source, controller, new LinkedHashSet<>(cardsToManifest));

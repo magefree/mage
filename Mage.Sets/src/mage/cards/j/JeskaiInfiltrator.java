@@ -17,6 +17,7 @@ import mage.constants.*;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
+import mage.util.RandomUtil;
 
 import java.util.*;
 
@@ -91,7 +92,7 @@ class JeskaiInfiltratorEffect extends OneShotEffect {
         for (Card card : cardsToManifest) {
             card.setFaceDown(true, game);
         }
-        Collections.shuffle(cardsToManifest);
+        Collections.shuffle(cardsToManifest, RandomUtil.getRandom());
         game.informPlayers(controller.getLogName() + " shuffles the face-down pile");
         game.processAction();
         ManifestEffect.doManifestCards(game, source, controller, new LinkedHashSet<>(cardsToManifest));

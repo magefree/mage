@@ -26,6 +26,7 @@ import mage.game.draft.DraftOptions.TimingOption;
 import mage.game.tournament.LimitedOptions;
 import mage.game.tournament.TournamentOptions;
 import mage.players.PlayerType;
+import mage.util.RandomUtil;
 import mage.view.GameTypeView;
 import mage.view.TableView;
 import mage.view.TournamentTypeView;
@@ -1375,7 +1376,7 @@ public class NewTournamentDialog extends MageDialog {
                 this.isReshuffled = tournamentType.isReshuffled();
                 tOptions.getLimitedOptions().getSetCodes().clear();
                 java.util.List<String> selected = randomPackSelector.getSelectedPacks();
-                Collections.shuffle(selected);
+                Collections.shuffle(selected, RandomUtil.getRandom());
                 int maxPacks = 3 * (players.size() + 1);
                 if (tournamentType.isRichMan()) {
                     maxPacks = 36;

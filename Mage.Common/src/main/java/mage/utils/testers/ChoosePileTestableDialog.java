@@ -7,6 +7,7 @@ import mage.game.Game;
 import mage.players.Player;
 import mage.util.CardUtil;
 import mage.util.DebugUtil;
+import mage.util.RandomUtil;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,9 +47,9 @@ class ChoosePileTestableDialog extends BaseTestableDialog {
 
         // random piles (make sure it contain good amount of cards)
         List<Card> all = new ArrayList<>(game.getCards());
-        Collections.shuffle(all);
+        Collections.shuffle(all, RandomUtil.getRandom());
         List<Card> pile1 = all.stream().limit(this.pileSize1).collect(Collectors.toList());
-        Collections.shuffle(all);
+        Collections.shuffle(all, RandomUtil.getRandom());
         List<Card> pile2 = all.stream().limit(this.pileSize2).collect(Collectors.toList());
 
         Player choosingPlayer = this.isYou ? player : opponent;

@@ -22,6 +22,7 @@ import mage.target.TargetCard;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetControlledPermanent;
 import mage.target.common.TargetOpponent;
+import mage.util.RandomUtil;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -108,7 +109,7 @@ class JalumGrifterEffect extends OneShotEffect {
             if (shellGamePile.isEmpty()) {
                 return true;
             }
-            Collections.shuffle(shellGamePile);
+            Collections.shuffle(shellGamePile, RandomUtil.getRandom());
             game.informPlayers(controller.getLogName() + " shuffles the face-down pile");
             TargetCard targetCard = new TargetCard(Zone.HAND, new FilterCard());
             CardsImpl cards = new CardsImpl();

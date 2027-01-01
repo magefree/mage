@@ -5,7 +5,6 @@ import com.google.common.io.CharSource;
 import com.google.common.io.Resources;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -15,6 +14,7 @@ import mage.cards.decks.Deck;
 import mage.cards.decks.DeckCardInfo;
 import mage.cards.decks.DeckCardLists;
 import mage.game.GameException;
+import mage.util.RandomUtil;
 
 public class JumpstartPoolGenerator {
 
@@ -91,9 +91,8 @@ public class JumpstartPoolGenerator {
     private static Set<Card> doGeneratePool(List<JumpstartPack> packs) {
         try {
             DeckCardLists list = new DeckCardLists();
-            SecureRandom random = new SecureRandom();
             for (int i = 0; i < 2; i++) {
-                int index = random.nextInt(packs.size());
+                int index = RandomUtil.nextInt(packs.size());
                 list.getCards().addAll(packs.get(index).getCards());
             }
             return Deck.load(list, false, false).getCards();

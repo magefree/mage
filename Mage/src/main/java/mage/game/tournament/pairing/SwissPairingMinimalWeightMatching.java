@@ -5,6 +5,7 @@ package mage.game.tournament.pairing;
 import mage.game.tournament.Round;
 import mage.game.tournament.TournamentPairing;
 import mage.game.tournament.TournamentPlayer;
+import mage.util.RandomUtil;
 
 import java.util.*;
 
@@ -42,7 +43,7 @@ public class SwissPairingMinimalWeightMatching {
         }
 
         // shuffle players first to add some randomness
-        Collections.shuffle(swissPlayers);
+        Collections.shuffle(swissPlayers, RandomUtil.getRandom());
         Map<TournamentPlayer, Integer> map = new HashMap<>();
         for (int i = 0; i < playersCount; i++) {
             swissPlayers.get(i).setId(i);

@@ -23,6 +23,7 @@ import mage.players.Player;
 import mage.target.Target;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCreaturePermanent;
+import mage.util.RandomUtil;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -102,8 +103,8 @@ class ExposeTheCulpritEffect extends OneShotEffect {
                         return card;
                     }
             ).filter(Objects::nonNull).collect(Collectors.toList());
-            if (controller.moveCards(new HashSet<>(cardsToCloak), Zone.EXILED, source, game)) {
-                Collections.shuffle(cardsToCloak);
+            if (controller.moveCards(new LinkedHashSet<>(cardsToCloak), Zone.EXILED, source, game)) {
+                Collections.shuffle(cardsToCloak, RandomUtil.getRandom());
                 game.informPlayers(controller.getLogName() + " shuffles the face-down pile");
                 game.processAction();
                 ManifestEffect.doManifestCards(game, source, controller, new LinkedHashSet<>(cardsToCloak), true);

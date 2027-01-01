@@ -20,6 +20,7 @@ import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.target.TargetPermanent;
+import mage.util.RandomUtil;
 import mage.watchers.common.SpellsCastWatcher;
 
 import java.util.Collections;
@@ -128,7 +129,7 @@ class VialSmasherTheFierceEffect extends OneShotEffect {
                 if(opponents.isEmpty()){
                     return false;
                 }
-                Collections.shuffle(opponents);
+                Collections.shuffle(opponents, RandomUtil.getRandom());
                 Player opponent = opponents.get(0);
                 game.informPlayers(opponent.getLogName() + " was chosen at random.");
                 if (!game.getBattlefield().getAllActivePermanents(new FilterPlaneswalkerPermanent(), opponent.getId(), game).isEmpty()) {
