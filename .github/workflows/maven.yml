@@ -48,7 +48,7 @@ jobs:
       id: maven
       run: echo "version=$(mvn -B --version | awk '/^Apache Maven / {print $3; exit}')" >> "$GITHUB_OUTPUT"
     - name: Cache Maven repository
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         path: ~/.m2/repository
         key: maven-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-${{ steps.maven.outputs.version }}-${{ hashFiles('**/pom.xml') }}
