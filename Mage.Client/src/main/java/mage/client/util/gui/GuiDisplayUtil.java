@@ -497,6 +497,16 @@ public final class GuiDisplayUtil {
 
 	    UIManager.put("text", PreferencesDialog.getCurrentTheme().getTextColor()); // Default text color
 
+        // workaround to stop JSplitPane from eating F6 and F8 or any other function keys
+        // must reapply after every setLookAndFeel (e.g. Preferences save / theme change) before UI refresh
+        Object splitPaneInputMap = UIManager.getLookAndFeelDefaults().get("SplitPane.ancestorInputMap");
+        if (splitPaneInputMap instanceof InputMap) {
+            InputMap map = (InputMap) splitPaneInputMap;
+            for (int vk = KeyEvent.VK_F2; vk <= KeyEvent.VK_F12; ++vk) {
+                map.remove(KeyStroke.getKeyStroke(vk, 0));
+            }
+        }
+
         // Nimbus only defines Windows/Linux Ctrl bindings; add standard macOS shortcuts alongside them
         if (isMacOS()) {
             applyMacOSKeyBindings();

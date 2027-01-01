@@ -217,15 +217,6 @@ public class MageFrame extends javax.swing.JFrame implements MageClient {
         GUISizeHelper.calculateGUISizes();
         GuiDisplayUtil.refreshThemeSettings();
 
-        // workaround to stop JSplitPane from eating F6 and F8 or any other function keys
-        Object value = UIManager.get("SplitPane.ancestorInputMap");
-        if (value instanceof InputMap) {
-            InputMap map = (InputMap) value;
-            for (int vk = KeyEvent.VK_F2; vk <= KeyEvent.VK_F12; ++vk) {
-                map.remove(KeyStroke.getKeyStroke(vk, 0));
-            }
-        }
-
         // other settings
         if (ClientCallback.SIMULATE_BAD_CONNECTION) {
             LOGGER.info("Network: bad connection mode enabled");
