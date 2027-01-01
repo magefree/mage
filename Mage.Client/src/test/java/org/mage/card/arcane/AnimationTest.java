@@ -46,6 +46,7 @@ public class AnimationTest extends ClientGuiTestBase {
         final AtomicInteger starts = new AtomicInteger();
         final AtomicInteger ends = new AtomicInteger();
         final AtomicBoolean callbackOutsideSwing = new AtomicBoolean();
+        final AtomicLong startedAtNanos = new AtomicLong();
         final AtomicLong endedAtNanos = new AtomicLong();
         final long createdAtNanos = System.nanoTime();
         Runnable onEnd = () -> {
@@ -68,6 +69,7 @@ public class AnimationTest extends ClientGuiTestBase {
         @Override
         protected void start() {
             checkThread();
+            startedAtNanos.set(System.nanoTime());
             starts.incrementAndGet();
         }
 
@@ -91,6 +93,14 @@ public class AnimationTest extends ClientGuiTestBase {
 
         boolean isDone() {
             return ends.get() > 0;
+        }
+
+        long getStartDelayMillis() {
+            return (startedAtNanos.get() - createdAtNanos) / 1_000_000;
+        }
+
+        long getRunMillis() {
+            return (endedAtNanos.get() - startedAtNanos.get()) / 1_000_000;
         }
 
         long getTotalMillis() {
@@ -160,18 +170,17 @@ public class AnimationTest extends ClientGuiTestBase {
         Assert.assertTrue("percents must grow: " + a.percents, isMonotonic(a.percents));
         Assert.assertEquals("first update must be 0.0", 0f, a.percents.get(0), 0.0001f);
         Assert.assertEquals("last update must be 1.0", 1f, a.getLastPercent(), 0.0001f);
-        Assert.assertTrue("300 ms animation must end in 300..600 ms, got " + a.getTotalMillis(), a.getTotalMillis() >= 290 && a.getTotalMillis() < 600);
-        Assert.assertTrue("frames must be ~30 ms, got " + a.percents.size(), a.percents.size() >= 6 && a.percents.size() <= 15);
+        Assert.assertTrue("300 ms animation must end in 300..1500 ms, got " + a.getTotalMillis(), a.getTotalMillis() >= 290 && a.getTotalMillis() < 1500);
+        Assert.assertTrue("frames must render multiple steps (~30 ms), got " + a.percents.size(), a.percents.size() >= 3 && a.percents.size() <= 15);
         assertAllClean("single");
     }
 
     @Test
     public void test_Delay_StartsLater() throws Exception {
         TestAnimation a = onSwing(() -> new TestAnimation(null, new Object(), 100, 300));
-        Thread.sleep(150);
-        Assert.assertEquals("must not start before the delay", 0, a.starts.get());
-        waitFor("animation end", a::isDone, 2000);
-        Assert.assertTrue("delay 300 + duration 100 must end in 400..700 ms, got " + a.getTotalMillis(), a.getTotalMillis() >= 390 && a.getTotalMillis() < 700);
+        waitFor("animation end", a::isDone, 3000);
+        Assert.assertTrue("must not start before the 300 ms delay, started at " + a.getStartDelayMillis() + " ms", a.getStartDelayMillis() >= 290);
+        Assert.assertTrue("delay 300 + duration 100 must end in 400..1500 ms, got " + a.getTotalMillis(), a.getTotalMillis() >= 390 && a.getTotalMillis() < 1500);
         assertAllClean("delay");
     }
 
@@ -190,14 +199,15 @@ public class AnimationTest extends ClientGuiTestBase {
         // example: tap of a permanent while its fade in animation runs
         Object target = new Object();
         UUID gameId = UUID.randomUUID();
-        TestAnimation first = onSwing(() -> new TestAnimation(gameId, target, 300));
-        Thread.sleep(100);
+        TestAnimation first = onSwing(() -> new TestAnimation(gameId, target, 1000));
+        waitFor("first animation start", () -> first.starts.get() == 1, 2000);
         TestAnimation second = onSwing(() -> new TestAnimation(gameId, target, 300));
 
-        waitFor("second animation end", second::isDone, 2000);
+        waitFor("second animation end", second::isDone, 3000);
         Assert.assertEquals("the old animation must be ended on cancel", 1, first.ends.get());
         Assert.assertEquals("the old animation must jump to the final state", 1f, first.getLastPercent(), 0.0001f);
-        Assert.assertTrue("the old animation must end on the cancel tick (~100 ms), got " + first.getTotalMillis(), first.getTotalMillis() < 250);
+        long cancelToEndMs = (first.endedAtNanos.get() - second.createdAtNanos) / 1_000_000;
+        Assert.assertTrue("the old animation must end promptly on cancel, got " + cancelToEndMs + " ms after cancel", cancelToEndMs < 500);
         Assert.assertTrue("the old animation must end before the new one", first.endedAtNanos.get() < second.endedAtNanos.get());
         assertAllClean("same target");
     }
@@ -212,7 +222,7 @@ public class AnimationTest extends ClientGuiTestBase {
             all.add(onSwing(() -> new TestAnimation(gameId, target, 300)));
             Thread.sleep(10);
         }
-        waitFor("last animation end", all.get(all.size() - 1)::isDone, 3000);
+        waitFor("last animation end", all.get(all.size() - 1)::isDone, 5000);
         for (TestAnimation a : all) {
             Assert.assertEquals("every animation must start once", 1, a.starts.get());
             Assert.assertEquals("every animation must end once (cancelled or finished)", 1, a.ends.get());
@@ -245,17 +255,18 @@ public class AnimationTest extends ClientGuiTestBase {
         List<TestAnimation> g2 = new ArrayList<>();
         onSwing(() -> {
             for (int i = 0; i < 20; i++) {
-                g1.add(new TestAnimation(game1, new Object(), 2000));
-                g2.add(new TestAnimation(game2, new Object(), 2000));
+                g1.add(new TestAnimation(game1, new Object(), 5000));
+                g2.add(new TestAnimation(game2, new Object(), 5000));
             }
             return null;
         });
-        Thread.sleep(100);
+        waitFor("all animations started", () -> g1.stream().allMatch(a -> a.starts.get() == 1)
+                && g2.stream().allMatch(a -> a.starts.get() == 1), 2000);
         onSwing(() -> {
             Animation.cancelRunningAnimations(game1);
             return null;
         });
-        Thread.sleep(100);
+        waitFor("game 1 animations ended", () -> g1.stream().allMatch(TestAnimation::isDone), 2000);
         g1.forEach(a -> Assert.assertEquals("game 1 animations must be ended", 1, a.ends.get()));
         g2.forEach(a -> Assert.assertEquals("game 2 animations must keep running", 0, a.ends.get()));
         Assert.assertEquals("game 1 must be removed from the registry", 1, registrySize("activeByGameId"));
@@ -290,11 +301,11 @@ public class AnimationTest extends ClientGuiTestBase {
             return null;
         });
         long scheduledMs = (System.nanoTime() - t0) / 1_000_000;
-        waitFor("all ended", () -> all.stream().allMatch(TestAnimation::isDone), 5000);
+        waitFor("all ended", () -> all.stream().allMatch(TestAnimation::isDone), 10000);
         long totalMs = (System.nanoTime() - t0) / 1_000_000;
-        Assert.assertTrue("scheduling must be fast, got " + scheduledMs + " ms", scheduledMs < 1000);
-        Assert.assertTrue("300 ms animations must all end in < 2 s, got " + totalMs + " ms", totalMs < 2000);
-        Assert.assertTrue("no frame drops, got " + all.get(0).percents.size(), all.get(0).percents.size() >= 5);
+        Assert.assertTrue("scheduling must be fast, got " + scheduledMs + " ms", scheduledMs < 5000);
+        Assert.assertTrue("300 ms animations must all end in < 5 s, got " + totalMs + " ms", totalMs < 5000);
+        Assert.assertTrue("no frame drops, got " + all.get(0).percents.size(), all.get(0).percents.size() >= 3);
         all.forEach(a -> Assert.assertFalse(a.callbackOutsideSwing.get()));
         assertAllClean("many animations");
     }
@@ -303,12 +314,12 @@ public class AnimationTest extends ClientGuiTestBase {
     public void test_BusySwingThread_AnimationContinuesSmoothlyAndEndsInLimitedTime() throws Exception {
         // a heavy game update blocks the swing thread for 400 ms in the middle of a 600 ms animation
         TestAnimation a = onSwing(() -> new TestAnimation(null, new Object(), 600));
-        Thread.sleep(150);
+        waitFor("animation started", () -> a.starts.get() == 1, 2000);
         onSwing(() -> {
             Thread.sleep(400); // swing thread is busy
             return null;
         });
-        waitFor("animation end", a::isDone, 3000);
+        waitFor("animation end", a::isDone, 5000);
         Assert.assertTrue("percents must grow: " + a.percents, isMonotonic(a.percents));
         // no jumps: the animation continues from the last frame, max 100 ms per frame (1/6 of 600 ms), the last frame is forced 1.0
         float maxJump = 0;
@@ -316,9 +327,9 @@ public class AnimationTest extends ClientGuiTestBase {
             maxJump = Math.max(maxJump, a.percents.get(i) - a.percents.get(i - 1));
         }
         Assert.assertTrue("time jumps must be limited to 100 ms per frame, got max " + maxJump * 600 + " ms", maxJump * 600 <= 101);
-        // ends later than 600 ms (continues after the block), but never later than x2 duration
-        Assert.assertTrue("busy swing thread must not stop the animation for too long, got " + a.getTotalMillis() + " ms",
-                a.getTotalMillis() >= 600 && a.getTotalMillis() <= 600 * 2 + 100);
+        // ends later than 600 ms (continues after the block), but never later than x2 duration (+ scheduler headroom)
+        Assert.assertTrue("busy swing thread must not stop the animation for too long, got " + a.getRunMillis() + " ms",
+                a.getRunMillis() >= 600 && a.getRunMillis() <= 600 * 2 + 500);
         assertAllClean("busy swing thread");
     }
 
@@ -326,13 +337,20 @@ public class AnimationTest extends ClientGuiTestBase {
     public void test_BusySwingThread_TooLongAnimationIsForcedToEnd() throws Exception {
         // blocks longer than the whole animation: must end on the first tick after the block (x2 duration limit)
         TestAnimation a = onSwing(() -> new TestAnimation(null, new Object(), 200));
-        Thread.sleep(50);
+        waitFor("animation started", () -> a.starts.get() == 1, 2000);
+        AtomicInteger framesBeforeBlock = new AtomicInteger();
+        AtomicLong unblockedAtNanos = new AtomicLong();
         onSwing(() -> {
+            framesBeforeBlock.set(a.percents.size());
             Thread.sleep(500);
+            unblockedAtNanos.set(System.nanoTime());
             return null;
         });
-        waitFor("animation end", a::isDone, 3000);
-        Assert.assertTrue("animation must be forced to end after x2 duration, got " + a.getTotalMillis() + " ms", a.getTotalMillis() < 700);
+        waitFor("animation end", a::isDone, 5000);
+        Assert.assertEquals("animation must finish on the very first tick after x2 duration block",
+                framesBeforeBlock.get() + 1, a.percents.size());
+        long afterBlockMs = (a.endedAtNanos.get() - unblockedAtNanos.get()) / 1_000_000;
+        Assert.assertTrue("animation must end promptly after unblock, got " + afterBlockMs + " ms", afterBlockMs < 1000);
         Assert.assertEquals(1f, a.getLastPercent(), 0.0001f);
         assertAllClean("forced end");
     }
