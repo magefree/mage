@@ -8,6 +8,7 @@ import mage.game.Game;
 import mage.game.stack.Spell;
 import mage.game.stack.StackObject;
 
+import java.util.LinkedHashSet;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -72,7 +73,7 @@ public class TargetSpell extends TargetObject {
         Set<UUID> possibleTargets = game.getStack().stream()
                 .filter(stackObject -> canBeChosen(stackObject, sourceControllerId, source, game))
                 .map(StackObject::getId)
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(LinkedHashSet::new));
         return keepValidPossibleTargets(possibleTargets, sourceControllerId, source, game);
     }
 

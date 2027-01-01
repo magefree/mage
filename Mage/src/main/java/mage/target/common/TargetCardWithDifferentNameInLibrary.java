@@ -8,6 +8,7 @@ import mage.filter.FilterCard;
 import mage.game.Game;
 import mage.util.CardUtil;
 
+import java.util.LinkedHashSet;
 import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
@@ -46,7 +47,7 @@ public class TargetCardWithDifferentNameInLibrary extends TargetCardInLibrary {
         return this.keepValidPossibleTargets(
             possibleTargets.stream()
                 .filter(c -> existingTargets.stream().noneMatch(t -> CardUtil.haveSameNames(game.getCard(c), game.getCard(t))))
-                .collect(Collectors.toSet()),
+                .collect(Collectors.toCollection(LinkedHashSet::new)),
         sourceControllerId, source, game);
     }
 }

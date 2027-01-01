@@ -10,6 +10,7 @@ import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.target.TargetAmount;
 
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -102,7 +103,7 @@ public class TargetPermanentAmount extends TargetAmount {
                 .getActivePermanents(filter, sourceControllerId, source, game)
                 .stream()
                 .map(Permanent::getId)
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(LinkedHashSet::new));
         return keepValidPossibleTargets(possibleTargets, sourceControllerId, source, game);
     }
 

@@ -12,6 +12,7 @@ import mage.players.Player;
 import mage.util.Copyable;
 
 import java.io.Serializable;
+import java.util.LinkedHashSet;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -118,7 +119,7 @@ public interface Target extends Copyable<Target>, Serializable {
         // do not override
         return possibleTargets(sourceControllerId, source, game).stream()
                 .filter(id -> cards == null || cards.contains(id))
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /**
@@ -158,7 +159,7 @@ public interface Target extends Copyable<Target>, Serializable {
                     }
                     return true;
                 })
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /**
