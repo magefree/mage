@@ -16,7 +16,7 @@ import mage.abilities.keyword.TrampleAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.target.common.TargetCreaturePermanent;
+import mage.target.common.TargetControlledCreaturePermanent;
 
 /**
  * @author TheElk801
@@ -43,7 +43,7 @@ public final class BasilicaSkullbomb extends CardImpl {
         ability.addEffect(new GainAbilityTargetEffect(FlyingAbility.getInstance())
                 .setText("and gains flying until end of turn"));
         ability.addEffect(new DrawCardSourceControllerEffect(1));
-        ability.addTarget(new TargetCreaturePermanent());
+        ability.addTarget(new TargetControlledCreaturePermanent());
         this.addAbility(ability);
     }
 

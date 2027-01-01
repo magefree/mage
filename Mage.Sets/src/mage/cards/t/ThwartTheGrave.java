@@ -70,16 +70,26 @@ class ThwartTheGraveTarget extends TargetCardInYourGraveyard {
     @Override
     public Set<UUID> possibleTargets(UUID sourceControllerId, Ability source, Game game) {
         Set<UUID> possibleTargets = super.possibleTargets(sourceControllerId, source, game);
-        if (!this.getTargets().isEmpty()) {
-            possibleTargets.removeIf(uuid -> {
-                Card card = game.getCard(uuid);
-                return card != null
-                        && !card.hasSubtype(SubType.CLERIC, game)
-                        && !card.hasSubtype(SubType.ROGUE, game)
-                        && !card.hasSubtype(SubType.WARRIOR, game)
-                        && !card.hasSubtype(SubType.WIZARD, game);
-            });
+        if (this.getTargets().isEmpty()) {
+            return possibleTargets;
         }
+        // One of the two must be a party creature. If the first pick is, it fills that slot and the other can be
+        // any creature card.
+        Card chosen = game.getCard(this.getFirstTarget());
+        if (chosen != null && isPartyCreature(chosen, game)) {
+            return possibleTargets;
+        }
+        possibleTargets.removeIf(uuid -> {
+            Card card = game.getCard(uuid);
+            return card != null && !isPartyCreature(card, game);
+        });
         return possibleTargets;
+    }
+
+    private static boolean isPartyCreature(Card card, Game game) {
+        return card.hasSubtype(SubType.CLERIC, game)
+                || card.hasSubtype(SubType.ROGUE, game)
+                || card.hasSubtype(SubType.WARRIOR, game)
+                || card.hasSubtype(SubType.WIZARD, game);
     }
 }

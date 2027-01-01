@@ -3,9 +3,10 @@ package mage.cards.t;
 import mage.abilities.Ability;
 import mage.abilities.LoyaltyAbility;
 import mage.abilities.common.SimpleStaticAbility;
-import mage.abilities.dynamicvalue.common.PermanentsOnBattlefieldCount;
+import mage.abilities.dynamicvalue.common.ArtifactYouControlCount;
 import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.DamagePlayersEffect;
+import mage.abilities.effects.common.GainLifeEffect;
 import mage.abilities.effects.common.ReturnFromGraveyardToHandTargetEffect;
 import mage.abilities.effects.common.continuous.GainAbilityControlledSpellsEffect;
 import mage.abilities.hint.common.ArtifactYouControlHint;
@@ -48,10 +49,13 @@ public final class TezzeretMasterOfTheBridge extends CardImpl {
         )));
 
         // +2: Tezzeret, Master of the Bridge deals X damage to each opponent, where X is the number of artifacts you control. You gain X life.
-        this.addAbility(new LoyaltyAbility(new TezzeretMasterOfTheBridgeEffect(), 2).addHint(ArtifactYouControlHint.instance));
+        Ability ability = new LoyaltyAbility(new DamagePlayersEffect(ArtifactYouControlCount.instance, TargetController.OPPONENT)
+                .setText("{this} deals X damage to each opponent, where X is the number of artifacts you control"), 2);
+        ability.addEffect(new GainLifeEffect(ArtifactYouControlCount.instance).setText("You gain X life"));
+        this.addAbility(ability.addHint(ArtifactYouControlHint.instance));
 
         // -3: Return target artifact card from your graveyard to your hand.
-        Ability ability = new LoyaltyAbility(new ReturnFromGraveyardToHandTargetEffect(), -3);
+        ability = new LoyaltyAbility(new ReturnFromGraveyardToHandTargetEffect(), -3);
         ability.addTarget(new TargetCardInYourGraveyard(StaticFilters.FILTER_CARD_ARTIFACT_FROM_YOUR_GRAVEYARD));
         this.addAbility(ability);
 
@@ -66,38 +70,6 @@ public final class TezzeretMasterOfTheBridge extends CardImpl {
     @Override
     public TezzeretMasterOfTheBridge copy() {
         return new TezzeretMasterOfTheBridge(this);
-    }
-}
-
-class TezzeretMasterOfTheBridgeEffect extends OneShotEffect {
-
-    TezzeretMasterOfTheBridgeEffect() {
-        super(Outcome.Benefit);
-        staticText = "{this} deals X damage to each opponent, " +
-                "where X is the number of artifacts you control. You gain X life";
-    }
-
-    private TezzeretMasterOfTheBridgeEffect(final TezzeretMasterOfTheBridgeEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public TezzeretMasterOfTheBridgeEffect copy() {
-        return new TezzeretMasterOfTheBridgeEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(source.getControllerId());
-        if (player == null) {
-            return false;
-        }
-        int artifactCount = new PermanentsOnBattlefieldCount(
-                StaticFilters.FILTER_CONTROLLED_PERMANENT_ARTIFACT
-        ).calculate(game, source, this);
-        new DamagePlayersEffect(artifactCount, TargetController.OPPONENT).apply(game, source);
-        player.gainLife(artifactCount, game, source);
-        return true;
     }
 }
 

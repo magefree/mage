@@ -19,9 +19,7 @@ import mage.game.permanent.token.DemonToken;
 import mage.game.permanent.token.Token;
 import mage.game.stack.Spell;
 import mage.players.Player;
-import mage.watchers.common.SpellsCastWatcher;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -72,22 +70,22 @@ class ArchfiendsVesselAbility extends EntersBattlefieldTriggeredAbility {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
-        if (super.checkTrigger(event, game)) {
-            if (event.getType() == GameEvent.EventType.ENTERS_THE_BATTLEFIELD) {
-                EntersTheBattlefieldEvent entersTheBattlefieldEvent = (EntersTheBattlefieldEvent) event;
-                if (entersTheBattlefieldEvent.getTargetId().equals(getSourceId()) && entersTheBattlefieldEvent.getFromZone() == Zone.GRAVEYARD) {
-                    return true;
-                } else {
-                    SpellsCastWatcher watcher = game.getState().getWatcher(SpellsCastWatcher.class);
-                    List<Spell> spellsCastFromGraveyard = watcher.getSpellsCastFromGraveyardThisTurn(getControllerId());
-                    if (spellsCastFromGraveyard != null) {
-                        return spellsCastFromGraveyard.stream()
-                            .anyMatch(spell -> spell.getMainCard().getId().equals((entersTheBattlefieldEvent.getTarget().getMainCard().getId())));
-                    }
-                }
-            }
+        if (!super.checkTrigger(event, game)) {
+            return false;
         }
-        return false;
+        EntersTheBattlefieldEvent entersEvent = (EntersTheBattlefieldEvent) event;
+        // A card is only ever in its owner's graveyard, so "your graveyard" means you own it.
+        if (!entersEvent.getTarget().isOwnedBy(getControllerId())) {
+            return false;
+        }
+        if (entersEvent.getFromZone() == Zone.GRAVEYARD) {
+            return true;
+        }
+        if (entersEvent.getFromZone() != Zone.STACK) {
+            return false;
+        }
+        Spell spell = game.getSpellOrLKIStack(entersEvent.getTarget().getId());
+        return spell != null && spell.getFromZone() == Zone.GRAVEYARD && spell.isControlledBy(getControllerId());
     }
 
     @Override

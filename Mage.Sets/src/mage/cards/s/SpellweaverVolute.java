@@ -91,10 +91,11 @@ class SpellweaverVoluteEffect extends OneShotEffect {
                         Card copiedCard = game.copyCard(enchantedCard, source, source.getControllerId());
                         if (copiedCard != null) {
                             if (controller.chooseUse(Outcome.PlayForFree, "Cast the copied card without paying mana cost?", source, game)) {
+                                boolean cast = false;
                                 if (copiedCard.getSpellAbility() != null) {
-                                    CardUtil.castSingle(controller, source, game, copiedCard, true);
+                                    cast = CardUtil.castSingle(controller, source, game, copiedCard, true);
                                 }
-                                if (controller.moveCards(enchantedCard, Zone.EXILED, source, game)) {
+                                if (cast && controller.moveCards(enchantedCard, Zone.EXILED, source, game)) {
                                     FilterCard filter = new FilterCard("instant card in a graveyard");
                                     filter.add(CardType.INSTANT.getPredicate());
                                     TargetCardInGraveyard auraTarget = new TargetCardInGraveyard(filter);

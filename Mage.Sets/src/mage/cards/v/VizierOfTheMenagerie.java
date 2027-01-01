@@ -1,13 +1,14 @@
 package mage.cards.v;
 
 import mage.MageInt;
-import mage.MageObject;
 import mage.abilities.Ability;
+import mage.abilities.SpellAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.AsThoughEffectImpl;
 import mage.abilities.effects.AsThoughManaEffect;
 import mage.abilities.effects.common.continuous.LookAtTopCardOfLibraryAnyTimeEffect;
 import mage.abilities.effects.common.continuous.PlayFromTopOfLibraryEffect;
+import mage.cards.Card;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
@@ -15,7 +16,6 @@ import mage.filter.FilterCard;
 import mage.filter.common.FilterCreatureCard;
 import mage.game.Game;
 import mage.players.ManaPoolItem;
-import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -75,12 +75,19 @@ class VizierOfTheMenagerieManaEffect extends AsThoughEffectImpl implements AsTho
     }
 
     @Override
-    public boolean applies(UUID objectId, Ability source, UUID affectedControllerId, Game game) {
-        objectId = CardUtil.getMainCardId(game, objectId); // for split cards
-        if (source.isControlledBy(affectedControllerId)) {
-            MageObject mageObject = game.getObject(objectId);
-            return mageObject != null && mageObject.isCreature(game);
+    public boolean applies(UUID objectId, Ability affectedAbility, Ability source, Game game, UUID playerId) {
+        // Only casting a creature spell qualifies, not activating a creature card's abilities.
+        // The spell's characteristics rule out e.g. an instant adventure of a creature card.
+        if (!(affectedAbility instanceof SpellAbility) || !source.isControlledBy(playerId)) {
+            return false;
         }
+        Card characteristics = ((SpellAbility) affectedAbility).getCharacteristics(game);
+        return characteristics != null && characteristics.isCreature(game);
+    }
+
+    @Override
+    public boolean applies(UUID objectId, Ability source, UUID affectedControllerId, Game game) {
+        // Mana payment always passes the paying ability, which the other overload needs.
         return false;
     }
 

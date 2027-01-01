@@ -1,16 +1,13 @@
 
 package mage.cards.b;
 
-import mage.abilities.Ability;
-import mage.abilities.condition.Condition;
+import mage.abilities.condition.common.TargetHasCounterCondition;
 import mage.abilities.decorator.ConditionalOneShotEffect;
 import mage.abilities.effects.common.DamageTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.counters.CounterType;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
 import mage.target.common.TargetCreaturePermanent;
 
 import java.util.UUID;
@@ -41,25 +38,5 @@ public final class BringLow extends CardImpl {
     @Override
     public BringLow copy() {
         return new BringLow(this);
-    }
-}
-
-class TargetHasCounterCondition implements Condition {
-
-    private final CounterType counterType;
-
-    public TargetHasCounterCondition(CounterType counterType) {
-        this.counterType = counterType;
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        if (!source.getTargets().isEmpty()) {
-            Permanent permanent = game.getPermanent(source.getFirstTarget());
-            if (permanent != null) {
-                return permanent.getCounters(game).containsKey(counterType);
-            }
-        }
-        return false;
     }
 }

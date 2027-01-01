@@ -1,8 +1,8 @@
 package mage.cards.s;
 
-import mage.abilities.Ability;
+import mage.abilities.condition.LockedInCondition;
 import mage.abilities.condition.common.KickedCondition;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.decorator.ConditionalContinuousEffect;
 import mage.abilities.effects.common.continuous.BoostTargetEffect;
 import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
 import mage.abilities.keyword.HexproofAbility;
@@ -11,8 +11,6 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
-import mage.constants.Outcome;
-import mage.game.Game;
 import mage.target.common.TargetControlledCreaturePermanent;
 
 import java.util.UUID;
@@ -29,7 +27,12 @@ public final class ShellShield extends CardImpl {
         this.addAbility(new KickerAbility("{1}"));
 
         // Target creature you control gets +0/+3 until end of turn. If this spell was kicked, that creature also gains hexproof until end of turn.
-        this.getSpellAbility().addEffect(new ShellShieldEffect());
+        this.getSpellAbility().addEffect(new BoostTargetEffect(0, 3, Duration.EndOfTurn));
+        this.getSpellAbility().addEffect(new ConditionalContinuousEffect(
+                new GainAbilityTargetEffect(HexproofAbility.getInstance(), Duration.EndOfTurn),
+                new LockedInCondition(KickedCondition.ONCE),
+                "If this spell was kicked, that creature also gains hexproof until end of turn."
+        ));
         this.getSpellAbility().addTarget(new TargetControlledCreaturePermanent());
     }
 
@@ -40,32 +43,5 @@ public final class ShellShield extends CardImpl {
     @Override
     public ShellShield copy() {
         return new ShellShield(this);
-    }
-}
-
-class ShellShieldEffect extends OneShotEffect {
-
-    ShellShieldEffect() {
-        super(Outcome.Benefit);
-        staticText = "Target creature you control gets +0/+3 until end of turn. " +
-                "If this spell was kicked, that creature also gains hexproof until end of turn.";
-    }
-
-    private ShellShieldEffect(final ShellShieldEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public ShellShieldEffect copy() {
-        return new ShellShieldEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        game.addEffect(new BoostTargetEffect(0, 3, Duration.EndOfTurn), source);
-        if (KickedCondition.ONCE.apply(game, source)) {
-            game.addEffect(new GainAbilityTargetEffect(HexproofAbility.getInstance(), Duration.EndOfTurn), source);
-        }
-        return true;
     }
 }

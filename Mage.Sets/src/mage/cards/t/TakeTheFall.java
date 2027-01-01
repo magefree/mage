@@ -1,6 +1,7 @@
 package mage.cards.t;
 
 import mage.abilities.condition.Condition;
+import mage.abilities.condition.LockedInCondition;
 import mage.abilities.condition.common.PermanentsOnTheBattlefieldCondition;
 import mage.abilities.decorator.ConditionalContinuousEffect;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
@@ -39,7 +40,7 @@ public final class TakeTheFall extends CardImpl {
         this.getSpellAbility().addEffect(new ConditionalContinuousEffect(
                 new BoostTargetEffect(-4, 0, Duration.EndOfTurn),
                 new BoostTargetEffect(-1, 0, Duration.EndOfTurn),
-                condition,
+                new LockedInCondition(condition),
                 "Target creature gets -1/-0 until end of turn. It gets -4/-0 until end of turn instead if you control an outlaw."));
         this.getSpellAbility().addHint(hint);
 

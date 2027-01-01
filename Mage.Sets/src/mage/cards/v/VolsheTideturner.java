@@ -74,7 +74,7 @@ class VolsheTideturnerCondition extends ManaCondition {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        if (!(source instanceof SpellAbility) && !source.isActivated()) {
+        if (!(source instanceof SpellAbility) || source.isActivated()) {
             return false;
         }
         if (KickedCondition.ONCE.apply(game, source)) {

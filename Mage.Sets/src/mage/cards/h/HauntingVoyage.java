@@ -13,6 +13,7 @@ import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
+import mage.filter.common.FilterCreatureCard;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetCard;
@@ -71,7 +72,8 @@ class HauntingVoyageEffect extends OneShotEffect {
         if (controller == null || chosenSubType == null) {
             return false;
         }
-        FilterCard filter = new FilterCard(chosenSubType);
+        FilterCard filter = new FilterCreatureCard();
+        filter.add(chosenSubType.getPredicate());
         if (ForetoldCondition.instance.apply(game, source)) {
             return controller.moveCards(controller.getGraveyard().getCards(filter, game), Zone.BATTLEFIELD, source, game);
         }

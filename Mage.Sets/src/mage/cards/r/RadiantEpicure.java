@@ -6,7 +6,7 @@ import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.dynamicvalue.common.ColorsOfManaSpentToCastCount;
 import mage.abilities.effects.OneShotEffect;
-import mage.abilities.effects.common.DamagePlayersEffect;
+import mage.abilities.effects.common.LoseLifeOpponentsEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
@@ -76,7 +76,7 @@ class RadiantEpicureEffect extends OneShotEffect {
             return false;
         }
         int xValue = payment.getDifferentColors();
-        new DamagePlayersEffect(xValue, TargetController.OPPONENT).apply(game, source);
+        new LoseLifeOpponentsEffect(xValue).apply(game, source);
         player.gainLife(xValue, game, source);
         return true;
     }

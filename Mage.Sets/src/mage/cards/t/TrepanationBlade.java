@@ -75,8 +75,7 @@ class TrepanationBladeDiscardEffect extends OneShotEffect {
             if (creature == null) {
                 return false;
             }
-            UUID defenderId = game.getCombat().getDefenderId(creature.getId());
-            Player defendingPlayer = game.getPlayer(defenderId);
+            Player defendingPlayer = game.getPlayer(game.getCombat().getDefendingPlayerId(creature.getId(), game));
             if (defendingPlayer == null) {
                 return false;
             }

@@ -1,13 +1,11 @@
 package mage.cards.b;
 
-import mage.abilities.common.DealsDamageToAPlayerAllTriggeredAbility;
+import mage.abilities.common.OneOrMoreCombatDamagePlayerTriggeredAbility;
 import mage.abilities.common.UnlockThisDoorTriggeredAbility;
 import mage.abilities.effects.common.DrawCardSourceControllerEffect;
 import mage.abilities.effects.common.ReturnToHandTargetEffect;
 import mage.cards.CardSetInfo;
 import mage.cards.RoomCard;
-import mage.constants.*;
-import mage.filter.StaticFilters;
 import mage.target.common.TargetCreaturePermanent;
 
 import java.util.UUID;
@@ -35,11 +33,8 @@ public final class BottomlessPoolLockerRoom extends RoomCard {
         this.getLeftHalfCard().addAbility(left);
 
         // Right half ability - "Whenever one or more creatures you control deal combat damage to a player, draw a card."
-        DealsDamageToAPlayerAllTriggeredAbility right = new DealsDamageToAPlayerAllTriggeredAbility(
-                new DrawCardSourceControllerEffect(1),
-                StaticFilters.FILTER_CONTROLLED_A_CREATURE,
-                false, SetTargetPointer.PLAYER, true, true, TargetController.OPPONENT);
-        this.getRightHalfCard().addAbility(right);
+        this.getRightHalfCard().addAbility(new OneOrMoreCombatDamagePlayerTriggeredAbility(
+                new DrawCardSourceControllerEffect(1)));
     }
 
     private BottomlessPoolLockerRoom(final BottomlessPoolLockerRoom card) {

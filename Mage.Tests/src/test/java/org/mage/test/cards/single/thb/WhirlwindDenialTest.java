@@ -55,4 +55,27 @@ public class WhirlwindDenialTest extends CardTestPlayerBase {
         baseWhirlwindTest(false, false);
     }
 
+    // One cost object was shared by every spell and ability, so after the first payment the rest were free.
+    @Test
+    public void testWhirlwindEachPaymentCostsMana() {
+        setStrictChooseMode(true);
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 1);
+        addCard(Zone.BATTLEFIELD, playerA, "Wastes", 3 + 4); // enough to pay for only one of the two
+        addCard(Zone.BATTLEFIELD, playerA, guttersnipe);
+        addCard(Zone.HAND, playerA, tithe);
+        addCard(Zone.BATTLEFIELD, playerB, "Island", 3);
+        addCard(Zone.HAND, playerB, denial);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, tithe);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerB, denial);
+        setChoice(playerA, true); // pay for the trigger
+        setChoice(playerA, true); // try to pay for the spell, with no mana left
+
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertLife(playerB, 20 - 2);
+        assertGraveyardCount(playerA, tithe, 1);
+    }
+
 }

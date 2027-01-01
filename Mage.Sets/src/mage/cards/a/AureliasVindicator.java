@@ -51,7 +51,7 @@ public final class AureliasVindicator extends CardImpl {
         Ability ability = new TurnedFaceUpSourceTriggeredAbility(new ExileTargetForSourceEffect()
                 .setText("exile up to X other target creatures from the battlefield and/or creature cards from graveyards"));
         ability.addTarget(new TargetCardInGraveyardBattlefieldOrStack(
-                0, 1, StaticFilters.FILTER_CARD_CREATURE, StaticFilters.FILTER_PERMANENT_CREATURES
+                0, 1, StaticFilters.FILTER_CARD_CREATURE, StaticFilters.FILTER_ANOTHER_CREATURE
         ));
         ability.setTargetAdjuster(new TargetsCountAdjuster(MorphManacostVariableValue.instance));
         this.addAbility(ability);

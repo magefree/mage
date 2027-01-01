@@ -87,14 +87,14 @@ class PerforatingArtistEffect extends OneShotEffect {
                             Permanent permanent = game.getPermanent(target.getFirstTarget());
                             if (permanent != null) {
                                 permanent.sacrifice(source, game);
-                                return true;
+                                continue;
                             }
                         }
                     }
                     if (!opponent.getHand().isEmpty() && opponent.chooseUse(outcome, "Discard a card?",
                             "Otherwise you lose 3 life.", "Discard", "Lose 3 life", source, game)) {
                         opponent.discardOne(false, false, source, game);
-                        return true;
+                        continue;
                     }
                     opponent.loseLife(3, game, source, false);
 

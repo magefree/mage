@@ -15,7 +15,7 @@ import mage.constants.ComparisonType;
 import mage.constants.SuperType;
 import mage.constants.Zone;
 import mage.filter.FilterPermanent;
-import mage.filter.common.FilterControlledPermanent;
+import mage.filter.common.FilterControlledCreaturePermanent;
 
 import java.util.UUID;
 
@@ -25,7 +25,7 @@ import java.util.UUID;
 public final class ArwensGift extends CardImpl {
 
     private static final FilterPermanent filter
-            = new FilterControlledPermanent("you control two or more legendary creatures");
+            = new FilterControlledCreaturePermanent("you control two or more legendary creatures");
 
     static {
         filter.add(SuperType.LEGENDARY.getPredicate());

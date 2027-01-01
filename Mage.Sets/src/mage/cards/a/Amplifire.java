@@ -79,14 +79,13 @@ class AmplifireEffect extends OneShotEffect {
             }
         }
         player.revealCards(source, cards, game);
-        if (lastCard != null) {
-            SetBasePowerToughnessSourceEffect setBasePowerToughnessSourceEffect = new SetBasePowerToughnessSourceEffect(
-                    2*lastCard.getPower().getValue(),
-                    2*lastCard.getToughness().getValue(),
-                    Duration.UntilYourNextTurn
-            );
-            game.addEffect(setBasePowerToughnessSourceEffect, source);
-        }
+        // With no creature card revealed, Amplifire becomes 0/0 (ruling).
+        SetBasePowerToughnessSourceEffect setBasePowerToughnessSourceEffect = new SetBasePowerToughnessSourceEffect(
+                lastCard == null ? 0 : 2 * lastCard.getPower().getValue(),
+                lastCard == null ? 0 : 2 * lastCard.getToughness().getValue(),
+                Duration.UntilYourNextTurn
+        );
+        game.addEffect(setBasePowerToughnessSourceEffect, source);
         player.putCardsOnBottomOfLibrary(cards, game, source, false);
         return true;
     }

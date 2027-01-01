@@ -125,7 +125,8 @@ class GristVoraciousLarvaTriggeredAbility extends EntersBattlefieldThisOrAnother
                 fromGraveyard = true;
             }
         }
-        return fromGraveyard && super.checkTrigger(event, game);
+        // A card is only ever put into its owner's graveyard, so "your graveyard" means you own it.
+        return fromGraveyard && permanent.isOwnedBy(getControllerId()) && super.checkTrigger(event, game);
     }
 }
 

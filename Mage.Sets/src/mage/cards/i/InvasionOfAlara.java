@@ -118,6 +118,11 @@ class InvasionOfAlaraEffect extends OneShotEffect {
                 break;
             }
         }
+        // 2023-04-14 ruling: For Invasion of Alara's triggered ability, if you exile two nonland cards with
+        // mana value 4 or less, but you don't cast one of them, the one you don't put into your hand will
+        // remain in exile. It won't be put on the bottom of your library.
+        // So the candidates are kept out of the cards that go to the bottom.
+        cards.removeAll(castable);
         CardUtil.castSpellWithAttributesForFree(player, source, game, castable, StaticFilters.FILTER_CARD);
         castable.retainZone(Zone.EXILED, game);
         if (castable.size() > 1) {

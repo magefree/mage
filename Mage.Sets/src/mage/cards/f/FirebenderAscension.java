@@ -90,10 +90,13 @@ class FirebenderAscensionTriggeredAbility extends TriggeredAbilityImpl {
             return false;
         }
         GameEvent triggerEvent = ((TriggeredAbility) stackAbility).getTriggerEvent();
+        if (triggerEvent == null) {
+            return false; // state triggers have no event
+        }
         GameEvent.EventType eventType = triggerEvent.getType();
-        if (triggerEvent == null || (eventType != GameEvent.EventType.ATTACKER_DECLARED &&
-                                     eventType != GameEvent.EventType.DECLARED_ATTACKERS &&
-                                     eventType != GameEvent.EventType.DEFENDER_ATTACKED)) {
+        if (eventType != GameEvent.EventType.ATTACKER_DECLARED &&
+                eventType != GameEvent.EventType.DECLARED_ATTACKERS &&
+                eventType != GameEvent.EventType.DEFENDER_ATTACKED) {
             return false; // only attacking triggers
         }
         switch (triggerEvent.getType()) {

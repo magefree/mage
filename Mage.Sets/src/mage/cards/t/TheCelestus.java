@@ -7,6 +7,8 @@ import mage.abilities.common.BecomesDayOrNightTriggeredAbility;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.costs.mana.GenericManaCost;
 import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.DrawDiscardControllerEffect;
+import mage.abilities.effects.common.GainLifeEffect;
 import mage.abilities.mana.AnyColorManaAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
@@ -14,7 +16,6 @@ import mage.constants.CardType;
 import mage.constants.Outcome;
 import mage.constants.SuperType;
 import mage.game.Game;
-import mage.players.Player;
 
 import java.util.UUID;
 
@@ -42,7 +43,9 @@ public final class TheCelestus extends CardImpl {
         this.addAbility(ability);
 
         // Whenever day becomes night or night becomes day, you gain 1 life. You may draw a card. If you do, discard a card.
-        this.addAbility(new BecomesDayOrNightTriggeredAbility(new TheCelestusLootEffect()));
+        ability = new BecomesDayOrNightTriggeredAbility(new GainLifeEffect(1));
+        ability.addEffect(new DrawDiscardControllerEffect(1, 1, true));
+        this.addAbility(ability);
     }
 
     private TheCelestus(final TheCelestus card) {
@@ -77,37 +80,6 @@ class TheCelestusDayNightEffect extends OneShotEffect {
             game.setDaytime(true);
         } else {
             game.setDaytime(false);
-        }
-        return true;
-    }
-}
-
-class TheCelestusLootEffect extends OneShotEffect {
-
-    TheCelestusLootEffect() {
-        super(Outcome.DrawCard);
-        staticText = "you gain 1 life. You may draw a card. If you do, discard a card";
-    }
-
-    private TheCelestusLootEffect(final TheCelestusLootEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public TheCelestusLootEffect copy() {
-        return new TheCelestusLootEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(source.getControllerId());
-        if (player == null) {
-            return false;
-        }
-        player.gainLife(1, game, source);
-        if (player.chooseUse(outcome, "Draw a card?", source, game)) {
-            player.drawCards(1, source, game);
-            player.discard(1, false, false, source, game);
         }
         return true;
     }

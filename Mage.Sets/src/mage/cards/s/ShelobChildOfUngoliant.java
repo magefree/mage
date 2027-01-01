@@ -17,7 +17,6 @@ import mage.abilities.token.FoodAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
-import mage.filter.StaticFilters;
 import mage.filter.common.FilterControlledPermanent;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.game.Game;
@@ -114,13 +113,9 @@ class ShelobChildOfUngoliantWatcher extends Watcher {
                 return;
             }
 
-            UUID playerUUID = spider.getControllerId();
-            Set<MageObjectReference> setForThatPlayer = damagedPermanents.getOrDefault(spider.getControllerId(), new HashSet<>());
-            // Not sure this test is necessary, as the spiderFilter is a FilterControlledPermanent
-            if (controllerId != null && controllerId.equals(game.getControllerId(event.getSourceId()))) {
-                setForThatPlayer.add(new MageObjectReference(event.getTargetId(), game));
-                damagedPermanents.put(playerUUID, setForThatPlayer);
-            }
+            damagedPermanents
+                    .computeIfAbsent(spider.getControllerId(), x -> new HashSet<>())
+                    .add(new MageObjectReference(event.getTargetId(), game));
         }
     }
 
@@ -168,7 +163,7 @@ class ShelobChildOfUngoliantTriggeredAbility extends TriggeredAbilityImpl {
         if (((ZoneChangeEvent) event).isDiesEvent()) {
             ZoneChangeEvent zEvent = (ZoneChangeEvent) event;
             Permanent dyingPermanent = zEvent.getTarget();
-            if (StaticFilters.FILTER_OPPONENTS_PERMANENT_CREATURE.match(dyingPermanent, game)) {
+            if (dyingPermanent.isCreature(game) && !dyingPermanent.getId().equals(getSourceId())) {
                 ShelobChildOfUngoliantWatcher watcher = game.getState().getWatcher(ShelobChildOfUngoliantWatcher.class);
                 if(watcher == null){
                     return false;

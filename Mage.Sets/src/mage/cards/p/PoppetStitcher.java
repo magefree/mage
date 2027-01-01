@@ -18,7 +18,6 @@ import mage.constants.*;
 import mage.filter.FilterPermanent;
 import mage.filter.StaticFilters;
 import mage.filter.common.FilterControlledCreaturePermanent;
-import mage.filter.common.FilterControlledPermanent;
 import mage.filter.predicate.permanent.TokenPredicate;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
@@ -31,7 +30,7 @@ import java.util.UUID;
  */
 public final class PoppetStitcher extends TransformingDoubleFacedCard {
 
-    private static final FilterPermanent filter = new FilterControlledPermanent("you control three or more creature tokens");
+    private static final FilterPermanent filter = new FilterControlledCreaturePermanent("you control three or more creature tokens");
 
     static {
         filter.add(TokenPredicate.TRUE);

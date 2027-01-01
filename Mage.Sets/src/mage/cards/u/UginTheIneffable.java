@@ -106,7 +106,9 @@ class UginTheIneffableEffect extends OneShotEffect {
 
         Card card = player.getLibrary().getFromTop(game);
         if (card == null) {
-            return false;
+            // The Spirit is still created with an empty library.
+            new CreateTokenEffect(new UginTheIneffableToken()).apply(game, source);
+            return true;
         }
 
         // exile and look

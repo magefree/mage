@@ -15,6 +15,7 @@ import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.counters.CounterType;
 import mage.filter.FilterPermanent;
+import mage.filter.common.FilterControlledPermanent;
 import mage.filter.common.FilterCreaturePermanent;
 import mage.game.Game;
 import mage.players.Player;
@@ -58,7 +59,7 @@ public final class TalionsMessenger extends CardImpl {
 
 class TalionsMessengerEffect extends OneShotEffect {
 
-    private static final FilterPermanent filter = new FilterPermanent(SubType.FAERIE, "Faerie you control");
+    private static final FilterPermanent filter = new FilterControlledPermanent(SubType.FAERIE, "Faerie you control");
 
     TalionsMessengerEffect() {
         super(Outcome.Benefit);

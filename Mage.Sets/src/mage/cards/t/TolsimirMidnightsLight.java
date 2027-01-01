@@ -128,7 +128,7 @@ class TolsimirMidnightsLightEffect extends RequirementEffect {
 
     @Override
     public boolean mustBlock(Game game) {
-        return false;
+        return true;
     }
 
     @Override

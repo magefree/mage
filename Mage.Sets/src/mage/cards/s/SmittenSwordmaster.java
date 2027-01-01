@@ -1,17 +1,17 @@
 package mage.cards.s;
 
 import mage.MageInt;
-import mage.abilities.Ability;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.dynamicvalue.DynamicValue;
+import mage.abilities.dynamicvalue.common.PermanentsOnBattlefieldCount;
 import mage.abilities.effects.common.GainLifeEffect;
 import mage.abilities.effects.common.LoseLifeOpponentsEffect;
 import mage.abilities.keyword.LifelinkAbility;
 import mage.cards.AdventureCard;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Outcome;
 import mage.constants.SubType;
-import mage.game.Game;
+import mage.filter.FilterPermanent;
+import mage.filter.common.FilterControlledPermanent;
 
 import java.util.UUID;
 
@@ -19,6 +19,9 @@ import java.util.UUID;
  * @author TheElk801
  */
 public final class SmittenSwordmaster extends AdventureCard {
+
+    private static final FilterPermanent filter = new FilterControlledPermanent(SubType.KNIGHT);
+    private static final DynamicValue xValue = new PermanentsOnBattlefieldCount(filter);
 
     public SmittenSwordmaster(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.CREATURE}, new CardType[]{CardType.SORCERY}, "{1}{B}", "Curry Favor", "{B}");
@@ -33,7 +36,9 @@ public final class SmittenSwordmaster extends AdventureCard {
 
         // Curry Favor
         // You gain X life and each opponent loses X life, where X is the number of Knights you control.
-        this.getSpellCard().getSpellAbility().addEffect(new CurryFavorEffect());
+        this.getSpellCard().getSpellAbility().addEffect(new GainLifeEffect(xValue).setText("you gain X life"));
+        this.getSpellCard().getSpellAbility().addEffect(new LoseLifeOpponentsEffect(xValue)
+                .setText("each opponent loses X life, where X is the number of Knights you control").concatBy("and"));
 
         this.finalizeAdventure();
     }
@@ -45,35 +50,5 @@ public final class SmittenSwordmaster extends AdventureCard {
     @Override
     public SmittenSwordmaster copy() {
         return new SmittenSwordmaster(this);
-    }
-}
-
-class CurryFavorEffect extends OneShotEffect {
-
-    CurryFavorEffect() {
-        super(Outcome.Benefit);
-        staticText = "you gain X life and each opponent loses X life, where X is the number of Knights you control";
-    }
-
-    private CurryFavorEffect(final CurryFavorEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public CurryFavorEffect copy() {
-        return new CurryFavorEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        int xValue = game.getBattlefield()
-                .getAllActivePermanents(source.getControllerId())
-                .stream()
-                .filter(permanent -> permanent != null && permanent.hasSubtype(SubType.KNIGHT, game))
-                .mapToInt(p -> 1)
-                .sum();
-        new GainLifeEffect(xValue).apply(game, source);
-        new LoseLifeOpponentsEffect(xValue).apply(game, source);
-        return true;
     }
 }

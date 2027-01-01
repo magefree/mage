@@ -49,6 +49,7 @@ public final class SpiderVerse extends CardImpl {
         // Whenever you cast a spell from anywhere other than your hand, you may copy it. If you do, you may choose new targets for the copy. If the copy is a permanent spell, it gains haste. Do this only once each turn.
         this.addAbility(new SpellCastControllerTriggeredAbility(
                 new SpiderVerseEffect(),
+                spellFilter,
                 true
                 ).setDoOnlyOnceEachTurn(true)
         );

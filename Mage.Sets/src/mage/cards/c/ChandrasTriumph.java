@@ -1,18 +1,17 @@
 package mage.cards.c;
 
-import mage.abilities.Ability;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.condition.Condition;
+import mage.abilities.condition.common.PermanentsOnTheBattlefieldCondition;
+import mage.abilities.decorator.ConditionalOneShotEffect;
+import mage.abilities.effects.common.DamageTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.TargetController;
 import mage.filter.FilterPermanent;
 import mage.filter.common.FilterControlledPlaneswalkerPermanent;
 import mage.filter.common.FilterCreatureOrPlaneswalkerPermanent;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
 import mage.target.TargetPermanent;
 
 import java.util.UUID;
@@ -24,6 +23,8 @@ public final class ChandrasTriumph extends CardImpl {
 
     private static final FilterPermanent filter
             = new FilterCreatureOrPlaneswalkerPermanent("creature or planeswalker an opponent controls");
+    private static final FilterPermanent chandraFilter = new FilterControlledPlaneswalkerPermanent(SubType.CHANDRA);
+    private static final Condition condition = new PermanentsOnTheBattlefieldCondition(chandraFilter);
 
     static {
         filter.add(TargetController.OPPONENT.getControllerPredicate());
@@ -34,7 +35,11 @@ public final class ChandrasTriumph extends CardImpl {
 
         // Chandra's Triumph deals 3 damage to target creature or planeswalker an opponent controls. Chandra's Triumph deals 5 damage to that permanent instead
         // if you control a Chandra planeswalker.
-        this.getSpellAbility().addEffect(new ChandrasTriumphEffect());
+        this.getSpellAbility().addEffect(new ConditionalOneShotEffect(
+                new DamageTargetEffect(5), new DamageTargetEffect(3), condition,
+                "{this} deals 3 damage to target creature or planeswalker an opponent controls. " +
+                        "{this} deals 5 damage to that permanent instead if you control a Chandra planeswalker."
+        ));
         this.getSpellAbility().addTarget(new TargetPermanent(filter));
     }
 
@@ -45,39 +50,5 @@ public final class ChandrasTriumph extends CardImpl {
     @Override
     public ChandrasTriumph copy() {
         return new ChandrasTriumph(this);
-    }
-}
-
-class ChandrasTriumphEffect extends OneShotEffect {
-
-    private static final FilterControlledPlaneswalkerPermanent filter
-            = new FilterControlledPlaneswalkerPermanent(SubType.CHANDRA);
-
-    ChandrasTriumphEffect() {
-        super(Outcome.Benefit);
-        staticText = "{this} deals 3 damage to target creature or planeswalker an opponent controls. " +
-                "{this} deals 5 damage to that permanent instead if you control a Chandra planeswalker.";
-    }
-
-    private ChandrasTriumphEffect(final ChandrasTriumphEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public ChandrasTriumphEffect copy() {
-        return new ChandrasTriumphEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Permanent permanent = game.getPermanent(source.getFirstTarget());
-        if (permanent == null) {
-            return false;
-        }
-        int damage = 3;
-        if (!game.getBattlefield().getActivePermanents(filter, source.getControllerId(), source, game).isEmpty()) {
-            damage = 5;
-        }
-        return permanent.damage(damage, source.getSourceId(), source, game) > 0;
     }
 }

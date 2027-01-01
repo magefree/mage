@@ -5,14 +5,16 @@ import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldTriggeredAbility;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.costs.common.TapSourceCost;
-import mage.abilities.effects.AsThoughEffectImpl;
+import mage.abilities.effects.common.MayCastTargetCardEffect;
 import mage.abilities.effects.common.MillCardsControllerEffect;
 import mage.abilities.keyword.AffinityForArtifactsAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
-import mage.constants.*;
+import mage.constants.CardType;
+import mage.constants.Duration;
+import mage.constants.SubType;
+import mage.constants.SuperType;
 import mage.filter.StaticFilters;
-import mage.game.Game;
 import mage.target.common.TargetCardInYourGraveyard;
 
 import java.util.UUID;
@@ -38,7 +40,11 @@ public final class EmryLurkerOfTheLoch extends CardImpl {
         this.addAbility(new EntersBattlefieldTriggeredAbility(new MillCardsControllerEffect(4)));
 
         // {T}: Choose target artifact card in your graveyard. You may cast that card this turn.
-        Ability ability = new SimpleActivatedAbility(new EmryLurkerOfTheLochPlayEffect(), new TapSourceCost());
+        Ability ability = new SimpleActivatedAbility(
+                new MayCastTargetCardEffect(Duration.EndOfTurn, false)
+                        .setText("Choose target artifact card in your graveyard. You may cast that card this turn."),
+                new TapSourceCost()
+        );
         ability.addTarget(new TargetCardInYourGraveyard(StaticFilters.FILTER_CARD_ARTIFACT));
         this.addAbility(ability);
     }
@@ -50,41 +56,5 @@ public final class EmryLurkerOfTheLoch extends CardImpl {
     @Override
     public EmryLurkerOfTheLoch copy() {
         return new EmryLurkerOfTheLoch(this);
-    }
-}
-
-class EmryLurkerOfTheLochPlayEffect extends AsThoughEffectImpl {
-
-    EmryLurkerOfTheLochPlayEffect() {
-        super(AsThoughEffectType.CAST_FROM_NOT_OWN_HAND_ZONE, Duration.EndOfTurn, Outcome.Benefit);
-        staticText = "Choose target artifact card in your graveyard. You may cast that card this turn.";
-    }
-
-    private EmryLurkerOfTheLochPlayEffect(final EmryLurkerOfTheLochPlayEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        return true;
-    }
-
-    @Override
-    public EmryLurkerOfTheLochPlayEffect copy() {
-        return new EmryLurkerOfTheLochPlayEffect(this);
-    }
-
-    @Override
-    public boolean applies(UUID objectId, Ability source, UUID affectedControllerId, Game game) {
-        UUID targetId = getTargetPointer().getFirst(game, source);
-        if (targetId == null) {
-            // the target card has changed zone meanwhile, so the effect is no longer needed
-            discard();
-            return false;
-        }
-        return targetId.equals(objectId)
-                && source.isControlledBy(affectedControllerId)
-                && Zone.GRAVEYARD == game.getState().getZone(objectId)
-                && !game.getCard(targetId).isLand(game);
     }
 }

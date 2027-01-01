@@ -110,10 +110,9 @@ class ChandraHeartOfFireUltimateEffect extends OneShotEffect {
             }
 
             // from library
-            target = new TargetCardInLibrary(0, Integer.MAX_VALUE, filter).withChooseHint("from library");
-            if (target.canChoose(controller.getId(), source, game)
-                    && target.choose(Outcome.AIDontUseIt, controller.getId(), source.getSourceId(), source, game)) {
-                Set<Card> cards = new CardsImpl(target.getTargets()).getCards(game);
+            TargetCardInLibrary libraryTarget = new TargetCardInLibrary(0, Integer.MAX_VALUE, filter);
+            if (controller.searchLibrary(libraryTarget, source, game)) {
+                Set<Card> cards = new CardsImpl(libraryTarget.getTargets()).getCards(game);
                 exiledCards.addAll(cards);
             }
 

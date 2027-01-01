@@ -92,10 +92,12 @@ class HolyFrazzleCannonEffect extends OneShotEffect {
         if (permanent == null) {
             return false;
         }
+        // The equipped creature gets a counter even if you don't control it.
+        permanent.addCounters(CounterType.P1P1.createInstance(), source, game);
         for (Permanent creature : game.getBattlefield().getActivePermanents(
                 StaticFilters.FILTER_CONTROLLED_CREATURE, source.getControllerId(), source, game
         )) {
-            if (creature.equals(permanent) || permanent.shareCreatureTypes(game, creature)) {
+            if (!creature.equals(permanent) && permanent.shareCreatureTypes(game, creature)) {
                 creature.addCounters(CounterType.P1P1.createInstance(), source, game);
             }
         }

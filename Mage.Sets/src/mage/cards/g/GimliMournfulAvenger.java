@@ -79,7 +79,7 @@ enum GimliMournfulAvengerCondition implements Condition {
         return game
                 .getState()
                 .getWatcher(CreaturesDiedWatcher.class)
-                .getAmountOfCreaturesDiedThisTurnByOwner(source.getControllerId()) >= 2;
+                .getAmountOfCreaturesDiedThisTurnByController(source.getControllerId()) >= 2;
     }
 }
 
@@ -91,7 +91,7 @@ enum GimliMournfulAvengerValue implements DynamicValue {
         return game
                 .getState()
                 .getWatcher(CreaturesDiedWatcher.class)
-                .getAmountOfCreaturesDiedThisTurnByOwner(sourceAbility.getControllerId());
+                .getAmountOfCreaturesDiedThisTurnByController(sourceAbility.getControllerId());
     }
 
     @Override

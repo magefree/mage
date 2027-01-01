@@ -57,6 +57,8 @@ public final class WillScionOfPeace extends CardImpl {
 
 class WillScionOfPeaceEffect extends CostModificationEffectImpl {
 
+    private int amount;
+
     WillScionOfPeaceEffect() {
         super(Duration.EndOfTurn, Outcome.Benefit, CostModificationType.REDUCE_COST);
         staticText = "Spells you cast this turn that are white and/or blue cost {X} less to cast, where X is the amount of life you gained this turn.";
@@ -64,11 +66,19 @@ class WillScionOfPeaceEffect extends CostModificationEffectImpl {
 
     private WillScionOfPeaceEffect(final WillScionOfPeaceEffect effect) {
         super(effect);
+        this.amount = effect.amount;
+    }
+
+    @Override
+    public void init(Ability source, Game game) {
+        super.init(source, game);
+        // X is determined once, as the ability resolves.
+        amount = Math.max(0, ControllerGainedLifeCount.instance.calculate(game, source, this));
     }
 
     @Override
     public boolean apply(Game game, Ability source, Ability abilityToModify) {
-        CardUtil.reduceCost(abilityToModify, Math.max(0, ControllerGainedLifeCount.instance.calculate(game, source, this)));
+        CardUtil.reduceCost(abilityToModify, amount);
         return true;
     }
 

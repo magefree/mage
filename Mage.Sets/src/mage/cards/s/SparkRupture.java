@@ -88,9 +88,7 @@ class SparkRuptureEffect extends ContinuousEffectImpl {
                 for (MageObjectReference mor : getAffectedObjects()) {
                     Permanent permanent = mor.getPermanent(game);
                     if (permanent != null) {
-                        int counters = permanent.getCounters(game).getCount(CounterType.LOYALTY);
-                        permanent.getPower().setModifiedBaseValue(counters);
-                        permanent.getToughness().setModifiedBaseValue(counters);
+                        permanent.removeAllAbilities(source.getSourceId(), game);
                     }
                 }
                 return true;
@@ -101,7 +99,9 @@ class SparkRuptureEffect extends ContinuousEffectImpl {
                 for (MageObjectReference mor : getAffectedObjects()) {
                     Permanent permanent = mor.getPermanent(game);
                     if (permanent != null) {
-                        permanent.removeAllAbilities(source.getSourceId(), game);
+                        int counters = permanent.getCounters(game).getCount(CounterType.LOYALTY);
+                        permanent.getPower().setModifiedBaseValue(counters);
+                        permanent.getToughness().setModifiedBaseValue(counters);
                     }
                 }
                 return true;

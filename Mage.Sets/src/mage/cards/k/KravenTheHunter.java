@@ -13,7 +13,7 @@ import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.counters.CounterType;
 import mage.filter.FilterPermanent;
-import mage.filter.common.FilterCreaturePermanent;
+import mage.filter.common.FilterOpponentsCreaturePermanent;
 import mage.filter.predicate.permanent.GreatestPowerControlledPredicate;
 
 import java.util.UUID;
@@ -23,7 +23,7 @@ import java.util.UUID;
  * @author Jmlundeen
  */
 public final class KravenTheHunter extends CardImpl {
-    private static final FilterPermanent filter = new FilterCreaturePermanent("creature an opponent controls with the greatest power among creatures that player controls");
+    private static final FilterPermanent filter = new FilterOpponentsCreaturePermanent("creature an opponent controls with the greatest power among creatures that player controls");
 
     static {
         filter.add(GreatestPowerControlledPredicate.instance);

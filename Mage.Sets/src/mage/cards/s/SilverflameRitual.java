@@ -1,9 +1,8 @@
 package mage.cards.s;
 
-import mage.abilities.Ability;
 import mage.abilities.condition.common.AdamantCondition;
 import mage.abilities.decorator.ConditionalOneShotEffect;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.AddContinuousEffectToGame;
 import mage.abilities.effects.common.continuous.GainAbilityControlledEffect;
 import mage.abilities.effects.common.counter.AddCountersAllEffect;
 import mage.abilities.keyword.VigilanceAbility;
@@ -11,10 +10,8 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
-import mage.constants.Outcome;
 import mage.counters.CounterType;
 import mage.filter.StaticFilters;
-import mage.game.Game;
 
 import java.util.UUID;
 
@@ -33,7 +30,10 @@ public final class SilverflameRitual extends CardImpl {
 
         // Adamant — If at least three white mana was spent to cast this spell, creatures you control gain vigilance until end of turn.
         this.getSpellAbility().addEffect(new ConditionalOneShotEffect(
-                new SilverflameRitualEffect(), AdamantCondition.WHITE,
+                new AddContinuousEffectToGame(new GainAbilityControlledEffect(
+                        VigilanceAbility.getInstance(), Duration.EndOfTurn,
+                        StaticFilters.FILTER_PERMANENT_CREATURE
+                )), AdamantCondition.WHITE,
                 "<br><i>Adamant</i> &mdash; If at least three white mana was spent to cast this spell, " +
                         "creatures you control gain vigilance until end of turn."
         ));
@@ -46,30 +46,5 @@ public final class SilverflameRitual extends CardImpl {
     @Override
     public SilverflameRitual copy() {
         return new SilverflameRitual(this);
-    }
-}
-
-class SilverflameRitualEffect extends OneShotEffect {
-
-    SilverflameRitualEffect() {
-        super(Outcome.Benefit);
-    }
-
-    private SilverflameRitualEffect(final SilverflameRitualEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public SilverflameRitualEffect copy() {
-        return new SilverflameRitualEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        game.addEffect(new GainAbilityControlledEffect(
-                VigilanceAbility.getInstance(), Duration.EndOfTurn,
-                StaticFilters.FILTER_PERMANENT_CREATURE
-        ), source);
-        return true;
     }
 }

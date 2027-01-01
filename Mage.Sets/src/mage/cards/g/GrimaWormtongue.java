@@ -4,7 +4,7 @@ import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.common.SimpleStaticAbility;
-import mage.abilities.condition.Condition;
+import mage.abilities.condition.common.SacrificedPermanentCondition;
 import mage.abilities.costs.common.SacrificeTargetCost;
 import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.decorator.ConditionalOneShotEffect;
@@ -15,11 +15,8 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.filter.StaticFilters;
-import mage.game.Game;
 import mage.target.TargetPlayer;
-import mage.util.CardUtil;
 
-import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -45,7 +42,7 @@ public final class GrimaWormtongue extends CardImpl {
         Ability ability = new SimpleActivatedAbility(new LoseLifeTargetEffect(1), new TapSourceCost());
         ability.addCost(new SacrificeTargetCost(StaticFilters.FILTER_CONTROLLED_ANOTHER_CREATURE));
         ability.addEffect(new ConditionalOneShotEffect(
-                new AmassEffect(2, SubType.ORC), GrimaWormtongueCondition.instance,
+                new AmassEffect(2, SubType.ORC), new SacrificedPermanentCondition(StaticFilters.FILTER_PERMANENT_LEGENDARY),
                 "If the sacrificed creature was legendary, amass Orcs 2"
         ));
         ability.addTarget(new TargetPlayer());
@@ -59,18 +56,5 @@ public final class GrimaWormtongue extends CardImpl {
     @Override
     public GrimaWormtongue copy() {
         return new GrimaWormtongue(this);
-    }
-}
-
-enum GrimaWormtongueCondition implements Condition {
-    instance;
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        return CardUtil
-                .castStream(source.getCosts().stream(), SacrificeTargetCost.class)
-                .map(SacrificeTargetCost::getPermanents)
-                .flatMap(Collection::stream)
-                .anyMatch(permanent -> permanent.isLegendary(game));
     }
 }

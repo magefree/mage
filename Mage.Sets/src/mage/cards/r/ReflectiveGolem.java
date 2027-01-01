@@ -19,8 +19,11 @@ import mage.target.Target;
 import mage.target.targetpointer.FixedTarget;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * @author TheElk801
@@ -77,7 +80,7 @@ class ReflectiveGolemTriggeredAbility extends TriggeredAbilityImpl {
         if (spell == null || !spell.isInstantOrSorcery(game)) {
             return false;
         }
-        if (spell.getSpellAbilities()
+        Set<UUID> targets = spell.getSpellAbilities()
                 .stream()
                 .map(AbilityImpl::getModes)
                 .flatMap(m -> m.getSelectedModes().stream().map(m::get))
@@ -88,9 +91,8 @@ class ReflectiveGolemTriggeredAbility extends TriggeredAbilityImpl {
                 .map(Target::getTargets)
                 .flatMap(Collection::stream)
                 .filter(Objects::nonNull)
-                .distinct()
-                .filter(getSourceId()::equals)
-                .count() != 1) {
+                .collect(Collectors.toSet());
+        if (!targets.equals(Collections.singleton(getSourceId()))) {
             return false;
         }
         this.getEffects().setTargetPointer(new FixedTarget(spell, game));

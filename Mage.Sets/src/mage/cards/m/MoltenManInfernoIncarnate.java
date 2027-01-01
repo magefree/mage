@@ -17,7 +17,7 @@ import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.filter.StaticFilters;
 import mage.filter.common.FilterBasicCard;
-import mage.filter.common.FilterLandPermanent;
+import mage.filter.common.FilterControlledLandPermanent;
 import mage.target.common.TargetCardInLibrary;
 
 import java.util.UUID;
@@ -43,7 +43,7 @@ public final class MoltenManInfernoIncarnate extends CardImpl {
         ));
 
         // This creature gets +1/+1 for each Mountain you control.
-        DynamicValue value = new PermanentsOnBattlefieldCount(new FilterLandPermanent(SubType.MOUNTAIN, "Mountain you control"));
+        DynamicValue value = new PermanentsOnBattlefieldCount(new FilterControlledLandPermanent(SubType.MOUNTAIN, "Mountain you control"));
         this.addAbility(new SimpleStaticAbility(new BoostSourceEffect(value, value, Duration.WhileOnBattlefield)));
 
         // When this leaves the battlefield, sacrifice a land.

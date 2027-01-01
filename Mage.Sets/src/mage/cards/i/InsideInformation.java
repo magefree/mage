@@ -109,7 +109,9 @@ class InsideInformationCastEffect extends AsThoughEffectImpl {
 
     @Override
     public boolean applies(UUID objectId, Ability source, UUID affectedControllerId, Game game){
-
+        if (!source.isControlledBy(affectedControllerId)) {
+            return false;
+        }
         Player controller = game.getPlayer(affectedControllerId);
         if (controller == null) {
             return false;

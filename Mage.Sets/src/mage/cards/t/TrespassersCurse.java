@@ -1,23 +1,22 @@
 package mage.cards.t;
 
 import mage.abilities.Ability;
-import mage.abilities.TriggeredAbilityImpl;
-import mage.abilities.effects.Effect;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.common.EntersBattlefieldAllTriggeredAbility;
 import mage.abilities.effects.common.AttachEffect;
+import mage.abilities.effects.common.GainLifeEffect;
+import mage.abilities.effects.common.LoseLifeTargetEffect;
 import mage.abilities.keyword.EnchantAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Outcome;
+import mage.constants.SetTargetPointer;
 import mage.constants.SubType;
+import mage.constants.TargetController;
 import mage.constants.Zone;
-import mage.game.Game;
-import mage.game.events.GameEvent;
-import mage.game.permanent.Permanent;
-import mage.players.Player;
+import mage.filter.FilterPermanent;
+import mage.filter.common.FilterCreaturePermanent;
 import mage.target.TargetPlayer;
-import mage.target.targetpointer.FixedTarget;
 
 import java.util.UUID;
 
@@ -26,6 +25,12 @@ import java.util.UUID;
  * @author stravant
  */
 public final class TrespassersCurse extends CardImpl {
+
+    private static final FilterPermanent filter = new FilterCreaturePermanent();
+
+    static {
+        filter.add(TargetController.ENCHANTED.getControllerPredicate());
+    }
 
     public TrespassersCurse(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{1}{B}");
@@ -39,8 +44,13 @@ public final class TrespassersCurse extends CardImpl {
         Ability ability = new EnchantAbility(auraTarget);
         this.addAbility(ability);
 
-        // Whenever a creature enters the battlefield under enchanted player's control, that player loses 1 life and you gain 1 life.
-        this.addAbility(new TrespassersCurseTriggeredAbility());
+        // Whenever a creature enchanted player controls enters, that player loses 1 life and you gain 1 life.
+        ability = new EntersBattlefieldAllTriggeredAbility(
+                Zone.BATTLEFIELD, new LoseLifeTargetEffect(1),
+                filter, false, SetTargetPointer.PLAYER
+        ).setTriggerPhrase("Whenever a creature enchanted player controls enters, ");
+        ability.addEffect(new GainLifeEffect(1).concatBy("and"));
+        this.addAbility(ability);
     }
 
     private TrespassersCurse(final TrespassersCurse card) {
@@ -50,73 +60,5 @@ public final class TrespassersCurse extends CardImpl {
     @Override
     public TrespassersCurse copy() {
         return new TrespassersCurse(this);
-    }
-}
-
-class TrespassersCurseTriggeredAbility extends TriggeredAbilityImpl {
-
-    public TrespassersCurseTriggeredAbility() {
-        super(Zone.BATTLEFIELD, new TrespassersCurseEffect(), false); // false because handled in effect
-        setTriggerPhrase("Whenever a creature enters the battlefield under enchanted player's control, ");
-    }
-
-    private TrespassersCurseTriggeredAbility(final TrespassersCurseTriggeredAbility ability) {
-        super(ability);
-    }
-
-    @Override
-    public boolean checkEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.ENTERS_THE_BATTLEFIELD;
-    }
-
-    @Override
-    public boolean checkTrigger(GameEvent event, Game game) {
-        Permanent enchantment = game.getPermanent(this.sourceId);
-        Permanent permanent = game.getPermanent(event.getTargetId());
-        if (enchantment != null
-                && permanent != null
-                && enchantment.getAttachedTo() != null
-                && permanent.getControllerId().equals(enchantment.getAttachedTo())
-                && permanent.isCreature(game)) {
-            for (Effect effect : this.getEffects()) {
-                effect.setTargetPointer(new FixedTarget(enchantment.getAttachedTo(), game));
-            }
-            return true;
-        }
-        return false;
-    }
-
-    @Override
-    public TrespassersCurseTriggeredAbility copy() {
-        return new TrespassersCurseTriggeredAbility(this);
-    }
-}
-
-class TrespassersCurseEffect extends OneShotEffect {
-
-    TrespassersCurseEffect() {
-        super(Outcome.Benefit);
-        this.staticText = "that player loses 1 life and you gain 1 life.";
-    }
-
-    private TrespassersCurseEffect(final TrespassersCurseEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public TrespassersCurseEffect copy() {
-        return new TrespassersCurseEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Player controllerOfCreature = game.getPlayer(this.getTargetPointer().getFirst(game, source));
-        Player controller = game.getPlayer(source.getControllerId());
-        if (controllerOfCreature != null && controller != null) {
-            controllerOfCreature.loseLife(1, game, source, false);
-            controller.gainLife(1, game, source);
-            return true;
-        }
-        return false;
     }
 }

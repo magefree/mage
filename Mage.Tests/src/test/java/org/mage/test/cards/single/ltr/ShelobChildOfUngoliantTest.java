@@ -10,7 +10,7 @@ import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
 /**
- * @author Susucr
+ * @author Susucr, JayDi85
  */
 public class ShelobChildOfUngoliantTest extends CardTestPlayerBase {
 
@@ -244,5 +244,26 @@ public class ShelobChildOfUngoliantTest extends CardTestPlayerBase {
         execute();
 
         assertIsFoodArtifactToken(playerA, "Colossapede");
+    }
+
+    @Test
+    public void test_ShelobDamagedByOwnSpiderDies_DoesNotTriggerForItself() {
+        // Whenever another creature dealt damage this turn by a Spider you controlled dies, create
+        // a token that's a copy of that creature, except it's a Food artifact with
+        // "{2}, {T}, Sacrifice this token: You gain 3 life," and it loses all other card types.
+        addCard(Zone.BATTLEFIELD, playerA, shelob);
+        addCard(Zone.BATTLEFIELD, playerA, "Giant Spider"); // 2/4 Spider (has deathtouch from Shelob)
+        // Target creature you control fights another target creature.
+        addCard(Zone.HAND, playerA, "Pit Fight"); // {1}{R/G}
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Pit Fight", "Giant Spider^" + shelob);
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertGraveyardCount(playerA, shelob, 1);
+        assertPermanentCount(playerA, shelob, 0); // "another creature" - Shelob must not copy itself
     }
 }

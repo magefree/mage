@@ -2,9 +2,8 @@ package mage.cards.s;
 
 import java.util.UUID;
 
-import mage.abilities.Ability;
 import mage.abilities.Mode;
-import mage.abilities.condition.Condition;
+import mage.abilities.condition.common.ControlArtifactAndEnchantmentCondition;
 import mage.abilities.effects.common.ExileTargetEffect;
 import mage.abilities.effects.common.ReturnFromGraveyardToHandTargetEffect;
 import mage.cards.CardImpl;
@@ -12,8 +11,6 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.filter.FilterCard;
 import mage.filter.predicate.Predicates;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
 import mage.target.common.TargetCardInYourGraveyard;
 import mage.target.common.TargetCreatureOrPlaneswalker;
 
@@ -36,7 +33,7 @@ public final class SoulTransfer extends CardImpl {
         this.getSpellAbility().getModes().setChooseText(
                 "Choose one. If you control an artifact and an enchantment as you cast this spell, you may choose both."
         );
-        this.getSpellAbility().getModes().setMoreCondition(2, SoulTransferCondition.instance);
+        this.getSpellAbility().getModes().setMoreCondition(2, ControlArtifactAndEnchantmentCondition.instance);
 
         // • Exile target creature or planeswalker.
         this.getSpellAbility().addEffect(new ExileTargetEffect());
@@ -55,27 +52,5 @@ public final class SoulTransfer extends CardImpl {
     @Override
     public SoulTransfer copy() {
         return new SoulTransfer(this);
-    }
-}
-
-enum SoulTransferCondition implements Condition {
-    instance;
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        boolean artifact = false;
-        boolean enchantment = false;
-        for (Permanent permanent : game.getBattlefield().getAllActivePermanents(source.getControllerId())) {
-            if (permanent.isArtifact(game)) {
-                artifact = true;
-            }
-            if (permanent.isEnchantment(game)) {
-                enchantment = true;
-            }
-            if (artifact && enchantment) {
-                return true;
-            }
-        }
-        return false;
     }
 }

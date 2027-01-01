@@ -15,6 +15,7 @@ import mage.counters.CounterType;
 import mage.game.Game;
 import mage.game.events.DefenderAttackedEvent;
 import mage.game.events.GameEvent;
+import mage.game.permanent.Permanent;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -72,6 +73,11 @@ class RigoStreetwiseMentorTriggeredAbility extends TriggeredAbilityImpl {
 
     @Override
     public boolean checkTrigger(GameEvent event, Game game) {
+        // A battle can be the defender too, but only players and planeswalkers count.
+        Permanent defender = game.getPermanent(event.getTargetId());
+        if (defender != null && !defender.isPlaneswalker(game)) {
+            return false;
+        }
         return isControlledBy(event.getPlayerId())
                 && ((DefenderAttackedEvent) event)
                 .getAttackers(game)

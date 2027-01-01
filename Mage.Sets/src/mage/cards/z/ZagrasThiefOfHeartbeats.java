@@ -103,7 +103,7 @@ class ZagrasThiefOfHeartbeatsTriggeredAbility extends TriggeredAbilityImpl {
             return false;
         }
         Permanent damaged = game.getPermanentOrLKIBattlefield(event.getTargetId());
-        if (damaged == null || !permanent.isPlaneswalker(game)) {
+        if (damaged == null || !damaged.isPlaneswalker(game)) {
             return false;
         }
         this.getEffects().clear();

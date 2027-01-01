@@ -5,18 +5,15 @@ import mage.abilities.common.SimpleActivatedAbility;
 import mage.abilities.common.SpellCastOpponentTriggeredAbility;
 import mage.abilities.costs.common.SacrificeSourceCost;
 import mage.abilities.costs.mana.GenericManaCost;
-import mage.abilities.effects.OneShotEffect;
+import mage.abilities.effects.common.DamageTargetControllerEffect;
 import mage.abilities.effects.common.DamageTargetEffect;
+import mage.abilities.effects.common.DestroyTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
-import mage.constants.Outcome;
 import mage.constants.SetTargetPointer;
 import mage.constants.Zone;
 import mage.filter.StaticFilters;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
-import mage.players.Player;
 import mage.target.TargetPermanent;
 
 import java.util.UUID;
@@ -37,8 +34,9 @@ public final class Cindervines extends CardImpl {
 
         // {1}, Sacrifice Cindervines: Destroy target artifact or enchantment. Cindervines deals 2 damage to that permanent's controller.
         Ability ability = new SimpleActivatedAbility(
-                new CindervinesEffect(), new GenericManaCost(1)
+                new DestroyTargetEffect(), new GenericManaCost(1)
         );
+        ability.addEffect(new DamageTargetControllerEffect(2, "permanent"));
         ability.addCost(new SacrificeSourceCost());
         ability.addTarget(new TargetPermanent(StaticFilters.FILTER_PERMANENT_ARTIFACT_OR_ENCHANTMENT));
         this.addAbility(ability);
@@ -51,38 +49,5 @@ public final class Cindervines extends CardImpl {
     @Override
     public Cindervines copy() {
         return new Cindervines(this);
-    }
-}
-
-class CindervinesEffect extends OneShotEffect {
-
-    CindervinesEffect() {
-        super(Outcome.Benefit);
-        staticText = "Destroy target artifact or enchantment. " +
-                "{this} deals 2 damage to that permanent's controller.";
-    }
-
-    private CindervinesEffect(final CindervinesEffect effect) {
-        super(effect);
-    }
-
-    @Override
-    public CindervinesEffect copy() {
-        return new CindervinesEffect(this);
-    }
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        Permanent permanent = game.getPermanent(source.getFirstTarget());
-        if (permanent == null) {
-            return false;
-        }
-        Player player = game.getPlayer(permanent.getControllerId());
-        if (player == null) {
-            return false;
-        }
-        permanent.destroy(source, game, false);
-        player.damage(2, source.getSourceId(), source, game);
-        return true;
     }
 }

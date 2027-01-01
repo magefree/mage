@@ -87,7 +87,7 @@ class InvokeJusticeEffect extends OneShotEffect {
         }
         TargetPermanentAmount target = new TargetPermanentAmount(4, 0, filter);
         target.withNotTarget(true);
-        target.chooseTarget(outcome, player.getId(), source, game);
+        target.chooseTarget(outcome, controller.getId(), source, game);
         for (UUID targetId : target.getTargets()) {
             Permanent permanent = game.getPermanent(targetId);
             if (permanent != null) {

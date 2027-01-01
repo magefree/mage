@@ -2,11 +2,11 @@ package mage.cards.h;
 
 import java.util.UUID;
 
-import mage.abilities.Ability;
 import mage.abilities.CompoundAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.common.SpellCastControllerTriggeredAbility;
 import mage.abilities.condition.Condition;
+import mage.abilities.condition.common.PermanentsOnTheBattlefieldCondition;
 import mage.abilities.decorator.ConditionalContinuousEffect;
 import mage.abilities.effects.common.CreateTokenEffect;
 import mage.abilities.effects.common.continuous.GainAbilityControlledEffect;
@@ -15,10 +15,9 @@ import mage.abilities.keyword.VigilanceAbility;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.ComparisonType;
 import mage.constants.Duration;
 import mage.filter.StaticFilters;
-import mage.game.Game;
-import mage.game.permanent.Permanent;
 import mage.game.permanent.token.SpiritClericToken;
 
 /**
@@ -27,13 +26,17 @@ import mage.game.permanent.token.SpiritClericToken;
  */
 public final class HallowedHaunting extends CardImpl {
 
+    private static final Condition condition = new PermanentsOnTheBattlefieldCondition(
+            StaticFilters.FILTER_PERMANENT_ENCHANTMENT, ComparisonType.OR_GREATER, 7
+    );
+
     public HallowedHaunting(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.ENCHANTMENT}, "{2}{W}{W}");
 
         // As long as you control seven or more enchantments, creatures you control have flying and vigilance.
         this.addAbility(new SimpleStaticAbility(new ConditionalContinuousEffect(
                 new GainAbilityControlledEffect(new CompoundAbility(FlyingAbility.getInstance(), VigilanceAbility.getInstance()), Duration.WhileOnBattlefield, StaticFilters.FILTER_PERMANENT_CREATURES),
-                HallowedHauntingCondition.instance,
+                condition,
                 "As long as you control seven or more enchantments, creatures you control have flying and vigilance"
         )));
 
@@ -48,23 +51,5 @@ public final class HallowedHaunting extends CardImpl {
     @Override
     public HallowedHaunting copy() {
         return new HallowedHaunting(this);
-    }
-}
-
-enum HallowedHauntingCondition implements Condition {
-    instance;
-
-    @Override
-    public boolean apply(Game game, Ability source) {
-        int enchantments = 0;
-        for (Permanent permanent : game.getBattlefield().getAllActivePermanents(source.getControllerId())) {
-            if (permanent.getCardType(game).contains(CardType.ENCHANTMENT)) {
-                enchantments++;
-                if (enchantments >= 7) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 }

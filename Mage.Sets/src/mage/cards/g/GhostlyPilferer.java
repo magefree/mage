@@ -1,8 +1,8 @@
 package mage.cards.g;
 
 import mage.MageInt;
-import mage.abilities.TriggeredAbilityImpl;
 import mage.abilities.common.SimpleActivatedAbility;
+import mage.abilities.common.SpellCastOpponentTriggeredAbility;
 import mage.abilities.costs.common.DiscardCardCost;
 import mage.abilities.costs.mana.GenericManaCost;
 import mage.abilities.effects.common.DoIfCostPaid;
@@ -14,10 +14,6 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.SubType;
-import mage.constants.Zone;
-import mage.game.Game;
-import mage.game.events.GameEvent;
-import mage.game.stack.Spell;
 
 import java.util.UUID;
 
@@ -40,11 +36,7 @@ public final class GhostlyPilferer extends CardImpl {
         ), false, false));
 
         // Whenever an opponent casts a spell from anywhere other than their hand, draw a card.
-        this.addAbility(new GhostlyPilfererTriggeredAbility());
-        /*TODO: I think this way is the optimal way(copied from counter balance):
-         * this.addAbility(new SpellCastOpponentTriggeredAbility(Zone.BATTLEFIELD,
-         * new CounterbalanceEffect(), StaticFilters.FILTER_SPELL, true, SetTargetPointer.SPELL));
-         */
+        this.addAbility(new SpellCastOpponentTriggeredAbility(new DrawCardSourceControllerEffect(1), false, true));
 
         // Discard a card: Ghostly Pilferer can't be blocked this turn.
         this.addAbility(new SimpleActivatedAbility(
@@ -59,38 +51,5 @@ public final class GhostlyPilferer extends CardImpl {
     @Override
     public GhostlyPilferer copy() {
         return new GhostlyPilferer(this);
-    }
-}
-
-class GhostlyPilfererTriggeredAbility extends TriggeredAbilityImpl {
-
-    GhostlyPilfererTriggeredAbility() {
-        super(Zone.BATTLEFIELD, new DrawCardSourceControllerEffect(1), false);
-    }
-
-    private GhostlyPilfererTriggeredAbility(final GhostlyPilfererTriggeredAbility ability) {
-        super(ability);
-    }
-
-    @Override
-    public GhostlyPilfererTriggeredAbility copy() {
-        return new GhostlyPilfererTriggeredAbility(this);
-    }
-
-    @Override
-    public boolean checkEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.SPELL_CAST;
-    }
-
-    @Override
-    public boolean checkTrigger(GameEvent event, Game game) {
-        Spell spell = game.getStack().getSpell(event.getTargetId());
-        return (game.getOpponents(getControllerId()).contains(spell.getControllerId())
-                && event.getZone() != Zone.HAND);
-    }
-
-    @Override
-    public String getRule() {
-        return "Whenever an opponent casts a spell from anywhere other than their hand, draw a card.";
     }
 }

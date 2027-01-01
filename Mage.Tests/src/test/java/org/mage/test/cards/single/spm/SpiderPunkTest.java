@@ -88,4 +88,24 @@ public class SpiderPunkTest extends CardTestPlayerBase {
         assertLife(playerB, 20 - 2 - 2 - 2);
         assertAbilityCount(playerA, giantSpider, RiotAbility.class, 1);
     }
+
+    // Tokens were left out of the granted riot, as if the text said "nontoken".
+    @Test
+    public void testSpiderTokenGetsRiot() {
+        setStrictChooseMode(true);
+
+        addCard(Zone.BATTLEFIELD, playerA, spiderPunk);
+        setChoice(playerA, "No"); // Haste - Spider-Punk
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 2);
+        // When Peter Parker enters, create a 2/1 green Spider creature token with reach.
+        addCard(Zone.HAND, playerA, "Peter Parker");
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Peter Parker");
+        setChoice(playerA, "Yes"); // +1/+1 counter - Spider token
+
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertPowerToughness(playerA, "Spider Token", 3, 2);
+    }
 }

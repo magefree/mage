@@ -41,7 +41,7 @@ public final class JunkyardGenius extends CardImpl {
 
         // {1}{B}{R}, Sacrifice another creature or artifact: Until end of turn, other creatures you control get +1/+0 and gain menace and haste.
         Ability ability = new SimpleActivatedAbility(new BoostControlledEffect(
-                1, 1, Duration.EndOfTurn, true
+                1, 0, Duration.EndOfTurn, true
         ).setText("until end of turn, other creatures you control get +1/+0"), new ManaCostsImpl<>("{1}{B}{R}"));
         ability.addCost(new SacrificeTargetCost(StaticFilters.FILTER_CONTROLLED_ANOTHER_CREATURE_OR_ARTIFACT));
         ability.addEffect(new GainAbilityControlledEffect(

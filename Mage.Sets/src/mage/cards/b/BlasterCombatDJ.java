@@ -10,7 +10,7 @@ import mage.abilities.costs.common.TapSourceCost;
 import mage.abilities.costs.mana.ManaCostsImpl;
 import mage.abilities.decorator.ConditionalOneShotEffect;
 import mage.abilities.effects.OneShotEffect;
-import mage.abilities.effects.ReplacementEffectImpl;
+import mage.abilities.effects.common.EntersWithCountersControlledEffect;
 import mage.abilities.effects.common.TransformSourceEffect;
 import mage.abilities.effects.common.continuous.GainAbilityControlledEffect;
 import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
@@ -28,7 +28,6 @@ import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.filter.predicate.permanent.TokenPredicate;
 import mage.game.Game;
 import mage.game.events.CountersAddedEvent;
-import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.target.TargetPermanent;
@@ -73,7 +72,9 @@ public final class BlasterCombatDJ extends TransformingDoubleFacedCard {
                 new ModularAbility(null, 1), Duration.WhileOnBattlefield, filter
         ));
         // A granted modular can't give counters to the permanent that is entering, so that part is a replacement effect
-        ability.addEffect(new BlasterCombatDJReplacementEffect(filter));
+        ability.addEffect(new EntersWithCountersControlledEffect(filter, CounterType.P1P1.createInstance(), false)
+                .setText("<i>(They enter with an additional +1/+1 counter on them. "
+                        + "When they die, you may put their +1/+1 counters on target artifact creature.)</i>"));
         this.getLeftHalfCard().addAbility(ability);
 
         // Whenever you put one or more +1/+1 counters on Blaster, convert it.
@@ -103,48 +104,6 @@ public final class BlasterCombatDJ extends TransformingDoubleFacedCard {
     @Override
     public BlasterCombatDJ copy() {
         return new BlasterCombatDJ(this);
-    }
-}
-
-class BlasterCombatDJReplacementEffect extends ReplacementEffectImpl {
-
-    private final FilterPermanent filter;
-
-    BlasterCombatDJReplacementEffect(FilterPermanent filter) {
-        super(Duration.WhileOnBattlefield, Outcome.BoostCreature);
-        this.filter = filter;
-        staticText = "<i>(They enter with an additional +1/+1 counter on them. "
-                + "When they die, you may put their +1/+1 counters on target artifact creature.)</i>";
-    }
-
-    private BlasterCombatDJReplacementEffect(final BlasterCombatDJReplacementEffect effect) {
-        super(effect);
-        this.filter = effect.filter;
-    }
-
-    @Override
-    public BlasterCombatDJReplacementEffect copy() {
-        return new BlasterCombatDJReplacementEffect(this);
-    }
-
-    @Override
-    public boolean checksEventType(GameEvent event, Game game) {
-        return event.getType() == GameEvent.EventType.ENTERS_THE_BATTLEFIELD;
-    }
-
-    @Override
-    public boolean applies(GameEvent event, Ability source, Game game) {
-        Permanent permanent = ((EntersTheBattlefieldEvent) event).getTarget();
-        return permanent != null && filter.match(permanent, source.getControllerId(), source, game);
-    }
-
-    @Override
-    public boolean replaceEvent(GameEvent event, Ability source, Game game) {
-        Permanent permanent = ((EntersTheBattlefieldEvent) event).getTarget();
-        if (permanent != null) {
-            ((EntersTheBattlefieldEvent) event).addEnteringCounters(CounterType.P1P1.createInstance(), source.getControllerId(), source);
-        }
-        return false;
     }
 }
 

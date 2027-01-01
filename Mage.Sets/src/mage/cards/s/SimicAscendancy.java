@@ -93,7 +93,6 @@ class SimicAscendancyTriggeredAbility extends TriggeredAbilityImpl {
                 .map(game::getPermanentOrLKIBattlefield)
                 .orElseGet(() -> game.getPermanentEntering(event.getTargetId()));
         if (permanent == null
-                || event.getTargetId().equals(this.getSourceId())
                 || !permanent.isCreature(game)
                 || !permanent.isControlledBy(this.getControllerId())) {
             return false;

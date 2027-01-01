@@ -21,8 +21,8 @@ import mage.constants.CardType;
 import mage.constants.Duration;
 import mage.constants.SubType;
 import mage.filter.FilterPermanent;
+import mage.filter.common.FilterControlledCreaturePermanent;
 import mage.filter.common.FilterControlledPermanent;
-import mage.filter.common.FilterCreaturePermanent;
 import mage.game.permanent.token.SkeletonToken;
 
 import java.util.UUID;
@@ -33,7 +33,7 @@ import java.util.UUID;
 public final class SkeletalSwarming extends CardImpl {
 
     private static final FilterPermanent filter = new FilterControlledPermanent(SubType.SKELETON);
-    private static final FilterCreaturePermanent filter2 = new FilterCreaturePermanent(SubType.SKELETON, "");
+    private static final FilterPermanent filter2 = new FilterControlledCreaturePermanent(SubType.SKELETON, "");
     private static final DynamicValue xValue = new AdditiveDynamicValue(
             new PermanentsOnBattlefieldCount(filter), StaticValue.get(-1)
     );

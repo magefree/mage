@@ -100,18 +100,16 @@ class YidaroWanderingMonsterEffect extends OneShotEffect {
                 .map(CyclingDiscardCost::getCycledCard)
                 .findFirst()
                 .orElse(null);
-        if (cycledCard == null || game.getState().getZone(cycledCard.getSourceId()) != Zone.GRAVEYARD) {
-            return false;
-        }
-        Card card = cycledCard.getCard(game);
-        if (card == null) {
-            return false;
-        }
+        // If Yidaro has left the graveyard, the library is still shuffled, as its ruling says.
+        Card card = cycledCard == null || game.getState().getZone(cycledCard.getSourceId()) != Zone.GRAVEYARD
+                ? null : cycledCard.getCard(game);
         YidaroWanderingMonsterWatcher watcher = game.getState().getWatcher(YidaroWanderingMonsterWatcher.class);
         if (watcher == null || watcher.getYidaroCount(player.getId()) < 4) {
-            player.putCardsOnBottomOfLibrary(card, game, source);
+            if (card != null) {
+                player.putCardsOnBottomOfLibrary(card, game, source);
+            }
             player.shuffleLibrary(source, game);
-        } else {
+        } else if (card != null) {
             player.moveCards(card, Zone.BATTLEFIELD, source, game);
         }
         return true;
