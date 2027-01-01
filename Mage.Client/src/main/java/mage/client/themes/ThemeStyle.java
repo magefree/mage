@@ -37,22 +37,33 @@ import java.util.List;
  */
 public final class ThemeStyle {
 
+    public enum RowHighlightType {
+        POSITIVE,
+        NEGATIVE,
+        MIXED
+    }
+
     private static final String CLIENT_PROP_FONT_DELTA = "xmage.theme.fontDelta";
     private static final String CLIENT_PROP_LAST_BASE_FONT_SIZE = "xmage.theme.lastBaseFontSize";
 
     // Semantic table-row highlight colors (light surfaces, softer than open-seats badge #9CF092)
     public static final Color LIGHT_ROW_POSITIVE_BG = new Color(210, 244, 204);
     public static final Color LIGHT_ROW_NEGATIVE_BG = new Color(252, 210, 210);
+    public static final Color LIGHT_ROW_MIXED_BG = new Color(230, 210, 248);
     public static final Color LIGHT_ROW_POSITIVE_SELECTED_TINT = new Color(102, 198, 108);
     public static final Color LIGHT_ROW_NEGATIVE_SELECTED_TINT = new Color(224, 96, 102);
+    public static final Color LIGHT_ROW_MIXED_SELECTED_TINT = new Color(162, 110, 214);
 
     // Semantic table-row highlight colors (dark surfaces such as Carbon Fiber and dark translucent panels)
     public static final Color DARK_ROW_POSITIVE_BG = new Color(38, 96, 50);
     public static final Color DARK_ROW_NEGATIVE_BG = new Color(122, 42, 44);
+    public static final Color DARK_ROW_MIXED_BG = new Color(92, 54, 126);
     public static final Color DARK_ROW_POSITIVE_SELECTED_TINT = new Color(56, 140, 72);
     public static final Color DARK_ROW_NEGATIVE_SELECTED_TINT = new Color(168, 58, 60);
+    public static final Color DARK_ROW_MIXED_SELECTED_TINT = new Color(132, 78, 178);
     public static final Color DARK_ROW_POSITIVE_FG = new Color(240, 248, 240);
     public static final Color DARK_ROW_NEGATIVE_FG = new Color(252, 240, 240);
+    public static final Color DARK_ROW_MIXED_FG = new Color(246, 240, 252);
 
     private final boolean dark;
     private final float initialBaseFontSize;
@@ -166,22 +177,38 @@ public final class ThemeStyle {
     }
 
     /**
-     * Compute a readable background color for a highlighted semantic table row (positive/green or negative/red),
-     * blending smoothly with the table's selection background when selected.
+     * Compute a readable background color for a highlighted semantic table row
+     * (positive/green, negative/red, or mixed/purple), blending smoothly with
+     * the table's selection background when selected.
      */
-    public static Color getRowHighlightBackground(boolean positive,
+    public static Color getRowHighlightBackground(RowHighlightType type,
                                                   boolean darkSurface,
                                                   boolean isSelected,
                                                   Color selectionBackground) {
-        Color base = darkSurface
-                ? (positive ? DARK_ROW_POSITIVE_BG : DARK_ROW_NEGATIVE_BG)
-                : (positive ? LIGHT_ROW_POSITIVE_BG : LIGHT_ROW_NEGATIVE_BG);
+        if (type == null) {
+            return null;
+        }
+        Color base;
+        Color tint;
+        switch (type) {
+            case POSITIVE:
+                base = darkSurface ? DARK_ROW_POSITIVE_BG : LIGHT_ROW_POSITIVE_BG;
+                tint = darkSurface ? DARK_ROW_POSITIVE_SELECTED_TINT : LIGHT_ROW_POSITIVE_SELECTED_TINT;
+                break;
+            case NEGATIVE:
+                base = darkSurface ? DARK_ROW_NEGATIVE_BG : LIGHT_ROW_NEGATIVE_BG;
+                tint = darkSurface ? DARK_ROW_NEGATIVE_SELECTED_TINT : LIGHT_ROW_NEGATIVE_SELECTED_TINT;
+                break;
+            case MIXED:
+                base = darkSurface ? DARK_ROW_MIXED_BG : LIGHT_ROW_MIXED_BG;
+                tint = darkSurface ? DARK_ROW_MIXED_SELECTED_TINT : LIGHT_ROW_MIXED_SELECTED_TINT;
+                break;
+            default:
+                return null;
+        }
         if (!isSelected) {
             return base;
         }
-        Color tint = darkSurface
-                ? (positive ? DARK_ROW_POSITIVE_SELECTED_TINT : DARK_ROW_NEGATIVE_SELECTED_TINT)
-                : (positive ? LIGHT_ROW_POSITIVE_SELECTED_TINT : LIGHT_ROW_NEGATIVE_SELECTED_TINT);
         if (selectionBackground == null) {
             return tint;
         }
@@ -191,15 +218,27 @@ public final class ThemeStyle {
     /**
      * Compute a readable foreground color paired with getRowHighlightBackground(...).
      */
-    public static Color getRowHighlightForeground(boolean positive,
+    public static Color getRowHighlightForeground(RowHighlightType type,
                                                   boolean darkSurface,
                                                   boolean isSelected,
                                                   Color highlightBackground) {
+        if (type == null) {
+            return null;
+        }
         if (isSelected && highlightBackground != null) {
             return isDarkSurface(highlightBackground) ? Color.WHITE : Color.BLACK;
         }
         if (darkSurface) {
-            return positive ? DARK_ROW_POSITIVE_FG : DARK_ROW_NEGATIVE_FG;
+            switch (type) {
+                case POSITIVE:
+                    return DARK_ROW_POSITIVE_FG;
+                case NEGATIVE:
+                    return DARK_ROW_NEGATIVE_FG;
+                case MIXED:
+                    return DARK_ROW_MIXED_FG;
+                default:
+                    return null;
+            }
         }
         return Color.BLACK;
     }

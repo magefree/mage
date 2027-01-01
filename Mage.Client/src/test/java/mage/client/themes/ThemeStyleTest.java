@@ -83,8 +83,36 @@ public class ThemeStyleTest extends ClientGuiTestBase {
         // Shared row highlight palette matches UserListUiHelper constants
         Assert.assertEquals(ThemeStyle.LIGHT_ROW_POSITIVE_BG, UserListUiHelper.LIGHT_FRIEND_BG);
         Assert.assertEquals(ThemeStyle.LIGHT_ROW_NEGATIVE_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+        Assert.assertEquals(ThemeStyle.LIGHT_ROW_MIXED_BG, UserListUiHelper.LIGHT_MIXED_BG);
         Assert.assertEquals(ThemeStyle.DARK_ROW_POSITIVE_BG, UserListUiHelper.DARK_FRIEND_BG);
         Assert.assertEquals(ThemeStyle.DARK_ROW_NEGATIVE_BG, UserListUiHelper.DARK_IGNORED_BG);
+        Assert.assertEquals(ThemeStyle.DARK_ROW_MIXED_BG, UserListUiHelper.DARK_MIXED_BG);
+
+        // Mixed highlight colors stay distinct from positive and negative palettes with readable contrast
+        Assert.assertNotEquals(ThemeStyle.LIGHT_ROW_POSITIVE_BG, ThemeStyle.LIGHT_ROW_MIXED_BG);
+        Assert.assertNotEquals(ThemeStyle.LIGHT_ROW_NEGATIVE_BG, ThemeStyle.LIGHT_ROW_MIXED_BG);
+        Assert.assertNotEquals(ThemeStyle.DARK_ROW_POSITIVE_BG, ThemeStyle.DARK_ROW_MIXED_BG);
+        Assert.assertNotEquals(ThemeStyle.DARK_ROW_NEGATIVE_BG, ThemeStyle.DARK_ROW_MIXED_BG);
+        Assert.assertFalse(ThemeStyle.isDarkSurface(ThemeStyle.LIGHT_ROW_MIXED_BG));
+        Assert.assertTrue(ThemeStyle.isDarkSurface(ThemeStyle.DARK_ROW_MIXED_BG));
+        Assert.assertFalse(ThemeStyle.isDarkSurface(ThemeStyle.DARK_ROW_MIXED_FG));
+
+        Assert.assertNull(ThemeStyle.getRowHighlightBackground(null, false, false, Color.BLUE));
+        Assert.assertNull(ThemeStyle.getRowHighlightForeground(null, true, false, Color.BLACK));
+        Color lightMixedSelected = ThemeStyle.getRowHighlightBackground(
+                ThemeStyle.RowHighlightType.MIXED, false, true, new Color(57, 105, 138));
+        Assert.assertNotEquals(ThemeStyle.LIGHT_ROW_MIXED_BG, lightMixedSelected);
+        Assert.assertEquals(
+                ThemeStyle.isDarkSurface(lightMixedSelected) ? Color.WHITE : Color.BLACK,
+                ThemeStyle.getRowHighlightForeground(ThemeStyle.RowHighlightType.MIXED, false, true, lightMixedSelected)
+        );
+        Color darkMixedSelected = ThemeStyle.getRowHighlightBackground(
+                ThemeStyle.RowHighlightType.MIXED, true, true, new Color(57, 105, 138));
+        Assert.assertNotEquals(ThemeStyle.DARK_ROW_MIXED_BG, darkMixedSelected);
+        Assert.assertEquals(
+                ThemeStyle.isDarkSurface(darkMixedSelected) ? Color.WHITE : Color.BLACK,
+                ThemeStyle.getRowHighlightForeground(ThemeStyle.RowHighlightType.MIXED, true, true, darkMixedSelected)
+        );
     }
 
     @Test

@@ -42,7 +42,8 @@ public final class UserListUiHelper {
     public enum UserRelation {
         NONE,
         FRIEND,
-        IGNORED
+        IGNORED,
+        MIXED
     }
 
     @FunctionalInterface
@@ -94,6 +95,7 @@ public final class UserListUiHelper {
     // Light-surface table highlight colors (shared semantic palette from ThemeStyle)
     public static final Color LIGHT_FRIEND_BG = ThemeStyle.LIGHT_ROW_POSITIVE_BG;
     public static final Color LIGHT_IGNORED_BG = ThemeStyle.LIGHT_ROW_NEGATIVE_BG;
+    public static final Color LIGHT_MIXED_BG = ThemeStyle.LIGHT_ROW_MIXED_BG;
 
     // Chat Unicode prefix indicators (extensible for future role markers like admin/moderator)
     public static final char CHAT_FRIEND_SYMBOL = '\u2605';
@@ -118,6 +120,7 @@ public final class UserListUiHelper {
     // Dark-surface table highlight colors (shared semantic palette from ThemeStyle)
     public static final Color DARK_FRIEND_BG = ThemeStyle.DARK_ROW_POSITIVE_BG;
     public static final Color DARK_IGNORED_BG = ThemeStyle.DARK_ROW_NEGATIVE_BG;
+    public static final Color DARK_MIXED_BG = ThemeStyle.DARK_ROW_MIXED_BG;
 
     private static final Border CELL_PADDING_BORDER = new EmptyBorder(0, 4, 0, 4);
 
@@ -190,15 +193,23 @@ public final class UserListUiHelper {
             }
         }
 
-        UserRelation overall;
-        if (!ignored.isEmpty()) {
-            overall = UserRelation.IGNORED;
-        } else if (!friends.isEmpty()) {
-            overall = UserRelation.FRIEND;
-        } else {
-            overall = UserRelation.NONE;
-        }
+        UserRelation overall = resolveGroupRelation(friends, ignored);
         return new TableUsersRelation(overall, new ArrayList<>(friends), new ArrayList<>(ignored), "");
+    }
+
+    private static UserRelation resolveGroupRelation(Collection<String> friends, Collection<String> ignored) {
+        boolean hasFriends = !friends.isEmpty();
+        boolean hasIgnored = !ignored.isEmpty();
+        if (hasFriends && hasIgnored) {
+            return UserRelation.MIXED;
+        }
+        if (hasIgnored) {
+            return UserRelation.IGNORED;
+        }
+        if (hasFriends) {
+            return UserRelation.FRIEND;
+        }
+        return UserRelation.NONE;
     }
 
     // TODO: remove string parsing once tournament views (GameInfo / TournamentGameView / TournamentPlayerView)
@@ -349,14 +360,7 @@ public final class UserListUiHelper {
             }
         }
 
-        UserRelation overall;
-        if (!ignored.isEmpty()) {
-            overall = UserRelation.IGNORED;
-        } else if (!friends.isEmpty()) {
-            overall = UserRelation.FRIEND;
-        } else {
-            overall = UserRelation.NONE;
-        }
+        UserRelation overall = resolveGroupRelation(friends, ignored);
 
         return new TableUsersRelation(
                 overall,
@@ -403,28 +407,42 @@ public final class UserListUiHelper {
         return ThemeStyle.isDarkSurface(color);
     }
 
+    private static ThemeStyle.RowHighlightType toRowHighlightType(UserRelation relation) {
+        if (relation == null) {
+            return null;
+        }
+        switch (relation) {
+            case FRIEND:
+                return ThemeStyle.RowHighlightType.POSITIVE;
+            case IGNORED:
+                return ThemeStyle.RowHighlightType.NEGATIVE;
+            case MIXED:
+                return ThemeStyle.RowHighlightType.MIXED;
+            default:
+                return null;
+        }
+    }
+
     public static Color getHighlightBackground(UserRelation relation,
                                                boolean darkSurface,
                                                boolean isSelected,
                                                Color selectionBackground) {
-        if (relation == null || relation == UserRelation.NONE) {
+        ThemeStyle.RowHighlightType type = toRowHighlightType(relation);
+        if (type == null) {
             return null;
         }
-        return ThemeStyle.getRowHighlightBackground(
-                relation == UserRelation.FRIEND, darkSurface, isSelected, selectionBackground
-        );
+        return ThemeStyle.getRowHighlightBackground(type, darkSurface, isSelected, selectionBackground);
     }
 
     public static Color getHighlightForeground(UserRelation relation,
                                                boolean darkSurface,
                                                boolean isSelected,
                                                Color highlightBackground) {
-        if (relation == null || relation == UserRelation.NONE) {
+        ThemeStyle.RowHighlightType type = toRowHighlightType(relation);
+        if (type == null) {
             return null;
         }
-        return ThemeStyle.getRowHighlightForeground(
-                relation == UserRelation.FRIEND, darkSurface, isSelected, highlightBackground
-        );
+        return ThemeStyle.getRowHighlightForeground(type, darkSurface, isSelected, highlightBackground);
     }
 
     public static String formatUserTooltip(String baseText, UserRelation relation) {
@@ -434,6 +452,9 @@ public final class UserListUiHelper {
         }
         if (relation == UserRelation.IGNORED) {
             return safeBase.isEmpty() ? "Ignored" : safeBase + " (Ignored)";
+        }
+        if (relation == UserRelation.MIXED) {
+            return safeBase.isEmpty() ? "Friend & Ignored" : safeBase + " (Friend & Ignored)";
         }
         return safeBase;
     }

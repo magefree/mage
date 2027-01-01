@@ -43,11 +43,11 @@ public class UserListsDialog extends MageDialog {
     private static final int BASE_SEARCH_GAP = 6;
 
     private static final String FRIENDS_TAB_DESCRIPTION =
-            "All players on your friends list are highlighted in green in the lobby and players list, "
-                    + "and you can see their online status.";
+            "All players on your friends list are highlighted in green in the lobby and players list "
+                    + "(purple if a table also has an ignored player), and you can see their online status.";
     private static final String IGNORE_TAB_DESCRIPTION =
             "All players on your ignore list can't send you chat messages, can't join your tables, "
-                    + "and are highlighted in red in the lobby and players list.";
+                    + "and are highlighted in red in the lobby and players list (purple if a table also has a friend).";
 
     private static final Comparator<String> USERNAME_COMPARATOR =
             String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder());

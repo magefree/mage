@@ -68,8 +68,8 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
 
     @Test
     public void test_TablesPanel_HighlightsFriendAndIgnoredTablesWithoutHidingIgnoredHosts() throws Exception {
-        FriendsList.setFriends(TEST_SERVER, Arrays.asList("Alice", "Teferi"));
-        IgnoreList.setIgnoredUsers(TEST_SERVER, Arrays.asList("BadHost", "TrollGuest"));
+        FriendsList.setFriends(TEST_SERVER, Arrays.asList("Alice", "Teferi", "OverlapUser"));
+        IgnoreList.setIgnoredUsers(TEST_SERVER, Arrays.asList("BadHost", "TrollGuest", "OverlapUser"));
 
         SwingUtilities.invokeAndWait(() -> {
             try {
@@ -93,7 +93,9 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
                         makeMatchTable("Neutral solo", "RandomHost", Collections.singletonList("RandomHost"), 2, TableState.WAITING),
                         makeMatchTable("Friend host", "Alice", Collections.singletonList("Alice"), 2, TableState.WAITING),
                         makeMatchTable("Ignored guest", "OtherHost", Arrays.asList("OtherHost", "TrollGuest"), 4, TableState.WAITING),
+                        makeMatchTable("Dual user only", "OtherHost", Arrays.asList("OtherHost", "OverlapUser"), 4, TableState.WAITING),
                         makeMatchTable("Mixed pod", "PodHost", Arrays.asList("PodHost", "Teferi", "TrollGuest"), 4, TableState.WAITING),
+                        makeMatchTable("Mixed full dueling", "Alice", Arrays.asList("Alice", "TrollGuest"), 2, TableState.DUELING),
                         makeMatchTable("Ignored solo", "BadHost", Collections.singletonList("BadHost"), 2, TableState.WAITING),
                         makeMatchTable("Ignored multi-seat", "BadHost", Arrays.asList("BadHost", "Innocent"), 4, TableState.WAITING),
                         makeMatchTable("Friend full dueling", "Teferi", Arrays.asList("Teferi", "Stranger"), 2, TableState.DUELING)
@@ -106,21 +108,25 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
                 TablesTableModel model = panel.getActiveTablesModel();
 
                 // All tables stay visible (ignored tables are highlighted red instead of hidden)
-                assertEquals(7, table.getRowCount());
+                assertEquals(9, table.getRowCount());
 
                 int friendRow = findViewRowByTableName(table, "Friend host");
                 int ignoredGuestRow = findViewRowByTableName(table, "Ignored guest");
+                int dualOnlyRow = findViewRowByTableName(table, "Dual user only");
                 int ignoredSoloRow = findViewRowByTableName(table, "Ignored solo");
                 int ignoredMultiRow = findViewRowByTableName(table, "Ignored multi-seat");
                 int mixedRow = findViewRowByTableName(table, "Mixed pod");
+                int fullMixedRow = findViewRowByTableName(table, "Mixed full dueling");
                 int neutralRow = findViewRowByTableName(table, "Neutral solo");
                 int fullFriendRow = findViewRowByTableName(table, "Friend full dueling");
 
                 assertTrue(friendRow >= 0);
                 assertTrue(ignoredGuestRow >= 0);
+                assertTrue(dualOnlyRow >= 0);
                 assertTrue(ignoredSoloRow >= 0);
                 assertTrue(ignoredMultiRow >= 0);
                 assertTrue(mixedRow >= 0);
+                assertTrue(fullMixedRow >= 0);
                 assertTrue(neutralRow >= 0);
                 assertTrue(fullFriendRow >= 0);
 
@@ -135,11 +141,18 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
                 assertEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, ignoredMultiRow, TablesTableModel.COLUMN_OWNER));
                 assertEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, ignoredGuestRow, TablesTableModel.COLUMN_ICON));
                 assertEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, ignoredGuestRow, TablesTableModel.COLUMN_OWNER));
-                // Mixed table: Ignored takes precedence over Friend
-                assertEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_OWNER));
+                // Single dual-listed user still highlights red (Ignored overrides Friend for one player)
+                assertEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, dualOnlyRow, TablesTableModel.COLUMN_OWNER));
+                // Mixed table (both Friend and Ignored players) highlights purple across all columns including full Seats
+                assertEquals(UserListUiHelper.LIGHT_MIXED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_ICON));
+                assertEquals(UserListUiHelper.LIGHT_MIXED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_OWNER));
+                assertEquals(UserListUiHelper.LIGHT_MIXED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_CREATED));
+                assertEquals(UserListUiHelper.LIGHT_MIXED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_SKILL));
+                assertEquals(UserListUiHelper.LIGHT_MIXED_BG, renderBg(table, fullMixedRow, TablesTableModel.COLUMN_SEATS));
                 // Neutral row is not highlighted
                 assertNotEquals(UserListUiHelper.LIGHT_FRIEND_BG, renderBg(table, neutralRow, TablesTableModel.COLUMN_OWNER));
                 assertNotEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, neutralRow, TablesTableModel.COLUMN_OWNER));
+                assertNotEquals(UserListUiHelper.LIGHT_MIXED_BG, renderBg(table, neutralRow, TablesTableModel.COLUMN_OWNER));
 
                 // Tooltip on mixed table lists both Friends and Ignored
                 int mixedModelRow = table.convertRowIndexToModel(mixedRow);
@@ -152,14 +165,30 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
                 assertEquals(UserListUiHelper.DARK_FRIEND_BG, renderBg(table, friendRow, TablesTableModel.COLUMN_OWNER));
                 assertEquals(UserListUiHelper.DARK_IGNORED_BG, renderBg(table, ignoredSoloRow, TablesTableModel.COLUMN_OWNER));
                 assertEquals(UserListUiHelper.DARK_IGNORED_BG, renderBg(table, ignoredGuestRow, TablesTableModel.COLUMN_OWNER));
+                assertEquals(UserListUiHelper.DARK_IGNORED_BG, renderBg(table, dualOnlyRow, TablesTableModel.COLUMN_OWNER));
+                assertEquals(UserListUiHelper.DARK_MIXED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_OWNER));
+                assertEquals(UserListUiHelper.DARK_MIXED_BG, renderBg(table, fullMixedRow, TablesTableModel.COLUMN_SEATS));
 
                 // Live refresh when unignoring BadHost clears highlight immediately while keeping all tables visible
                 PreferencesDialog.setCurrentTheme(ThemeType.DEFAULT);
                 IgnoreList.removeIgnoredUser(TEST_SERVER, "BadHost");
                 panel.onUserListsChanged();
-                assertEquals(7, table.getRowCount());
+                assertEquals(9, table.getRowCount());
                 assertNotEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, ignoredSoloRow, TablesTableModel.COLUMN_OWNER));
                 assertNotEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, ignoredMultiRow, TablesTableModel.COLUMN_OWNER));
+
+                // Live transition on Mixed pod: purple -> green (unignore TrollGuest) -> purple (re-ignore) -> red (unfriend Teferi)
+                IgnoreList.removeIgnoredUser(TEST_SERVER, "TrollGuest");
+                panel.onUserListsChanged();
+                assertEquals(UserListUiHelper.LIGHT_FRIEND_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_OWNER));
+
+                IgnoreList.addIgnoredUser(TEST_SERVER, "TrollGuest");
+                panel.onUserListsChanged();
+                assertEquals(UserListUiHelper.LIGHT_MIXED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_OWNER));
+
+                FriendsList.removeFriend(TEST_SERVER, "Teferi");
+                panel.onUserListsChanged();
+                assertEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_OWNER));
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -245,10 +274,9 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
     public void test_PlayersChatPanel_TabCountsAllVsFriendsAndSearchFilter() throws Exception {
         assertEquals("All (0)", PlayersChatPanel.formatAllPlayersTabTitle(0));
         assertEquals("All (12)", PlayersChatPanel.formatAllPlayersTabTitle(12));
-        assertEquals("Friends (0)", PlayersChatPanel.formatFriendsPlayersTabTitle(0, 0));
-        assertEquals("Friends (7)", PlayersChatPanel.formatFriendsPlayersTabTitle(0, 7));
-        assertEquals("Friends (3 of 7)", PlayersChatPanel.formatFriendsPlayersTabTitle(3, 7));
-        assertEquals("Friends (7 of 7)", PlayersChatPanel.formatFriendsPlayersTabTitle(7, 7));
+        assertEquals("Friends (0)", PlayersChatPanel.formatFriendsPlayersTabTitle(0));
+        assertEquals("Friends (3)", PlayersChatPanel.formatFriendsPlayersTabTitle(3));
+        assertEquals("Friends (7)", PlayersChatPanel.formatFriendsPlayersTabTitle(7));
 
         FriendsList.setFriends(TEST_SERVER, Arrays.asList(
                 "Alice", "DragonMaster", "Teferi", "Offline1", "Offline2", "Offline3", "Offline4"
@@ -275,16 +303,16 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
             assertEquals(2, tabs.getTabCount());
             assertFalse(clearButton.isEnabled());
 
-            // Online players with 0 friends online -> Friends tab shows "Friends (7)"
+            // Online players with 0 friends online (even when 7 total friends are saved) -> Friends tab shows "Friends (0)"
             RoomUsersView noOnlineFriends = new RoomUsersView(Arrays.asList(
                     new UsersView("de", "BadHost", "5", 10, "0", 0, "", "50ms", 1400, 1400, 1400),
                     new UsersView("jp", "NeutralHost", "10", 0, "1", 0, "", "40ms", 1500, 1500, 1500)
             ), 1, 1, 20);
             panel.setRoomUserInfo(Collections.singletonList(Collections.singletonList(noOnlineFriends)));
             assertEquals("All (2)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_ALL));
-            assertEquals("Friends (7)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
+            assertEquals("Friends (0)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
 
-            // 3 of 7 friends come online -> Friends tab shows "Friends (3 of 7)"
+            // 3 of 7 friends come online -> Friends tab shows online count only: "Friends (3)"
             RoomUsersView withFriends = new RoomUsersView(Arrays.asList(
                     new UsersView("us", "Alice", "10", 0, "1", 0, "", "20ms", 1600, 1600, 1600),
                     new UsersView("de", "BadHost", "5", 10, "0", 0, "", "50ms", 1400, 1400, 1400),
@@ -294,7 +322,7 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
             ), 2, 2, 20);
             panel.setRoomUserInfo(Collections.singletonList(Collections.singletonList(withFriends)));
             assertEquals("All (5)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_ALL));
-            assertEquals("Friends (3 of 7)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
+            assertEquals("Friends (3)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
             assertEquals(5, playersTable.getRowCount());
 
             // Switch to Friends tab -> only the 3 online friends are visible
@@ -320,7 +348,7 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
             // Live update when removing a friend refreshes both title and visible rows
             FriendsList.removeFriend(TEST_SERVER, "Teferi");
             panel.onUserListsChanged();
-            assertEquals("Friends (2 of 6)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
+            assertEquals("Friends (2)", tabs.getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
             assertEquals(2, playersTable.getRowCount());
             assertEquals(-1, findPlayerViewRow(playersTable, "Teferi"));
 
@@ -424,8 +452,8 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
                 assertTrue(findViewRowByTableName(table, "Friend host") >= 0);
                 int mixedRow = findViewRowByTableName(table, "Mixed pod");
                 assertTrue(mixedRow >= 0);
-                // Mixed pod still highlights red due to Ignored guest
-                assertEquals(UserListUiHelper.LIGHT_IGNORED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_OWNER));
+                // Mixed pod highlights purple due to both Friend and Ignored players
+                assertEquals(UserListUiHelper.LIGHT_MIXED_BG, renderBg(table, mixedRow, TablesTableModel.COLUMN_OWNER));
 
                 // Live removal of Teferi immediately updates filtered table list
                 FriendsList.removeFriend(TEST_SERVER, "Teferi");
@@ -533,7 +561,7 @@ public class LobbyUserHighlightingTest extends ClientGuiTestBase {
             assertNotNull(aliceMenu);
             findMenuItemByText(aliceMenu, "Add to Friends").doClick();
             assertTrue(FriendsList.isFriend(TEST_SERVER, "Alice"));
-            assertEquals("Friends (1 of 1)", playersPanel.getPlayersTabbedPane().getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
+            assertEquals("Friends (1)", playersPanel.getPlayersTabbedPane().getTitleAt(PlayersChatPanel.TAB_PLAYERS_FRIENDS));
 
             int selfModelRow = playersPanel.getPlayersTable().convertRowIndexToModel(
                     findPlayerViewRow(playersPanel.getPlayersTable(), CURRENT_USER));

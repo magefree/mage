@@ -75,8 +75,8 @@ public class UserListUiHelperTest {
 
     @Test
     public void test_TableRelationAndMultiPlayerOwnerDetection() throws Exception {
-        FriendsList.setFriends(TEST_SERVER, Arrays.asList("Alice", "Teferi"));
-        IgnoreList.setIgnoredUsers(TEST_SERVER, Arrays.asList("BadHost", "TrollGuest", "Doe, John"));
+        FriendsList.setFriends(TEST_SERVER, Arrays.asList("Alice", "Teferi", "OverlapUser"));
+        IgnoreList.setIgnoredUsers(TEST_SERVER, Arrays.asList("BadHost", "TrollGuest", "Doe, John", "OverlapUser"));
 
         // 1. Neutral table
         TableView neutral = makeTable("NeutralHost", Arrays.asList("NeutralHost", "Neutral2"),
@@ -101,13 +101,29 @@ public class UserListUiHelperTest {
         assertEquals(UserRelation.IGNORED, ignoredGuestRel.getRelation());
         assertEquals(Collections.singletonList("TrollGuest"), ignoredGuestRel.getIgnored());
 
-        // 4. Mixed Friend + Ignored guests -> Ignored wins, both recorded for tooltip
+        // 4. Mixed Friend + Ignored guests -> MIXED (purple), both recorded for tooltip
         TableView mixed = makeTable("NeutralHost", Arrays.asList("NeutralHost", "Teferi", "TrollGuest"),
                 Arrays.asList(PlayerType.HUMAN, PlayerType.HUMAN, PlayerType.HUMAN, PlayerType.HUMAN));
         TableUsersRelation mixedRel = UserListUiHelper.getTableRelation(mixed, TEST_SERVER, CURRENT_USER);
-        assertEquals(UserRelation.IGNORED, mixedRel.getRelation());
+        assertEquals(UserRelation.MIXED, mixedRel.getRelation());
         assertEquals(Collections.singletonList("Teferi"), mixedRel.getFriends());
         assertEquals(Collections.singletonList("TrollGuest"), mixedRel.getIgnored());
+
+        // 4b. Single dual-listed player (both lists) -> IGNORED only (not MIXED)
+        TableView dualOnly = makeTable("NeutralHost", Arrays.asList("NeutralHost", "OverlapUser"),
+                Arrays.asList(PlayerType.HUMAN, PlayerType.HUMAN, PlayerType.HUMAN, PlayerType.HUMAN));
+        TableUsersRelation dualOnlyRel = UserListUiHelper.getTableRelation(dualOnly, TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.IGNORED, dualOnlyRel.getRelation());
+        assertTrue(dualOnlyRel.getFriends().isEmpty());
+        assertEquals(Collections.singletonList("OverlapUser"), dualOnlyRel.getIgnored());
+
+        // 4c. Separate Friend + dual-listed player -> MIXED
+        TableView friendAndDual = makeTable("NeutralHost", Arrays.asList("NeutralHost", "Alice", "OverlapUser"),
+                Arrays.asList(PlayerType.HUMAN, PlayerType.HUMAN, PlayerType.HUMAN, PlayerType.HUMAN));
+        TableUsersRelation friendAndDualRel = UserListUiHelper.getTableRelation(friendAndDual, TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.MIXED, friendAndDualRel.getRelation());
+        assertEquals(Collections.singletonList("Alice"), friendAndDualRel.getFriends());
+        assertEquals(Collections.singletonList("OverlapUser"), friendAndDualRel.getIgnored());
 
         // 5. Ignored host with a second player joined ("BadHost, Innocent")
         TableView ignoredHostMulti = makeTable("BadHost", Arrays.asList("BadHost", "Innocent"),
@@ -124,12 +140,19 @@ public class UserListUiHelperTest {
         assertEquals("Doe, John", UserListUiHelper.extractTableOwnerName(commaHost));
         assertEquals(UserRelation.IGNORED, UserListUiHelper.getTableRelation(commaHost, TEST_SERVER, CURRENT_USER).getRelation());
 
-        // 7. AI seat using a friend's name must NOT trigger highlighting
+        // 7. AI seat using a friend's name must NOT trigger highlighting (or turn an ignored table mixed)
         TableView aiSeat = makeTable("NeutralHost", Arrays.asList("NeutralHost", "Alice"),
                 Arrays.asList(PlayerType.HUMAN, PlayerType.COMPUTER_MAD));
         TableUsersRelation aiRel = UserListUiHelper.getTableRelation(aiSeat, TEST_SERVER, CURRENT_USER);
         assertEquals(UserRelation.NONE, aiRel.getRelation());
         assertTrue(aiRel.getFriends().isEmpty());
+
+        TableView aiFriendWithIgnored = makeTable("NeutralHost", Arrays.asList("NeutralHost", "Alice", "TrollGuest"),
+                Arrays.asList(PlayerType.HUMAN, PlayerType.COMPUTER_MAD, PlayerType.HUMAN));
+        TableUsersRelation aiFriendIgnoredRel = UserListUiHelper.getTableRelation(aiFriendWithIgnored, TEST_SERVER, CURRENT_USER);
+        assertEquals(UserRelation.IGNORED, aiFriendIgnoredRel.getRelation());
+        assertTrue(aiFriendIgnoredRel.getFriends().isEmpty());
+        assertEquals(Collections.singletonList("TrollGuest"), aiFriendIgnoredRel.getIgnored());
     }
 
     @Test
@@ -161,24 +184,24 @@ public class UserListUiHelperTest {
         assertEquals(Collections.singletonList("Alice"), selfFriend.getFriends());
         assertTrue(selfFriend.getIgnored().isEmpty());
 
-        // 4. Mixed friend + ignored -> ignored wins and both names are preserved for tooltip
+        // 4. Mixed friend + ignored -> MIXED and both names are preserved for tooltip
         TableUsersRelation mixed = UserListUiHelper.getMatchPlayersRelation(
                 "Alice - Troll", knownPlayers, TEST_SERVER, CURRENT_USER);
-        assertEquals(UserRelation.IGNORED, mixed.getRelation());
+        assertEquals(UserRelation.MIXED, mixed.getRelation());
         assertEquals(Collections.singletonList("Alice"), mixed.getFriends());
         assertEquals(Collections.singletonList("Troll"), mixed.getIgnored());
 
-        // 5. Dual-listed player -> ignored takes precedence over friend
+        // 5. Dual-listed player -> ignored takes precedence over friend (stays IGNORED, not MIXED)
         TableUsersRelation dual = UserListUiHelper.getMatchPlayersRelation(
                 "Neutral1 - OverlapUser", knownPlayers, TEST_SERVER, CURRENT_USER);
         assertEquals(UserRelation.IGNORED, dual.getRelation());
         assertTrue(dual.getFriends().isEmpty());
         assertEquals(Collections.singletonList("OverlapUser"), dual.getIgnored());
 
-        // 6. Multiplayer match with multiple friends and an ignored player
+        // 6. Multiplayer match with multiple friends and an ignored player -> MIXED
         TableUsersRelation multi = UserListUiHelper.getMatchPlayersRelation(
                 "Neutral1 - Alice - Teferi - Troll", knownPlayers, TEST_SERVER, CURRENT_USER);
-        assertEquals(UserRelation.IGNORED, multi.getRelation());
+        assertEquals(UserRelation.MIXED, multi.getRelation());
         assertEquals(Arrays.asList("Alice", "Teferi"), multi.getFriends());
         assertEquals(Collections.singletonList("Troll"), multi.getIgnored());
 
@@ -192,7 +215,7 @@ public class UserListUiHelperTest {
         // 8. Fallback parsing when knownPlayerNames is empty
         TableUsersRelation fallback = UserListUiHelper.getMatchPlayersRelation(
                 "Alice - Troll", Collections.emptyList(), TEST_SERVER, CURRENT_USER);
-        assertEquals(UserRelation.IGNORED, fallback.getRelation());
+        assertEquals(UserRelation.MIXED, fallback.getRelation());
         assertEquals(Collections.singletonList("Alice"), fallback.getFriends());
         assertEquals(Collections.singletonList("Troll"), fallback.getIgnored());
 
@@ -209,10 +232,11 @@ public class UserListUiHelperTest {
     public void test_TooltipsAndHtmlEscaping() {
         assertEquals("Alice (Friend)", UserListUiHelper.formatUserTooltip("Alice", UserRelation.FRIEND));
         assertEquals("Troll (Ignored)", UserListUiHelper.formatUserTooltip("Troll", UserRelation.IGNORED));
+        assertEquals("Pod (Friend & Ignored)", UserListUiHelper.formatUserTooltip("Pod", UserRelation.MIXED));
         assertEquals("Neutral", UserListUiHelper.formatUserTooltip("Neutral", UserRelation.NONE));
 
         TableUsersRelation mixed = new TableUsersRelation(
-                UserRelation.IGNORED,
+                UserRelation.MIXED,
                 Collections.singletonList("Alice<1>"),
                 Collections.singletonList("Troll&Bad"),
                 "Host"
@@ -235,21 +259,34 @@ public class UserListUiHelperTest {
                 UserListUiHelper.getHighlightBackground(UserRelation.FRIEND, false, false, Color.BLUE));
         assertEquals(UserListUiHelper.LIGHT_IGNORED_BG,
                 UserListUiHelper.getHighlightBackground(UserRelation.IGNORED, false, false, Color.BLUE));
+        assertEquals(UserListUiHelper.LIGHT_MIXED_BG,
+                UserListUiHelper.getHighlightBackground(UserRelation.MIXED, false, false, Color.BLUE));
         assertEquals(Color.BLACK,
                 UserListUiHelper.getHighlightForeground(UserRelation.FRIEND, false, false, UserListUiHelper.LIGHT_FRIEND_BG));
+        assertEquals(Color.BLACK,
+                UserListUiHelper.getHighlightForeground(UserRelation.MIXED, false, false, UserListUiHelper.LIGHT_MIXED_BG));
 
         // Dark surface (Carbon Fiber / PlayersChatPanel)
         assertEquals(UserListUiHelper.DARK_FRIEND_BG,
                 UserListUiHelper.getHighlightBackground(UserRelation.FRIEND, true, false, Color.BLUE));
         assertEquals(UserListUiHelper.DARK_IGNORED_BG,
                 UserListUiHelper.getHighlightBackground(UserRelation.IGNORED, true, false, Color.BLUE));
+        assertEquals(UserListUiHelper.DARK_MIXED_BG,
+                UserListUiHelper.getHighlightBackground(UserRelation.MIXED, true, false, Color.BLUE));
         Color darkFg = UserListUiHelper.getHighlightForeground(UserRelation.FRIEND, true, false, UserListUiHelper.DARK_FRIEND_BG);
         assertNotNull(darkFg);
         assertFalse("Dark surface foreground must be bright for readability", UserListUiHelper.isDarkSurface(darkFg));
+        Color darkMixedFg = UserListUiHelper.getHighlightForeground(UserRelation.MIXED, true, false, UserListUiHelper.DARK_MIXED_BG);
+        assertNotNull(darkMixedFg);
+        assertFalse("Dark surface mixed foreground must be bright for readability", UserListUiHelper.isDarkSurface(darkMixedFg));
 
         // Selected state differs from unselected
         Color selBg = UserListUiHelper.getHighlightBackground(UserRelation.FRIEND, false, true, new Color(57, 105, 138));
         assertNotEquals(UserListUiHelper.LIGHT_FRIEND_BG, selBg);
+        Color selMixedBg = UserListUiHelper.getHighlightBackground(UserRelation.MIXED, false, true, new Color(57, 105, 138));
+        assertNotEquals(UserListUiHelper.LIGHT_MIXED_BG, selMixedBg);
+        Color darkSelMixedBg = UserListUiHelper.getHighlightBackground(UserRelation.MIXED, true, true, new Color(57, 105, 138));
+        assertNotEquals(UserListUiHelper.DARK_MIXED_BG, darkSelMixedBg);
     }
 
     @Test

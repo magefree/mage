@@ -328,12 +328,12 @@ public class TournamentPanelTest extends ClientGuiTestBase {
             assertPlayerRowBackgrounds(panel.getPlayersTable(), 4, UserListUiHelper.LIGHT_IGNORED_BG, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
             assertPlayerRowBackgrounds(panel.getPlayersTable(), 5, null, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
 
-            assertMatchRowBackgrounds(panel.getMatchesTable(), 0, null, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
-            assertMatchRowBackgrounds(panel.getMatchesTable(), 1, UserListUiHelper.LIGHT_FRIEND_BG, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
-            assertMatchRowBackgrounds(panel.getMatchesTable(), 2, UserListUiHelper.LIGHT_IGNORED_BG, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
-            assertMatchRowBackgrounds(panel.getMatchesTable(), 3, UserListUiHelper.LIGHT_FRIEND_BG, true, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
-            assertMatchRowBackgrounds(panel.getMatchesTable(), 4, UserListUiHelper.LIGHT_IGNORED_BG, true, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
-            assertMatchRowBackgrounds(panel.getMatchesTable(), 5, UserListUiHelper.LIGHT_IGNORED_BG, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 0, null, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG, UserListUiHelper.LIGHT_MIXED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 1, UserListUiHelper.LIGHT_FRIEND_BG, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG, UserListUiHelper.LIGHT_MIXED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 2, UserListUiHelper.LIGHT_IGNORED_BG, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG, UserListUiHelper.LIGHT_MIXED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 3, UserListUiHelper.LIGHT_FRIEND_BG, true, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG, UserListUiHelper.LIGHT_MIXED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 4, UserListUiHelper.LIGHT_MIXED_BG, true, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG, UserListUiHelper.LIGHT_MIXED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 5, UserListUiHelper.LIGHT_IGNORED_BG, false, UserListUiHelper.LIGHT_FRIEND_BG, UserListUiHelper.LIGHT_IGNORED_BG, UserListUiHelper.LIGHT_MIXED_BG);
 
             // 2. Switch to Carbon Fiber dark theme + updateComponentTreeUI -> dark highlights and flags survive
             try {
@@ -350,9 +350,10 @@ public class TournamentPanelTest extends ClientGuiTestBase {
             assertPlayerRowBackgrounds(panel.getPlayersTable(), 3, UserListUiHelper.DARK_IGNORED_BG, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
             assertPlayerRowBackgrounds(panel.getPlayersTable(), 4, UserListUiHelper.DARK_IGNORED_BG, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
 
-            assertMatchRowBackgrounds(panel.getMatchesTable(), 1, UserListUiHelper.DARK_FRIEND_BG, false, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
-            assertMatchRowBackgrounds(panel.getMatchesTable(), 3, UserListUiHelper.DARK_FRIEND_BG, true, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
-            assertMatchRowBackgrounds(panel.getMatchesTable(), 4, UserListUiHelper.DARK_IGNORED_BG, true, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 1, UserListUiHelper.DARK_FRIEND_BG, false, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG, UserListUiHelper.DARK_MIXED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 3, UserListUiHelper.DARK_FRIEND_BG, true, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG, UserListUiHelper.DARK_MIXED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 4, UserListUiHelper.DARK_MIXED_BG, true, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG, UserListUiHelper.DARK_MIXED_BG);
+            assertMatchRowBackgrounds(panel.getMatchesTable(), 5, UserListUiHelper.DARK_IGNORED_BG, false, UserListUiHelper.DARK_FRIEND_BG, UserListUiHelper.DARK_IGNORED_BG, UserListUiHelper.DARK_MIXED_BG);
 
             int locCol = panel.getPlayersTable().convertColumnIndexToView(TournamentPanel.PLAYERS_COL_LOC);
             Component friendFlag = panel.getPlayersTable().prepareRenderer(
@@ -439,17 +440,28 @@ public class TournamentPanelTest extends ClientGuiTestBase {
                     cellBackground(panel.getPlayersTable(), 1, playerNameCol));
             assertEquals(UserListUiHelper.LIGHT_FRIEND_BG,
                     cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
+            assertEquals(UserListUiHelper.LIGHT_FRIEND_BG,
+                    cellBackground(panel.getMatchesTable(), 4, matchPlayersCol));
 
-            // Add Player2 to Ignore -> Ignored overrides Friend immediately
+            // Add Player4 to Ignore -> match row 4 (Player2 vs Player4) transitions green -> purple (mixed)
+            IgnoreList.addIgnoredUser(TEST_SERVER, "Player4");
+            panel.onUserListsChanged();
+            assertEquals(UserListUiHelper.LIGHT_MIXED_BG,
+                    cellBackground(panel.getMatchesTable(), 4, matchPlayersCol));
+
+            // Add Player2 to Ignore -> Ignored overrides Friend immediately on single player and match row 4 becomes red
             IgnoreList.addIgnoredUser(TEST_SERVER, "Player2");
             panel.onUserListsChanged();
             assertEquals(UserListUiHelper.LIGHT_IGNORED_BG,
                     cellBackground(panel.getPlayersTable(), 1, playerNameCol));
             assertEquals(UserListUiHelper.LIGHT_IGNORED_BG,
                     cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
+            assertEquals(UserListUiHelper.LIGHT_IGNORED_BG,
+                    cellBackground(panel.getMatchesTable(), 4, matchPlayersCol));
 
-            // Remove Player2 from both lists -> returns to neutral
+            // Remove Player2 and Player4 from lists -> returns to neutral
             IgnoreList.removeIgnoredUser(TEST_SERVER, "Player2");
+            IgnoreList.removeIgnoredUser(TEST_SERVER, "Player4");
             FriendsList.removeFriend(TEST_SERVER, "Player2");
             panel.onUserListsChanged();
             assertNotEquals(UserListUiHelper.LIGHT_FRIEND_BG,
@@ -460,6 +472,8 @@ public class TournamentPanelTest extends ClientGuiTestBase {
                     cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
             assertNotEquals(UserListUiHelper.LIGHT_IGNORED_BG,
                     cellBackground(panel.getMatchesTable(), 1, matchPlayersCol));
+            assertNotEquals(UserListUiHelper.LIGHT_MIXED_BG,
+                    cellBackground(panel.getMatchesTable(), 4, matchPlayersCol));
 
             // TournamentPane wrapper delegates onUserListsChanged cleanly
             TournamentPane pane = new TournamentPane();
@@ -569,7 +583,7 @@ public class TournamentPanelTest extends ClientGuiTestBase {
     }
 
     private static void assertMatchRowBackgrounds(JTable matches, int row, Color expectedBg,
-                                                  boolean expectWatchButton, Color friendBg, Color ignoredBg) {
+                                                  boolean expectWatchButton, Color friendBg, Color ignoredBg, Color mixedBg) {
         int actionViewCol = matches.convertColumnIndexToView(TournamentMatchesTableModel.ACTION_COLUMN);
         for (int col = 0; col < matches.getColumnCount(); col++) {
             Component comp = matches.prepareRenderer(matches.getCellRenderer(row, col), row, col);
@@ -583,6 +597,7 @@ public class TournamentPanelTest extends ClientGuiTestBase {
             } else {
                 assertNotEquals("Neutral match row " + row + " col " + col + " must not use friend highlight", friendBg, bg);
                 assertNotEquals("Neutral match row " + row + " col " + col + " must not use ignored highlight", ignoredBg, bg);
+                assertNotEquals("Neutral match row " + row + " col " + col + " must not use mixed highlight", mixedBg, bg);
             }
         }
     }

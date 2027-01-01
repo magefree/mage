@@ -147,7 +147,7 @@ public class PlayersChatPanel extends javax.swing.JPanel {
 
         jTabbedPanePlayers = new JTabbedPane(JTabbedPane.TOP);
         jTabbedPanePlayers.addTab(formatAllPlayersTabTitle(0), tabPlayersAllHost);
-        jTabbedPanePlayers.addTab(formatFriendsPlayersTabTitle(0, 0), tabPlayersFriendsHost);
+        jTabbedPanePlayers.addTab(formatFriendsPlayersTabTitle(0), tabPlayersFriendsHost);
         jSplitPane1.setTopComponent(jTabbedPanePlayers);
 
         txtPlayerSearch.getDocument().addDocumentListener(new DocumentListener() {
@@ -242,10 +242,8 @@ public class PlayersChatPanel extends javax.swing.JPanel {
     private void updatePlayersTabTitles() {
         int totalOnline = userTableModel.getRowCount();
         String serverAddress = getActiveServerAddress();
-        Set<String> friends = serverAddress != null ? FriendsList.getFriends(serverAddress) : Collections.emptySet();
-        int totalFriends = friends.size();
         int onlineFriends = 0;
-        if (totalFriends > 0 && totalOnline > 0) {
+        if (serverAddress != null && totalOnline > 0 && !FriendsList.getFriends(serverAddress).isEmpty()) {
             for (String onlinePlayer : userTableModel.getOnlinePlayers()) {
                 if (FriendsList.isFriend(serverAddress, onlinePlayer)) {
                     onlineFriends++;
@@ -253,7 +251,7 @@ public class PlayersChatPanel extends javax.swing.JPanel {
             }
         }
         jTabbedPanePlayers.setTitleAt(TAB_PLAYERS_ALL, formatAllPlayersTabTitle(totalOnline));
-        jTabbedPanePlayers.setTitleAt(TAB_PLAYERS_FRIENDS, formatFriendsPlayersTabTitle(onlineFriends, totalFriends));
+        jTabbedPanePlayers.setTitleAt(TAB_PLAYERS_FRIENDS, formatFriendsPlayersTabTitle(onlineFriends));
     }
 
     private void updatePlayersFilter() {
@@ -292,11 +290,8 @@ public class PlayersChatPanel extends javax.swing.JPanel {
         return "All (" + onlineCount + ")";
     }
 
-    static String formatFriendsPlayersTabTitle(int onlineFriendsCount, int totalFriendsCount) {
-        if (onlineFriendsCount > 0) {
-            return "Friends (" + onlineFriendsCount + " of " + totalFriendsCount + ")";
-        }
-        return "Friends (" + totalFriendsCount + ")";
+    static String formatFriendsPlayersTabTitle(int onlineFriendsCount) {
+        return "Friends (" + onlineFriendsCount + ")";
     }
 
     String getActiveServerAddress() {
