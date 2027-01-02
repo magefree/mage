@@ -2,7 +2,6 @@ package mage.cards.r;
 
 import java.util.UUID;
 import mage.MageInt;
-import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.ContinuousRuleModifyingEffectImpl;
@@ -17,7 +16,6 @@ import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.stack.Spell;
-import mage.game.stack.StackObject;
 
 /**
  *
@@ -73,13 +71,7 @@ class RootSliverEffect extends ContinuousRuleModifyingEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Spell spell = game.getStack().getSpell(event.getTargetId());
-        if (spell != null && spell.hasSubtype(SubType.SLIVER, game)) {
-            MageObject sourceObject = game.getObject(event.getSourceId());
-            if (sourceObject instanceof StackObject) {
-                return true;
-            }
-        }
-        return false;
+        return spell != null && spell.hasSubtype(SubType.SLIVER, game);
     }
 
 }
