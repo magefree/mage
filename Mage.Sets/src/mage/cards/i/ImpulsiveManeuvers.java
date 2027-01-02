@@ -94,7 +94,9 @@ class ImpulsiveManeuversEffect extends PreventionEffectImpl {
                         event.setAmount(CardUtil.overflowMultiply(event.getAmount(), 2));
                         this.discard();
                     } else {
-                        preventDamageAction(event, source, game);
+                        if (this.preventDamageAction(event, source, game).getPreventedDamage() < 1) {
+                            return false;
+                        }
                         this.discard();
                         return true;
                     }

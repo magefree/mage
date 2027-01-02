@@ -83,7 +83,7 @@ class ComeuppanceEffect extends PreventionEffectImpl {
                 }
             }
         }
-        return true;
+        return preventionData.getPreventedDamage() > 0;
     }
 
     @Override

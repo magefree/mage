@@ -14,7 +14,6 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.PhyrexianMiteToken;
-import mage.game.permanent.token.Token;
 import mage.target.common.TargetCreaturePermanent;
 
 /**
@@ -65,12 +64,12 @@ class RiaIvorBaneOfBladeholdEffect extends PreventionEffectImpl {
     @Override
     public boolean replaceEvent(GameEvent event, Ability source, Game game) {
         PreventionEffectData preventionData = preventDamageAction(event, source, game);
+        if (preventionData.getPreventedDamage() < 1) {
+            return false;
+        }
         this.used = true;
         this.discard();
-        if (preventionData.getPreventedDamage() > 0) {
-            Token token = new PhyrexianMiteToken();
-            token.putOntoBattlefield(preventionData.getPreventedDamage(), game, source);
-        }
+        new PhyrexianMiteToken().putOntoBattlefield(preventionData.getPreventedDamage(), game, source);
         return true;
     }
 
