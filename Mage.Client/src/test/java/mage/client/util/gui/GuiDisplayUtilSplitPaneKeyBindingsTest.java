@@ -65,4 +65,30 @@ public class GuiDisplayUtilSplitPaneKeyBindingsTest extends ClientGuiTestBase {
             assertFunctionKeysCleared(newlyCreated);
         });
     }
+
+    @Test
+    public void test_RefreshThemeSettings_KeepsFunctionKeysRemovedWithExistingTitledBorder() throws Exception {
+        JPanel[] titledPanelHolder = new JPanel[1];
+        JSplitPane[] existingHolder = new JSplitPane[1];
+        onSwing(() -> {
+            GuiDisplayUtil.refreshThemeSettings();
+            // TitledBorder installs a UIManager defaults listener that populates Nimbus compiledDefaults
+            // during UIManager.setLookAndFeel(...); SplitPane key stripping must run before setLookAndFeel.
+            JPanel panel = new JPanel();
+            panel.setBorder(BorderFactory.createTitledBorder("Section"));
+            titledPanelHolder[0] = panel;
+            existingHolder[0] = new JSplitPane();
+            assertFunctionKeysCleared(existingHolder[0]);
+        });
+
+        onSwing(() -> {
+            Assert.assertNotNull(titledPanelHolder[0].getBorder());
+            GuiDisplayUtil.refreshThemeSettings();
+            SwingUtilities.updateComponentTreeUI(existingHolder[0]);
+            assertFunctionKeysCleared(existingHolder[0]);
+
+            JSplitPane newlyCreated = new JSplitPane();
+            assertFunctionKeysCleared(newlyCreated);
+        });
+    }
 }

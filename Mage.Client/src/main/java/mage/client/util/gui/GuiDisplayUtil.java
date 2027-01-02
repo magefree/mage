@@ -16,6 +16,7 @@ import org.mage.card.arcane.UI;
 import org.mage.plugins.card.utils.CardImageUtils;
 
 import javax.swing.*;
+import javax.swing.plaf.nimbus.NimbusLookAndFeel;
 import javax.swing.text.DefaultEditorKit;
 import java.awt.*;
 import java.awt.event.InputEvent;
@@ -478,12 +479,18 @@ public final class GuiDisplayUtil {
         // https://docs.oracle.com/en/java/javase/23/docs/api/java.desktop/javax/swing/plaf/nimbus/doc-files/properties.html
 
         // enable nimbus
+        // Customize Nimbus InputMaps before UIManager.setLookAndFeel(nimbus): any existing
+        // TitledBorder listener fires during setLookAndFeel and caches unresolved LazyInputMap
+        // entries into NimbusLookAndFeel.compiledDefaults if bindings are modified afterward.
         try {
-            UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
-        } catch (ClassNotFoundException
-                 | InstantiationException
-                 | IllegalAccessException
-                 | UnsupportedLookAndFeelException e) {
+            NimbusLookAndFeel nimbus = new NimbusLookAndFeel();
+            UIDefaults nimbusDefaults = nimbus.getDefaults();
+            clearSplitPaneFunctionKeys(nimbusDefaults);
+            if (isMacOS()) {
+                applyMacOSKeyBindings(nimbusDefaults);
+            }
+            UIManager.setLookAndFeel(nimbus);
+        } catch (UnsupportedLookAndFeelException e) {
             logger.error("Can't apply current theme: " + PreferencesDialog.getCurrentTheme() + " - " + e, e);
         }
 
@@ -496,21 +503,6 @@ public final class GuiDisplayUtil {
         UIManager.put("nimbusBase", PreferencesDialog.getCurrentTheme().getNimbusBase()); // title bars, scrollbar foreground
 
 	    UIManager.put("text", PreferencesDialog.getCurrentTheme().getTextColor()); // Default text color
-
-        // workaround to stop JSplitPane from eating F6 and F8 or any other function keys
-        // must reapply after every setLookAndFeel (e.g. Preferences save / theme change) before UI refresh
-        Object splitPaneInputMap = UIManager.getLookAndFeelDefaults().get("SplitPane.ancestorInputMap");
-        if (splitPaneInputMap instanceof InputMap) {
-            InputMap map = (InputMap) splitPaneInputMap;
-            for (int vk = KeyEvent.VK_F2; vk <= KeyEvent.VK_F12; ++vk) {
-                map.remove(KeyStroke.getKeyStroke(vk, 0));
-            }
-        }
-
-        // Nimbus only defines Windows/Linux Ctrl bindings; add standard macOS shortcuts alongside them
-        if (isMacOS()) {
-            applyMacOSKeyBindings();
-        }
 
         //UIManager.put("nimbusDisabledText", Color.green); // TODO: improve disabled color
         //UIManager.put("Table.rowHeight", GUISizeHelper.tableRowHeight);
@@ -556,9 +548,17 @@ public final class GuiDisplayUtil {
         return osName.toLowerCase(Locale.ENGLISH).contains("mac");
     }
 
-    private static void applyMacOSKeyBindings() {
-        UIDefaults defaults = UIManager.getLookAndFeelDefaults();
+    private static void clearSplitPaneFunctionKeys(UIDefaults defaults) {
+        // workaround to stop JSplitPane from eating F6 and F8 or any other function keys
+        InputMap map = getInputMap(defaults, "SplitPane.ancestorInputMap");
+        if (map != null) {
+            for (int vk = KeyEvent.VK_F2; vk <= KeyEvent.VK_F12; ++vk) {
+                map.remove(KeyStroke.getKeyStroke(vk, 0));
+            }
+        }
+    }
 
+    private static void applyMacOSKeyBindings(UIDefaults defaults) {
         // all text components: clipboard, select all, and line start/end navigation
         String[] textInputMaps = {
                 "TextField.focusInputMap",

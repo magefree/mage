@@ -315,4 +315,47 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
             assertActionBound(newField, JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK), DefaultEditorKit.pasteAction);
         });
     }
+
+    @Test
+    public void test_MacOS_ShortcutsSurviveThemeRefreshWithExistingTitledBorder() throws Exception {
+        refreshThemeAs("Linux");
+        JPanel[] titledPanelHolder = new JPanel[1];
+        ColorPane[] paneHolder = new ColorPane[1];
+        SwingUtilities.invokeAndWait(() -> {
+            // TitledBorder installs a UIManager defaults listener that populates Nimbus compiledDefaults
+            // during UIManager.setLookAndFeel(...); keybindings must be applied before setLookAndFeel.
+            JPanel panel = new JPanel();
+            panel.setBorder(BorderFactory.createTitledBorder("Section"));
+            titledPanelHolder[0] = panel;
+            paneHolder[0] = new ColorPane();
+        });
+
+        refreshThemeAs("Mac OS X");
+        SwingUtilities.invokeAndWait(() -> {
+            Assert.assertNotNull(titledPanelHolder[0].getBorder());
+            SwingUtilities.updateComponentTreeUI(paneHolder[0]);
+            assertActionBound(paneHolder[0], JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.META_DOWN_MASK), DefaultEditorKit.copyAction);
+
+            JTextField field = new JTextField();
+            assertActionBound(field, JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.META_DOWN_MASK), DefaultEditorKit.copyAction);
+            assertActionBound(field, JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK), DefaultEditorKit.previousWordAction);
+
+            JPasswordField passwordField = new JPasswordField();
+            assertActionBound(passwordField, JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.META_DOWN_MASK), DefaultEditorKit.beginLineAction);
+
+            JTable table = new JTable();
+            assertActionBound(table, JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.META_DOWN_MASK), "copy");
+            JList<String> list = new JList<>();
+            assertActionBound(list, JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_A, InputEvent.META_DOWN_MASK), "selectAll");
+            JTree tree = new JTree();
+            assertActionBound(tree, JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.META_DOWN_MASK), "copy");
+        });
+
+        // Switching back to Linux must still leave macOS shortcuts unbound
+        refreshThemeAs("Linux");
+        SwingUtilities.invokeAndWait(() -> {
+            JTextField field = new JTextField();
+            assertUnbound(field, JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.META_DOWN_MASK));
+        });
+    }
 }
