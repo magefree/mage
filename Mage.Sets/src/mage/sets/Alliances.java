@@ -193,6 +193,8 @@ public final class Alliances extends ExpansionSet {
         cards.add(new SetCardInfo("Swamp Mosquito", "63a", Rarity.COMMON, mage.cards.s.SwampMosquito.class, RETRO_ART_USE_VARIOUS));
         cards.add(new SetCardInfo("Swamp Mosquito", "63b", Rarity.COMMON, mage.cards.s.SwampMosquito.class, RETRO_ART_USE_VARIOUS));
         cards.add(new SetCardInfo("Sworn Defender", 19, Rarity.RARE, mage.cards.s.SwornDefender.class, RETRO_ART));
+        cards.add(new SetCardInfo("Taste of Paradise", "100a", Rarity.COMMON, mage.cards.t.TasteOfParadise.class, RETRO_ART_USE_VARIOUS));
+        cards.add(new SetCardInfo("Taste of Paradise", "100b", Rarity.COMMON, mage.cards.t.TasteOfParadise.class, RETRO_ART_USE_VARIOUS));
         cards.add(new SetCardInfo("Thawing Glaciers", 144, Rarity.RARE, mage.cards.t.ThawingGlaciers.class, RETRO_ART));
         cards.add(new SetCardInfo("Thought Lash", 39, Rarity.RARE, mage.cards.t.ThoughtLash.class, RETRO_ART));
         cards.add(new SetCardInfo("Tidal Control", 40, Rarity.RARE, mage.cards.t.TidalControl.class, RETRO_ART));
