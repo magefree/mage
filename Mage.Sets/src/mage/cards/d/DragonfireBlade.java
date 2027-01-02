@@ -66,7 +66,7 @@ enum DragonfireBladeCostAdjuster implements CostAdjuster {
         if (game.inCheckPlayableState()) {
             reduceCount = game.getBattlefield().getAllActivePermanents(ability.getControllerId())
                     .stream()
-                    .filter(Permanent::isCreature)
+                    .filter(permanent -> permanent.isCreature(game))
                     .mapToInt(permanent -> permanent.getColor(game).getColorCount())
                     .max()
                     .orElse(reduceCount);
