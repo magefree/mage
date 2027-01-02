@@ -20,6 +20,7 @@ import mage.game.command.DungeonRoom;
 import mage.game.permanent.token.SkeletonToken;
 import mage.game.permanent.token.TreasureToken;
 import mage.players.Player;
+import mage.target.TargetCard;
 import mage.target.common.TargetCardInHand;
 import mage.target.common.TargetCreaturePermanent;
 import mage.util.CardUtil;
@@ -123,19 +124,32 @@ class RunestoneCavernsEffect extends OneShotEffect {
             return false;
         }
         player.moveCards(cards, Zone.EXILED, source, game);
+
+        // each exiled card gets one try, in the order the player chooses, so the effect ends after two tries at most
+        // (a card that can't be played or is declined is not asked about again, see #8236 and #8615)
+        cards.retainZone(Zone.EXILED, game);
         while (!cards.isEmpty()) {
-            for (Card card : cards.getCards(game)) {
-                if (!player.chooseUse(Outcome.PlayForFree, "Play " + card.getName() + "?", source, game)) {
-                    continue;
+            Card card;
+            if (cards.size() > 1) {
+                // choose the card to play first (nothing chosen = play none of them)
+                TargetCard target = new TargetCard(0, 1, Zone.EXILED, StaticFilters.FILTER_CARD)
+                        .withNotTarget(true);
+                player.choose(Outcome.PlayForFree, cards, target, source, game);
+                card = cards.get(target.getFirstTarget(), game);
+            } else {
+                card = cards.getCards(game).stream().findFirst().orElse(null);
+                if (card != null && !player.chooseUse(
+                        Outcome.PlayForFree, "Play " + card.getName() + "?", source, game
+                )) {
+                    card = null;
                 }
-                player.playCard(card, game, false, new ApprovingObject(source, game));
             }
-            cards.retainZone(Zone.EXILED, game);
-            if (cards.isEmpty() || !player.chooseUse(
-                    Outcome.PlayForFree, "Continue playing the exiled cards?", source, game
-            )) {
+            if (card == null) {
                 break;
             }
+            cards.remove(card);
+            player.playCard(card, game, false, new ApprovingObject(source, game));
+            cards.retainZone(Zone.EXILED, game);
         }
         return true;
     }
