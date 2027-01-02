@@ -20,6 +20,7 @@ import mage.game.permanent.PermanentMeld;
 import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.target.TargetCard;
+import mage.util.CardUtil;
 import mage.util.FuzzyTestsUtil;
 
 import java.util.*;
@@ -52,6 +53,13 @@ public final class ZonesHandler {
     }
 
     public static List<ZoneChangeInfo> moveCards(List<ZoneChangeInfo> zoneChangeInfos, Ability source, Game game) {
+        // phased-out permanents are treated as though they don't exist, so they can't be moved (702.26b),
+        // but game rules (without source) can remove them when a player leaves the game (702.26k, 702.26n)
+        zoneChangeInfos.removeIf(info -> {
+            Permanent permanent = CardUtil.getPermanentFromCardPutToBattlefield(getTargetCard(game, info.event.getTargetId()), game);
+            return source != null && permanent != null && !permanent.isPhasedIn();
+        });
+
         // meld cards support
         // handle unmelded meld cards (when a previously melded card reference is moved again, move its remaining halves)
         for (ListIterator<ZoneChangeInfo> itr = zoneChangeInfos.listIterator(); itr.hasNext(); ) {

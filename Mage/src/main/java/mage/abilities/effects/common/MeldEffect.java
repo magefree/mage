@@ -62,6 +62,7 @@ public class MeldEffect extends OneShotEffect {
         Permanent sourcePermanent = source.getSourcePermanentIfItStillExists(game);
         if (controller == null
                 || sourcePermanent == null
+                || !sourcePermanent.isPhasedIn()
                 || !sourcePermanent.isControlledBy(controller.getId())
                 || (attacking && !sourcePermanent.isAttacking())
                 || !sourcePermanent.isOwnedBy(controller.getId())) {
