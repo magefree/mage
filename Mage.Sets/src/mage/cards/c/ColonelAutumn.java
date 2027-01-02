@@ -66,6 +66,7 @@ class ColonelAutumnTriggeredAbility extends TriggeredAbilityImpl {
     ColonelAutumnTriggeredAbility() {
         super(Zone.BATTLEFIELD,
                 new AddCountersAllEffect(CounterType.P1P1.createInstance(), StaticFilters.FILTER_PERMANENT_CREATURE_CONTROLLED));
+        setLeavesTheBattlefieldTrigger(true); // it can exploit itself
         setTriggerPhrase("Whenever a creature you control exploits a creature, ");
     }
 
