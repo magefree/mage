@@ -2025,7 +2025,7 @@ public abstract class GameImpl implements Game {
                         if (targetPlayer != null) {
                             targetPlayer.setGameUnderYourControl(this, true, false);
                             informPlayers(turnController.getLogName() + " lost control over " + targetPlayer.getLogName());
-                            if (targetPlayer.getTurnControlledBy().equals(turnController.getId())) {
+                            if (!targetPlayer.getTurnControlledBy().equals(turnController.getId())) {
                                 turnController.getPlayersUnderYourControl().remove(targetPlayer.getId());
                             }
                         }
