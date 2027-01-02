@@ -48,7 +48,8 @@ public final class GourmandsTalent extends CardImpl {
         this.addAbility(new ClassLevelAbility(2, "{2}{G}"));
         // Whenever you gain life for the first time each turn, create a 3/3 green Raccoon creature token.
         this.addAbility(new SimpleStaticAbility(new GainClassAbilitySourceEffect(
-                new GainLifeFirstTimeTriggeredAbility(new CreateTokenEffect(new RaccoonToken())), 2)));
+                new GainLifeFirstTimeTriggeredAbility(new CreateTokenEffect(new RaccoonToken())), 2)),
+                GainLifeFirstTimeTriggeredAbility.createWatcher());
 
         // {3}{G}: Level 3
         this.addAbility(new ClassLevelAbility(3, "{3}{G}"));

@@ -18,6 +18,10 @@ import java.util.*;
  */
 public class MeleeAbility extends AttacksTriggeredAbility {
 
+    public static Watcher createWatcher() {
+        return new MeleeWatcher();
+    }
+
     public MeleeAbility() {
         super(new BoostSourceEffect(MeleeDynamicValue.instance, MeleeDynamicValue.instance, Duration.EndOfTurn), false);
         this.addWatcher(new MeleeWatcher());

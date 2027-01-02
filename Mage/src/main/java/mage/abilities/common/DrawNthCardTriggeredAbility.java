@@ -28,6 +28,10 @@ public class DrawNthCardTriggeredAbility extends TriggeredAbilityImpl {
     private final int cardNumber;
     private final boolean setTargetPointer;
 
+    public static Watcher createWatcher() {
+        return new DrawNthCardWatcher();
+    }
+
     public DrawNthCardTriggeredAbility(Effect effect) {
         this(effect, false);
     }

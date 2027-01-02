@@ -34,7 +34,7 @@ public final class GloryToTheEmpire extends CardImpl {
         // Creatures you control have melee.
         this.addAbility(new SimpleStaticAbility(new GainAbilityControlledEffect(
             new MeleeAbility(), Duration.WhileOnBattlefield, StaticFilters.FILTER_PERMANENT_CREATURES
-        )));
+        )), MeleeAbility.createWatcher());
     }
 
     private GloryToTheEmpire(final GloryToTheEmpire card) {

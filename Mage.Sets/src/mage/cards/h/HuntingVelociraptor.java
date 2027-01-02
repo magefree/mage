@@ -12,6 +12,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.CardType;
 import mage.constants.Zone;
 import mage.filter.common.FilterNonlandCard;
+import mage.watchers.common.ProwlWatcher;
 
 /**
  *
@@ -39,7 +40,7 @@ public final class HuntingVelociraptor extends CardImpl {
         // Based on Chief Engineer
         this.addAbility(new SimpleStaticAbility(
                 new GainAbilityControlledSpellsEffect(new ProwlAbility("{2}{R}"), filter)
-        ));
+        ), new ProwlWatcher());
     }
 
     private HuntingVelociraptor(final HuntingVelociraptor card) {

@@ -53,6 +53,7 @@ public final class ViviensStampede extends CardImpl {
                         AtTheBeginOfMainPhaseDelayedTriggeredAbility.PhaseSelection.NEXT_MAIN_THIS_TURN
                 )
         ).concatBy("<br>"));
+        this.getSpellAbility().addWatcher(MeleeAbility.createWatcher());
         this.getSpellAbility().addWatcher(new ViviensStampedeWatcher());
     }
 
