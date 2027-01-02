@@ -23,6 +23,8 @@ import mage.target.Target;
 import mage.target.common.TargetControlledPermanent;
 
 import java.util.Collection;
+import java.util.EnumSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -89,15 +91,13 @@ class KathrilAspectWarperEffect extends OneShotEffect {
                 .map(Card::getAbilities)
                 .flatMap(Collection::stream)
                 .map(this::checkAbility)
-                .collect(Collectors.toSet());
-        if (counterSet == null || counterSet.size() == 0) {
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(CounterType.class)));
+        if (counterSet.isEmpty()) {
             return false;
         }
         int countersAdded = 0;
         for (CounterType counterType : counterSet) {
-            if (counterType == null) {
-                continue;
-            }
             FilterControlledPermanent filter
                     = new FilterControlledCreaturePermanent("creature to give a " + counterType + " counter");
             Target target = new TargetControlledPermanent(filter);

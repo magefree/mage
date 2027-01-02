@@ -88,7 +88,8 @@ class ExoticPetsEffect extends OneShotEffect {
                 .flatMap(Collection::stream)
                 .distinct()
                 .map(CounterType::findByName)
-                .collect(Collectors.toSet());
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(CounterType.class)));
         if (counterTypes.isEmpty()) {
             return true;
         }

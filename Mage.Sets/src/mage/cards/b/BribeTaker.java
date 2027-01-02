@@ -18,6 +18,7 @@ import mage.players.Player;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -87,7 +88,8 @@ class BribeTakerEffect extends OneShotEffect {
                 .map(p -> p.getCounters(game))
                 .map(HashMap::keySet)
                 .flatMap(Collection::stream)
-                .collect(Collectors.toSet());
+                .sorted()
+                .collect(Collectors.toCollection(LinkedHashSet::new));
         if (counterTypes.contains(plusName)) {
             if (player.chooseUse(outcome, "Put a " + plusName +
                     " counter on " + permanent.getName() + '?', source, game)) {
