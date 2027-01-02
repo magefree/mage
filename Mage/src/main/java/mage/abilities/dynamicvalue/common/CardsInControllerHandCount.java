@@ -12,7 +12,6 @@ import mage.game.Game;
 import mage.players.Player;
 
 import java.util.Optional;
-import java.util.Set;
 
 public enum CardsInControllerHandCount implements DynamicValue {
 
@@ -37,7 +36,7 @@ public enum CardsInControllerHandCount implements DynamicValue {
                 .map(Controllable::getControllerId)
                 .map(game::getPlayer)
                 .map(Player::getHand)
-                .map(Set::size)
+                .map(hand -> hand.count(this.filter, sourceAbility.getControllerId(), sourceAbility, game))
                 .orElse(0);
     }
 
