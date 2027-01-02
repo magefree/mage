@@ -761,6 +761,12 @@ public class GameEvent implements Serializable {
          playerId   player who chose the modes
          */
         FACED_DILEMMA,
+        /* for checking whether a permanent can be returned to hand to pay a beam me up cost
+         targetId   the permanent to be returned
+         sourceId   of the ability
+         playerId   controller of the permanent (the player paying the cost)
+         */
+        CAN_BEAM_UP,
         // custom events - must store some unique data to track
         CUSTOM_EVENT;
 
