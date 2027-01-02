@@ -295,6 +295,91 @@ public class CheckDeckImagesDialogTest extends ClientGuiTestBase {
     }
 
     @Test
+    public void test_DeckCheckDialog_LiveSearchIgnoresLocalDirectoryPath() throws Exception {
+        // User scenario: a player's XMage install, user home, or deck folder contains digits or words
+        // like "xmage-1.4.64-178-jace". Filtering by collector number "178", card name token "jace",
+        // or install folder tokens ("xmage", "64") must match only table columns/details and never
+        // spuriously match unrelated cards or unrecognized deck rows via their parent disk directory path.
+        Path installDir = Files.createDirectories(tempDir.resolve("xmage-1.4.64-178-jace"));
+        Path imagesRoot = Files.createDirectories(installDir.resolve("images"));
+        FolderImageStorage storage = new FolderImageStorage(imagesRoot);
+        storage.write(new CardDownloadData("Forest", "M21", "272", false, 0), VALID_WEBP, ImageFormat.WEBP);
+        Path chkDir = Files.createDirectories(imagesRoot.resolve("CHK"));
+        Files.write(chkDir.resolve("Lava Spike.full.jpg"), "<html>502</html>".getBytes(StandardCharsets.UTF_8));
+
+        Map<String, CardInfo> db = new LinkedHashMap<>();
+        db.put("M21|272", new CardInfo(new TestCard("Forest", "M21", "272")));
+        db.put("CHK|178", new CardInfo(new TestCard("Lava Spike", "CHK", "178")));
+        db.put("WWK|31", new CardInfo(new TestCard("Jace, the Mind Sculptor", "WWK", "31")));
+
+        DeckImagesChecker checker = new DeckImagesChecker(new DeckImagesChecker.CardInfoResolver() {
+            @Override
+            public CardInfo findCard(String setCode, String cardNumber, String cardName) {
+                return db.get(setCode + "|" + cardNumber);
+            }
+
+            @Override
+            public CardInfo findMeldResult(String meldCardName, String preferredSetCode) {
+                return null;
+            }
+        });
+
+        Path deckFile = installDir.resolve("ModernDeck.dck");
+        Files.write(deckFile, Arrays.asList(
+                "NAME:Modern Deck",
+                "4 [CHK:178] Lava Spike",
+                "2 [WWK:31] Jace, the Mind Sculptor",
+                "2 [M21:272] Forest"
+        ), StandardCharsets.UTF_8);
+
+        Path invalidCsv = installDir.resolve("random-notes.csv");
+        Files.write(invalidCsv, Collections.singletonList("col1,col2"), StandardCharsets.UTF_8);
+
+        CheckDeckImagesDialog.Environment env = CheckDeckImagesDialog.Environment.builder()
+                .storageSupplier(() -> storage)
+                .checkerSupplier(() -> checker)
+                .build();
+
+        AtomicReference<CheckDeckImagesDialog> dialogRef = new AtomicReference<>();
+        onSwing(() -> {
+            CheckDeckImagesDialog dialog = new CheckDeckImagesDialog(env);
+            dialogRef.set(dialog);
+            dialog.addDeckFilesAndCheck(Arrays.asList(deckFile, invalidCsv));
+        });
+
+        Assert.assertTrue(dialogRef.get().awaitActiveWorker(5000));
+        drainSwing();
+
+        onSwing(() -> {
+            CheckDeckImagesDialog dialog = dialogRef.get();
+            JTable table = dialog.getCardsTable();
+            dialog.getOnlyProblemsCheckBox().doClick();
+            Assert.assertEquals(4, table.getRowCount());
+
+            // "178" appears in parent folder "xmage-1.4.64-178-jace", but must match only Lava Spike (CHK #178)
+            dialog.getSearchField().setText("178");
+            Assert.assertEquals(1, table.getRowCount());
+            Assert.assertEquals("Lava Spike", table.getValueAt(0, 2));
+
+            // "jace" appears in parent folder "xmage-1.4.64-178-jace", but must match only Jace, the Mind Sculptor
+            dialog.getSearchField().setText("jace");
+            Assert.assertEquals(1, table.getRowCount());
+            Assert.assertEquals("Jace, the Mind Sculptor", table.getValueAt(0, 2));
+
+            // "xmage" and "64" appear only in parent folder "xmage-1.4.64-178-jace" -> must match no rows
+            dialog.getSearchField().setText("xmage");
+            Assert.assertEquals(0, table.getRowCount());
+            dialog.getSearchField().setText("64");
+            Assert.assertEquals(0, table.getRowCount());
+
+            // Unrecognized deck filename itself remains searchable via Deck(s) column
+            dialog.getSearchField().setText("random-notes.csv");
+            Assert.assertEquals(1, table.getRowCount());
+            Assert.assertEquals("DECK ERR", table.getValueAt(0, 1));
+        });
+    }
+
+    @Test
     public void test_FindVisibleDialog_DetectsOpenDeckCheckDialogAndIgnoresHidden() throws Exception {
         // User scenario: clicking Check Decks while the dialog is already open focuses the existing window
         // instead of opening duplicates; closing it allows opening a new one.

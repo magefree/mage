@@ -148,7 +148,8 @@ public final class DeckImageCheckEntry {
     }
 
     /**
-     * Returns a lazily cached lowercase concatenation of all searchable columns and metadata for fast live filtering.
+     * Returns a lazily cached lowercase concatenation of all searchable table columns and details for fast live filtering.
+     * Excludes local filesystem paths (imagePath) so queries do not spuriously match install, user, or temp directories.
      */
     public String getSearchHaystackLower() {
         String cached = this.searchHaystackLower;
@@ -161,8 +162,7 @@ public final class DeckImageCheckEntry {
                     + status.getBadgeText() + " "
                     + faceLabel + " "
                     + getDeckNamesDisplay() + " "
-                    + details + " "
-                    + imagePath).toLowerCase(Locale.ENGLISH);
+                    + details).toLowerCase(Locale.ENGLISH);
             this.searchHaystackLower = cached;
         }
         return cached;

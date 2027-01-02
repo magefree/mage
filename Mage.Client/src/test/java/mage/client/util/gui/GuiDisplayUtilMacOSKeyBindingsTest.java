@@ -1,5 +1,6 @@
 package mage.client.util.gui;
 
+import mage.client.ClientGuiTestBase;
 import mage.client.components.ColorPane;
 import mage.client.components.MageEditorPane;
 import org.junit.After;
@@ -21,7 +22,7 @@ import java.util.List;
  *
  * @author JayDi85
  */
-public class GuiDisplayUtilMacOSKeyBindingsTest {
+public class GuiDisplayUtilMacOSKeyBindingsTest extends ClientGuiTestBase {
 
     private String originalOsName;
 
@@ -37,12 +38,12 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
         } else {
             System.setProperty("os.name", originalOsName);
         }
-        SwingUtilities.invokeAndWait(GuiDisplayUtil::refreshThemeSettings);
+        onSwing(GuiDisplayUtil::refreshThemeSettings);
     }
 
     private static void refreshThemeAs(String osName) throws Exception {
         System.setProperty("os.name", osName);
-        SwingUtilities.invokeAndWait(GuiDisplayUtil::refreshThemeSettings);
+        onSwing(GuiDisplayUtil::refreshThemeSettings);
     }
 
     private static void assertActionBound(JComponent component, int condition, KeyStroke keyStroke, String expectedActionName) {
@@ -84,7 +85,7 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
     public void test_WindowsAndLinux_NoMacOSShortcutsAdded() throws Exception {
         for (String osName : Arrays.asList("Windows 11", "Linux")) {
             refreshThemeAs(osName);
-            SwingUtilities.invokeAndWait(() -> {
+            onSwing(() -> {
                 List<JTextComponent> textComponents = Arrays.asList(
                         new JTextField(),
                         new JFormattedTextField(),
@@ -139,7 +140,7 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
     @Test
     public void test_MacOS_TextComponents_ClipboardAndSelectAllCoexistWithCtrl() throws Exception {
         refreshThemeAs("Mac OS X");
-        SwingUtilities.invokeAndWait(() -> {
+        onSwing(() -> {
             ColorPane chatPane = new ColorPane();
             chatPane.setEditable(false);
             chatPane.enableHyperlinksAndCardPopups();
@@ -180,7 +181,7 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
     @Test
     public void test_MacOS_TextNavigationAndWordDeletion() throws Exception {
         refreshThemeAs("Mac OS X");
-        SwingUtilities.invokeAndWait(() -> {
+        onSwing(() -> {
             // Single-line field: line navigation, word navigation, and word deletion
             JTextField field = new JTextField("alpha beta gamma");
             field.setSize(400, 40);
@@ -244,7 +245,7 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
     @Test
     public void test_MacOS_PasswordField_AvoidsWordBoundaryNavigationAndDeletion() throws Exception {
         refreshThemeAs("Mac OS X");
-        SwingUtilities.invokeAndWait(() -> {
+        onSwing(() -> {
             JPasswordField passwordField = new JPasswordField("secret pass");
             passwordField.setSize(400, 40);
             passwordField.doLayout();
@@ -266,7 +267,7 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
     @Test
     public void test_MacOS_TablesListsTrees_ClipboardAndSelectAllCoexistWithCtrl() throws Exception {
         refreshThemeAs("Mac OS X");
-        SwingUtilities.invokeAndWait(() -> {
+        onSwing(() -> {
             JTable table = new JTable(new Object[][]{{"Row1"}, {"Row2"}}, new Object[]{"Col"});
             assertActionBound(table, JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.META_DOWN_MASK), "copy");
             assertActionBound(table, JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyStroke.getKeyStroke(KeyEvent.VK_V, InputEvent.META_DOWN_MASK), "paste");
@@ -301,11 +302,11 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
     public void test_MacOS_ShortcutsSurviveThemeRefresh() throws Exception {
         refreshThemeAs("Mac OS X");
         ColorPane[] paneHolder = new ColorPane[1];
-        SwingUtilities.invokeAndWait(() -> paneHolder[0] = new ColorPane());
+        onSwing(() -> paneHolder[0] = new ColorPane());
 
         // Simulate a live theme change in preferences
         refreshThemeAs("Mac OS X");
-        SwingUtilities.invokeAndWait(() -> {
+        onSwing(() -> {
             SwingUtilities.updateComponentTreeUI(paneHolder[0]);
             assertActionBound(paneHolder[0], JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.META_DOWN_MASK), DefaultEditorKit.copyAction);
             assertActionBound(paneHolder[0], JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK), DefaultEditorKit.copyAction);
@@ -321,7 +322,7 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
         refreshThemeAs("Linux");
         JPanel[] titledPanelHolder = new JPanel[1];
         ColorPane[] paneHolder = new ColorPane[1];
-        SwingUtilities.invokeAndWait(() -> {
+        onSwing(() -> {
             // TitledBorder installs a UIManager defaults listener that populates Nimbus compiledDefaults
             // during UIManager.setLookAndFeel(...); keybindings must be applied before setLookAndFeel.
             JPanel panel = new JPanel();
@@ -331,7 +332,7 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
         });
 
         refreshThemeAs("Mac OS X");
-        SwingUtilities.invokeAndWait(() -> {
+        onSwing(() -> {
             Assert.assertNotNull(titledPanelHolder[0].getBorder());
             SwingUtilities.updateComponentTreeUI(paneHolder[0]);
             assertActionBound(paneHolder[0], JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.META_DOWN_MASK), DefaultEditorKit.copyAction);
@@ -353,7 +354,7 @@ public class GuiDisplayUtilMacOSKeyBindingsTest {
 
         // Switching back to Linux must still leave macOS shortcuts unbound
         refreshThemeAs("Linux");
-        SwingUtilities.invokeAndWait(() -> {
+        onSwing(() -> {
             JTextField field = new JTextField();
             assertUnbound(field, JComponent.WHEN_FOCUSED, KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.META_DOWN_MASK));
         });
