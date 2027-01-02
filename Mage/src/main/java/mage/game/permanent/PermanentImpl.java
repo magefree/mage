@@ -2204,6 +2204,11 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
     }
 
     @Override
+    public boolean canBeBeamedUp(Game game, Ability source) {
+        return !game.replaceEvent(GameEvent.getEvent(EventType.CAN_BEAM_UP, objectId, source, controllerId));
+    }
+
+    @Override
     public void setPairedWith(Permanent permanent, Game game) {
         if (permanent != null) {
             this.pairedPermanent = new MageObjectReference(permanent, game);
