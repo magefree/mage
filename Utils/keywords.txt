@@ -60,6 +60,7 @@ First strike|instance|
 Flanking|new|
 Flash|instance|
 Flashback|card, cost|
+Flow|cost|
 Flying|instance|
 Forestcycling|cost|
 Forestwalk|new|
