@@ -115,7 +115,7 @@ class JayaBallardReplacementEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         if (Zone.GRAVEYARD == ((ZoneChangeEvent) event).getToZone()) {
-            Card card = game.getCard(event.getSourceId());
+            Card card = game.getCard(event.getTargetId());
             if (card != null
                     && (card.isInstant(game)
                     || card.isSorcery(game))) {
