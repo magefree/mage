@@ -103,4 +103,28 @@ public class TeysaKarlovTest extends CardTestPlayerBase {
         assertGraveyardCount(playerA, "Grizzly Bears", 1);
         assertCounterCount(playerA, "Chainsaw", CounterType.REV, 2);
     }
+
+    @Test
+    public void test_PutIntoGraveyardFromAnywhere_MustIgnore() {
+        // 603.6c An ability that triggers when a card is put into a certain zone "from anywhere" is never treated
+        // as a leaves-the-battlefield ability, even if an object is put into that zone from the battlefield.
+        // So it's an ability of the card in the graveyard, not of a permanent you control
+        addCard(Zone.BATTLEFIELD, playerA, teysa);
+        //
+        // When Serra Avatar is put into a graveyard from anywhere, shuffle it into its owner's library.
+        addCard(Zone.BATTLEFIELD, playerA, "Serra Avatar");
+        addCard(Zone.HAND, playerA, "Murder"); // {1}{B}{B}
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Murder", "Serra Avatar");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN, 1);
+        checkStackSize("must trigger once", 1, PhaseStep.PRECOMBAT_MAIN, playerA, 1);
+
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertGraveyardCount(playerA, "Murder", 1);
+        assertGraveyardCount(playerA, "Serra Avatar", 0);
+        assertPermanentCount(playerA, "Serra Avatar", 0);
+    }
 }
