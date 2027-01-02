@@ -85,7 +85,7 @@ class SanctumOfAllTriggerEffect extends ReplacementEffectImpl {
             int numShrines = ShrinesYouControlCount.FOR_EACH.calculate(game, source, this);
             if (numShrines >= 6) {
                 // Only for triggers of other Shrines
-                Permanent permanent = game.getPermanent(event.getSourceId());
+                Permanent permanent = game.getPermanentOrLKIBattlefield(event.getSourceId());
                 return permanent != null
                         && !permanent.getId().equals(source.getSourceId())
                         && permanent.hasSubtype(SubType.SHRINE, game);
