@@ -10,7 +10,7 @@ import mage.constants.SubType;
 public final class IllusionVillainToken extends TokenImpl {
 
     public IllusionVillainToken() {
-        super("Illusion Token", "3/3 blue Illusion Villain creature token");
+        super("Illusion Villain Token", "3/3 blue Illusion Villain creature token");
         cardType.add(CardType.CREATURE);
         color.setBlue(true);
 
