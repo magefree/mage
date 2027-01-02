@@ -11,6 +11,7 @@ public final class BirdSoldier44Token extends TokenImpl {
         super("Bird Soldier Token", "4/4 white Bird Soldier creature token with flying");
         cardType.add(CardType.CREATURE);
         subtype.add(SubType.BIRD);
+        subtype.add(SubType.SOLDIER);
 
         color.setWhite(true);
         power = new MageInt(4);
