@@ -20,7 +20,8 @@ public enum MainPhaseStackEmptyCondition implements Condition {
     @Override
     public boolean apply(Game game, Ability source) {
         return game.getStack().isEmpty()
-                && turnPhases.contains(game.getTurn().getPhase().getType());
+                && turnPhases.contains(game.getTurn().getPhase().getType())
+                && source.isControlledBy(game.getActivePlayerId());
     }
 
     @Override
