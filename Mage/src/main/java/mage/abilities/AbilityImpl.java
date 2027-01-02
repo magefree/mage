@@ -1349,7 +1349,10 @@ public abstract class AbilityImpl implements Ability {
         // on entering permanents must use static abilities like it already on battlefield
         // example: Tatterkite enters without counters from Mikaeus, the Unhallowed
         if (game.getPermanentEntering(affectedSourceId) != null && zone.match(Zone.BATTLEFIELD)) {
-            return true;
+            // simultaneous entering permanents can't affect each other with their static abilities
+            // example: Containment Priest entering simultaneously with other creatures
+            // https://github.com/magefree/mage/issues/13919
+            return event == null || event.getTargetId() == null || event.getTargetId().equals(affectedSourceId);
         }
 
         // 603.10.
