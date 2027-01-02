@@ -79,6 +79,7 @@ public class TurnMods extends ArrayList<TurnMod> implements Serializable, Copyab
             if (turnMod.getNewControllerId() != null && turnMod.getPlayerId().equals(playerId)) {
                 lastNewControllerMod = turnMod;
                 it.remove();
+                break;
             }
         }
 
@@ -87,7 +88,12 @@ public class TurnMods extends ArrayList<TurnMod> implements Serializable, Copyab
         while (it.hasPrevious()) {
             TurnMod turnMod = it.previous();
             if (turnMod.getNewControllerId() != null && turnMod.getPlayerId().equals(playerId)) {
-                it.remove();
+                if (turnMod.getSubsequentTurnMod() != null) {
+                    // only control must be overwritten, example: each Emrakul, the Promised End creates an extra turn
+                    it.set(turnMod.getSubsequentTurnMod());
+                } else {
+                    it.remove();
+                }
             }
         }
 
