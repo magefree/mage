@@ -1,0 +1,273 @@
+{
+  "core_sets": [
+    {"code": "M14", "name": "Magic 2014"},
+    {"code": "M15", "name": "Magic 2015"},
+    {"code": "ORI", "name": "Magic Origins"},
+    {"code": "M19", "name": "Magic 2019"},
+    {"code": "M20", "name": "Core Set 2020"},
+    {"code": "M21", "name": "Core Set 2021"},
+    {"code": "FDN", "name": "Foundations"}
+  ],
+
+  "coresets_banned": {
+    "Crucible of Worlds": 0,
+    "Leyline of Abundance": 0,
+    "Sorin, Imperious Bloodlord": 0,
+    "Urborg, Tomb of Yawgmoth": 0,
+    "Winota, Joiner of Forces": 0
+  },
+
+
+  "worlds": [
+    {
+      "name": "Amonkhet",
+      "sets": [
+        {"code": "akh", "name": "Amonkhet"},
+        {"code": "hou", "name": "Hour of Devastation"}
+      ],
+      "core_set_slots": 12
+    },
+    {
+      "name": "Bloomburrow",
+      "sets": [
+        {"code": "blb", "name": "Bloomburrow"}
+      ],
+      "core_set_slots": 16
+    },
+    {
+      "name": "Capenna",
+      "sets": [
+        {"code": "snc", "name": "Streets of New Capenna"}
+      ],
+      "core_set_slots": 12
+    },
+
+
+    {
+      "name": "Dominaria",
+      "sets": [
+        {"code": "dom", "name": "Dominaria"},
+        {"code": "dmu", "name": "Dominaria United"},
+        {"code": "bro", "name": "The Brothers' War"}
+      ],
+      "banned_restricted": {
+        "Sheoldred, the Apocalypse": 3,
+        "Kethis, the Hidden Hand": 0
+      },
+      "core_set_slots": 4
+    },
+    {
+      "name": "Dungeons and Dragons",
+      "_comment": "Adventures in the Forgotten Realms",
+      "sets": [
+        {"code": "afr", "name": "Dungeons and Dragons: Adventures in the Forgotten Realms"}
+      ],
+      "core_set_slots": 16
+    },
+    {
+      "name": "Duskmourn",
+      "sets": [
+        {"code": "dsk", "name": "Duskmourn: House of Horrors"}
+      ],
+      "core_set_slots": 12
+    },
+
+    {
+      "name": "Eldraine",
+      "sets": [
+        {"code": "eld", "name": "Throne of Eldraine"},
+        {"code": "woe", "name": "Wilds of Eldraine"}
+      ],
+      "banned_restricted": {
+        "Oko, Thief of Crowns": 2
+      },
+      "core_set_slots": 4
+    },
+    {
+      "name": "Echoverse",
+      "sets": [
+        {"code": "fra", "name": "Reality Fracture"}
+      ],
+      "core_set_slots": 8
+    },
+    {
+      "name": "Ikoria",
+      "sets": [
+        {"code": "iko", "name": "Ikoria: Lair of Behemoths"}
+      ],
+      "core_set_slots": 16
+    },
+
+
+    {
+      "name": "Innistrad II",
+      "sets": [
+        {"code": "soi", "name": "Shadows over Innistrad"},
+        {"code": "emn", "name": "Eldritch Moon"}
+      ],
+      "banned_restricted": {
+        "Colossus Hammer": 0
+      },
+      "core_set_slots": 12
+    },
+
+
+    {
+      "name": "Innistrad III",
+      "sets": [
+        {"code": "mid", "name": "Innistrad: Midnight Hunt"},
+        {"code": "vow", "name": "Innistrad: Crimson Vow"}
+      ],
+      "core_set_slots": 12,
+      "banned_restricted": {
+        "Meathook Massacre": 2
+      }
+    },
+
+    {
+      "name": "Ixalan",
+      "sets": [
+        {"code": "xln", "name": "Ixalan"},
+        {"code": "rix", "name": "Rivals of Ixalan"},
+        {"code": "lci", "name": "Lost Caverns of Ixalan"}
+      ],
+      "banned_restricted": {
+        "Wildgrowth Walker": 0,
+        "Omniscience": 0
+      },
+      "core_set_slots": 8
+    },
+
+    
+    {
+      "name": "Kamigawa II",
+      "sets": [
+        {"code": "neo", "name": "Kamigawa: Neon Dynasty"}
+      ],
+      "core_set_slots": 16
+    },
+    {
+      "name": "Kaladesh",
+      "sets": [
+        {"code": "kld", "name": "Kaladesh"},
+        {"code": "aer", "name": "Aether Revolt"},
+        {"code": "dft", "name": "Aetherdrift"}
+      ],
+      "banned_restricted": {
+        "Felidar Guardian": 0
+      },
+      "core_set_slots": 12
+    },
+    {
+      "name": "Kaldheim",
+      "sets": [
+        {"code": "khm", "name": "Kaldheim"}
+      ],
+      "core_set_slots": 16
+    },
+    {
+      "name": "Lorwin II",
+      "sets": [
+        {"code": "ecl", "name": "Lorwyn Eclipsed"}
+      ],
+      "core_set_slots": 12
+    },
+
+    {
+      "name": "Phyrexia",
+      "sets": [
+        {"code": "one", "name": "Phyrexia: All Will Be One"},
+        {"code": "mom", "name": "March of the Machine"},
+        {"code": "mat", "name": "March of the Machine: Aftermath"}
+      ],
+      "core_set_slots": 8
+    },
+
+
+    {
+      "name": "Ravnica II",
+      "sets": [
+        {"code": "rtr", "name": "Return to Ravnica"},
+        {"code": "gtc", "name": "Gatecrash"},
+        {"code": "dgm", "name": "Dragon's Maze"},
+        {"code": "grn", "name": "Guilds of Ravnica"},
+        {"code": "rna", "name": "Ravnica Allegiance"}
+      ],
+      "core_set_slots": 4
+    },
+    {
+      "name": "Ravnica III",
+      "sets": [
+        {"code": "war", "name": "War of the Spark"},
+        {"code": "mkm", "name": "Murders at Karlov Manor"}
+      ],
+      "core_set_slots": 8,
+      "banned_restricted": {
+        "Day's Undoing": 0
+      }
+    },
+
+    
+    {
+      "name": "Strixhaven",
+      "sets": [
+        {"code": "stx", "name": "Strixhaven: School of Mages"},
+        {"code": "sos", "name": "Secrets of Strixhaven"}
+      ],
+      "core_set_slots": 12
+    },
+    
+
+    {
+      "name": "Tarkir",
+      "sets": [
+        {"code": "ktk", "name": "Khans of Tarkir"},
+        {"code": "frf", "name": "Fate Reforged"},
+        {"code": "dtk", "name": "Dragons of Tarkir"},
+        {"code": "tdm", "name": "Tarkir: Dragonstorm"}
+      ],
+      "core_set_slots": 8
+    },
+
+
+    {
+      "name": "Theros",
+      "sets": [
+        {"code": "ths", "name": "Theros"},
+        {"code": "bng", "name": "Born of the Gods"},
+        {"code": "jou", "name": "Journey into Nyx"},
+        {"code": "thb", "name": "Theros: Beyond Death"}
+      ],
+      "banned_restricted": {
+        "Uro, Titan of Nature's Wrath": 2
+      },
+      "core_set_slots": 8
+    },
+    {
+      "name": "The Edge",
+      "sets": [
+        {"code": "eoe", "name": "Edge of Eternities"}
+      ],
+      "core_set_slots": 16
+    },
+    {
+      "name": "Thunder Junction",
+      "sets": [
+        {"code": "otj", "name": "Outlaws of Thunder Junction"}
+      ],
+      "core_set_slots": 16
+    },
+
+    {
+      "name": "Zendikar II",
+      "sets": [
+        {"code": "bfz", "name": "Battle for Zendikar"},
+        {"code": "ogw", "name": "Oath of the Gatewatch"},
+        {"code": "znr", "name": "Zendikar Rising"}
+      ],
+      "core_set_slots": 12
+    }
+
+  ]
+
+}
