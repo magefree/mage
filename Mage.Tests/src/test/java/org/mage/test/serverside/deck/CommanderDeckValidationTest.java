@@ -271,4 +271,30 @@ public class CommanderDeckValidationTest extends MageTestPlayerBase {
 
         deckTester.validate("Deck must contain 100 cards");
     }
+
+    @Test
+    public void testUnluckiestPlaneswalkerAurasAndBasicLands() {
+        // Rulebreaker -- A deck with this commander can have Aura cards of any color identity and any basic land cards.
+        DeckTester deckTester = new DeckTester(new Commander());
+        deckTester.addMaindeck("Mountain", 50);
+        deckTester.addMaindeck("Plains", 47);
+        deckTester.addMaindeck("Holy Strength", 1);
+        deckTester.addMaindeck("Rancor", 1);
+
+        deckTester.addSideboard("The Unluckiest Planeswalker", 1);
+
+        deckTester.validate("The Unluckiest Planeswalker allows Aura cards and basic land cards of any color identity");
+    }
+
+    @Test(expected = AssertionError.class)
+    public void testUnluckiestPlaneswalkerOtherCards() {
+        // Rulebreaker is for Aura cards only, not for other enchantments
+        DeckTester deckTester = new DeckTester(new Commander());
+        deckTester.addMaindeck("Mountain", 98);
+        deckTester.addMaindeck("Glorious Anthem", 1);
+
+        deckTester.addSideboard("The Unluckiest Planeswalker", 1);
+
+        deckTester.validate("Glorious Anthem has invalid color identity");
+    }
 }
