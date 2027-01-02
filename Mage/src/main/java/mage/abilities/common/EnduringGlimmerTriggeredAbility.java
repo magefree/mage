@@ -56,7 +56,7 @@ class EnduringGlimmerReturnEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
         Card card = game.getCard(source.getSourceId());
-        if (player == null || card == null) {
+        if (player == null || card == null || game.getState().getZone(card.getId()) != Zone.GRAVEYARD) {
             return false;
         }
         game.addEffect(new EnduringGlimmerTypeEffect()
