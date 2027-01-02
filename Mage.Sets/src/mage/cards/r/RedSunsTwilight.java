@@ -9,6 +9,7 @@ import mage.abilities.effects.common.ExileTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
@@ -93,7 +94,7 @@ class RedSunsTwilightEffect extends OneShotEffect {
         for(Permanent destoyedArtifact : destroyedArtifacts) {
             // Copies gain haste
             CreateTokenCopyTargetEffect effect
-                    = new CreateTokenCopyTargetEffect(player.getId(), null, true);
+                    = new CreateTokenCopyTargetEffect(player.getId()).setGainsHaste(Duration.Custom);
             effect.setSavedPermanent(destoyedArtifact);
             effect.apply(game, source);
             // Collect created Tokens

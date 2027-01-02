@@ -68,9 +68,9 @@ class RionyaFireDancerEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(
-                source.getControllerId(), null, true,
+                source.getControllerId(), null, false,
                 InstantAndSorceryCastThisTurn.YOU.calculate(game, source, this) + 1
-        );
+        ).setGainsHaste(Duration.Custom);
         effect.apply(game, source);
         effect.exileTokensCreatedAtNextEndStep(game, source);
         return true;

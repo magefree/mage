@@ -6,6 +6,7 @@ import mage.abilities.effects.common.CreateTokenCopyTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.filter.StaticFilters;
 import mage.game.Game;
@@ -64,9 +65,7 @@ class HateMirageEffect extends OneShotEffect {
                 .map(Target::getTargets)
                 .flatMap(Collection::stream)
                 .forEach(uuid -> {
-                    CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(
-                            source.getControllerId(), null, true
-                    );
+                    CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(source.getControllerId()).setGainsHaste(Duration.Custom);
                     effect.setTargetPointer(new FixedTarget(uuid, game));
                     effect.apply(game, source);
                     effect.exileTokensCreatedAtNextEndStep(game, source);

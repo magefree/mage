@@ -10,6 +10,7 @@ import mage.abilities.effects.common.CreateTokenCopyTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.constants.SuperType;
@@ -75,7 +76,7 @@ class SaheeliTheSunsBrillianceEffect extends OneShotEffect {
         if (permanent == null) {
             return false;
         }
-        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect().setBecomesArtifact(true).setHasHaste(true);
+        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect().setBecomesArtifact(true).setGainsHaste(Duration.Custom);
         effect.apply(game, source);
         effect.sacrificeTokensCreatedAtNextEndStep(game, source);
         return true;

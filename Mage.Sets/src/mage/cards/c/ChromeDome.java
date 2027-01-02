@@ -80,7 +80,7 @@ class ChromeDomeEffect extends OneShotEffect {
         if (permanent == null) {
             return false;
         }
-        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect().setHasHaste(true);
+        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect().setGainsHaste(Duration.Custom);
         effect.apply(game, source);
         effect.sacrificeTokensCreatedAtNextEndStep(game, source);
         return true;

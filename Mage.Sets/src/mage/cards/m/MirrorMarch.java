@@ -7,6 +7,7 @@ import mage.abilities.effects.common.CreateTokenCopyTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.SetTargetPointer;
 import mage.constants.Zone;
@@ -75,7 +76,7 @@ class MirrorMarchEffect extends OneShotEffect {
         } while (wonFlip);
         if (counter > 0) {
             CreateTokenCopyTargetEffect effect
-                    = new CreateTokenCopyTargetEffect(player.getId(), null, true, counter);
+                    = new CreateTokenCopyTargetEffect(player.getId(), null, false, counter).setGainsHaste(Duration.Custom);
             effect.setUseLKI(true);
             effect.setTargetPointer(this.getTargetPointer().copy());
             effect.apply(game, source);

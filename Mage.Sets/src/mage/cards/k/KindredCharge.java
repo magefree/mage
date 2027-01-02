@@ -13,6 +13,7 @@ import mage.abilities.effects.common.ExileTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.constants.SubType;
 import mage.filter.common.FilterControlledCreaturePermanent;
@@ -74,7 +75,7 @@ class KindredChargeEffect extends OneShotEffect {
                 filter.add(subType.getPredicate());
                 for (Permanent permanent : game.getBattlefield().getAllActivePermanents(filter, controller.getId(), game)) {
                     if (permanent != null) {
-                        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(source.getControllerId(), null, true);
+                        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(source.getControllerId()).setGainsHaste(Duration.Custom);
                         effect.setTargetPointer(new FixedTarget(permanent, game));
                         effect.apply(game, source);
                         for (Permanent addedToken : effect.getAddedPermanents()) {

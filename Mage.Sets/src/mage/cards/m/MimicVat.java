@@ -139,7 +139,7 @@ class MimicVatCreateTokenEffect extends OneShotEffect {
             game.informPlayers("only one imprinted card");
         }
         if (card != null) {
-            CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(source.getControllerId(), null, true);
+            CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(source.getControllerId()).setGainsHaste(Duration.Custom);
             effect.setTargetPointer(new FixedTarget(card, game));
             effect.apply(game, source);
             for (Permanent addedToken : effect.getAddedPermanents()) {

@@ -7,6 +7,7 @@ import mage.abilities.effects.common.CreateTokenCopyTargetEffect;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.constants.CardType;
+import mage.constants.Duration;
 import mage.constants.Outcome;
 import mage.filter.StaticFilters;
 import mage.game.Game;
@@ -62,7 +63,7 @@ class DevastatingOnslaughtEffect extends OneShotEffect {
         if (permanent == null || xValue < 1) {
             return false;
         }
-        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(null, null, true, xValue);
+        CreateTokenCopyTargetEffect effect = new CreateTokenCopyTargetEffect(null, null, false, xValue).setGainsHaste(Duration.EndOfTurn);
         effect.setSavedPermanent(permanent);
         effect.apply(game, source);
         effect.sacrificeTokensCreatedAtNextEndStep(game, source);
