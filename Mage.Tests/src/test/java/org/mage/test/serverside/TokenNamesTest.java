@@ -3,6 +3,9 @@ package org.mage.test.serverside;
 import mage.constants.PhaseStep;
 import mage.constants.SubType;
 import mage.constants.Zone;
+import mage.game.permanent.token.HumanCitizenToken;
+import mage.game.permanent.token.IllusionVillainToken;
+import mage.game.permanent.token.RobotBlueToken;
 import mage.game.permanent.token.custom.CreatureToken;
 import org.junit.Assert;
 import org.junit.Test;
@@ -91,5 +94,12 @@ public class TokenNamesTest extends CardTestPlayerBase {
         Assert.assertEquals("Human Cleric Token", new CreatureToken(2, 2, "", SubType.HUMAN, SubType.CLERIC).getName());
         Assert.assertEquals("Warrior Token", new CreatureToken(2, 2, "", SubType.WARRIOR).getName());
         Assert.assertEquals("Custom Name", new CreatureToken(2, 2, "", SubType.WARRIOR).withName("Custom Name").getName());
+    }
+
+    @Test
+    public void test_Rules_111_4_AllSubtypesInPredefinedTokenNames() {
+        Assert.assertEquals("Human Citizen Token", new HumanCitizenToken().getName());
+        Assert.assertEquals("Illusion Villain Token", new IllusionVillainToken().getName());
+        Assert.assertEquals("Robot Warrior Token", new RobotBlueToken().getName());
     }
 }

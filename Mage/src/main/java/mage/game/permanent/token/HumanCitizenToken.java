@@ -10,7 +10,7 @@ import mage.constants.SubType;
 public final class HumanCitizenToken extends TokenImpl {
 
     public HumanCitizenToken() {
-        super("Human Token", "1/1 green and white Human Citizen creature token");
+        super("Human Citizen Token", "1/1 green and white Human Citizen creature token");
         cardType.add(CardType.CREATURE);
         color.setGreen(true);
         color.setWhite(true);

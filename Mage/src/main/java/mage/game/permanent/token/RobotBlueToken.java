@@ -10,7 +10,7 @@ import mage.constants.SubType;
 public final class RobotBlueToken extends TokenImpl {
 
     public RobotBlueToken() {
-        super("Robot Token", "3/3 blue Robot Warrior artifact creature token");
+        super("Robot Warrior Token", "3/3 blue Robot Warrior artifact creature token");
         cardType.add(CardType.ARTIFACT);
         cardType.add(CardType.CREATURE);
         color.setBlue(true);
