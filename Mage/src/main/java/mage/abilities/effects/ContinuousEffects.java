@@ -428,6 +428,12 @@ public class ContinuousEffects implements Serializable {
             case EndOfTurn:
             case OneUse:
             case Custom:  // custom duration means the effect ends itself if needed
+            case UntilYourNextTurn:
+            case UntilEndOfYourNextTurn:
+            case UntilEndCombatOfYourNextTurn:
+            case UntilYourNextEndStep:
+            case UntilYourNextUpkeepStep:
+            case UntilNextEndStep:
                 return true;
         }
         if (ability.getSourceId() == null) { // commander replacement effect
@@ -1235,6 +1241,12 @@ public class ContinuousEffects implements Serializable {
             case EndOfTurn:
             case OneUse:
             case Custom:  // custom duration means the effect ends itself if needed
+            case UntilYourNextTurn:
+            case UntilEndOfYourNextTurn:
+            case UntilEndCombatOfYourNextTurn:
+            case UntilYourNextEndStep:
+            case UntilYourNextUpkeepStep:
+            case UntilNextEndStep:
                 return true;
         }
         final Card card = game.getPermanentOrLKIBattlefield(ability.getSourceId());
